@@ -42,7 +42,7 @@ export function Field({ label, name, error, hint, as = 'input', children, ...con
 
 /** A picture to add. The browser's own file button cannot take our look, so its label is the button and the name of the
  *  chosen file stands under it. */
-export function FileField({ label, name, error, accept = 'image/jpeg,image/png,image/webp', ...input }: Omit<FieldProps, 'hint' | 'as'>) {
+export function FileField({ label, name, error, accept = 'image/jpeg,image/png,image/webp', onChange, ...input }: Omit<FieldProps, 'hint' | 'as'>) {
   const id = useId()
   const [chosen, setChosen] = useState('')
   return (
@@ -56,7 +56,10 @@ export function FileField({ label, name, error, accept = 'image/jpeg,image/png,i
         className="sr-only"
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-note`}
-        onChange={(event) => setChosen(event.target.files?.[0]?.name ?? '')}
+        onChange={(event) => {
+          setChosen(event.target.files?.[0]?.name ?? '')
+          onChange?.(event)
+        }}
       />
       <label className="bz-btn wide" htmlFor={id}>
         {label}

@@ -56,7 +56,22 @@ unsafe_migration() {
   printf -- '-- contract-step: 1.4.0 no longer reads it\nalter table booking drop column email;\n' > "$tmp/m/0001_x.sql"
   node ops/migration-check.mjs "$tmp/m"
 }
+asset_without_a_licence() {
+  mkdir -p "$tmp/a/web/public" "$tmp/a/crates/papers"
+  cp -r web/assets "$tmp/a/web/"
+  cp -r web/public/media "$tmp/a/web/public/"
+  cp -r crates/papers/fonts "$tmp/a/crates/papers/"
+  node ops/assets.mjs "$tmp/a"
+  echo 'from somewhere' > "$tmp/a/web/public/media/found.webp"
+  refuses 'found.webp: no creator or licence' node ops/assets.mjs "$tmp/a"
+  truncate -s 140000 "$tmp/a/web/public/media/felt.webp"
+  refuses 'felt.webp: 140000 bytes' node ops/assets.mjs "$tmp/a"
+  rm "$tmp/a/crates/papers/fonts/Newsreader-OFL.txt"
+  refuses 'Newsreader-Medium.ttf: its licence is not beside it' node ops/assets.mjs "$tmp/a"
+}
 
+check licences_and_credits_every_asset_has_source_creator_and_licence node ops/assets.mjs
+check licences_and_credits_an_asset_without_them_stops_the_change asset_without_a_licence
 check scan_every_change_rust_parts rust_parts
 check scan_every_change_page_parts page_parts
 check configuration_no_secret_in_the_code_or_its_history secrets "$root" git --log-opts=HEAD
