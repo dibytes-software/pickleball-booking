@@ -31,6 +31,12 @@ export const tin = z
   .string()
   .transform(plain)
   .pipe(z.string().regex(/^\d{9,14}$/, 'The TIN is needed for a company invoice: 9 to 14 digits.'))
+/** "400", "400.5" and "₱1,200.00" become "400.00", "400.50" and "1200.00". "400,00" is refused: it is not 40,000. */
+export const amount = z
+  .string()
+  .transform((typed) => typed.replace(/[₱\s]/g, '').replace(/,(?=\d{3}(\D|$))/g, ''))
+  .pipe(z.string().regex(/^\d{1,7}(\.\d{1,2})?$/, 'Type an amount such as 400.00.'))
+  .transform((plain) => Number(plain).toFixed(2))
 export const reason = between(5, 300, 'Write the reason, 5 to 300 characters.')
 export const picture = z
   .file()
