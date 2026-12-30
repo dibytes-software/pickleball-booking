@@ -15,6 +15,18 @@ word_enum! {
     }
 }
 
+impl PaymentMethod {
+    /// On screens, papers and in emails.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Cash => "Cash",
+            Self::Gcash => "GCash",
+            Self::Maya => "Maya",
+            Self::Bank => "Bank transfer",
+        }
+    }
+}
+
 word_enum! {
     /// Why a payment was rejected (FR-19).
     RejectReason {

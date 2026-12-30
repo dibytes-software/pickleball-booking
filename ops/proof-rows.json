@@ -14,6 +14,7 @@
   "GV-32",
   "GV-33",
   "GV-34",
+  "GV-35",
   "GV-36",
   "GV-42",
   "GV-43",
@@ -25,7 +26,8 @@
   "GV-51",
   "GV-52",
   "GV-54",
-  "GV-57"
+  "GV-57",
+  "NFR-18"
  ],
  "waiting": {
   "NFR-28": "the test copy at Railway, which only the owner can start",
@@ -43,6 +45,130 @@
   "data-copy-philippines": "the computer in the Philippines",
   "SC-9": "the drill on the test copy",
   "rollback-keeps-data": "the test copy at Railway, which only the owner can start"
+ },
+ "claims": {
+  "design-conformance": [
+   "\\] home(-|$)",
+   "\\] book(-|$)",
+   "\\] booking(-|$)",
+   "\\] about(-|$)",
+   "\\] sign-in(-|$)",
+   "\\] password(-|$)",
+   "\\] desk(-|$)",
+   "\\] check-in(-|$)",
+   "\\] bookings(-|$)",
+   "\\] record(-|$)",
+   "\\] to-settle(-|$)",
+   "\\] money(-|$)",
+   "\\] settings(-|$)",
+   "\\] setup(-|$)",
+   "\\] bir(-|$)",
+   "\\] log(-|$)",
+   "\\] privacy(-|$)"
+  ],
+  "design-floor": [
+   "\\] home(-|$)",
+   "\\] book(-|$)",
+   "\\] booking(-|$)",
+   "\\] about(-|$)",
+   "\\] sign-in(-|$)",
+   "\\] password(-|$)",
+   "\\] desk(-|$)",
+   "\\] check-in(-|$)",
+   "\\] bookings(-|$)",
+   "\\] record(-|$)",
+   "\\] to-settle(-|$)",
+   "\\] money(-|$)",
+   "\\] settings(-|$)",
+   "\\] setup(-|$)",
+   "\\] bir(-|$)",
+   "\\] log(-|$)",
+   "\\] privacy(-|$)",
+   "design_scan"
+  ],
+  "NFR-12": [
+   "\\] home(-|$)",
+   "\\] book(-|$)",
+   "\\] booking(-|$)",
+   "\\] about(-|$)",
+   "\\] sign-in(-|$)",
+   "\\] password(-|$)",
+   "\\] desk(-|$)",
+   "\\] check-in(-|$)",
+   "\\] bookings(-|$)",
+   "\\] record(-|$)",
+   "\\] to-settle(-|$)",
+   "\\] money(-|$)",
+   "\\] settings(-|$)",
+   "\\] setup(-|$)",
+   "\\] bir(-|$)",
+   "\\] log(-|$)",
+   "\\] privacy(-|$)"
+  ],
+  "NFR-13": [
+   "\\] home(-|$)",
+   "\\] book(-|$)",
+   "\\] booking(-|$)",
+   "\\] about(-|$)",
+   "\\] sign-in(-|$)",
+   "\\] password(-|$)",
+   "\\] desk(-|$)",
+   "\\] check-in(-|$)",
+   "\\] bookings(-|$)",
+   "\\] record(-|$)",
+   "\\] to-settle(-|$)",
+   "\\] money(-|$)",
+   "\\] settings(-|$)",
+   "\\] setup(-|$)",
+   "\\] bir(-|$)",
+   "\\] log(-|$)",
+   "\\] privacy(-|$)",
+   "keyboard only: SC-1$",
+   "keyboard only: SC-3$"
+  ],
+  "NFR-15": [
+   "\\] home(-|$)",
+   "\\] book(-|$)",
+   "\\] booking(-|$)",
+   "\\] about(-|$)",
+   "\\] sign-in(-|$)",
+   "\\] password(-|$)",
+   "\\] desk(-|$)",
+   "\\] check-in(-|$)",
+   "\\] bookings(-|$)",
+   "\\] record(-|$)",
+   "\\] to-settle(-|$)",
+   "\\] money(-|$)",
+   "\\] settings(-|$)",
+   "\\] setup(-|$)",
+   "\\] bir(-|$)",
+   "\\] log(-|$)",
+   "\\] privacy(-|$)"
+  ],
+  "design-motion": [
+   "no-preference",
+   "reduce",
+   "keyboard"
+  ],
+  "tap-and-layout": [
+   "\\] home(-|$)",
+   "\\] book(-|$)",
+   "\\] booking(-|$)"
+  ],
+  "venue-photo": [
+   "the photo comes before",
+   "no photo"
+  ],
+  "configuration": [
+   "secret_in_the_code",
+   "without_a_required_setting",
+   "no_secret_reaches_the_browser"
+  ],
+  "data-migrations-safe": [
+   "nothing_unsafe",
+   "old_version_on_the_new_database",
+   "new_version_reads_old_data"
+  ]
  },
  "traces": {
   "GV-1": "GV-1,FR-3,FR-34",
