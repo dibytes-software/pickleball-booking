@@ -1,7 +1,5 @@
 //! Who is asking: a signed-in person, a player with the link of one booking, and from which connection.
 
-use std::net::{IpAddr, Ipv6Addr};
-
 use axum::http::{HeaderMap, StatusCode, header};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -95,22 +93,6 @@ pub fn link_text(code: &str, secret: &[u8]) -> String {
     format!("{code}.{}", as_text(secret))
 }
 
-/// The internet connection a request comes from, as the host reports it. No other header counts, because a visitor
-/// could write it. One connection with IPv6 has a whole network of addresses, so only the first half is compared.
-pub fn connection(app: &App, headers: &HeaderMap) -> String {
-    let address = headers
-        .get(app.settings.client_address_header.as_str())
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or_default()
-        .trim();
-    match address.parse() {
-        Ok(IpAddr::V6(six)) if six.to_ipv4_mapped().is_none() => {
-            Ipv6Addr::from_bits(six.to_bits() >> 64 << 64).to_string()
-        }
-        _ => address.to_owned(),
-    }
-}
-
 pub async fn linked_booking(app: &App, headers: &HeaderMap) -> Result<Linked, Problem> {
     let parts = authorization(headers, "Booking").and_then(|v| v.split_once('.'));
     let (code, secret) = parts.ok_or_else(Problem::not_found)?;
@@ -132,11 +114,19 @@ pub async fn linked_booking(app: &App, headers: &HeaderMap) -> Result<Linked, Pr
     }
 }
 
+pub fn session_token(headers: &HeaderMap) -> Option<String> {
+    let jar = axum_extra::extract::CookieJar::from_headers(headers);
+    jar.get(COOKIE).map(|cookie| cookie.value().to_owned())
+}
+
 /// The session behind the cookie. Every request of a person counts as use; one that a page repeats by itself
 /// ("Background: 1") does not.
 pub async fn signed_in(app: &App, headers: &HeaderMap) -> Result<Me, Problem> {
-    let jar = axum_extra::extract::CookieJar::from_headers(headers);
-    let token = jar.get(COOKIE).ok_or_else(sign_in_first)?;
+    let token = session_token(headers).ok_or_else(sign_in_first)?;
+    session(app, &token, headers.contains_key("background")).await
+}
+
+pub async fn session(app: &App, token: &str, background: bool) -> Result<Me, Problem> {
     let now = app.clock.now();
     let row = sqlx::query!(
         "update session s set last_used_at = case when $4 then s.last_used_at else $2 end
@@ -144,10 +134,10 @@ pub async fn signed_in(app: &App, headers: &HeaderMap) -> Result<Me, Problem> {
          where s.token_hash = $1 and p.id = s.staff_id and p.switched_off_at is null
            and s.signed_in_at > $3 and s.last_used_at > $5
          returning p.id, p.name, p.role, p.password_set_at, s.signed_in_at, s.last_used_at",
-        hash(token.value()),
+        hash(token),
         now.to_sqlx(),
         (now - SESSION_LASTS).to_sqlx(),
-        headers.contains_key("background"),
+        background,
         (now - SESSION_IDLE).to_sqlx(),
     )
     .fetch_optional(&app.db)
