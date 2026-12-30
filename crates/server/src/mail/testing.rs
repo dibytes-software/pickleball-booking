@@ -213,19 +213,9 @@ pub async fn approve(kit: &Kit, booking: Uuid) {
     tx.commit().await.expect("commit");
 }
 
-pub const PDF: &[u8] = b"%PDF-1.7 made up";
-
-/// What the job behind the PDFs does.
+/// The job behind the PDFs.
 pub async fn files(kit: &Kit) {
-    sqlx::query(
-        "insert into document_file (document_id, pdf, sha256, made_at)
-         select id, $1, '\\x00', $2 from sales_document on conflict do nothing",
-    )
-    .bind(PDF)
-    .bind(kit.app.clock.now().to_sqlx())
-    .execute(&kit.admin)
-    .await
-    .expect("files");
+    crate::sales::make_files(&kit.app).await.expect("files");
 }
 
 pub fn letter(kind: &'static str, booking: Uuid) -> Letter<'static> {

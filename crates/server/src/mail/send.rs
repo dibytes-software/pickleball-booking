@@ -254,7 +254,7 @@ async fn understood(response: reqwest::Response) -> Answer {
 mod tests {
     use futures_util::future::join;
 
-    use super::super::testing::{Fake, Kind, PDF, approve, booked, files, letter, queued};
+    use super::super::testing::{Fake, Kind, approve, booked, files, letter, queued};
     use super::*;
     use crate::testkit::Kit;
 
@@ -428,7 +428,10 @@ mod tests {
         let files = sent[0].body["attachments"].as_array().expect("files");
         assert_eq!(files[0]["content_id"], "door-code");
         assert_eq!(files[1]["filename"], "payment-receipt.pdf");
-        assert_eq!(files[1]["content"], STANDARD.encode(PDF));
+        let paper = sqlx::query_scalar("select id from sales_document");
+        let paper = paper.fetch_one(&kit.admin).await.expect("paper");
+        let pdf = crate::sales::pdf(&kit.app, paper, false).await;
+        assert_eq!(files[1]["content"], STANDARD.encode(pdf.expect("pdf")));
     }
 
     #[sqlx::test(migrations = "../../migrations")]

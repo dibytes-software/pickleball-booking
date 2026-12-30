@@ -27,7 +27,7 @@ use uuid::Uuid;
 
 use super::look::{self, Piece, Venue};
 use crate::bookings::{self, BookingLine};
-use crate::{App, Problem, auth, venue};
+use crate::{App, Problem, auth, sales, venue};
 
 /// An email that is due, as the sender took it from the table.
 pub struct Due {
@@ -78,7 +78,7 @@ fn say(text: impl Into<String>) -> Piece {
     Piece::Words(text.into())
 }
 
-/// The finished email, or `None` when it is no longer true or its PDF was never made.
+/// The finished email, or `None` when it is no longer true.
 pub async fn write(
     app: &App,
     db: &mut PgConnection,
@@ -89,10 +89,7 @@ pub async fn write(
         return Ok(None);
     }
     let paper = match due.document {
-        Some(id) => match paper(db, id, due.data["reprint"] == true).await? {
-            None => return Ok(None),
-            some => some,
-        },
+        Some(id) => Some(paper(app, db, id, due.data["reprint"] == true).await?),
         None => None,
     };
     let booking = match due.booking {
@@ -238,22 +235,16 @@ impl Booking {
     }
 }
 
-/// The PDF that goes along, and the sentence about it. `None` when it was never made.
+/// The PDF that goes along, and the sentence about it.
 async fn paper(
+    app: &App,
     db: &mut PgConnection,
     id: Uuid,
     again: bool,
-) -> Result<Option<(String, File)>, Problem> {
-    let Some(d) = sqlx::query!(
-        "select d.kind, d.number, d.content, f.pdf from sales_document d
-         join document_file f on f.document_id = d.id where d.id = $1",
-        id
-    )
-    .fetch_optional(db)
-    .await?
-    else {
-        return Ok(None);
-    };
+) -> Result<(String, File), Problem> {
+    let d = sqlx::query!("select kind, number from sales_document where id = $1", id)
+        .fetch_one(db)
+        .await?;
     let words = match d.kind.as_str() {
         "invoice" => "Your invoice is attached.",
         "credit_memo" => "The credit memo is attached. It lowers or cancels your invoice.",
@@ -261,36 +252,18 @@ async fn paper(
             "A payment receipt is attached. It is not a tax invoice. Your paper invoice waits for you at the counter."
         }
     };
-    let (words, bytes) = if again {
-        (
-            format!("{words} It is a copy, marked REPRINT."),
-            reprint(d.content).await?,
-        )
+    let copy = if again {
+        " It is a copy, marked REPRINT."
     } else {
-        (words.to_owned(), d.pdf)
+        ""
     };
-    let number = d.number.map(|n| format!("-{n:06}")).unwrap_or_default();
     let file = File {
-        name: format!("{}{number}.pdf", d.kind.replace('_', "-")),
+        name: sales::file_name(&d.kind, d.number),
         mime: "application/pdf",
-        bytes,
+        bytes: sales::pdf(app, id, again).await?,
         shown_as: None,
     };
-    Ok(Some((words, file)))
-}
-
-/// The same paper with the word REPRINT on it (R-12). It is not kept.
-async fn reprint(content: Value) -> Result<Vec<u8>, Problem> {
-    let paper: papers::Paper =
-        serde_json::from_value(content).map_err(|_| Problem::broken("content of a paper"))?;
-    let paper = papers::Paper {
-        reprint: true,
-        ..paper
-    };
-    let made = tokio::task::spawn_blocking(move || papers::pdf(&paper)).await;
-    made.ok()
-        .and_then(Result::ok)
-        .ok_or_else(|| Problem::broken("reprint of a paper"))
+    Ok((format!("{words}{copy}"), file))
 }
 
 struct Writer<'a> {

@@ -419,15 +419,13 @@ async fn to_players(kit: &Kit) -> Vec<Named> {
 }
 
 async fn queue_new_time(kit: &Kit, all: &mut Vec<Named>, hour: &str) {
-    let booking = booked(kit, "confirmed", "Ana Cruz", 4, &[hour]).await;
+    let booking = booked(kit, "to_check", "Ana Cruz", 4, &[hour]).await;
+    approve(kit, booking).await;
     let now = kit.app.clock.now();
     let mut db = kit.app.db.acquire().await.expect("db");
     crate::bookings::new_door_code(&mut db, now, booking)
         .await
         .expect("code");
-    crate::sales::paper_for_sale(&mut db, now, booking)
-        .await
-        .expect("invoice");
     all.push(("new-time", queued(kit, letter("new_time", booking)).await));
 
     let back = rules::amounts(rules::Money::from(400), None);
@@ -570,56 +568,19 @@ async fn every_email_in_calm_words(db: PgPool) {
     std::fs::write(folder.join("all.html"), page).expect("page");
 }
 
-fn receipt() -> papers::Paper {
-    let pesos = |centavos| rules::Money::new(centavos, 2);
-    papers::Paper {
-        kind: papers::PaperKind::PaymentReceipt,
-        number: None,
-        date: "2 March 2027".into(),
-        made_at: manila("2027-03-02 17:12"),
-        seller: papers::Seller {
-            registered_name: "Test Courts Inc.".into(),
-            trade_name: "Test Courts".into(),
-            tin: "123-456-789-00000".into(),
-            address: "1 Sample Street, Makati City".into(),
-        },
-        buyer: papers::Buyer {
-            name: "Ana Cruz".into(),
-            company: None,
-        },
-        lines: vec![papers::Line {
-            text: "Court 2, Wed 3 March 2027, 7 to 8 PM".into(),
-            hours: 1,
-            price: pesos(40000),
-            amount: pesos(40000),
-        }],
-        before_vat: pesos(35714),
-        discount: None,
-        vat: pesos(4286),
-        total: pesos(40000),
-        payments: Vec::new(),
-        approvals: None,
-        paper_invoice: None,
-        corrects: None,
-        sample: false,
-        reprint: false,
-    }
-}
-
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_paper_of_an_email_that_is_sent_again_says_reprint(db: PgPool) {
     let mut kit = Kit::venue(db).await;
     let fake = Fake::start(&mut kit).await;
     kit.at("2027-03-02 17:12");
+    kit.permit(41).await;
     let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
     approve(&kit, booking).await;
-    sql(&kit, "alter table sales_document disable trigger user").await;
-    let paper: Uuid = sqlx::query_scalar("update sales_document set content = $1 returning id")
-        .bind(json!(receipt()))
+    send_all(&kit).await;
+    let paper: Uuid = sqlx::query_scalar("select id from sales_document")
         .fetch_one(&kit.admin)
         .await
-        .expect("content");
-    send_all(&kit).await;
+        .expect("invoice");
     let again = Letter {
         document: Some(paper),
         data: json!({"reprint": true}),
@@ -628,12 +589,12 @@ async fn the_paper_of_an_email_that_is_sent_again_says_reprint(db: PgPool) {
     queued(&kit, again).await;
     send_all(&kit).await;
     let sent = fake.sent();
-    let pdf = papers::pdf(&papers::Paper {
-        reprint: true,
-        ..receipt()
-    });
-    let files = sent[1].body["attachments"].as_array().expect("files");
-    assert_eq!(files[1]["content"], STANDARD.encode(pdf.expect("pdf")));
-    assert!(part(&sent[1], "text").contains("It is a copy, marked REPRINT."));
-    assert!(!part(&sent[0], "text").contains("REPRINT"));
+    assert_eq!(sent.len(), 2);
+    for (mail, copy) in sent.iter().zip([false, true]) {
+        let file = &mail.body["attachments"][1];
+        let pdf = crate::sales::pdf(&kit.app, paper, copy).await.expect("pdf");
+        assert_eq!(file["filename"], "invoice-000042.pdf");
+        assert_eq!(file["content"], STANDARD.encode(pdf));
+        assert_eq!(part(mail, "text").contains("marked REPRINT"), copy);
+    }
 }
