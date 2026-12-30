@@ -1,8 +1,6 @@
 //! Every address of the server with who may call it. The guard sits here and nowhere else, and a test walks through
 //! the same list with every kind of visitor (NFR-16).
 
-use std::convert::Infallible;
-
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::handler::Handler;
@@ -10,7 +8,6 @@ use axum::http::{Method, StatusCode};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::Response;
 use axum::routing::{MethodFilter, on};
-use tower_http::limit::RequestBodyLimitLayer;
 
 use crate::{App, Problem, auth};
 
@@ -44,9 +41,9 @@ impl Routes {
         T: 'static,
     {
         let filter = MethodFilter::try_from(method.clone()).expect("a usual method");
-        let size = RequestBodyLimitLayer::new(size_limit(path));
+        // A handler can set its own, to say in its own words what is too big.
         let guarded = on(filter, handler)
-            .layer::<_, Infallible>((DefaultBodyLimit::disable(), size))
+            .layer(DefaultBodyLimit::max(size_limit(path)))
             .route_layer(from_fn_with_state((self.app.clone(), who), guard));
         self.router = self.router.route(path, guarded);
         self.list.push((method, path, who));
