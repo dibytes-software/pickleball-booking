@@ -58,7 +58,7 @@ function Known({ record, off, stale }: { record: Record; off: boolean; stale: Re
   const now = useNow(60_000)
   const { asked, go } = useAddress()
   const [said, setSaid] = useState<{ text: string }>()
-  const { booking, may, email, history } = record
+  const { booking, may, email, emails, history } = record
   const { slot } = booking
   const close = () => go(SHUT)
   const panel = panelFor(asked.panel, {
@@ -95,7 +95,7 @@ function Known({ record, off, stale }: { record: Record; off: boolean; stale: Re
         <div className="record">
           <div className="grid gap-frame">
             <Card>
-              <Next record={record} now={now} quiet={panel !== null} />
+              <Next record={record} now={now} off={off} quiet={panel !== null} />
               <div className="act">
                 {may.includes('move') && record.hours_to_move && <Button {...opener('move')}>Move</Button>}
                 {may.includes('refund') && <Button {...opener('refund')}>Record a refund</Button>}
@@ -129,8 +129,8 @@ function Known({ record, off, stale }: { record: Record; off: boolean; stale: Re
               <div className="act">
                 <Button {...opener('contact')}>Correct the details</Button>
                 {may.includes('send_again') && (
-                  <Press {...press('send-again')} busy="Sending" said={`The last email goes out again, to ${email}.`}>
-                    Send the last email again
+                  <Press {...press('send-again')} busy="Sending" said={emails.length ? `The last email goes out again, to ${email}.` : `The email goes out, to ${email}.`}>
+                    {emails.length ? 'Send the last email again' : 'Send the invoice by email'}
                   </Press>
                 )}
               </div>
@@ -152,7 +152,7 @@ function Known({ record, off, stale }: { record: Record; off: boolean; stale: Re
 }
 
 /** Where this booking stands, and the one step that comes next. */
-function Next({ record: { booking, payments, to_settle }, now, quiet }: { record: Record; now: number; quiet: boolean }) {
+function Next({ record: { booking, payments, to_settle }, now, off, quiet }: { record: Record; now: number; off: boolean; quiet: boolean }) {
   const { state, checked_in_at, missed_at, code, name } = booking
   const look = quiet ? 'quiet' : 'main'
   const waiting = payments.find(({ decision }) => !decision)
@@ -177,11 +177,17 @@ function Next({ record: { booking, payments, to_settle }, now, quiet }: { record
       {state === 'confirmed' && !checked_in_at && !missed_at && (
         <>
           <p>Paid. {name} shows the QR code or the booking code at the counter.</p>
-          <Button asChild look={look}>
-            <Link to="/staff/check-in" state={{ code }}>
+          {off ? (
+            <Button look={look} disabled>
               Check in
-            </Link>
-          </Button>
+            </Button>
+          ) : (
+            <Button asChild look={look}>
+              <Link to="/staff/check-in" state={{ code }}>
+                Check in
+              </Link>
+            </Button>
+          )}
         </>
       )}
       {state === 'held' && <p>The hours are held for {name}. No proof of payment has come yet.</p>}

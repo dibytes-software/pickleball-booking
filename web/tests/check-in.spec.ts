@@ -1,8 +1,8 @@
 import type { CheckInRequest, NoCardRequest } from '../src/lib/api'
 import { noCamera, showToCamera } from './camera'
 import { bookingLine, counter, door, record, senior } from './desk.fixtures'
-import { me, venue } from './fixtures'
-import { expect, noConnection, test, type Api } from './harness'
+import { me, problem, venue } from './fixtures'
+import { expect, noConnection, refuse, test, type Api } from './harness'
 
 const CHECK_IN = 'POST /api/staff/check-in'
 const DOOR_CODE = 'V9kT-made-up-door-code-of-ana-0001'
@@ -61,6 +61,34 @@ test('[screen-check-in] no card: the difference is paid, and the player is in', 
   await page.getByRole('button', { name: '₱114.29 is paid, check in' }).click()
   await expect(page.getByText('Court 2, 7 to 8 PM, Ana Reyes, paid')).toBeVisible()
   expect(api.called(NO_CARD).map((request) => request.postDataJSON() as NoCardRequest)).toEqual([{ method: 'gcash', reference_number: '5021 334 771 209' }])
+})
+
+test('[screen-check-in] no card: the paper invoice that is cancelled is shown, and a mistyped number is corrected first', async ({ page, api }) => {
+  const NO_CARD = 'POST /api/staff/bookings/KT7-42Q/no-card'
+  const sentence = 'Another booking has this number.'
+  staff(api)
+    .on(CHECK_IN, senior('A-000132'))
+    .on(NO_CARD, () => refuse(400, problem('invalid', sentence, { fields: { paper_number: sentence } })))
+  await noCamera(page, 'NotFoundError')
+  await page.goto('/staff/check-in')
+  await page.getByLabel('Booking code').fill('KT7-42Q')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'No card, ₱114.29 to pay' }).click()
+  const [paper, paid] = [page.getByLabel('Paper invoice that is cancelled, as on the paper'), page.getByRole('button', { name: '₱114.29 is paid, check in' })]
+  await expect(paper).toHaveValue('A-000132')
+  await paper.fill('')
+  await paid.click()
+  await expect(paper).toBeFocused()
+  expect(api.called(NO_CARD)).toEqual([])
+  await paper.fill('A-000231')
+  await paid.click()
+  await expect(page.getByText(sentence)).toHaveCount(1)
+  await expect(paper).toBeFocused()
+  api.on(NO_CARD, record({ booking: yes().booking! }))
+  await paper.fill('A-000123')
+  await paid.click()
+  await expect(page.getByText('Court 2, 7 to 8 PM, Ana Reyes, paid')).toBeVisible()
+  expect(api.called(NO_CARD).map((request) => (request.postDataJSON() as NoCardRequest).paper_number)).toEqual(['A-000231', 'A-000123'])
 })
 
 test('[screen-check-in] a mistaken check-in is undone where it happened', async ({ page, api }) => {

@@ -99,7 +99,7 @@ function Entry({ entry, off, onOpen }: {
           </Link>
         </h2>
         <p>
-          {about} It was {slot.court}, {when(slot.starts_at, slot.ends_at)}.
+          {about} It was {slot.court}, <span className="whitespace-nowrap">{when(slot.starts_at, slot.ends_at)}</span>.
         </p>
         <p className="small">
           Waits {waited(created_at, now).replace('just now', 'since a moment ago')}. {[mobile, email].filter(Boolean).join(', ') || 'No mobile number and no email address.'}
