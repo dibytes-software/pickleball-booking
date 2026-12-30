@@ -186,6 +186,42 @@ test('[screen-desk] the scan field takes a code to the door page, and never thro
   expect(api.called('POST /api/staff/check-in').map((request) => request.postDataJSON())).toEqual([{ code: 'kt7 42q' }])
 })
 
+test.describe('with the worker of the counter', () => {
+  test.use({ serviceWorkers: 'allow' })
+  const kept = (page: Page) =>
+    page.evaluate(async () => {
+      const files = await Promise.all((await caches.keys()).map(async (name) => (await caches.open(name)).keys()))
+      return { last: sessionStorage.length, files: files.flat().map((file) => new URL(file.url).pathname) }
+    })
+  const ready = async (page: Page, api: Parameters<typeof counter>[0]) => {
+    counter(api)
+    await page.goto('/staff')
+    await expect.poll(async () => (await kept(page)).files, { timeout: 15_000 }).toEqual(expect.arrayContaining(['/staff', '/media/felt.webp']))
+  }
+
+  test('[screen-offline-desk] a reload without a connection shows the last list, its time and the courts', async ({ page, context, api }) => {
+    await ready(page, api)
+    api.cut()
+    await context.setOffline(true)
+    await page.reload()
+    await expect(page.getByText(/^No connection\. Last updated 5:15 PM\./)).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Court 2' })).toContainText('Ana Reyes')
+    await expect(lines(page)).toHaveCount(4)
+    await expect(page.getByRole('button', { name: 'Add a walk-in' })).toBeDisabled()
+  })
+
+  test('after signing out nothing of the desk is left on the device, and no answer was ever among the files', async ({ page, api }) => {
+    await ready(page, api)
+    const { last, files } = await kept(page)
+    expect(last).toBe(1)
+    expect(files.filter((name) => !/^\/(staff$|assets\/|media\/)/.test(name))).toEqual([])
+    api.on('POST /api/staff/sign-out', {})
+    await page.getByRole('button', { name: 'Sign out' }).click()
+    await expect(page).toHaveURL('/staff/sign-in')
+    await expect.poll(() => kept(page)).toEqual({ last: 0, files: [] })
+  })
+})
+
 test('[screen-offline-desk] without a connection the courts stay, the time is told, and nothing can be changed until it is back', async ({ page, api }) => {
   counter(api)
   await page.goto('/staff')

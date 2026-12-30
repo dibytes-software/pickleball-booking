@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { z } from 'zod'
-import type { Amounts, DiscountKind, HoldRequest } from '@/lib/api'
+import type { Amounts, Company, DiscountKind, HoldRequest } from '@/lib/api'
 import * as fields from '@/lib/fields'
 import { DISCOUNTS, peso } from '@/lib/format'
 import { Check, Field } from '@/ui/Field'
@@ -82,11 +82,11 @@ export function Extras({ discount, onDiscount, errors, amounts, hint, total = 'Y
   )
 }
 
-export const CompanyFields = ({ errors }: { errors: Errors }) => (
+export const CompanyFields = ({ errors, company }: { errors: Errors; company?: Company | null }) => (
   <fieldset className="grid gap-frame">
     <legend className="sr-only">Company</legend>
-    <Field label="Company name" name="company.name" autoComplete="organization" error={errors['company.name']} />
-    <Field label="Company address" name="company.address" autoComplete="street-address" error={errors['company.address']} />
-    <Field label="TIN" name="company.tin" inputMode="numeric" autoComplete="off" error={errors['company.tin']} />
+    <Field label="Company name" name="company.name" autoComplete="organization" defaultValue={company?.name} error={errors['company.name']} />
+    <Field label="Company address" name="company.address" autoComplete="street-address" defaultValue={company?.address} error={errors['company.address']} />
+    <Field label="TIN" name="company.tin" inputMode="numeric" autoComplete="off" defaultValue={company?.tin} error={errors['company.tin']} />
   </fieldset>
 )
