@@ -1,6 +1,6 @@
 //! The private page of one booking. Whoever has the link may see it, so everything here belongs to that one booking.
 
-use axum::extract::{Path, State};
+use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use crate::auth::Linked;
 use crate::bookings::{self, DocumentLine, Slot};
+use crate::error::At;
 use crate::venue::{self, PaymentAccount};
 use crate::{App, Problem};
 
@@ -118,9 +119,8 @@ pub async fn player_booking(
 pub async fn document(
     State(app): State<App>,
     Extension(Linked(booking)): Extension<Linked>,
-    Path(id): Path<String>,
+    At(id): At<Uuid>,
 ) -> Result<impl IntoResponse, Problem> {
-    let id: Uuid = id.parse().map_err(|_| Problem::not_found())?;
     let row = sqlx::query!(
         r#"select f.pdf as "pdf?" from sales_document d left join document_file f on f.document_id = d.id
            where d.id = $1 and d.booking_id = $2"#,

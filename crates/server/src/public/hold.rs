@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
-use jiff::{SignedDuration, Timestamp};
+use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use rules::input::{self, Keyed};
 use rules::{Amounts, Channel, DiscountKind, Money, SelectionProblem};
@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use super::booking::{PlayerBooking, player_booking};
 use super::days;
-use crate::bookings::{self, Company, Discount};
+use crate::bookings::{self, Company, Discount, New};
 use crate::error::{Sent, check};
 use crate::once::Once;
 use crate::{App, Problem, auth, venue};
@@ -74,28 +74,8 @@ pub async fn quote(
 ) -> Result<Json<Quote>, Problem> {
     let mut db = app.db.acquire().await?;
     let hours = in_order(&wish.hours);
-    let quote = price(&mut db, app.clock.now(), &hours, wish.discount).await?;
-    Ok(Json(quote))
-}
-
-fn in_order(hours: &[Timestamp]) -> Vec<Timestamp> {
-    let mut hours = hours.to_vec();
-    hours.sort_unstable();
-    hours
-}
-
-/// Whether these hours can be booked online, and what they cost at this moment.
-async fn price(
-    db: &mut PgConnection,
-    now: Timestamp,
-    hours: &[Timestamp],
-    discount: Option<DiscountKind>,
-) -> Result<Quote, Problem> {
-    let refused = |why: SelectionProblem| Problem::refused("hours", why.to_string());
-    venue::must_be_open(db).await?;
-    let opening = venue::opening(db).await?;
-    rules::check_selection(now, &opening, hours, Channel::Online).map_err(refused)?;
-    let prices = venue::prices(db).await?;
+    can_be_booked(&mut db, app.clock.now(), &hours).await?;
+    let prices = venue::prices(&mut db).await?;
     let line = |starts_at: &Timestamp| {
         Some(PricedHour {
             starts_at: *starts_at,
@@ -104,13 +84,29 @@ async fn price(
     };
     let lines: Option<Vec<_>> = hours.iter().map(line).collect();
     // An hour without a price is not for sale.
-    let (Some(lines), Some(listed)) = (lines, prices.total(hours)) else {
-        return Err(refused(SelectionProblem::Closed));
+    let (Some(lines), Some(listed)) = (lines, prices.total(&hours)) else {
+        return Err(bookings::not_for_sale(SelectionProblem::Closed));
     };
-    Ok(Quote {
-        amounts: rules::amounts(listed, discount),
+    Ok(Json(Quote {
+        amounts: rules::amounts(listed, wish.discount),
         lines,
-    })
+    }))
+}
+
+fn in_order(hours: &[Timestamp]) -> Vec<Timestamp> {
+    let mut hours = hours.to_vec();
+    hours.sort_unstable();
+    hours
+}
+
+async fn can_be_booked(
+    db: &mut PgConnection,
+    now: Timestamp,
+    hours: &[Timestamp],
+) -> Result<(), Problem> {
+    venue::must_be_open(db).await?;
+    let opening = venue::opening(db).await?;
+    rules::check_selection(now, &opening, hours, Channel::Online).map_err(bookings::not_for_sale)
 }
 
 /// `HoldRequest` in web/src/lib/api.ts. Price, state and everything else that a page might send along is ignored.
@@ -128,19 +124,9 @@ pub struct HoldRequest {
     discount: Option<Discount>,
 }
 
-/// The same after every field was checked and cleaned.
-struct Wanted {
-    court: Option<i32>,
-    hours: Vec<Timestamp>,
-    name: String,
-    email: Keyed,
-    mobile: Keyed,
-    company: Option<Company>,
-    discount: Option<Discount>,
-}
-
 impl HoldRequest {
-    fn checked(&self) -> Result<Wanted, Problem> {
+    /// The booking to make, after every field was checked and cleaned.
+    fn checked(&self) -> Result<New, Problem> {
         let mut wrong = BTreeMap::new();
         let name = check(&mut wrong, "name", input::name(&self.name));
         let email = check(&mut wrong, "email", input::email(&self.email));
@@ -151,14 +137,18 @@ impl HoldRequest {
             wrong.insert("company", input::COMPANY_OR_DISCOUNT.to_owned());
         }
         match (name, email, mobile) {
-            (Some(name), Some(email), Some(mobile)) if wrong.is_empty() => Ok(Wanted {
+            (Some(name), Some(email), Some(mobile)) if wrong.is_empty() => Ok(New {
+                state: "held",
+                channel: Channel::Online,
                 court: self.court_id,
                 hours: in_order(&self.hours),
                 name,
-                email,
-                mobile,
+                email: Some(email),
+                mobile: Some(mobile),
                 company,
                 discount,
+                card_seen: false,
+                made_by: None,
             }),
             _ => Err(Problem::fields(wrong)),
         }
@@ -185,19 +175,19 @@ pub async fn hold(
         return Ok(Json(answer));
     }
     let hours = &wanted.hours;
-    let discount = wanted.discount.as_ref().map(|d| d.kind);
-    let quote = price(&mut tx, now, hours, discount).await?;
+    can_be_booked(&mut tx, now, hours).await?;
     refuse_too_many(&app, &mut tx, now, &wanted, &connection).await?;
-    let Some((id, link)) = make(&app, &mut tx, now, &wanted, &quote).await? else {
+    let Some(made) = bookings::make(&mut tx, now, &wanted).await? else {
         tx.rollback().await?;
         return Err(taken(&app, now, hours).await?);
     };
-    let booking = player_booking(&mut tx, now, id).await?;
+    let link = auth::booking_link(&app, &made.code, &made.secret);
+    let booking = player_booking(&mut tx, now, made.id).await?;
     let answer = once.after(&mut tx, &HoldAnswer { link, booking }).await?;
     // Before the commit, while others from this connection still wait. If the commit fails, the booking does not
     // exist and does not count.
     let ends_at = rules::hold_ends_at(now);
-    app.players.holds.add(&connection, id, ends_at);
+    app.players.holds.add(&connection, made.id, ends_at);
     tx.commit().await?;
     Ok(Json(answer))
 }
@@ -216,10 +206,11 @@ async fn refuse_too_many(
     app: &App,
     db: &mut PgConnection,
     now: Timestamp,
-    wanted: &Wanted,
+    wanted: &New,
     connection: &str,
 ) -> Result<(), Problem> {
-    let (email, mobile) = (&wanted.email.key, &wanted.mobile.key);
+    let key = |of: &Option<Keyed>| of.as_ref().map(|k| k.key.clone()).unwrap_or_default();
+    let (email, mobile) = (key(&wanted.email), key(&wanted.mobile));
     // Two tabs at the same moment would both count "one so far". So they take turns, until the commit. Everybody
     // takes these locks in the same order, so nobody waits in a circle.
     let mut turns = [
@@ -267,103 +258,4 @@ async fn refuse_too_many(
         ));
     }
     Ok(())
-}
-
-/// The booking and its private link. `None`: the court is taken, blocked or not in use, and nothing may be kept.
-async fn make(
-    app: &App,
-    db: &mut PgConnection,
-    now: Timestamp,
-    wanted: &Wanted,
-    quote: &Quote,
-) -> Result<Option<(Uuid, String)>, Problem> {
-    let courts = venue::courts(db).await?;
-    let wish = wanted.court;
-    // With "Any" the booking needs a court before it can take one, so it starts with the first.
-    let first = courts
-        .iter()
-        .find(|c| wish.is_none_or(|court| court == c.id));
-    let Some(first) = first else {
-        return Ok(None);
-    };
-    let id = Uuid::now_v7();
-    let secret = auth::new_secret();
-    let code = insert(db, now, wanted, &quote.amounts, (id, &secret[..], first.id)).await?;
-    let Some(court) = bookings::take_hours(db, now, id, wish, &wanted.hours).await? else {
-        return Ok(None);
-    };
-    if court != first.id {
-        sqlx::query!("update booking set court_id = $2 where id = $1", id, court)
-            .execute(&mut *db)
-            .await?;
-    }
-    let starts: Vec<_> = quote.lines.iter().map(|l| l.starts_at.to_sqlx()).collect();
-    let prices: Vec<Money> = quote.lines.iter().map(|l| l.price).collect();
-    sqlx::query!(
-        "insert into booking_line (booking_id, starts_at, court_id, price)
-         select $1, starts_at, $2, price from unnest($3::timestamptz[], $4::numeric[]) as line(starts_at, price)",
-        id,
-        court,
-        &starts,
-        &prices,
-    )
-    .execute(db)
-    .await?;
-    Ok(Some((id, auth::booking_link(app, &code, &secret))))
-}
-
-/// Writes the booking and gives the code it got.
-async fn insert(
-    db: &mut PgConnection,
-    now: Timestamp,
-    wanted: &Wanted,
-    amounts: &Amounts,
-    (id, secret, court): (Uuid, &[u8], i32),
-) -> Result<String, Problem> {
-    let (Some(first), Some(last)) = (wanted.hours.first(), wanted.hours.last()) else {
-        return Err(Problem::broken("no hours"));
-    };
-    let company = wanted.company.as_ref();
-    let discount = wanted.discount.as_ref();
-    loop {
-        let code = bookings::new_code(db).await?;
-        let new = sqlx::query!(
-            "insert into booking (id, code, link_secret, state, channel, name, email, email_key, mobile, mobile_key,
-               company_name, company_address, company_tin, discount_kind, discount_id_number, court_id, starts_at,
-               ends_at, play_day, listed, before_vat, discount, vat, total, made_at, hold_ends_at)
-             values ($1, $2, $3, 'held', 'online', $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18,
-               $19, $20, $21, $22, $23, $24)
-             on conflict (code) do nothing",
-            id,
-            code,
-            secret,
-            wanted.name,
-            wanted.email.value,
-            wanted.email.key,
-            wanted.mobile.value,
-            wanted.mobile.key,
-            company.map(|c| c.name.as_str()),
-            company.map(|c| c.address.as_str()),
-            company.map(|c| c.tin.as_str()),
-            discount.map(|d| d.kind.as_str()),
-            discount.map(|d| d.id_number.as_str()),
-            court,
-            first.to_sqlx(),
-            (*last + SignedDuration::from_hours(1)).to_sqlx(),
-            rules::day_of(*first).to_sqlx(),
-            amounts.listed,
-            amounts.before_vat,
-            amounts.discount,
-            amounts.vat,
-            amounts.total,
-            now.to_sqlx(),
-            rules::hold_ends_at(now).to_sqlx(),
-        )
-        .execute(&mut *db)
-        .await?;
-        // Someone may have drawn the same code at the same moment. Then the table keeps the first, and we draw again.
-        if new.rows_affected() == 1 {
-            return Ok(code);
-        }
-    }
 }

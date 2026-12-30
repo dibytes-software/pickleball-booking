@@ -1,7 +1,7 @@
 //! What everyone may know about the venue.
 
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::State;
 use axum::http::header;
 use axum::response::IntoResponse;
 use jiff::civil::Date;
@@ -10,6 +10,7 @@ use rules::Money;
 use serde::Serialize;
 use uuid::Uuid;
 
+use crate::error::At;
 use crate::{App, Problem, venue};
 
 /// `Venue` in web/src/lib/api.ts.
@@ -129,9 +130,8 @@ pub async fn venue(State(app): State<App>) -> Result<Json<Venue>, Problem> {
 /// A picture that the venue shows to everyone. Anything else that was ever uploaded is "Not found" here.
 pub async fn picture(
     State(app): State<App>,
-    Path(id): Path<String>,
+    At(id): At<Uuid>,
 ) -> Result<impl IntoResponse, Problem> {
-    let id: Uuid = id.parse().map_err(|_| Problem::not_found())?;
     let row = sqlx::query!(
         "select mime, bytes from picture where id = $1
            and (exists (select from venue where photo_id = $1 or certificate_picture_id = $1)

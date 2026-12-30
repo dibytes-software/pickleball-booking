@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use axum::Json;
-use axum::extract::{Path, State};
+use axum::extract::State;
 use jiff::civil::Date;
 use jiff::{Timestamp, ToSpan};
 use jiff_sqlx::ToSqlx;
@@ -12,6 +12,7 @@ use serde::Serialize;
 use sqlx::PgConnection;
 
 use super::about::last_day;
+use crate::error::At;
 use crate::venue::{self, CourtName};
 use crate::{App, Problem};
 
@@ -43,11 +44,7 @@ struct Taken {
 
 type TakenHours = HashMap<Timestamp, Taken>;
 
-pub async fn day(
-    State(app): State<App>,
-    Path(day): Path<String>,
-) -> Result<Json<DayView>, Problem> {
-    let day: Date = day.parse().map_err(|_| Problem::not_found())?;
+pub async fn day(State(app): State<App>, At(day): At<Date>) -> Result<Json<DayView>, Problem> {
     let now = app.clock.now();
     let mut db = app.db.acquire().await?;
     venue::must_be_open(&mut db).await?;
