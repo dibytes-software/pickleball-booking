@@ -552,19 +552,18 @@ impl Writer<'_> {
         sheet("A payment has waited 30 minutes", pieces)
     }
 
+    /// A payment account, or the account of somebody who works here.
     fn account_changed(&self) -> Option<Sheet> {
         let what: String = self.given("what")?;
         let pieces = vec![
-            say(
-                "Players send their money to the payment accounts of the venue. One of them was changed.",
-            ),
+            say("Every owner gets this email when it changes where players pay or who works here."),
             say(what),
             say(
-                "If you do not know about this change, open the settings now, put the right account back and switch off the staff account behind it.",
+                "If you do not know about this change, open the settings now, put it right and switch off the staff account behind it.",
             ),
             Piece::Button("Open the settings", format!("{}/staff/settings", self.site)),
         ];
-        sheet("A payment account was changed", pieces)
+        sheet("An account was changed", pieces)
     }
 
     fn trouble(&self) -> Option<Sheet> {

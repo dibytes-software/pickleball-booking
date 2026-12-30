@@ -471,6 +471,7 @@ async fn to_staff(kit: &Kit) -> Vec<Named> {
     };
     let changed =
         "Carla changed the GCash number from 0917 000 0001 to 0917 000 0003 on Tue 2 Mar, 5:12 PM.";
+    let invited = "Carla invited Ben as a clerk on Tue 2 Mar, 5:12 PM.";
     let trouble = "The nightly check found an entry of the activity log that was changed. Look at it before you do anything else.";
     for (name, letter) in [
         (
@@ -481,6 +482,10 @@ async fn to_staff(kit: &Kit) -> Vec<Named> {
         (
             "account-changed",
             to_carla("account_changed", json!({"what": changed})),
+        ),
+        (
+            "account-changed-staff",
+            to_carla("account_changed", json!({"what": invited})),
         ),
         ("trouble", to_carla("trouble", json!({"what": trouble}))),
         ("set-password-invite", password(1, "invite")),
