@@ -410,6 +410,26 @@ fn typed_amounts() {
 }
 
 #[test]
+fn a_share_of_a_sale_adds_up_to_the_centavo() {
+    for kind in DiscountKind::ALL.iter().copied().map(Some).chain([None]) {
+        let sale = amounts(Money::from(800), kind);
+        for step in 1..=800 {
+            let back = Money::new(step * 70, 2).min(sale.total);
+            let part = share_of(&sale, back);
+            assert_eq!(part.total, back);
+            assert_eq!(part.before_vat - part.discount + part.vat, back);
+            assert_eq!(part.vatable_sales + part.vat_exempt_sales + part.vat, back);
+            assert!(part.vat >= Money::ZERO);
+            assert!(part.vat.is_zero() || !sale.vat.is_zero());
+        }
+    }
+    // Half of a sale is what GV-12 says about one of two hours.
+    let sale = amounts(Money::from(800), None);
+    let hour = part_lost(&sale, Money::from(400), None);
+    assert_eq!(share_of(&sale, Money::from(400)), hour);
+}
+
+#[test]
 fn a_refund_is_more_than_nothing() {
     let paid = Money::from(400);
     assert_eq!(

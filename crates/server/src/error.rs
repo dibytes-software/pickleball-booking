@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
@@ -94,6 +95,57 @@ impl From<sqlx::Error> for Problem {
                 _ => "database",
             }),
         }
+    }
+}
+
+/// The body of a request, read as JSON. Fields that nobody asked for are ignored.
+#[derive(axum::extract::FromRequest)]
+#[from_request(via(axum::Json), rejection(Problem))]
+pub struct Sent<T>(pub T);
+
+impl From<JsonRejection> for Problem {
+    fn from(e: JsonRejection) -> Self {
+        if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            return Self::new(e.status(), "too_big", "This is too much at once.");
+        }
+        let message = "This form could not be read. Please load the page again.";
+        Self::refused("check_fields", message)
+    }
+}
+
+/// The cleaned value of one field. If it is wrong, the sentence that says what to fix goes to `wrong`.
+pub fn check<T>(
+    wrong: &mut BTreeMap<&'static str, String>,
+    field: &'static str,
+    checked: Result<T, impl ToString>,
+) -> Option<T> {
+    checked
+        .map_err(|fix| wrong.insert(field, fix.to_string()))
+        .ok()
+}
+
+/// A part of the address, such as the id of a payment. One that cannot be an id is "Not found".
+#[derive(axum::extract::FromRequestParts)]
+#[from_request(via(axum::extract::Path), rejection(Problem))]
+pub struct At<T>(pub T);
+
+impl From<PathRejection> for Problem {
+    fn from(_: PathRejection) -> Self {
+        Self::not_found()
+    }
+}
+
+/// What stands after the ? of the address.
+#[derive(axum::extract::FromRequestParts)]
+#[from_request(via(axum::extract::Query), rejection(Problem))]
+pub struct Asked<T>(pub T);
+
+impl From<QueryRejection> for Problem {
+    fn from(_: QueryRejection) -> Self {
+        Self::refused(
+            "check_fields",
+            "This address could not be read. Please load the page again.",
+        )
     }
 }
 

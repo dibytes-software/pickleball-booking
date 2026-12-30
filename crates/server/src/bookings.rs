@@ -3,13 +3,16 @@
 //! Order of locks in every transaction: booking (and its payment), court_hour, number_series, activity_log. The log
 //! comes last, because its writers wait for each other.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
-use rules::Money;
-use serde::Serialize;
+use rules::{DiscountKind, Money, input};
+use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
+use crate::error::check;
 use crate::mail::{self, Letter};
 use crate::{Problem, auth, sales, venue};
 
@@ -36,6 +39,71 @@ pub struct BookingLine {
     pub total: Money,
     pub checked_in_at: Option<Timestamp>,
     pub missed_at: Option<Timestamp>,
+}
+
+/// `Company` in web/src/lib/api.ts. A field that is missing counts as empty.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Company {
+    pub name: String,
+    pub address: String,
+    pub tin: String,
+}
+
+impl Company {
+    /// Cleaned. Use it only when `wrong` is still empty at the end.
+    pub fn checked(&self, wrong: &mut BTreeMap<&'static str, String>) -> Self {
+        let name = check(wrong, "company.name", input::company_name(&self.name));
+        let address = input::company_address(&self.address);
+        let address = check(wrong, "company.address", address);
+        let tin = check(wrong, "company.tin", input::tin(&self.tin));
+        Self {
+            name: name.unwrap_or_default(),
+            address: address.unwrap_or_default(),
+            tin: tin.unwrap_or_default(),
+        }
+    }
+}
+
+/// `Discount` in web/src/lib/api.ts.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Discount {
+    pub kind: DiscountKind,
+    #[serde(default)]
+    pub id_number: String,
+}
+
+impl Discount {
+    /// Cleaned. Use it only when `wrong` is still empty at the end.
+    pub fn checked(&self, wrong: &mut BTreeMap<&'static str, String>) -> Self {
+        let id_number = input::discount_id(&self.id_number);
+        let id_number = check(wrong, "discount.id_number", id_number);
+        Self {
+            kind: self.kind,
+            id_number: id_number.unwrap_or_default(),
+        }
+    }
+}
+
+/// `Decision` in web/src/lib/api.ts.
+#[derive(Debug, Clone, Serialize)]
+pub struct Decision {
+    /// "approved" or "rejected".
+    pub what: String,
+    pub by: String,
+    pub at: Timestamp,
+    pub reject_reason: Option<String>,
+    pub note: Option<String>,
+}
+
+/// Rows on one page of a list.
+pub const PAGE: usize = 50;
+
+/// `Page` in web/src/lib/api.ts.
+#[derive(Debug, Serialize)]
+pub struct Page<T> {
+    pub rows: Vec<T>,
+    pub next: Option<String>,
 }
 
 /// The bookings with these ids, in this order, with one question to the database.
