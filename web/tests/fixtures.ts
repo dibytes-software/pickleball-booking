@@ -1,5 +1,5 @@
 import type { Amounts, ApiProblem, Day, DayView, HoldAnswer, Me, Moment, PlayerBooking, Quote, QuoteRequest, Slot, Venue } from '../src/lib/api'
-import { add, dayOf, endOf, momentOf } from '../src/lib/format'
+import { add, dayOf, endOf, momentOf } from '../src/lib/format.ts'
 
 // The "test venue" of the requirements: 5 courts, 6 AM to 11 PM, 300 pesos on weekdays before 4 PM, 400 after,
 // 450 on weekends. It is Wednesday 3 March 2027, 5:15 PM in Manila. All names and numbers are invented.

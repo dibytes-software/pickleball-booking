@@ -32,6 +32,15 @@ test('a problem from the server becomes an ApiError with its fields', async () =
   expect(error).toMatchObject({ status: 400, ...problem })
 })
 
+test('an answer that first.js asked for is used once, then the page asks for itself', async () => {
+  vi.stubGlobal('asked', new Map([['/api/venue', Promise.resolve(Response.json({ trade_name: 'early' }))]]))
+  vi.stubGlobal('fetch', async () => Response.json({ trade_name: 'asked again' }))
+  expect(await api('/api/venue')).toEqual({ trade_name: 'early' })
+  expect(await api('/api/venue')).toEqual({ trade_name: 'asked again' })
+  vi.stubGlobal('asked', new Map([['/api/venue', Promise.reject(new TypeError('failed'))]]))
+  await expect(api('/api/venue')).rejects.toMatchObject({ status: 0, code: 'offline' })
+})
+
 test('no answer, and an answer that is not ours, are told in words', async () => {
   vi.stubGlobal('fetch', async () => {
     throw new TypeError('failed')

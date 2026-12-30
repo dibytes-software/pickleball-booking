@@ -5,10 +5,13 @@
 /* what this app adds to it */
 @import "./pieces.css" layer(components);
 
-@font-face { font-family: Newsreader; src: url(/media/Newsreader.woff2) format("woff2"); font-weight: 400 600; font-display: swap }
-@font-face { font-family: Montserrat; src: url(/media/Montserrat.woff2) format("woff2"); font-weight: 400 700; font-display: swap }
-/* the peso sign, which the two files above do not have */
+/* three files a typeface: what nearly every page needs, the peso sign, and all else, such as the accents in a name.
+   The browser fetches a file when one of its characters is on the page (assets/cut-fonts.py) */
+@font-face { font-family: Newsreader; src: url(/media/Newsreader.woff2) format("woff2"); font-weight: 400 600; font-display: swap; unicode-range: U+20-7E, U+A0, U+2019, U+2026 }
+@font-face { font-family: Newsreader; src: url(/media/Newsreader-more.woff2) format("woff2"); font-weight: 400 600; font-display: swap; unicode-range: U+A1-2018, U+201A-2025, U+2027-20B0, U+20B2-2215 }
 @font-face { font-family: Newsreader; src: url(/media/Newsreader-peso.woff2) format("woff2"); font-weight: 400 600; font-display: swap; unicode-range: U+20B1 }
+@font-face { font-family: Montserrat; src: url(/media/Montserrat.woff2) format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+20-7E, U+A0, U+2019, U+2026 }
+@font-face { font-family: Montserrat; src: url(/media/Montserrat-more.woff2) format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+A1-2018, U+201A-2025, U+2027-20B0, U+20B2-2215 }
 @font-face { font-family: Montserrat; src: url(/media/Montserrat-peso.woff2) format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+20B1 }
 
 /* Tailwind knows only the tokens. p-3 is space-3 (22px); a class such as p-5 or text-sm from elsewhere does nothing

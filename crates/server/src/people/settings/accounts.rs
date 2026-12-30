@@ -81,11 +81,8 @@ impl AccountForm {
 
     /// "GCash, Test Courts Inc., 0917 000 0001"
     fn sentence(&self) -> String {
-        let place = match self.method.as_str() {
-            "gcash" => "GCash",
-            "maya" => "Maya",
-            _ => self.bank_name.as_deref().unwrap_or("Bank"),
-        };
+        let method = self.method.parse().map_or("", PaymentMethod::label);
+        let place = self.bank_name.as_deref().unwrap_or(method);
         let off = if self.active { "" } else { ", switched off" };
         format!(
             "{place}, {}, {}{off}",

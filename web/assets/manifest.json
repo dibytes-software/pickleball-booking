@@ -46,8 +46,8 @@
       "state": "approved",
       "required": true,
       "path": "public/media/Newsreader.woff2",
-      "bytes": 58084,
-      "sha256": "62981321d9a3cc7a61a73792729043703fd6112da86e8ec848bb57f088578757",
+      "bytes": 22356,
+      "sha256": "84f3922837b0c0b617d05f0bb97c17148c439da34cc6e8d281cac33709554e1a",
       "usage": [
         {
           "route": "*",
@@ -61,7 +61,30 @@
         "license": "OFL-1.1",
         "url": "https://github.com/google/fonts/tree/main/ofl/newsreader"
       },
-      "reason": "Baize's engraved face, as Baize ships it."
+      "reason": "Baize's engraved face, cut by cut-fonts.py from the file that Baize ships: the weights we use, the characters of nearly every page."
+    },
+    {
+      "id": "font-newsreader-more",
+      "kind": "font",
+      "state": "approved",
+      "required": true,
+      "path": "public/media/Newsreader-more.woff2",
+      "bytes": 14792,
+      "sha256": "6fc744bfd009118131f59f52464846fa66795974edaab4de96c76ed9261211f1",
+      "usage": [
+        {
+          "route": "*",
+          "selector": "body"
+        }
+      ],
+      "loading": "lazy",
+      "source": {
+        "type": "sourced",
+        "creator": "The Newsreader Project Authors",
+        "license": "OFL-1.1",
+        "url": "https://github.com/google/fonts/tree/main/ofl/newsreader"
+      },
+      "reason": "Baize's engraved face, all other characters of the same file, such as the accents in a name. Loaded when one is on the page."
     },
     {
       "id": "font-montserrat",
@@ -69,8 +92,8 @@
       "state": "approved",
       "required": true,
       "path": "public/media/Montserrat.woff2",
-      "bytes": 37956,
-      "sha256": "06b16db7a969135d48d38c49183be7fb88d4452e2a3011957c7851941f4e4879",
+      "bytes": 21388,
+      "sha256": "0864a9f0d948bfa0da73687cbfea7fb05b7786d9ef8eea2929aa22790ced5e34",
       "usage": [
         {
           "route": "*",
@@ -84,7 +107,30 @@
         "license": "OFL-1.1",
         "url": "https://github.com/google/fonts/tree/main/ofl/montserrat"
       },
-      "reason": "Baize's printed face, as Baize ships it."
+      "reason": "Baize's printed face, cut by cut-fonts.py from the file that Baize ships: the weights we use, the characters of nearly every page."
+    },
+    {
+      "id": "font-montserrat-more",
+      "kind": "font",
+      "state": "approved",
+      "required": true,
+      "path": "public/media/Montserrat-more.woff2",
+      "bytes": 18004,
+      "sha256": "be0712aad6249fe2bd78b64db166e775f327dd19deb2679029da34a0abda3f18",
+      "usage": [
+        {
+          "route": "*",
+          "selector": "body"
+        }
+      ],
+      "loading": "lazy",
+      "source": {
+        "type": "sourced",
+        "creator": "The Montserrat Project Authors",
+        "license": "OFL-1.1",
+        "url": "https://github.com/google/fonts/tree/main/ofl/montserrat"
+      },
+      "reason": "Baize's printed face, all other characters of the same file, such as the accents in a name. Loaded when one is on the page."
     },
     {
       "id": "font-newsreader-peso",
