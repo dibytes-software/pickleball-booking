@@ -22,3 +22,8 @@ thiserror.workspace = true
 typst.workspace = true
 typst-as-lib.workspace = true
 typst-pdf.workspace = true
+
+[dev-dependencies]
+hayro.workspace = true
+pdf-extract.workspace = true
+rqrr.workspace = true

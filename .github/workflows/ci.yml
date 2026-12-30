@@ -46,28 +46,57 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: tests-rust, path: target/nextest/ci/junit.xml, retention-days: 30 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: papers, path: target/papers, if-no-files-found: ignore, retention-days: 3 } # every kind, to look at
 
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - id: has
-        run: test -f web/package-lock.json && echo yes=1 >> "$GITHUB_OUTPUT" || echo "no pages yet"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.has.outputs.yes
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
-      - if: steps.has.outputs.yes
-        working-directory: web
-        run: |
-          npm ci --no-audit --no-fund
-          npm run lint
-          npm run typecheck
-          npm test
-          npm run build
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --reporter=default --reporter=junit --outputFile.junit=../results/pages.xml
+      - run: npm run build
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.has.outputs.yes
         with: { name: web-dist, path: web/dist, retention-days: 3 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: tests-pages, path: results/, retention-days: 30 }
+
+  # every page in every state, answered by web/tests/fixtures.ts; the pictures are in the artifact "screens"
+  screens:
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: web-dist, path: web/dist }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ~/.cache/ms-playwright, key: "playwright-${{ hashFiles('web/package-lock.json') }}" }
+      - run: npx playwright install chromium --only-shell
+      - run: npm run screens
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: screens
+          path: |
+            web/screens
+            web/test-results
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: tests-screens, path: results/, retention-days: 30 }
 
   # Everything we take from others: known flaws, licences, sources; secrets in the code or its history; unsafe database changes.
   parts:
@@ -85,7 +114,7 @@ jobs:
 
   # Railway builds the test copy from the branch "test-copy". It moves only when every job above is green.
   test-copy:
-    needs: [lint, test, web, parts]
+    needs: [lint, test, web, screens, parts]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
