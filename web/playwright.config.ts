@@ -17,6 +17,7 @@ export default defineConfig({
     timezoneId: 'America/New_York', // a phone set to another time zone must not change anything
     locale: 'en-US',
     permissions: ['clipboard-read', 'clipboard-write'],
+    serviceWorkers: 'block', // the tests answer for the network; the ones about a reload without it let the worker in
     trace: 'retain-on-failure',
   },
   projects: [

@@ -18,6 +18,7 @@ use crate::activity::{self, By, Entry};
 use crate::auth::Me;
 use crate::error::{At, Sent, broke_rule, check};
 use crate::once::Once;
+use crate::people::settings::NO_NAME;
 use crate::{App, Problem, bookings};
 
 /// The answer to somebody who came too late: who decided and when (GV-36), with the payment as it is now.
@@ -346,6 +347,15 @@ pub async fn take_back(
             "The money of this payment was already sent back, so there is nothing left to check.",
         ));
     }
+    // Deleted on request or after its time (FR-60, FR-61). Nobody is left for a court or an invoice.
+    let name = sqlx::query_scalar!("select name from booking where id = $1", p.booking)
+        .fetch_one(&mut *tx)
+        .await?;
+    if name == NO_NAME {
+        return Err(not_possible(
+            "The personal data of this booking was deleted, so its payment cannot be checked again.",
+        ));
+    }
     let has_court = put_back(&mut tx, now, &me, &p).await?;
     // The words of this email also say whether the court is still there.
     let why = json!({"why": "taken_back"});
@@ -380,7 +390,7 @@ async fn put_back(
     .collect();
     let has_court = !hours.is_empty()
         && now < p.starts_at
-        && bookings::take_hours(db, now, p.booking, Some(p.court), &hours)
+        && bookings::take_hours(db, p.booking, Some(p.court), &hours)
             .await?
             .is_some();
     settle::close_open(db, now, me, p.booking, None, "The rejection was taken back").await?;

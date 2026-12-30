@@ -15,17 +15,19 @@ mod days;
 mod hold;
 mod proof;
 
+pub use proof::made_anew;
+
 #[cfg(test)]
 mod tests;
 
-/// Screenshots that are opened and made anew at the same moment. The largest one needs 320 MB or more while it is open.
+/// Pictures that are opened and made anew at the same moment. The largest one needs 320 MB or more while it is open.
 const PICTURES_AT_ONCE: usize = 1;
 
 /// What the requests of all players have in common. It lives in memory only.
 #[derive(Clone)]
 pub struct Shared {
     holds: hold::ByConnection,
-    pictures: Arc<Semaphore>,
+    pub(crate) pictures: Arc<Semaphore>,
 }
 
 impl Default for Shared {

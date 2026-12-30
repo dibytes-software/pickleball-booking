@@ -329,6 +329,46 @@ async fn threat_race_for_court(db: PgPool) {
     );
 }
 
+/// The booking moves into an hour whose hold ran out, and a block wants the hour it has. Whoever is first, both get an
+/// answer, and the hour of the hold is free for them.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_race_for_court_move_against_block(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    for round in 0..10 {
+        let (today, day) = (2 + round, 3 + round);
+        let hour = format!("2027-03-{day:02} 19:00");
+        let to = format!("2027-03-{day:02} 20:00");
+        kit.at(&format!("2027-03-{today:02} 09:00:00"));
+        let ana = booked(&kit, "confirmed", "Ana", 2, &[&hour], None).await;
+        assert!(hold(&kit, 3, &hour).await);
+        let later = format!("2027-03-{today:02} 09:30:00");
+        kit.at(&later);
+        let ben = kit.sign_in("Ben").await;
+        let area = area(&[2], &hour, &to);
+        let seen = look_at(&kit, &ben, &area).await["seen"].clone();
+        let place = json!({"court_id": 3, "hours": [manila(&hour)]});
+        let moving = act(&kit, &ben, &ana, "move", place).boxed_local();
+        let closing = save(&kit, &ben, &area, &seen).boxed_local();
+        let (both, moving, closing) = if round % 2 == 0 {
+            (vec![moving, closing], 0, 1)
+        } else {
+            (vec![closing, moving], 1, 0)
+        };
+        let lock = "select id from booking where name = 'Carla' and state = 'held' for update";
+        let answers = kit.behind_a_lock(lock, &later, both).await;
+        // Before the block or after it: the place on court 3 is free, so the move works.
+        let (status, answer) = &answers[moving];
+        assert_eq!(*status, StatusCode::OK, "round {round}: {answer}");
+        // The block works, or it finds that Ana is gone.
+        let (status, answer) = &answers[closing];
+        let changed = answer["code"] == "hits_changed";
+        assert!(
+            *status == StatusCode::OK || changed,
+            "round {round}: {answer}"
+        );
+    }
+}
+
 /// 7 PM comes while the block waits for another one, and the hour from 6 to 7 is over.
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_block_reads_the_clock_when_its_turn_comes(db: PgPool) {

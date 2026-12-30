@@ -30,6 +30,9 @@ use std::sync::Arc;
 
 pub use error::Problem;
 
+/// Every change to the tables that this version knows.
+pub static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations");
+
 /// What every request and every background job gets.
 #[derive(Clone)]
 pub struct App {
@@ -63,5 +66,8 @@ impl App {
 /// The whole website: calls, health pages and the pages themselves.
 pub fn website(app: App) -> axum::Router {
     let inside = routes::all(&app).router.fallback(pages::serve);
-    people::access::outside::around(&app, inside).with_state(app)
+    people::access::outside::around(&app, inside)
+        // The outermost, so that refused requests are counted too.
+        .layer(axum::middleware::from_fn(observe::logs::request))
+        .with_state(app)
 }
