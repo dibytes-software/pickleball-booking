@@ -98,7 +98,7 @@ async fn fr_15_the_desk_in_one_look(db: PgPool) {
 
     kit.at("2027-03-03 17:16:01");
     assert_eq!(desk(&kit, &ben).await["to_check"][0]["urgent"], true);
-    close_court(&kit, &leo, &["2027-03-03 19:00"]).await;
+    close_court(&kit, &ben, &leo, &["2027-03-03 19:00"]).await;
     assert_eq!(desk(&kit, &ben).await["to_settle_total"], 1);
     let (status, other) = kit.get("/api/staff/desk?day=2027-03-06", &ben).await;
     assert_eq!(

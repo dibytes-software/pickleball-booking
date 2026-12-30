@@ -140,71 +140,20 @@ async fn add_payment(db: &mut sqlx::PgConnection, made: &Waiting, p: &Proof<'_>,
     }
 }
 
-/// Rain: these hours of a booking go to a block, and the money for them on the To settle list.
-async fn close_court(kit: &Kit, w: &Waiting, lost: &[&str]) {
-    let lost: Vec<_> = lost.iter().map(|hour| manila(hour).to_sqlx()).collect();
-    let now = kit.app.clock.now().to_sqlx();
-    let mut db = kit.admin.acquire().await.expect("connection");
-    let block = Uuid::now_v7();
-    sqlx::query!(
-        "insert into block (id, court_ids, starts_at, ends_at, reason, made_at, made_by)
-         select $1, array[court_id], starts_at, ends_at, 'rain', $2, 1 from booking where id = $3",
-        block,
-        now,
-        w.booking
-    )
-    .execute(&mut *db)
-    .await
-    .expect("block");
-    sqlx::query!(
-        "update court_hour set booking_id = null, block_id = $1 where booking_id = $2 and starts_at = any($3)",
-        block,
-        w.booking,
-        &lost
-    )
-    .execute(&mut *db)
-    .await
-    .expect("hours");
-    sqlx::query!(
-        "update booking_line set lost_at = $1 where booking_id = $2 and starts_at = any($3)",
-        now,
-        w.booking,
-        &lost
-    )
-    .execute(&mut *db)
-    .await
-    .expect("lines");
-    let b = sqlx::query!(
-        r#"select listed, discount_kind,
-             (select sum(price) from booking_line where booking_id = b.id and lost_at is null) as kept
-           from booking b where id = $1"#,
-        w.booking
-    )
-    .fetch_one(&mut *db)
-    .await
-    .expect("booking");
-    let kind = b.discount_kind.and_then(|word| word.parse().ok());
-    let kept = b.kept.unwrap_or_default();
-    let back = rules::part_lost(&rules::amounts(b.listed, kind), kept, kind);
-    if kept.is_zero() {
-        sqlx::query!(
-            "update booking set state = 'no_court', closed_by_venue = true where id = $1",
-            w.booking
-        )
-        .execute(&mut *db)
+/// Rain: a clerk blocks the court for these hours of a booking, one after the other.
+async fn close_court(kit: &Kit, who: &As, w: &Waiting, lost: &[&str]) {
+    let court = sqlx::query_scalar!("select court_id from booking where id = $1", w.booking)
+        .fetch_one(&kit.admin)
         .await
-        .expect("no court");
-    }
-    super::settle::add(
-        &mut db,
-        kit.app.clock.now(),
-        w.booking,
-        w.payment,
-        "closed_court",
-        back.total,
-    )
-    .await
-    .expect("to settle");
+        .expect("court");
+    let ends_at = manila(lost[lost.len() - 1]) + SignedDuration::from_hours(1);
+    let mut block = json!({"court_ids": [court], "starts_at": manila(lost[0]), "ends_at": ends_at});
+    let (status, hits) = kit.post("/api/staff/blocks/look", who, block.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{hits}");
+    block["seen"] = hits["seen"].clone();
+    block["reason"] = json!("Rain");
+    let (status, answer) = kit.post("/api/staff/blocks", who, block).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
 }
 
 /// A senior without a card paid the rest of the full price in cash at the door: ₱285.71 and ₱114.29.

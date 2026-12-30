@@ -83,7 +83,7 @@ async fn leo_without_court(kit: &Kit, ben: &As) -> Waiting {
     let leo = proof(kit, sent).await;
     let (status, answer) = approve(kit, ben, &leo, "400.00").await;
     assert_eq!(status, StatusCode::OK, "{answer}");
-    close_court(kit, &leo, &["2027-03-03 19:00"]).await;
+    close_court(kit, ben, &leo, &["2027-03-03 19:00"]).await;
     leo
 }
 
@@ -122,7 +122,7 @@ async fn gv_12_part_of_a_booking_is_lost(db: PgPool) {
         };
         let w = proof(&kit, sent).await;
         assert_eq!(approve(&kit, &ben, &w, paid).await.0, StatusCode::OK);
-        close_court(&kit, &w, &evening[1..]).await;
+        close_court(&kit, &ben, &w, &evening[1..]).await;
         let list = to_settle(&kit, &ben).await;
         assert_eq!(list, [entry(&w, "closed_court", back)]);
         let (status, answer) = refund(&kit, &ben, &w, by_gcash(back)).await;
@@ -186,7 +186,10 @@ async fn gv_50_settled_by_a_refund(db: PgPool) {
     );
     // Sold before the permit: there is no invoice, so there is no credit memo.
     assert!(credit_memos(&kit).await.is_empty());
-    assert_eq!(emails(&kit, &leo).await, ["yours", "money_back"]);
+    assert_eq!(
+        emails(&kit, &leo).await,
+        ["yours", "closed_court", "money_back"]
+    );
     let told = "select count(*) from email where kind = 'money_back' and data->>'amount' = '400.00'
                 and data->>'reference_number' = '8800 1234'";
     assert_eq!(kit.count(told).await, 1);
@@ -387,9 +390,10 @@ async fn fr_33_extra_money_goes_back_without_a_credit_memo(db: PgPool) {
     );
 }
 
-/// A senior without a card paid the difference at the door. One refund covers both payments.
+/// A senior without a card paid the difference at the door, so the closed court puts two payments on the list. Each
+/// goes back on its own, and the last one ends the booking.
 #[sqlx::test(migrations = "../../migrations")]
-async fn a_refund_covers_the_difference_paid_at_the_door(db: PgPool) {
+async fn a_difference_paid_at_the_door_goes_back_too(db: PgPool) {
     let kit = Kit::venue(db).await;
     let ben = kit.sign_in("Ben").await;
     let sent = Proof {
@@ -401,10 +405,19 @@ async fn a_refund_covers_the_difference_paid_at_the_door(db: PgPool) {
     let ramon = proof(&kit, sent).await;
     approve(&kit, &ben, &ramon, "285.71").await;
     pay_difference(&kit, &ramon).await;
-    close_court(&kit, &ramon, &["2027-03-03 19:00"]).await;
-    let (status, answer) = refund(&kit, &ben, &ramon, by_gcash("400.00")).await;
-    assert_eq!(status, StatusCode::OK, "{answer}");
-    assert_eq!(state(&kit, &ramon).await, "refunded");
+    close_court(&kit, &ben, &ramon, &["2027-03-03 19:00"]).await;
+    let mut list = to_settle(&kit, &ben).await;
+    list.sort();
+    let both = [
+        entry(&ramon, "closed_court", "114.29"),
+        entry(&ramon, "closed_court", "285.71"),
+    ];
+    assert_eq!(list, both);
+    for (back, then) in [("114.29", "no_court"), ("285.71", "refunded")] {
+        let (status, answer) = refund(&kit, &ben, &ramon, by_gcash(back)).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        assert_eq!(state(&kit, &ramon).await, then);
+    }
     let both = "select count(*) from payment where refunded_total = amount_arrived";
     assert_eq!(kit.count(both).await, 2);
 }
@@ -427,7 +440,7 @@ async fn data_no_lost_update_of_two_refunds_at_once(db: PgPool) {
         let due = record(&kit, &ben, &w).await["amount_due"].clone();
         let due = due.as_str().expect("amount");
         approve(&kit, &ben, &w, due).await;
-        close_court(&kit, &w, &hours).await;
+        close_court(&kit, &ben, &w, &hours).await;
         let one = refund(&kit, &ben, &w, by_gcash(due));
         let two = refund(&kit, &mia, &w, by_gcash(due));
         let (one, two) = join(one, two).await;

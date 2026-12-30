@@ -11,15 +11,15 @@ use super::{
 };
 use crate::testkit::{As, Kit};
 
-/// The path of the only open entry of a booking.
+/// The path of the open entry of a booking, the largest if there are several.
 async fn entry_path(kit: &Kit, w: &Waiting) -> String {
     let id = sqlx::query_scalar!(
-        "select id from to_settle where booking_id = $1 and closed_at is null",
+        "select id from to_settle where booking_id = $1 and closed_at is null order by amount desc limit 1",
         w.booking
     )
     .fetch_one(&kit.admin)
     .await
-    .expect("one open entry");
+    .expect("an open entry");
     format!("/api/staff/to-settle/{id}/close")
 }
 
@@ -42,7 +42,7 @@ async fn fr_22_an_entry_stays_until_someone_settles_it(db: PgPool) {
     )
     .await;
     approve(&kit, &ben, &leo, "400.00").await;
-    close_court(&kit, &leo, &["2027-03-03 19:00"]).await;
+    close_court(&kit, &ben, &leo, &["2027-03-03 19:00"]).await;
     kit.at("2027-03-10 18:00:00");
     let ben = kit.sign_in("Ben").await;
     let list = to_settle(&kit, &ben).await;
@@ -79,7 +79,7 @@ async fn gv_50_no_money_had_arrived(db: PgPool) {
     let ben = kit.sign_in("Ben").await;
     let leo = proof(&kit, Proof::default()).await;
     approve(&kit, &ben, &leo, "400.00").await;
-    close_court(&kit, &leo, &["2027-03-03 19:00"]).await;
+    close_court(&kit, &ben, &leo, &["2027-03-03 19:00"]).await;
     let (status, answer) = close(&kit, &ben, &leo, "no_money").await;
     assert_eq!(status, StatusCode::NO_CONTENT, "{answer}");
     assert_eq!(state(&kit, &leo).await, "rejected");
@@ -91,7 +91,10 @@ async fn gv_50_no_money_had_arrived(db: PgPool) {
     assert_eq!(kit.count(payment).await, 1);
     let memo = "select count(*) from sales_document where kind = 'credit_memo' and total = 400.00";
     assert_eq!(kit.count(memo).await, 1);
-    assert_eq!(emails(&kit, &leo).await, ["yours", "not_accepted"]);
+    assert_eq!(
+        emails(&kit, &leo).await,
+        ["yours", "closed_court", "not_accepted"]
+    );
 }
 
 /// The transfer never came, but the cash at the door did. That money stays on the list.
@@ -107,7 +110,7 @@ async fn no_money_forgets_only_the_payment_that_never_came(db: PgPool) {
     let ramon = proof(&kit, senior).await;
     approve(&kit, &ben, &ramon, "285.71").await;
     pay_difference(&kit, &ramon).await;
-    close_court(&kit, &ramon, &["2027-03-03 19:00"]).await;
+    close_court(&kit, &ben, &ramon, &["2027-03-03 19:00"]).await;
     let (status, answer) = close(&kit, &ben, &ramon, "no_money").await;
     assert_eq!(status, StatusCode::NO_CONTENT, "{answer}");
     assert_eq!(state(&kit, &ramon).await, "rejected");
@@ -162,7 +165,7 @@ async fn a_booking_that_still_has_a_court_is_not_rejected_from_the_list(db: PgPo
     };
     let ana = proof(&kit, two_hours).await;
     approve(&kit, &ben, &ana, "800.00").await;
-    close_court(&kit, &ana, &["2027-03-03 20:00"]).await;
+    close_court(&kit, &ben, &ana, &["2027-03-03 20:00"]).await;
     let (status, answer) = close(&kit, &ben, &ana, "no_money").await;
     assert_eq!(
         (status, &answer["code"]),
@@ -182,7 +185,7 @@ async fn a_lost_hour_stays_on_the_list_when_a_rejection_is_taken_back(db: PgPool
         ..Default::default()
     };
     let ana = proof(&kit, two_hours).await;
-    close_court(&kit, &ana, &["2027-03-03 20:00"]).await;
+    close_court(&kit, &ben, &ana, &["2027-03-03 20:00"]).await;
     let before = [entry(&ana, "closed_court", "400.00")];
     assert_eq!(to_settle(&kit, &ben).await, before);
     reject(&kit, &ben, &ana, "used_before", "800.00").await;
