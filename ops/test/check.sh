@@ -1,15 +1,16 @@
 # Sourced by the shell tests. "check <name> <command>" prints one line per test, in the words cargo uses,
-# and adds it to $RESULTS, from which the proof list is built. End the script with "exit $failed".
+# and adds it to $RESULTS, from which the proof list is built. A check that shows two rows has two names in one string.
+# End the script with "exit $failed".
 set -uo pipefail
-RESULTS=${RESULTS:-results/$(basename "$0" .sh).txt}
+RESULTS=${RESULTS:-$PWD/results/$(basename "$0" .sh).txt}
 mkdir -p "$(dirname "$RESULTS")" && : > "$RESULTS"
 failed=0
 check() {
-  local name=$1 result=ok
+  local names=$1 name result=ok
   shift
   (set -e; "$@")
   [ $? = 0 ] || { result=FAILED; failed=1; }
-  echo "test $name ... $result" | tee -a "$RESULTS"
+  for name in $names; do echo "test $name ... $result"; done | tee -a "$RESULTS"
 }
 # refuses <words expected in the answer> <command>: passes only if the command fails and says so
 refuses() {

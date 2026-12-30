@@ -1,18 +1,20 @@
 //! For tests of emails: a Resend that runs on this computer, and a booking without the pages in front of it.
 
+use std::collections::HashMap;
+use std::ops::Range;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::routing::post;
 use axum::{Json, Router, extract::State};
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use rules::Money;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::{Letter, queue};
+use super::{Letter, queue, send_due};
 use crate::bookings;
 use crate::testkit::{Kit, manila};
 
@@ -29,6 +31,8 @@ pub enum Kind {
     BadAddress,
     /// The email goes out, but the answer says that something broke.
     TakesItAndFails,
+    /// Nothing goes out, but the service remembers the key and what came with it.
+    OnlyNotesTheKey,
 }
 
 #[derive(Clone)]
@@ -44,6 +48,8 @@ pub struct Sent {
 struct Inner {
     kind: Kind,
     asked: usize,
+    /// What came first with each key.
+    first: HashMap<String, Value>,
     sent: Vec<Sent>,
 }
 
@@ -103,7 +109,7 @@ async fn take(
         inner.kind
     };
     match kind {
-        Kind::Fine | Kind::TakesItAndFails => {}
+        Kind::Fine | Kind::TakesItAndFails | Kind::OnlyNotesTheKey => {}
         Kind::Slow => tokio::time::sleep(Duration::from_millis(60)).await,
         Kind::Down => return refused(503, "service_unavailable", "Down"),
         Kind::Busy => {
@@ -117,11 +123,14 @@ async fn take(
     assert_eq!(headers[header::AUTHORIZATION], "Bearer made-up");
     let key = headers["idempotency-key"].to_str().expect("key").to_owned();
     let mut inner = inner.lock().expect("fake");
+    if *inner.first.entry(key.clone()).or_insert(body.clone()) != body {
+        return refused(409, "invalid_idempotent_request", "Other body");
+    }
+    if matches!(kind, Kind::OnlyNotesTheKey) {
+        return refused(500, "application_error", "Something broke");
+    }
     let known = inner.sent.iter().find(|sent| sent.key == key).cloned();
     let sent = match known {
-        Some(old) if old.body != body => {
-            return refused(409, "invalid_idempotent_request", "Other body");
-        }
         Some(old) => old,
         None => {
             let id = Uuid::new_v4().to_string();
@@ -143,7 +152,7 @@ async fn take(
 /// A booking of Ana's at ₱400 an hour, with its payment by GCash that arrived just now.
 pub async fn booked(kit: &Kit, state: &str, name: &str, court: i32, hours: &[&str]) -> Uuid {
     let hours: Vec<Timestamp> = hours.iter().map(|hour| manila(hour)).collect();
-    let ends = hours[hours.len() - 1] + jiff::SignedDuration::from_hours(1);
+    let ends = hours[hours.len() - 1] + SignedDuration::from_hours(1);
     let now = kit.app.clock.now().to_sqlx();
     let amounts = rules::amounts(Money::from(400 * hours.len() as i64), None);
     let mut tx = kit.app.db.begin().await.expect("begin");
@@ -216,6 +225,15 @@ pub async fn approve(kit: &Kit, booking: Uuid) {
 /// The job behind the PDFs.
 pub async fn files(kit: &Kit) {
     crate::sales::make_files(&kit.app).await.expect("files");
+}
+
+/// Runs the job once in each of these minutes.
+pub async fn minutes(kit: &Kit, from: &str, minutes: Range<i64>) {
+    for minute in minutes {
+        let now = manila(from) + SignedDuration::from_mins(minute);
+        kit.app.clock.freeze(now);
+        send_due(&kit.app).await.expect("job");
+    }
 }
 
 pub fn letter(kind: &'static str, booking: Uuid) -> Letter<'static> {

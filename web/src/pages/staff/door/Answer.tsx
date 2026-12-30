@@ -6,7 +6,7 @@ import * as fields from '@/lib/fields'
 import { DISCOUNTS, hoursLabel, peso } from '@/lib/format'
 import { useSend } from '@/lib/send'
 import { Button } from '@/ui/Button'
-import { useForm } from '@/ui/Field'
+import { Field, useForm } from '@/ui/Field'
 import { Card, Ledger, Letter } from '@/ui/pieces'
 import { Warning } from '@/ui/states'
 import { PaidWith } from '../PaidWith'
@@ -82,7 +82,7 @@ function Undo({ booking, onClose }: { booking: BookingLine; onClose: () => void 
   )
 }
 
-const NO_CARD = z.object({ reference_number: fields.referenceNumber.optional() })
+const NO_CARD = z.object({ reference_number: fields.referenceNumber.optional(), paper_number: fields.paperNumber.optional() })
 
 /** A legal discount counts only with its card. Without it the player pays the difference and is checked in with that. */
 function LookAtTheCard({ booking, card, onSeen, onDone, onClose }: {
@@ -114,7 +114,7 @@ function LookAtTheCard({ booking, card, onSeen, onDone, onClose }: {
         event.preventDefault()
         if (!missing) return onSeen()
         const typed = form.read()
-        const body: NoCardRequest | null = typed && { method, reference_number: typed.reference_number ?? null }
+        const body: NoCardRequest | null = typed && { method, reference_number: typed.reference_number ?? null, paper_number: typed.paper_number }
         if (body) pay.mutate({ path: `/api/staff/bookings/${booking.code}/no-card`, body })
       }}
     >
@@ -127,6 +127,10 @@ function LookAtTheCard({ booking, card, onSeen, onDone, onClose }: {
             {card.name} pays the difference to the full price. The first invoice is cancelled, and a new one goes out. This cannot be undone.
           </p>
           <PaidWith method={method} onMethod={setMethod} error={form.errors.reference_number} />
+          {/* the server also asks for it when somebody noted a number after the code was read */}
+          {(card.paper_number || form.errors.paper_number) && (
+            <Field label="Paper invoice that is cancelled, as on the paper" name="paper_number" autoComplete="off" defaultValue={card.paper_number ?? undefined} error={form.errors.paper_number} />
+          )}
         </>
       ) : (
         <Ledger
@@ -137,7 +141,7 @@ function LookAtTheCard({ booking, card, onSeen, onDone, onClose }: {
           ]}
         />
       )}
-      {pay.error && !pay.error.fields.reference_number && <Warning>{pay.error.message}</Warning>}
+      {pay.error && !pay.error.fields.reference_number && !pay.error.fields.paper_number && <Warning>{pay.error.message}</Warning>}
       <Button type="submit" look="main-on-paper" wide busy={pay.isPending && 'Checking in'}>
         {missing ? `${peso(card.to_pay_without)} is paid, check in` : 'The card is right, check in'}
       </Button>
