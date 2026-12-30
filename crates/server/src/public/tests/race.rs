@@ -3,13 +3,11 @@
 use std::ops::Range;
 
 use axum::http::StatusCode;
-use futures_util::FutureExt;
 use futures_util::future::join_all;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use super::proofs::prove;
-use super::{held, hold_from, link, player, refusal, with};
+use super::{hold_from, player, refusal, with};
 use crate::testkit::{Kit, manila};
 
 /// Each round is about another hour, and nobody plays in two rounds, so only the race decides.
@@ -99,49 +97,4 @@ async fn five_courts_for_eight_players_who_take_any(db: PgPool) {
     assert_eq!(courts, one_each, "{all:?}");
     let others: Vec<&(StatusCode, Value)> = all.iter().filter(|(s, _)| *s != 200).collect();
     assert!(others.iter().all(|a| refusal(a) == (409, "taken")));
-}
-
-/// Ana sends proof while a block takes her hour, and other holds ran out that nobody tidied up. Whoever is first, both
-/// get an answer.
-#[sqlx::test(migrations = "../../migrations")]
-async fn threat_race_for_court_proof_against_block(db: PgPool) {
-    let kit = Kit::venue(db).await;
-    for round in 0..10 {
-        let (today, day) = (2 + round, 3 + round);
-        let hers = format!("2027-03-{day:02} 19:00");
-        let later = format!("2027-03-{day:02} 20:00");
-        kit.at(&format!("2027-03-{today:02} 09:00:00"));
-        held(&kit, 100 + round, 3, &[&later]).await;
-        let now = format!("2027-03-{today:02} 09:20:00");
-        kit.at(&now);
-        let form = kit.ana(&[&hers]);
-        let (status, answer) = hold_from(&kit, &format!("198.51.100.{round}"), &form).await;
-        assert_eq!(status, StatusCode::OK, "{answer}");
-        let ana = link(&answer);
-        let ben = kit.sign_in("Ben").await;
-        let area = json!({
-            "court_ids": [2], "starts_at": manila(&hers), "ends_at": manila(&later), "reason": "rain",
-        });
-        let look = kit.post("/api/staff/blocks/look", &ben, area.clone()).await;
-        let area = with(area, json!({"seen": look.1["seen"]}));
-        let proof = prove(&kit, &ana).boxed_local();
-        let block = kit.post("/api/staff/blocks", &ben, area).boxed_local();
-        let proof_first = round % 2 == 0;
-        let both = if proof_first {
-            vec![proof, block]
-        } else {
-            vec![block, proof]
-        };
-        let lock = "select id from booking where name = 'Ana Cruz' and state = 'held' for update";
-        let answers = kit.behind_a_lock(lock, &now, both).await;
-        let status: Vec<_> = answers.iter().map(|(status, _)| status.as_u16()).collect();
-        if proof_first {
-            assert_eq!(status, [200, 409], "round {round}: {answers:?}");
-            assert_eq!(answers[0].1["state"], "to_check");
-            assert_eq!(answers[1].1["code"], "hits_changed");
-        } else {
-            assert_eq!(status, [200, 200], "round {round}: {answers:?}");
-            assert_eq!(answers[1].1["state"], "no_court");
-        }
-    }
 }

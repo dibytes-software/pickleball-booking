@@ -530,25 +530,39 @@ pub async fn confirm(
     now: Timestamp,
     booking: Uuid,
 ) -> Result<sales::Issued, Problem> {
-    let email = sqlx::query_scalar!(
-        "update booking set state = 'confirmed' where id = $1 returning email",
+    sqlx::query!(
+        "update booking set state = 'confirmed' where id = $1",
         booking
     )
-    .fetch_one(&mut *db)
+    .execute(&mut *db)
     .await?;
     new_door_code(db, now, booking).await?;
     let paper = sales::paper_for_sale(db, now, booking).await?;
-    if let Some(to) = &email {
-        let letter = Letter {
-            kind: "yours",
-            to,
-            booking: Some(booking),
-            document: Some(paper.id),
-            ..Default::default()
-        };
-        mail::queue(db, now, letter).await?;
-    }
+    mail_paper(db, now, booking, paper.id).await?;
     Ok(paper)
+}
+
+/// The email with the QR code and this invoice or payment receipt, if the booking has an address.
+pub async fn mail_paper(
+    db: &mut PgConnection,
+    now: Timestamp,
+    booking: Uuid,
+    paper: Uuid,
+) -> sqlx::Result<()> {
+    let email = sqlx::query_scalar!("select email from booking where id = $1", booking)
+        .fetch_one(&mut *db)
+        .await?;
+    let Some(to) = &email else {
+        return Ok(());
+    };
+    let letter = Letter {
+        kind: "yours",
+        to,
+        booking: Some(booking),
+        document: Some(paper),
+        ..Default::default()
+    };
+    mail::queue(db, now, letter).await
 }
 
 /// The job behind GV-13: nobody needs it to get a free hour, but pages and lists stay tidy.

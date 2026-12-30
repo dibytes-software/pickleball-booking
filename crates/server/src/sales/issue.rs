@@ -392,11 +392,14 @@ async fn venue(db: &mut PgConnection) -> Result<Venue, Problem> {
     })
 }
 
-/// The money of this sale: what was due and arrived, not an extra that stands on the To settle list.
+/// The money of this sale: what was due, arrived and was not sent back, not an extra that stands on the To settle list.
 async fn payments(db: &mut PgConnection, booking: Uuid) -> Result<Vec<Payment>, Problem> {
     let rows = sqlx::query!(
-        "select method, reference_number, amount_due, arrived_on from payment
-         where booking_id = $1 and decision = 'approved' order by sent_at, id",
+        r#"select method, reference_number, arrived_on,
+             least(amount_due, coalesce(amount_arrived, amount_due) - refunded_total) as "kept!"
+           from payment where booking_id = $1 and decision = 'approved'
+             and coalesce(amount_arrived, amount_due) > refunded_total
+           order by sent_at, id"#,
         booking
     )
     .fetch_all(db)
@@ -405,7 +408,7 @@ async fn payments(db: &mut PgConnection, booking: Uuid) -> Result<Vec<Payment>, 
         method: method(&p.method).to_owned(),
         date: words::long_date(p.arrived_on.to_jiff()),
         reference: p.reference_number,
-        amount: p.amount_due,
+        amount: p.kept,
     });
     Ok(line.collect())
 }
