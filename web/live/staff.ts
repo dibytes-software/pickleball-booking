@@ -1,4 +1,5 @@
 import { createHmac, randomInt } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { bookAddress, expect, h1, hold, proofButton, someone } from './players'
 import { command, moveClock, programTime, sql } from './program'
@@ -55,7 +56,7 @@ export async function ownerLink() {
 /** On the page of an owner's invitation: types the key of the page into an authenticator app, chooses the password and
  *  gives the app and the backup codes. Ends on the sign-in page. */
 export async function connectApp(page: Page) {
-  const key = (await page.locator('.copy').filter({ hasText: 'Or type this key' }).locator('.figure').innerText()).replaceAll(' ', '')
+  const key = (await page.locator('.copy').filter({ hasText: 'Or type this key' }).locator('.figure').innerText()).replace(/[^A-Z2-7]/g, '')
   let last = 0
   const code = async () => {
     const now = Math.floor(Date.parse(await programTime()) / 30_000)
@@ -116,6 +117,12 @@ export async function startInvoices(carla: Owner) {
   await page.getByLabel('Yes, the BIR has approved, and these numbers are right').check()
   await pressWithCode(carla, 'Start emailed invoices')
   await expect(page.getByRole('heading', { name: 'Emailed invoices are on' })).toBeVisible()
+}
+
+/** Presses a button that saves a file, and gives its name and what is in it. */
+export async function download(page: Page, button: string) {
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: button, exact: true }).click()])
+  return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) }
 }
 
 /** The screenshot of an invented wallet. Another reference number makes another picture. */

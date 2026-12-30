@@ -82,5 +82,16 @@ export async function restart() {
 export const sql = (text: string) =>
   execFileSync('psql', [process.env.DATABASE_OWNER_URL ?? 'postgres://postgres:ci-only@localhost:5432/booking', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', text], { encoding: 'utf8' }).trim()
 
+/** The rows of a list for the bookkeeper. Each value has the name of its column. */
+export function rowsOf(csv: Buffer): Record<string, string>[] {
+  const rows: string[][] = [[]]
+  for (const [, cell, end] of csv.toString('utf8').replace('\uFEFF', '').matchAll(/("(?:[^"]|"")*"|[^",\n]*)(,|\n|$)/g)) {
+    rows[rows.length - 1].push(cell.startsWith('"') ? cell.slice(1, -1).replaceAll('""', '"') : cell)
+    if (end === '\n') rows.push([])
+  }
+  const [names, ...more] = rows.slice(0, -1) // every line ends with a line break, so the last one is empty
+  return more.map((row) => Object.fromEntries(names.map((name, i) => [name, row[i]])))
+}
+
 /** The words of a PDF, such as an attachment: `textOf(Buffer.from(file.content, 'base64'))`. */
 export const textOf = (pdf: Buffer) => execFileSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' })
