@@ -16,7 +16,7 @@
   .queue > :not(ul) { padding-inline: var(--space-frame) }
   .queue > .line-up { flex-wrap: wrap }
   .queue .back { padding: 0 var(--space-frame) }
-  .waiting { display: grid; gap: var(--space-1); padding: var(--space-1) var(--space-frame) var(--space-2); font: 500 14px/1.45 var(--font-sans); text-decoration: none; border-radius: var(--radius-stock) }
+  .waiting { display: grid; gap: var(--space-1); padding: var(--space-1) var(--space-frame); font: 500 14px/1.45 var(--font-sans); text-decoration: none; border-radius: var(--radius-stock) }
   .waiting > .line-up { align-items: center; min-height: 28px }
   .waiting b { font-weight: 600; font-size: 16px; overflow-wrap: anywhere }
   .waiting .line-up > :last-child { flex: none }
@@ -66,8 +66,10 @@
   dialog.bz-letter:has(.shot-large) { width: min(720px, 100% - 28px) }
 
   /* a panel takes a column of its own beside the queue and the courts, instead of lying over them */
-  .desk > dialog.panel { position: static; width: auto; height: auto; min-width: 0; color: inherit }
+  .desk > dialog.panel { position: static; width: auto; height: auto; min-width: 0 }
   .area { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--space-frame) }
+  .panel .choice > .bz-btn { flex-grow: 0; padding: 0 var(--space-frame) }
+  .desk > .warn, .said > .warn { padding-block: var(--space-1) }
   .panel .hours { grid-template-columns: repeat(4, minmax(0, 1fr)) }
   .hit { padding-block: var(--space-2) }
   .hit + .hit { border-top: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
@@ -85,7 +87,7 @@
     .desk { grid-template-columns: 300px minmax(0, 1fr); column-gap: var(--space-3) }
     .desk > .warn, .courts, .desk:not(:has(> .pay)) > .queue { grid-column: 1 / -1 }
     /* the queue is as high as the open payment; a longer one scrolls in itself */
-    .desk:has(> .pay) > .queue { contain: size; min-height: 343px; grid-template-rows: auto minmax(0, 1fr) }
+    .desk:has(> .pay) > .queue { contain: size; min-height: 347px; grid-template-rows: auto minmax(0, 1fr) }
     .queue > ul { overflow-y: auto }
     .queue .back { display: none }
   }
@@ -110,8 +112,9 @@
   }
 
   /* ---- the courts of a day: one lane to a court, and the bookings lie in them ---- */
-  .courts { display: grid; gap: var(--space-2) }
-  .rest { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin-left: auto }
+  .courts { display: grid; gap: var(--space-2); align-content: start }
+  .rest, .rest > p { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-frame) }
+  .rest { margin-left: auto }
   .board { display: grid; grid-template-columns: fit-content(110px) minmax(0, 1fr); gap: 0 var(--space-frame) }
   .names { padding-top: 22px }
   .names > b, .lane { height: 48px; border-top: 1px solid color-mix(in srgb, var(--edge) 32%, #0000) }

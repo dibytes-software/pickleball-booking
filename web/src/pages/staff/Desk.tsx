@@ -124,13 +124,19 @@ function Counter({ query, answer }: { query: UseQueryResult<DeskAnswer>; answer:
         </Card>
       )}
       <Courts query={asked.day ? other : query} day={day} now={now} lines={desk.to_check}>
-        <Rest desk={desk} />
-        <Button disabled={off} onClick={() => go({ panel: 'block', block: undefined })}>
-          Block courts
-        </Button>
-        <Button disabled={off} onClick={() => go({ panel: 'walk-in', block: undefined })}>
-          Add a walk-in
-        </Button>
+        <div className="rest">
+          <Rest desk={desk} />
+          {!asked.panel && (
+            <>
+              <Button disabled={off} onClick={() => go({ panel: 'block' })}>
+                Block courts
+              </Button>
+              <Button disabled={off} onClick={() => go({ panel: 'walk-in' })}>
+                Add a walk-in
+              </Button>
+            </>
+          )}
+        </div>
       </Courts>
     </div>
   )
@@ -138,7 +144,7 @@ function Counter({ query, answer }: { query: UseQueryResult<DeskAnswer>; answer:
 
 /** Work that waits on other pages. */
 const Rest = ({ desk }: { desk: DeskAnswer }) => (
-  <p className="rest">
+  <p>
     {desk.to_settle_total > 0 && (
       <Link to="/staff/to-settle" className="bz-link">
         {desk.to_settle_total} to settle

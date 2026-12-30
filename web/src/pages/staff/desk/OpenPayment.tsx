@@ -172,10 +172,11 @@ function Screenshot({ id, name }: { id: Id; name: string }) {
       <figcaption className="small">Press it to see it large.</figcaption>
       {large && (
         <Dialog title={`Screenshot from ${name}`} onClose={() => setLarge(false)} onSubmit={() => setLarge(false)}>
-          <img className="shot-large" src={path} alt={`What ${name} sent as proof`} />
+          {/* first, because the focus goes there, and the picture should begin at its top */}
           <Button type="submit" look="main-on-paper">
             Close
           </Button>
+          <img className="shot-large" src={path} alt={`What ${name} sent as proof`} />
         </Dialog>
       )}
     </figure>
