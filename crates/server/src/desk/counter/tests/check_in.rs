@@ -275,4 +275,128 @@ async fn gv_56_ramon_without_his_card(db: PgPool) {
     .await
     .expect("sums");
     assert_eq!((total, discount), (400.into(), 0.into()));
+
+    let invoice_44 = "select count(*) from email e join sales_document d on d.id = e.document_id
+        where e.kind = 'yours' and d.kind = 'invoice' and d.number = 44 and e.data->'reprint' is null";
+    assert_eq!(kit.count(invoice_44).await, 1, "the new invoice leaves");
+    let (status, r) = act(&kit, &ben, &code, "send-again", Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    let again = "select count(*) from email e join sales_document d on d.id = e.document_id
+        where e.kind = 'yours' and d.kind = 'invoice' and d.number = 44 and e.data->'reprint' = 'true'";
+    assert_eq!(kit.count(again).await, 1);
+}
+
+/// Nobody could email the new invoice when it was made. The address comes later.
+#[sqlx::test(migrations = "../../migrations")]
+async fn send_again_takes_the_invoice_that_counts_now(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    kit.at("2027-03-03 18:55:00");
+    let senior = Some(DiscountKind::Senior);
+    let code = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
+    let ben = kit.sign_in("Ben").await;
+    let contact = |email: Option<&str>| json!({"name": "Ramon", "email": email, "mobile": null});
+    act(&kit, &ben, &code, "contact", contact(None)).await;
+    let (status, r) = act(&kit, &ben, &code, "no-card", json!({"method": "cash"})).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    let right = contact(Some("ramon@courts.example"));
+    act(&kit, &ben, &code, "contact", right).await;
+    let (status, r) = act(&kit, &ben, &code, "send-again", Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    let sent = "select d.number::bigint from email e join sales_document d on d.id = e.document_id
+        where e.to_address = 'ramon@courts.example'";
+    assert_eq!(kit.count(sent).await, 43);
+}
+
+/// What the player has to pay now is for the owner to say, so nothing happens yet.
+#[sqlx::test(migrations = "../../migrations")]
+async fn no_card_waits_for_the_owner_when_money_went_back(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:52:00");
+    let senior = Some(DiscountKind::Senior);
+    let on_paper = booked(&kit, "confirmed", "Mia", 4, SEVEN, senior).await;
+    kit.permit(41).await;
+    let invoiced = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
+    let ben = kit.sign_in("Ben").await;
+    for code in [&on_paper, &invoiced] {
+        let back = json!({
+            "to_settle_id": null, "amount": "50.00", "method": "cash", "reference_number": null,
+            "refunded_on": "2027-03-03", "reason": "The lights were off for a while",
+        });
+        let (status, r) = act(&kit, &ben, code, "refund", back).await;
+        assert_eq!(status, StatusCode::OK, "{r}");
+        let everything = "select (select count(*) from sales_document) + (select sum(last_number) from number_series)
+            + (select count(*) from payment) + (select count(*) from email) + (select count(*) from activity_log)";
+        let before = (look(&kit, &ben, code).await, kit.count(everything).await);
+        let (status, answer) = act(&kit, &ben, code, "no-card", json!({"method": "cash"})).await;
+        assert_eq!(
+            (status, &answer["code"]),
+            (StatusCode::CONFLICT, &json!("not_possible"))
+        );
+        assert_eq!(
+            answer["message"],
+            "Part of this payment was sent back already. Ask the owner what the player has to pay now."
+        );
+        let after = (look(&kit, &ben, code).await, kit.count(everything).await);
+        assert_eq!(before, after, "no memo, no number, no payment, no check-in");
+    }
+}
+
+/// A number on paper is used once, also after its invoice was cancelled. One that was only mistyped stays free.
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_41_a_cancelled_paper_number_stays_used(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:52:00");
+    let senior = Some(DiscountKind::Senior);
+    let ramon = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
+    let leo = booked(&kit, "confirmed", "Leo", 4, SEVEN, None).await;
+    let mia = booked(&kit, "to_check", "Mia", 5, SEVEN, None).await;
+    let ben = kit.sign_in("Ben").await;
+    let paper = |code: &str, number: &str| {
+        let (kit, ben, code) = (&kit, &ben, code.to_owned());
+        let body = json!({"number": number, "date": "2027-03-03"});
+        async move { act(kit, ben, &code, "paper-number", body).await }
+    };
+    assert_eq!(paper(&ramon, "000123").await.0, StatusCode::OK);
+    let (status, r) = act(&kit, &ben, &ramon, "no-card", json!({"method": "cash"})).await;
+    assert_eq!((status, &r["paper_number"]), (StatusCode::OK, &Value::Null));
+
+    let used = |(status, answer): (StatusCode, Value)| {
+        assert_eq!(
+            (status, &answer["code"]),
+            (StatusCode::CONFLICT, &json!("number_used"))
+        );
+    };
+    used(paper(&leo, "000123").await);
+    used(paper(&ramon, "000123").await);
+    let walk_in = json!({
+        "court_id": 1, "hours": [manila(SEVEN[0])], "name": "Ana", "method": "cash",
+        "paper": {"number": "000123", "date": "2027-03-03"},
+    });
+    used(kit.post("/api/staff/walk-ins", &ben, walk_in).await);
+    let payment: Uuid = sqlx::query_scalar(
+        "select p.id from payment p join booking b on b.id = p.booking_id where b.code = $1",
+    )
+    .bind(&mia)
+    .fetch_one(&kit.admin)
+    .await
+    .expect("payment");
+    let approval = json!({
+        "amount_arrived": "400.00", "reuse_reason": null, "paper_number": "000123",
+    });
+    let path = format!("/api/staff/payments/{payment}/approve");
+    used(kit.post(&path, &ben, approval).await);
+
+    assert_eq!(paper(&ramon, "000124").await.0, StatusCode::OK);
+    assert_eq!(paper(&leo, "000125").await.0, StatusCode::OK);
+    assert_eq!(
+        paper(&leo, "000126").await.0,
+        StatusCode::OK,
+        "it was mistyped"
+    );
+    assert_eq!(
+        paper(&ramon, "000125").await.0,
+        StatusCode::OK,
+        "so it is free"
+    );
 }
