@@ -17,6 +17,9 @@ Before the permit arrives, invoices are written by hand. The app records the ref
 for a paper invoice, so the sales list shows no negative line, and an approval that was undone drops out of the list.
 Do we write a paper credit memo and keep that beside the list? And once the app sends its own invoices, may an electronic
 credit memo correct a paper invoice by naming its number?
+One case can change a list you already have: a senior pays ₱285.71 in March, comes in April without the card and pays
+the full ₱400.00. The paper invoice of March is cancelled and a new one written. The app then takes ₱285.71 off March and
+shows ₱400.00 in April. Is that right, or must March stay as it was, with a correction in April?
 
 **12. Does a sale need a paper invoice if all the money was given back before it was written?**
 The app still lists it as "paper number missing".
