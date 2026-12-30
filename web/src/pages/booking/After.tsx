@@ -107,15 +107,16 @@ export const Rejected = ({ booking: { reject_reason, slot, to_settle } }: Props)
   </Message>
 )
 
-/** Paid, but without a court: somebody else was faster, or the venue closed it. */
+/** Paid, but without a court: the venue closed it, somebody else was faster, or play had started. The same words fit a
+ *  late proof and a rejection that was taken back too late. */
 export const NoCourt = ({ booking: { slot, closed_by_venue, to_settle } }: Props) => {
   const { email } = useVenue()
   return (
-    <Message title={closed_by_venue ? 'We closed this court' : 'Someone else has this court now'} first>
+    <Message title={closed_by_venue ? 'We closed this court' : 'We could not keep the court for you'} first>
       <p>
         {closed_by_venue
           ? `We had to close ${tied(slot.court)} on ${shortDay(slot.day)}, ${tied(hoursLabel(slot.starts_at, slot.ends_at))}.`
-          : `Your proof came after the 15 minutes, and ${tied(slot.court)} on ${shortDay(slot.day)}, ${tied(hoursLabel(slot.starts_at, slot.ends_at))} was taken.`}
+          : `${tied(slot.court)} on ${shortDay(slot.day)}, ${tied(hoursLabel(slot.starts_at, slot.ends_at))}, was taken meanwhile, or play had started.`}
         {to_settle && ` We have ${peso(to_settle)} of yours.`}
       </p>
       <p>
