@@ -131,24 +131,24 @@ export type State = {
   says: string | RegExp
 }
 
-/** One test for each state. Put yours in tests/<part>.screens.spec.ts. */
+/** One test for each state and width. Put yours in tests/<part>.screens.spec.ts. */
 export function screens(states: State[]) {
-  for (const { name, path, prepare, before, open, says } of states) {
-    test(`[design-conformance] [design-floor] [NFR-12] [NFR-13] [NFR-15] ${name}`, async ({ page, api }) => {
-      await prepare(api)
-      await before?.(page)
-      await page.goto(path)
-      await open?.(page)
-      await expect(page.getByText(says).filter({ visible: true }).first()).toBeVisible()
-      mkdirSync(PICTURES, { recursive: true })
-      for (const size of WIDTHS) {
-        await page.setViewportSize(size)
-        await settled(page)
-        const file = new URL(`${name}-${size.width}.png`, PICTURES)
-        await page.screenshot({ path: file.pathname, fullPage: true })
-        expect.soft(await lookAt(page), `${name} at ${size.width}`).toEqual([])
-        await usable(page)
-      }
-    })
-  }
+  for (const state of states) for (const size of WIDTHS) screen(state, size)
+}
+
+function screen({ name, path, prepare, before, open, says }: State, size: (typeof WIDTHS)[number]) {
+  const picture = `${name}-${size.width}`
+  test(`[design-conformance] [design-floor] [NFR-12] [NFR-13] [NFR-15] ${picture}`, async ({ page, api }) => {
+    await prepare(api)
+    await before?.(page)
+    await page.goto(path)
+    await open?.(page) // on a phone, whatever width follows
+    await expect(page.getByText(says).filter({ visible: true }).first()).toBeVisible()
+    await page.setViewportSize(size)
+    await settled(page)
+    mkdirSync(PICTURES, { recursive: true })
+    await page.screenshot({ path: new URL(`${picture}.png`, PICTURES).pathname, fullPage: true })
+    expect.soft(await lookAt(page)).toEqual([])
+    await usable(page)
+  })
 }
