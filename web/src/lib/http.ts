@@ -53,19 +53,33 @@ function parse<T>(text: string, status: number): T {
   }
 }
 
+declare global {
+  /** What public/first.js asked for before the app was there. */
+  var asked: Map<string, Promise<Response>> | undefined
+}
+
+/** The early answer to this question. It is used once, then the page asks for itself. */
+function early(path: string) {
+  const answer = globalThis.asked?.get(path)
+  globalThis.asked?.delete(path)
+  return answer
+}
+
 /** Sends one request and reads the whole answer. Nothing is ever kept in the browser's cache. */
 async function ask(path: string, asking: Asking) {
   const { method = 'GET', body } = asking
   let answer: Response
   let content: Blob
   try {
-    answer = await fetch(path, {
-      method,
-      headers: headersOf(asking),
-      body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(method === 'GET' ? 15_000 : 120_000),
-    })
+    answer =
+      (method === 'GET' && (await early(path))) ||
+      (await fetch(path, {
+        method,
+        headers: headersOf(asking),
+        body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
+        cache: 'no-store',
+        signal: AbortSignal.timeout(method === 'GET' ? 15_000 : 120_000),
+      }))
     content = await answer.blob()
   } catch {
     throw offline()
