@@ -3,7 +3,8 @@ import { useEffect, useRef, type ReactNode } from 'react'
 /** The grain of the materials weighs 200 KB and is only beauty, so it waits until the page and its photo are there. */
 async function layTextures() {
   await Promise.allSettled([...document.images].map((image) => image.decode()))
-  requestAnimationFrame(() => setTimeout(() => document.documentElement.classList.add('textures')))
+  // a decoded photo still needs a moment until it is on the screen
+  setTimeout(() => document.documentElement.classList.add('textures'), 100)
 }
 
 let firstPage = true
