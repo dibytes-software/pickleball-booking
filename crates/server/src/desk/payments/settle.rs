@@ -202,7 +202,6 @@ pub async fn list(
 
 /// An open entry of the list.
 pub(super) struct Open {
-    pub id: Uuid,
     pub payment: Uuid,
     pub why: String,
     pub amount: Money,
@@ -295,7 +294,6 @@ async fn lock_entry(db: &mut PgConnection, id: Uuid) -> Result<Open, Problem> {
         ));
     }
     Ok(Open {
-        id,
         payment: entry.payment_id,
         why: entry.why,
         amount: entry.amount,
