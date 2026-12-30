@@ -20,31 +20,32 @@ use super::days;
 use crate::bookings::{self, Company, Discount, New, Quote, QuoteRequest};
 use crate::error::{Sent, check};
 use crate::once::Once;
+use crate::people::access::{Source, client_address};
 use crate::{App, Problem, auth, venue};
 
 /// The unpaid holds that came from each internet connection. Whether they still run, the database says.
 /// ponytail: in the memory of this one program, so a restart forgets them and a second copy counts for itself.
 /// A table that is emptied every hour, when the app ever runs in several copies.
 #[derive(Clone, Default)]
-pub struct ByConnection(Arc<Mutex<HashMap<String, Vec<Hold>>>>);
+pub struct ByConnection(Arc<Mutex<HashMap<Source, Vec<Hold>>>>);
 
 /// The booking, and when its 15 minutes are over.
 type Hold = (Uuid, Timestamp);
 
 impl ByConnection {
-    fn of(&self, connection: &str, now: Timestamp) -> Vec<Uuid> {
+    fn of(&self, connection: Source, now: Timestamp) -> Vec<Uuid> {
         let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         all.retain(|_, holds| {
             holds.retain(|(_, ends_at)| now < *ends_at);
             !holds.is_empty()
         });
-        let holds = all.get(connection).into_iter().flatten();
+        let holds = all.get(&connection).into_iter().flatten();
         holds.map(|(booking, _)| *booking).collect()
     }
 
-    fn add(&self, connection: &str, booking: Uuid, ends_at: Timestamp) {
+    fn add(&self, connection: Source, booking: Uuid, ends_at: Timestamp) {
         let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let holds = all.entry(connection.to_owned()).or_default();
+        let holds = all.entry(connection).or_default();
         holds.push((booking, ends_at));
     }
 }
@@ -120,7 +121,7 @@ pub async fn hold(
     Sent(form): Sent<HoldRequest>,
 ) -> Result<Json<Value>, Problem> {
     let wanted = form.checked()?;
-    let connection = auth::connection(&app, &headers);
+    let connection = client_address(&app, &headers);
     let now = app.clock.now();
     let mut tx = app.db.begin().await?;
     if let Some(answer) = once.before(&mut tx, now, &form).await? {
@@ -130,7 +131,7 @@ pub async fn hold(
     venue::must_be_open(&mut tx).await?;
     let opening = venue::opening(&mut tx).await?;
     rules::check_selection(now, &opening, hours, wanted.channel).map_err(bookings::not_for_sale)?;
-    refuse_too_many(&app, &mut tx, now, &wanted, &connection).await?;
+    refuse_too_many(&app, &mut tx, now, &wanted, connection).await?;
     let Some(made) = bookings::make(&mut tx, now, &wanted).await? else {
         tx.rollback().await?;
         return Err(taken(&app, now, hours).await?);
@@ -141,7 +142,7 @@ pub async fn hold(
     // Before the commit, while others from this connection still wait. If the commit fails, the booking does not
     // exist and does not count.
     let ends_at = rules::hold_ends_at(now);
-    app.players.holds.add(&connection, made.id, ends_at);
+    app.players.holds.add(connection, made.id, ends_at);
     tx.commit().await?;
     Ok(Json(answer))
 }
@@ -161,7 +162,7 @@ async fn refuse_too_many(
     db: &mut PgConnection,
     now: Timestamp,
     wanted: &New,
-    connection: &str,
+    connection: Source,
 ) -> Result<(), Problem> {
     let key = |of: &Option<Keyed>| of.as_ref().map(|k| k.key.clone()).unwrap_or_default();
     let (email, mobile) = (key(&wanted.email), key(&wanted.mobile));
@@ -170,7 +171,7 @@ async fn refuse_too_many(
     let mut turns = [
         format!("hold email {email}"),
         format!("hold mobile {mobile}"),
-        format!("hold connection {connection}"),
+        format!("hold connection {connection:?}"),
     ];
     turns.sort_unstable();
     for turn in &turns {

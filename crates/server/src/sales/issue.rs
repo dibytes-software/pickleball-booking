@@ -502,12 +502,12 @@ async fn lines_given_back(
     Ok(that_add_up(new.collect(), listed, &part))
 }
 
-/// Far longer than a request waits for the number series.
+/// No request waits this long for the number series: its time limit is 30 seconds (people/access/outside.rs).
 const LONGEST_WAIT: SignedDuration = SignedDuration::from_mins(1);
 
 struct Next {
     number: i32,
-    /// The moment of the paper. A higher number never has an earlier one.
+    /// The moment of the paper: `now`, or a little later.
     at: Timestamp,
     /// "000001 to 100000"
     range: String,
@@ -533,7 +533,8 @@ async fn next_number(
         }
         e.into()
     })?;
-    // `now` may be from before the wait for that row, and then the paper this one waited for is a little later.
+    // A higher number has no earlier date. `now` may be from before the wait for that row, and then the paper this one
+    // waited for is a little later.
     let last = sqlx::query_scalar!(
         "select issued_at from sales_document where kind = $1 order by number desc limit 1",
         word(kind)
