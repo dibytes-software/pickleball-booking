@@ -54,6 +54,9 @@ main { grid-template-columns: minmax(0, 1fr) } /* nothing inside makes the page 
 .copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-frame) }
 .copy > .bz-btn { grid-area: 1 / 2 / span 3; min-width: 92px; padding: 0 var(--space-frame) }
 .copy > .figure, .copy > .heading { overflow-wrap: anywhere }
+.copy > .label + .figure { margin-top: var(--space-1) }
+/* codes to keep: one line each, also on a small phone */
+.codes { display: grid; gap: var(--space-2); font: 550 16px/1.45 var(--font-sans); white-space: nowrap }
 
 /* the time left, large, beside what it is for */
 .clock { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-frame) }
@@ -102,6 +105,14 @@ dialog.panel { position: fixed; inset: 0 0 0 auto; margin: 0; border: 0; width: 
 .bz-card > .bz-rule:first-child { display: none }
 .list { display: grid; gap: var(--space-2); list-style: disc; padding-left: var(--space-3) }
 .certificate { width: 100%; height: auto; min-height: 120px; border: 1px solid var(--edge) }
+
+/* ---- on paper: dark green on white, without felt, texture and buttons ---- */
+@media print {
+  .bz-felt, .bz-green, .bz-navy, .bz-cream { --ink: var(--green); --ink-soft: var(--green); --edge: var(--green); background: none; text-shadow: none }
+  .bz-card { box-shadow: none; padding: 0 }
+  .top, .bar, .bz-btn, .bz-check, .no-print { display: none }
+  tr { break-inside: avoid }
+}
 
 /* ---- the staff's bar ---- */
 .top { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); font-weight: 500 }
