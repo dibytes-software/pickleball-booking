@@ -37,7 +37,7 @@ export function PaperNumbers({ today }: { today: Day }) {
   }
   const rows = list.data?.rows ?? []
   if (list.isPending) return <Loading on="cream" />
-  if (!list.data) return <Problem query={list} />
+  if (!list.data) return <Problem query={list} quiet />
   return (
     <Card on="cream">
       <h2 className="heading" ref={title} tabIndex={-1}>
@@ -45,7 +45,7 @@ export function PaperNumbers({ today }: { today: Day }) {
       </h2>
       <Stale query={list} />
       {rows.length === 0 ? (
-        <p>None. Every paid booking has its invoice number.</p>
+        <p>{list.data.next ? 'These are done. The next ones are on their way.' : 'None. Every paid booking has its invoice number.'}</p>
       ) : (
         <>
           <p>These bookings are paid and still need the number of their paper invoice. Enter saves a number and goes on to the next one.</p>

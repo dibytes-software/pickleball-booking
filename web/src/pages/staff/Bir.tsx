@@ -7,7 +7,7 @@ import { dayOf, dayWithYear, time } from '@/lib/format'
 import { api } from '@/lib/http'
 import { Button } from '@/ui/Button'
 import { Check, Field } from '@/ui/Field'
-import { Card, Ledger, Mark } from '@/ui/pieces'
+import { Card, Mark } from '@/ui/pieces'
 import { Loading, Problem } from '@/ui/states'
 import { ChangeForm } from './ChangeForm'
 import { LeaveGuard } from './LeaveGuard'
@@ -17,26 +17,28 @@ const birQuery = queryOptions({ queryKey: ['bir'], queryFn: () => api<Bir>('/api
 
 /** The two approvals of the BIR, the number range, and the one step from payment receipts to emailed invoices. */
 export default function BirPage() {
-  const bir = useQuery(birQuery)
   return (
     <OwnerPage title="BIR papers and numbers">
       <h1 className="heading">BIR papers and numbers</h1>
-      {bir.data ? (
-        <LeaveGuard>
-          <div className="money">
-            <Numbers bir={bir.data} />
-            <div className="grid content-start gap-frame">
-              {bir.data.invoices_since ? <Started bir={bir.data} since={bir.data.invoices_since} /> : <Start bir={bir.data} />}
-              <Papers />
-            </div>
-          </div>
-        </LeaveGuard>
-      ) : bir.isError ? (
-        <Problem query={bir} />
-      ) : (
-        <Loading on="cream" />
-      )}
+      <Content />
     </OwnerPage>
+  )
+}
+
+function Content() {
+  const bir = useQuery(birQuery)
+  if (bir.isPending) return <Loading on="cream" />
+  if (!bir.data) return <Problem query={bir} />
+  return (
+    <LeaveGuard>
+      <div className="money">
+        <Numbers bir={bir.data} />
+        <div className="grid content-start gap-frame">
+          {bir.data.invoices_since ? <Started bir={bir.data} since={bir.data.invoices_since} /> : <Start bir={bir.data} />}
+          <Papers />
+        </div>
+      </div>
+    </LeaveGuard>
   )
 }
 
@@ -71,7 +73,7 @@ function Numbers({ bir }: { bir: Bir }) {
   return (
     <Card on="cream">
       <h2 className="heading">Numbers from the BIR</h2>
-      <p>You can save them one by one, as the papers arrive.</p>
+      <p>From the acknowledgement certificate and the permit to use. You can save them one by one, as the papers arrive.</p>
       <ChangeForm<typeof NUMBERS, Bir>
         schema={NUMBERS}
         request={(typed) => ({ path: '/api/staff/bir', method: 'PUT', body: { ...typed, confirm: false } satisfies BirRequest })}
@@ -82,10 +84,10 @@ function Numbers({ bir }: { bir: Bir }) {
         {(errors) => (
           <>
             <div className="two">
-              <Field label="Acknowledgement certificate" name="certificate_number" autoComplete="off" defaultValue={bir.certificate_number ?? ''} error={errors.certificate_number} />
-              <Field label="Its date" name="certificate_date" type="date" max={today} defaultValue={bir.certificate_date ?? ''} error={errors.certificate_date} />
-              <Field label="Permit to use" name="permit_number" autoComplete="off" defaultValue={bir.permit_number ?? ''} error={errors.permit_number} />
-              <Field label="Its date" name="permit_date" type="date" max={today} defaultValue={bir.permit_date ?? ''} error={errors.permit_date} />
+              <Field label="Certificate number" name="certificate_number" autoComplete="off" defaultValue={bir.certificate_number ?? ''} error={errors.certificate_number} />
+              <Field label="Certificate date" name="certificate_date" type="date" max={today} defaultValue={bir.certificate_date ?? ''} error={errors.certificate_date} />
+              <Field label="Permit number" name="permit_number" autoComplete="off" defaultValue={bir.permit_number ?? ''} error={errors.permit_number} />
+              <Field label="Permit date" name="permit_date" type="date" max={today} defaultValue={bir.permit_date ?? ''} error={errors.permit_date} />
               <Field label="First invoice number" name="range_from" inputMode="numeric" autoComplete="off" defaultValue={sixDigits(bir.range_from)} error={errors.range_from} />
               <Field label="Last invoice number" name="range_to" inputMode="numeric" autoComplete="off" defaultValue={sixDigits(bir.range_to)} error={errors.range_to} />
             </div>
@@ -101,15 +103,24 @@ const used = (what: string, last: number) => (last === 0 ? `no ${what}` : `${wha
 const approvalText = (number: string | null, date: string | null) => (number && date ? `${number}, ${dayWithYear(date)}` : null)
 const isReady = (bir: Bir) => !!(bir.certificate_number && bir.certificate_date && bir.permit_number && bir.permit_date)
 
-const Saved = ({ bir }: { bir: Bir }) => (
-  <Ledger
-    lines={[
-      ['Certificate', approvalText(bir.certificate_number, bir.certificate_date) ?? <Mark>Missing</Mark>],
-      ['Permit to use', approvalText(bir.permit_number, bir.permit_date) ?? <Mark>Missing</Mark>],
-      ['Invoice numbers', `${sixDigits(bir.range_from)} to ${sixDigits(bir.range_to)}`],
-    ]}
-  />
-)
+/** No ledger, because the BIR's own numbers can have 60 characters. */
+const Saved = ({ bir }: { bir: Bir }) => {
+  const lines = [
+    ['Acknowledgement certificate', approvalText(bir.certificate_number, bir.certificate_date)],
+    ['Permit to use', approvalText(bir.permit_number, bir.permit_date)],
+    ['Invoice numbers', `${sixDigits(bir.range_from)} to ${sixDigits(bir.range_to)}`],
+  ]
+  return (
+    <dl className="grid gap-2">
+      {lines.map(([name, value]) => (
+        <div key={name}>
+          <dt className="small">{name}</dt>
+          <dd className="wrap-anywhere">{value ?? <Mark>Missing</Mark>}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
 
 const YES = z.object({ yes: z.literal('on', 'Tick the box when the numbers above are right.') })
 

@@ -116,13 +116,13 @@ function Found({ person, found: { bookings, pictures, emails, stays }, onDeleted
         ))}
       </ul>
       <h3 className="sub">Will be deleted</h3>
-      <ul className="dots">
+      <ul className="list">
         <li>The email address and mobile number on {counted(bookings.length, 'booking')}, and the private links</li>
         <li>{counted(pictures, 'payment screenshot')}</li>
         <li>The address and text of {counted(emails, 'email')}</li>
       </ul>
       <Stays sentences={stays} />
-      {coming.length > 0 && <p className="warn">A booking is still to come. After this, no email about it can reach the person.</p>}
+      <p className="warn">{coming.length > 0 && 'A booking is still to come. After this, no email about it can reach the person. '}This cannot be taken back.</p>
       <ChangeForm<typeof YES, PersonDeleted>
         schema={YES}
         request={() => ({ path: '/api/staff/privacy/delete', body: person })}
@@ -133,7 +133,7 @@ function Found({ person, found: { bookings, pictures, emails, stays }, onDeleted
         {(errors) => (
           <div className="grid gap-2">
             <Check name="yes" aria-invalid={errors.yes ? true : undefined} aria-describedby={errors.yes && 'yes-error'}>
-              Yes, this is the person who asked. It cannot be taken back
+              Yes, this is the person who asked
             </Check>
             {errors.yes && (
               <p className="small wrong" id="yes-error">
@@ -151,7 +151,7 @@ const Stays = ({ sentences }: { sentences: string[] }) =>
   sentences.length > 0 && (
     <>
       <h3 className="sub">Stays, and why</h3>
-      <ul className="dots">
+      <ul className="list">
         {sentences.map((sentence) => (
           <li key={sentence}>{sentence}</li>
         ))}

@@ -97,7 +97,7 @@ function Filter() {
             </option>
           ))}
         </Field>
-        <div className="flex flex-wrap items-center gap-frame">
+        <div className="whole flex flex-wrap items-center gap-frame">
           <Button type="submit" look="main-on-paper">
             Filter
           </Button>
@@ -117,7 +117,7 @@ function Lines() {
   const asked = search.toString()
   const list = useQuery({ queryKey: ['log', asked], queryFn: () => api<Page<LogLine>>(`/api/staff/log${asked && `?${asked}`}`) })
   if (list.isPending) return <Loading on="cream" />
-  if (!list.data) return <Problem query={list} />
+  if (!list.data) return <Problem query={list} quiet />
   const { rows, next } = list.data
   const page = (after: string | null) => {
     const to = new URLSearchParams(search)

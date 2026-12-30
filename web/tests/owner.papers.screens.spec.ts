@@ -44,7 +44,7 @@ const birStates: State[] = [
     path: '/staff/bir',
     prepare: owner({ 'GET /api/staff/bir': bir() }),
     open: async (page) => {
-      await page.getByLabel('Permit to use').fill('4')
+      await page.getByLabel('Permit number').fill('4')
       await page.getByLabel('Last invoice number').fill('one million')
       await press('Save numbers')(page)
     },

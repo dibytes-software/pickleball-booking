@@ -45,7 +45,7 @@ export function Goals({ period, show }: { period: Period; show: (period: Period)
             {success.data.numbers.map(({ name, value, goal, reached }) => (
               <li key={name}>
                 <span className="label">{NAMES[name]}</span>
-                <span className="figure">{reached === null ? 'None yet' : value}</span>
+                {reached !== null && <span className="figure">{value}</span>}
                 <span className="small">Goal: {goal}</span>
                 <span>
                   <Mark>{reached === null ? 'Nothing to count yet' : reached ? 'Reached' : 'Not reached'}</Mark>
@@ -55,7 +55,7 @@ export function Goals({ period, show }: { period: Period; show: (period: Period)
           </ul>
         </Card>
       ) : success.isError ? (
-        <Problem query={success} />
+        <Problem query={success} quiet />
       ) : (
         <Loading on="green" />
       )}
