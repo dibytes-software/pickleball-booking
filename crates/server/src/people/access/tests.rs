@@ -193,8 +193,14 @@ async fn gv_52_age_and_time_limits(db: PgPool) {
     kit.at("2027-03-04 08:00:00");
     let ben_ = ben(&kit).await;
     for hour in 8..20 {
-        kit.at(&format!("2027-03-04 {hour:02}:59:59"));
-        assert_eq!(me(&kit, &ben_).await, OK, "still working at {hour}:59:59");
+        for minute in ["30:00", "59:59"] {
+            kit.at(&format!("2027-03-04 {hour:02}:{minute}"));
+            assert_eq!(
+                me(&kit, &ben_).await,
+                OK,
+                "still working at {hour}:{minute}"
+            );
+        }
     }
     kit.at("2027-03-04 20:00:00");
     assert_eq!(me(&kit, &ben_).await, WHO);
