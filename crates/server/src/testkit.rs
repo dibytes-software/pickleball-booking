@@ -10,10 +10,12 @@
 //! ```
 
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
+use futures_util::future::{LocalBoxFuture, join, join_all};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};
@@ -243,6 +245,44 @@ impl Kit {
             .fetch_one(&self.admin)
             .await
             .expect("count")
+    }
+
+    /// Somebody else holds what `lock` locks. The requests run into it one after the other, so that the first one is
+    /// also served first. Then the clock moves to `until`, and the lock goes. Gives the answers in the same order.
+    pub async fn behind_a_lock(
+        &self,
+        lock: &'static str,
+        until: &str,
+        requests: Vec<LocalBoxFuture<'_, (StatusCode, Value)>>,
+    ) -> Vec<(StatusCode, Value)> {
+        let mut other = self.admin.begin().await.expect("begin");
+        sqlx::query(lock).execute(&mut *other).await.expect("lock");
+        let all = requests.len();
+        let in_turn = requests
+            .into_iter()
+            .enumerate()
+            .map(|(n, request)| async move {
+                self.until_so_many_wait(n).await;
+                request.await
+            });
+        let release = async {
+            self.until_so_many_wait(all).await;
+            self.at(until);
+            other.rollback().await.expect("rollback");
+        };
+        join(join_all(in_turn), release).await.0
+    }
+
+    async fn until_so_many_wait(&self, wanted: usize) {
+        let waiting = "select count(*) from pg_stat_activity
+            where datname = current_database() and wait_event_type = 'Lock'";
+        for _ in 0..1000 {
+            if self.count(waiting).await >= wanted as i64 {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        panic!("fewer than {wanted} requests wait for the lock");
     }
 
     /// A form that Ana sends for one hour of court 2.
