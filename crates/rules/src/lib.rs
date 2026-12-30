@@ -32,7 +32,7 @@ pub use staff::*;
 #[error("Choose one of the options")]
 pub struct UnknownWord;
 
-/// An enum that is one lower-case word in JSON, in the database and in Rust's `FromStr`.
+/// An enum that is the same lower-case word in JSON, in the database, printed and parsed.
 macro_rules! word_enum {
     ($(#[$about:meta])* $name:ident { $($(#[$note:meta])* $variant:ident = $word:literal,)+ }) => {
         $(#[$about])*
@@ -45,6 +45,12 @@ macro_rules! word_enum {
 
             pub fn as_str(self) -> &'static str {
                 match self { $(Self::$variant => $word),+ }
+            }
+        }
+
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(self.as_str())
             }
         }
 

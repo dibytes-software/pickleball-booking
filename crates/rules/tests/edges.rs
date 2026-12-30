@@ -64,7 +64,7 @@ fn amounts_are_text_with_two_places_in_json() {
 #[test]
 fn a_word_is_the_same_in_json_and_in_the_database() {
     for kind in DiscountKind::ALL {
-        assert_eq!(kind.as_str().parse(), Ok(*kind));
+        assert_eq!(kind.to_string().parse(), Ok(*kind));
         assert_eq!(serde_json::json!(kind), kind.as_str());
     }
     for method in PaymentMethod::ALL {
