@@ -1,11 +1,12 @@
 //! The words of every email, written when it is sent, from the booking as it stands then.
 //!
-//! What is no longer true by then is not sent and ends as "not_sent". The rule for each kind:
+//! What is no longer true by then is not sent and ends as "not_sent". But a paper that was issued always arrives
+//! (FR-34): its email then goes out with other words. The rule for each kind:
 //!
 //! | Kind | Goes out while |
 //! |---|---|
 //! | checking | the booking still waits or was just approved, and no newer one of these waits. After a reversal: always |
-//! | yours | the booking is confirmed, and no newer one of these waits |
+//! | yours | always. Once the booking is not confirmed any more, or a newer one of these brings another paper: only the paper, as "Your invoice" or "Your payment receipt", without a QR code |
 //! | not_accepted | the payment is still rejected, and no newer one of these waits |
 //! | closed_court | the money for the closed hours still waits for an answer |
 //! | new_time | the booking is confirmed, and no newer one of these waits |
@@ -40,7 +41,8 @@ pub struct Due {
     pub created_at: Timestamp,
     /// When it is tried again if this try fails.
     pub next_try_at: Timestamp,
-    /// There is a newer email of this kind about the same booking, or for the same person.
+    /// There is a newer email of this kind about the same booking, or for the same person. One with the same paper
+    /// does not count: it was only sent again.
     pub newer: bool,
     /// It is for a member of staff who was switched off.
     pub switched_off: bool,
@@ -88,10 +90,11 @@ pub async fn write(
     if due.switched_off {
         return Ok(None);
     }
-    let paper = match due.document {
+    let (paper, file) = match due.document {
         Some(id) => Some(paper(app, db, id, due.data["reprint"] == true).await?),
         None => None,
-    };
+    }
+    .unzip();
     let booking = match due.booking {
         Some(id) => booking(app, db, id).await?,
         None => None,
@@ -99,7 +102,7 @@ pub async fn write(
     let writer = Writer {
         site: &app.settings.public_url,
         venue: sender(db).await?,
-        paper: paper.as_ref().map(|(words, _)| words.clone()),
+        paper,
         due,
         now,
     };
@@ -118,7 +121,7 @@ pub async fn write(
         _ => None,
     };
     let door = booking.and_then(|b| b.door);
-    Ok(sheet.map(|sheet| finished(sheet, &writer.venue, door, paper.map(|(_, file)| file))))
+    Ok(sheet.map(|sheet| finished(sheet, &writer.venue, door, file)))
 }
 
 fn finished(sheet: Sheet, venue: &Venue, door: Option<String>, paper: Option<File>) -> Mail {
@@ -235,16 +238,28 @@ impl Booking {
     }
 }
 
-/// The PDF that goes along, and the sentence about it.
+/// What an email can say about the PDF that goes along.
+struct Paper {
+    /// "invoice", "credit memo" or "payment receipt".
+    name: String,
+    issued_at: Timestamp,
+    words: &'static str,
+    /// One more sentence if it is a copy.
+    copy: &'static str,
+}
+
 async fn paper(
     app: &App,
     db: &mut PgConnection,
     id: Uuid,
     again: bool,
-) -> Result<(String, File), Problem> {
-    let d = sqlx::query!("select kind, number from sales_document where id = $1", id)
-        .fetch_one(db)
-        .await?;
+) -> Result<(Paper, File), Problem> {
+    let d = sqlx::query!(
+        "select kind, number, issued_at from sales_document where id = $1",
+        id
+    )
+    .fetch_one(db)
+    .await?;
     let words = match d.kind.as_str() {
         "invoice" => "Your invoice is attached.",
         "credit_memo" => "The credit memo is attached. It lowers or cancels your invoice.",
@@ -263,7 +278,13 @@ async fn paper(
         bytes: sales::pdf(app, id, again).await?,
         shown_as: None,
     };
-    Ok((format!("{words}{copy}"), file))
+    let paper = Paper {
+        name: d.kind.replace('_', " "),
+        issued_at: d.issued_at.to_jiff(),
+        words,
+        copy,
+    };
+    Ok((paper, file))
 }
 
 struct Writer<'a> {
@@ -271,8 +292,7 @@ struct Writer<'a> {
     venue: Venue,
     due: &'a Due,
     now: Timestamp,
-    /// The sentence about the attached PDF.
-    paper: Option<String>,
+    paper: Option<Paper>,
 }
 
 impl Writer<'_> {
@@ -290,7 +310,8 @@ impl Writer<'_> {
 
     /// The end of every email to a player.
     fn ending(&self, b: &Booking) -> impl Iterator<Item = Piece> {
-        let paper = self.paper.clone().map(say);
+        let paper = self.paper.as_ref();
+        let paper = paper.map(|paper| say(format!("{}{}", paper.words, paper.copy)));
         paper
             .into_iter()
             .chain(b.button())
@@ -321,11 +342,11 @@ impl Writer<'_> {
                 "We check that the money is there. Then you choose: a new time, or your money back.",
             ],
             "reversed" if court_is_theirs => vec![
-                "We have to look at your payment once more, so we took our approval back. The QR code we sent you no longer works.",
+                "We have to look at your payment once more, so we took our approval back. A QR code from an earlier email no longer works.",
                 "The court stays yours meanwhile. When everything is right, a new QR code comes by email.",
             ],
             "reversed" => vec![
-                "We had to look at your payment once more, so we took our approval back. The QR code we sent you no longer works.",
+                "We had to look at your payment once more, so we took our approval back. A QR code from an earlier email no longer works.",
             ],
             _ => return None,
         };
@@ -340,7 +361,7 @@ impl Writer<'_> {
 
     fn yours(&self, b: &Booking) -> Option<Sheet> {
         if self.due.newer || !b.is(&["confirmed"]) {
-            return None;
+            return self.only_the_paper(b);
         }
         let card = b.card.map(|(kind, more)| {
             say(format!(
@@ -365,6 +386,34 @@ impl Writer<'_> {
                 .chain(card)
                 .chain(self.ending(b))
                 .collect(),
+        )
+    }
+
+    /// Between the approval and this moment the booking has changed, but the paper was issued.
+    fn only_the_paper(&self, b: &Booking) -> Option<Sheet> {
+        let Paper {
+            name,
+            issued_at,
+            copy,
+            ..
+        } = self.paper.as_ref()?;
+        let at = moment(*issued_at);
+        let receipt = if name == "payment receipt" {
+            " It is not a tax invoice."
+        } else {
+            ""
+        };
+        let first = [
+            say(format!(
+                "The attached {name} of {at} is for the payment that we approved.{receipt}{copy}"
+            )),
+            say("Your booking has changed since then, and another email tells you about it."),
+            Piece::Facts(vec![b.code()]),
+        ];
+        let last = [self.reach("Questions?")];
+        sheet(
+            format!("Your {name}"),
+            first.into_iter().chain(b.button()).chain(last).collect(),
         )
     }
 
@@ -427,7 +476,7 @@ impl Writer<'_> {
         }
         let first = [
             say(
-                "We moved your booking. There is nothing more to pay. Please use this QR code at the door, because the one we sent before no longer works.",
+                "We moved your booking. There is nothing more to pay. Please use this QR code at the door. An older one no longer works.",
             ),
             b.at_the_door(),
             b.facts([("Name", b.line.name.clone())]),
@@ -481,7 +530,7 @@ impl Writer<'_> {
         if self.due.newer || self.now >= ends {
             return None;
         }
-        let ends = format!("{}, {}", words::day(rules::day_of(ends)), words::time(ends));
+        let ends = moment(ends);
         let pieces = vec![
             say(words),
             Piece::Button("Set your password", link),
@@ -534,10 +583,7 @@ impl Writer<'_> {
             return None;
         }
         let mut facts = vec![("Amount", words::pesos(b.line.total))];
-        facts.extend(b.proof_at.map(|at| {
-            let day = words::day(rules::day_of(at));
-            ("Proof arrived", format!("{day}, {}", words::time(at)))
-        }));
+        facts.extend(b.proof_at.map(|at| ("Proof arrived", moment(at))));
         facts.push(("Name", b.line.name.clone()));
         facts.push(("Court", b.line.slot.court.clone()));
         facts.push(("When", b.when()));
@@ -578,6 +624,11 @@ impl Writer<'_> {
 
 const SENT_BACK: &str =
     "We sent you this amount. Your account shows it with the same reference number.";
+
+/// "Tue 2 Mar, 5:12 PM"
+fn moment(at: Timestamp) -> String {
+    format!("{}, {}", words::day(rules::day_of(at)), words::time(at))
+}
 
 fn row_of_today(b: BookingLine) -> [String; 4] {
     let name = match b.state.as_str() {

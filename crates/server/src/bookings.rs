@@ -2,6 +2,9 @@
 //!
 //! Order of locks in every transaction: booking (and its payment), court_hour, number_series, activity_log. The log
 //! comes last, because its writers wait for each other.
+//!
+//! Whoever has locked a booking never frees the hours of somebody else's hold, because its owner may wait for the
+//! booking. `sweep` does that before the transaction.
 
 use std::collections::BTreeMap;
 
@@ -190,7 +193,9 @@ pub async fn make(
         return Ok(None);
     };
     let made = insert(db, now, new, listed, first).await?;
-    let Some(court) = take_hours(db, now, made.id, new.court, &new.hours).await? else {
+    // Nobody else knows the new booking yet, so nobody can wait for it.
+    free_ran_out(db, now, Some(&new.hours)).await?;
+    let Some(court) = take_hours(db, made.id, new.court, &new.hours).await? else {
         return Ok(None);
     };
     if court != first {
@@ -412,14 +417,14 @@ pub async fn lock(db: &mut PgConnection, code: &str) -> Result<Uuid, Problem> {
 /// then nothing is taken. Without a wish for a court, the first one that is free for all hours is taken.
 ///
 /// The key of `court_hour` decides who is first, not this function. A second claim waits for the first to finish.
+/// A hold that ran out counts here until somebody has freed its hours: `make` does that, everybody else calls `sweep`
+/// before the transaction.
 pub async fn take_hours(
     db: &mut PgConnection,
-    now: Timestamp,
     booking: Uuid,
     court: Option<i32>,
     hours: &[Timestamp],
 ) -> sqlx::Result<Option<i32>> {
-    free_ran_out(db, now, Some(hours)).await?;
     let starts: Vec<_> = hours.iter().map(|h| h.to_sqlx()).collect();
     let courts = venue::courts(db).await?;
     for court in courts
@@ -460,7 +465,7 @@ pub async fn free_hours(db: &mut PgConnection, booking: Uuid) -> sqlx::Result<()
 }
 
 /// Ends holds whose 15 minutes are over: all of them, or those on certain hours.
-pub async fn free_ran_out(
+async fn free_ran_out(
     db: &mut PgConnection,
     now: Timestamp,
     on: Option<&[Timestamp]>,
@@ -565,7 +570,8 @@ pub async fn mail_paper(
     mail::queue(db, now, letter).await
 }
 
-/// The job behind GV-13: nobody needs it to get a free hour, but pages and lists stay tidy.
+/// Ends all holds whose 15 minutes are over, in a transaction of its own. Call it before the transaction that locks a
+/// booking and then wants hours. The job behind GV-13 calls it every minute, so that pages and lists stay tidy.
 pub async fn sweep(app: &crate::App) -> Result<(), Problem> {
     let mut tx = app.db.begin().await?;
     free_ran_out(&mut tx, app.clock.now(), None).await?;
@@ -608,7 +614,8 @@ mod tests {
         )
         .execute(&mut *tx)
         .await?;
-        let court = take_hours(&mut tx, now, id, court, hours).await?;
+        free_ran_out(&mut tx, now, Some(hours)).await?;
+        let court = take_hours(&mut tx, id, court, hours).await?;
         if court.is_some() {
             tx.commit().await?;
         }

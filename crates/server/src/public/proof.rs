@@ -65,10 +65,9 @@ pub async fn send(
 ) -> Result<Json<Value>, Problem> {
     let form = read(form.map_err(|_| unreadable())?).await?;
     let proof = checked(&app, form).await?;
+    // Two late proofs for the same hour would otherwise each lock their own booking and then wait for the other's.
+    bookings::sweep(&app).await?;
     let mut tx = app.db.begin().await?;
-    // Holds that are over go first, all in one order. Two late proofs for the same hour would otherwise each lock
-    // their own booking and then wait for the other's.
-    bookings::free_ran_out(&mut tx, app.clock.now(), None).await?;
     let held = lock(&mut tx, id).await?;
     // The clock counts from here, because someone else may have had the booking until now.
     let now = app.clock.now();
@@ -231,8 +230,10 @@ async fn keeps_court(db: &mut PgConnection, now: Timestamp, held: &Held) -> sqlx
             .fetch_all(&mut *db)
             .await?;
             let hours: Vec<_> = hours.into_iter().map(|h| h.to_jiff()).collect();
+            // They are still hers if the hold ended while the proof waited for its turn.
+            bookings::free_hours(db, held.id).await?;
             let court = Some(held.court);
-            let taken = bookings::take_hours(db, now, held.id, court, &hours).await?;
+            let taken = bookings::take_hours(db, held.id, court, &hours).await?;
             taken.is_some()
         }
         ProofTiming::PlayStarted => false,

@@ -1,0 +1,72 @@
+# Brings the nightly copy and the tax archives to this computer in the Philippines (NFR-10).
+# The files stay encrypted. The key that opens them must not be on this computer.
+#
+#   .\fetch-nightly.ps1 -Install     once: runs this every day at 6 AM, or as soon as the computer is on
+#   .\fetch-nightly.ps1              now
+#   .\fetch-nightly.ps1 -CheckAll    now, and looks at every tax archive again (yearly check)
+#
+# Needs rclone, and fetch-nightly.json in the same folder:
+#   { "storage": "copies:<bucket>", "folder": "D:\\Pickleball copies", "watcher": "<address of the signal>" }
+# "copies" is the name given in "rclone config" to a key that can only read. docs/RUNBOOK.md has every step.
+param([switch]$Install, [switch]$CheckAll, [string]$Settings = (Join-Path $PSScriptRoot 'fetch-nightly.json'))
+$ErrorActionPreference = 'Stop'
+$nightsKept = 14
+
+if ($Install) {
+    $run = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
+    $when = New-ScheduledTaskTrigger -Daily -At '6:00'
+    $how = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 10)
+    Register-ScheduledTask -TaskName 'Pickleball nightly copy' -Action $run -Trigger $when -Settings $how -Force | Out-Null
+    'Done. It runs every day at 6 AM.'
+    exit 0
+}
+
+$my = Get-Content -Raw $Settings | ConvertFrom-Json
+
+function Copy-FromStorage([string]$Kind, [string[]]$Options) {
+    & rclone copy "$($my.storage)/$Kind" (Join-Path $my.folder $Kind) @Options
+    if ($LASTEXITCODE -ne 0) { throw "rclone could not fetch $Kind" }
+}
+
+# Every file that about.json names is there and has the right check sum.
+function Test-Copy([string]$Folder) {
+    $about = Join-Path $Folder 'about.json'
+    if (-not (Test-Path $about)) { throw "$Folder was cut off" }
+    foreach ($file in (Get-Content -Raw $about | ConvertFrom-Json).files) {
+        $path = Join-Path $Folder $file.name
+        if (-not (Test-Path $path)) { throw "$path is missing" }
+        if ((Get-FileHash -Algorithm SHA256 $path).Hash -ne $file.sha256) { throw "$path is damaged" }
+    }
+}
+
+try {
+    Copy-FromStorage 'nightly' @()
+    # An archive that is here already is never written over, even if the one in the storage changed.
+    if (& rclone lsf $my.storage --dirs-only | Where-Object { $_ -eq 'tax_archive/' }) {
+        Copy-FromStorage 'tax_archive' @('--immutable')
+    }
+    # The Philippines are 8 hours ahead of world time all year.
+    $lastNight = [DateTime]::UtcNow.AddHours(8).ToString('yyyy-MM-dd')
+    $nights = Join-Path $my.folder 'nightly'
+    Test-Copy (Join-Path $nights $lastNight)
+    $archives = Join-Path $my.folder 'tax_archive'
+    if (Test-Path $archives) {
+        $months = @(Get-ChildItem -Directory $archives | Sort-Object Name)
+        if (-not $CheckAll) { $months = @($months | Select-Object -Last 1) }
+        foreach ($month in $months) { Test-Copy $month.FullName }
+        # 10 years after the year of the sale.
+        $firstYear = [int]$lastNight.Substring(0, 4) - 10
+        Get-ChildItem -Directory $archives | Where-Object { [int]$_.Name.Substring(0, 4) -lt $firstYear } | Remove-Item -Recurse
+    }
+    # Only now, with a good new copy here, may an old one go.
+    Get-ChildItem -Directory $nights | Sort-Object Name -Descending | Select-Object -Skip $nightsKept | Remove-Item -Recurse
+    $address = $my.watcher
+    $result = "The copy of $lastNight is here and complete."
+} catch {
+    $address = "$($my.watcher)/fail"
+    $result = "NOT DONE: $_"
+}
+$result
+"$([DateTime]::Now.ToString('yyyy-MM-dd HH:mm'))  $result" | Out-File -Append -Encoding utf8 (Join-Path $my.folder 'fetch-nightly.log')
+Invoke-RestMethod -Method Post -Uri $address -TimeoutSec 30 | Out-Null
+if ($result.StartsWith('NOT DONE')) { exit 1 }

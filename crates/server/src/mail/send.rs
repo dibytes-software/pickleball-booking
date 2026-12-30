@@ -89,7 +89,8 @@ async fn claim(app: &App, now: Timestamp) -> sqlx::Result<Option<Due>> {
            returning e.id, e.kind, e.to_address, e.booking_id, e.document_id, e.data, e.created_at,
              e.next_try_at as "next_try_at!",
              exists (select from email n where n.kind = e.kind and n.booking_id is not distinct from e.booking_id
-               and n.staff_id is not distinct from e.staff_id and (n.created_at, n.id) > (e.created_at, e.id)) as "newer!",
+               and n.staff_id is not distinct from e.staff_id and (n.created_at, n.id) > (e.created_at, e.id)
+               and (e.document_id is null or n.document_id <> e.document_id)) as "newer!",
              exists (select from staff s where s.id = e.staff_id and s.switched_off_at is not null) as "switched_off!""#,
         now.to_sqlx(),
         (now - GIVE_UP_AFTER).to_sqlx(),
@@ -435,7 +436,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "../../migrations")]
-    async fn the_test_copy_writes_only_to_the_owner(db: sqlx::PgPool) {
+    async fn nfr_28_the_test_copy_writes_only_to_the_owner(db: sqlx::PgPool) {
         let mut kit = Kit::venue(db).await;
         let fake = Fake::start(&mut kit).await;
         let settings = std::sync::Arc::make_mut(&mut kit.app.settings);

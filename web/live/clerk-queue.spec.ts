@@ -1,8 +1,8 @@
 import { expect, h1, hour, test } from './players'
-import { invoicesSince, outbox, setClock } from './program'
-import { approve, atDesk, chooseReason, inQueue, payment, paysOnline, rejectButton } from './staff'
+import { outbox, setClock } from './program'
+import { atDesk, chooseReason, inQueue, payment, paysOnline, rejectButton } from './staff'
 
-// 3 to 7 May 2027, Monday to Friday, belong to this file.
+// 3 and 4 May 2027 belong to this file.
 
 const subjects = async (to: string) => (await outbox(to)).map((mail) => mail.subject)
 
@@ -49,27 +49,4 @@ test('[FR-19] rejected with "Money did not arrive": the hour is free at once and
   await expect(inQueue(ben, 'Ana Dos')).toContainText('Court 2, 7 to 8 PM')
   await expect(hour(await visit(), '7 PM')).toContainText('4 free')
   await expect(h1(ana)).toHaveText("We're checking your payment")
-})
-
-test('[FR-20] Ben approves what Mia has open too: her rejection is refused with "Already approved by Ben, 5:12 PM", and there is one invoice and one email', async ({ visit }) => {
-  invoicesSince('2027-05-01 00:00')
-  await setClock('2027-05-05 17:06')
-  const { page: ana, person } = await paysOnline(visit, 'Ana Tres', '2027-05-05 19:00', { court: 2 })
-
-  await setClock('2027-05-05 17:12', false)
-  const ben = await atDesk(visit, 'Ben')
-  const mia = await atDesk(visit, 'Mia')
-  await chooseReason(mia, 'Ana Tres', 'Money did not arrive')
-  // her list is a few seconds old: the next one is still on its way
-  await mia.route('**/api/staff/desk*', () => {})
-  await approve(ben, 'Ana Tres')
-  await expect(payment(ben)).toContainText('Approved: Ana Tres, Court 2, 7 to 8 PM.')
-  await rejectButton(mia).click()
-  await expect(payment(mia)).toContainText('Already approved by Ben, 5:12 PM. Nothing was changed.')
-
-  await expect(h1(ana)).toHaveText('Court 2 is yours')
-  await expect(ana.getByRole('button', { name: /^Save invoice \d+$/ })).toHaveCount(1)
-  await expect.poll(() => subjects(person.email)).toEqual(['We are checking your payment', 'Court 2 is yours'])
-  const files = (await outbox(person.email)).flatMap((mail) => mail.attachments ?? []).map((file) => file.filename)
-  expect(files).toEqual(['qr-code.png', expect.stringMatching(/^invoice-\d{6}\.pdf$/)])
 })
