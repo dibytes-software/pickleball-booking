@@ -8,7 +8,7 @@ const send = async (subject: string, key: string) => {
   return [answer.status, (await answer.json()).name]
 }
 
-// Does not call `forget`: start.spec.ts waits for a signal that the program sends when it starts.
+// Does not call `forget`: player-start.spec.ts waits for a signal that the program sends when it starts.
 test('the stand-in for Resend sends once per key and refuses the key with another email', async () => {
   const key = crypto.randomUUID()
   expect(await send('One', key)).toEqual([200, undefined])
