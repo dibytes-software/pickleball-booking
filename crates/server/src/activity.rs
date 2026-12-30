@@ -3,6 +3,8 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use rules::words;
+use serde::Serialize;
 use serde_json::Value;
 use sqlx::PgConnection;
 use uuid::Uuid;
@@ -86,10 +88,168 @@ pub fn short_mobile(mobile: &str) -> String {
     )
 }
 
+/// `LogLine` in web/src/lib/api.ts.
+#[derive(Debug, Serialize)]
+pub struct LogLine {
+    pub id: i64,
+    pub at: Timestamp,
+    pub who: String,
+    pub action: String,
+    /// From the function `sentence`.
+    pub sentence: String,
+    pub code: Option<String>,
+    pub old_value: Option<Value>,
+    pub new_value: Option<Value>,
+    pub reason: Option<String>,
+}
+
+/// What happened to one booking, newest first.
+pub async fn history(db: &mut PgConnection, booking: Uuid) -> sqlx::Result<Vec<LogLine>> {
+    let rows = sqlx::query!(
+        "select l.id, l.at, l.who, l.action, b.code, l.old_value, l.new_value, l.reason
+         from activity_log l join booking b on b.id = l.booking_id where l.booking_id = $1 order by l.id desc",
+        booking
+    )
+    .fetch_all(db)
+    .await?;
+    let line = rows.into_iter().map(|r| LogLine {
+        id: r.id,
+        at: r.at.to_jiff(),
+        who: r.who,
+        sentence: sentence(&r.action, r.old_value.as_ref(), r.new_value.as_ref()),
+        action: r.action,
+        code: Some(r.code),
+        old_value: r.old_value,
+        new_value: r.new_value,
+        reason: r.reason,
+    });
+    Ok(line.collect())
+}
+
+/// Only actions whose name alone reads badly. "payment.approved" is "Payment approved" without a line here.
+const IN_WORDS: &[(&str, &str)] = &[
+    ("walk_in.entered", "Walk-in entered"),
+    ("check_in.done", "Checked in"),
+    ("check_in.undone", "Check-in undone"),
+    ("check_in.no_card", "No card at the door"),
+    ("missed.noted", "Marked \"Did not come\""),
+    ("missed.undone", "\"Did not come\" undone"),
+];
+
+/// An entry of the log in plain words: "Booking moved: court from Court 1 to Court 2". It says what the entry
+/// holds, so give old and new values readable names, and words instead of ids.
+pub fn sentence(action: &str, old: Option<&Value>, new: Option<&Value>) -> String {
+    let what = match IN_WORDS.iter().find(|(name, _)| *name == action) {
+        Some((_, words)) => (*words).to_owned(),
+        None => capital(&label(&action.replace('.', " "))),
+    };
+    let empty = serde_json::Map::new();
+    let old = old.and_then(Value::as_object).unwrap_or(&empty);
+    let new = new.and_then(Value::as_object).unwrap_or(&empty);
+    let changed = new.iter().filter_map(|(name, now)| match old.get(name) {
+        Some(before) if before == now => None,
+        Some(before) => Some(format!(
+            "{} from {} to {}",
+            label(name),
+            said(before),
+            said(now)
+        )),
+        None => Some(format!("{} {}", label(name), said(now))),
+    });
+    let gone = old
+        .iter()
+        .filter(|(name, _)| !new.contains_key(*name))
+        .map(|(name, before)| format!("{} was {}", label(name), said(before)));
+    let details: Vec<_> = changed.chain(gone).collect();
+    if details.is_empty() {
+        what
+    } else {
+        format!("{what}: {}", details.join(", "))
+    }
+}
+
+fn capital(text: &str) -> String {
+    let mut signs = text.chars();
+    let first = signs.next().map(|sign| sign.to_ascii_uppercase());
+    first.into_iter().chain(signs).collect()
+}
+
+fn label(name: &str) -> String {
+    name.replace('_', " ")
+}
+
+/// A value as people say it: hours, moments, days and pesos as everywhere else in the app.
+fn said(value: &Value) -> String {
+    match value {
+        Value::Null => "nothing".to_owned(),
+        Value::Bool(true) => "yes".to_owned(),
+        Value::Bool(false) => "no".to_owned(),
+        Value::Number(number) => number.to_string(),
+        Value::String(text) => said_text(text),
+        Value::Array(list) => {
+            let hours = list.iter().map(|v| v.as_str()?.parse().ok());
+            match hours.collect::<Option<Vec<Timestamp>>>() {
+                Some(starts) if !starts.is_empty() => words::day_hours(&starts),
+                _ => list.iter().map(said).collect::<Vec<_>>().join(", "),
+            }
+        }
+        Value::Object(map) => {
+            let parts = map
+                .iter()
+                .map(|(name, v)| format!("{} {}", label(name), said(v)));
+            parts.collect::<Vec<_>>().join(", ")
+        }
+    }
+}
+
+fn said_text(text: &str) -> String {
+    if let Ok(at) = text.parse::<Timestamp>() {
+        return format!("{}, {}", words::day(rules::day_of(at)), words::time(at));
+    }
+    // With dashes only, because a reference number can look like 20270303.
+    if text.len() == 10
+        && text.contains('-')
+        && let Ok(day) = text.parse()
+    {
+        return words::long_date(day);
+    }
+    let centavos = text.split_once('.').map(|(_, places)| places.len());
+    if centavos == Some(2)
+        && let Ok(amount) = text.parse()
+    {
+        return words::pesos(amount);
+    }
+    if text.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
+        return label(text);
+    }
+    text.to_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn an_entry_reads_as_a_sentence() {
+        let old = json!({"court": "Court 1", "hours": ["2027-03-03T07:00:00Z"]});
+        let new = json!({"court": "Court 1", "hours": ["2027-03-06T11:00:00Z"]});
+        assert_eq!(
+            sentence("booking.moved", Some(&old), Some(&new)),
+            "Booking moved: hours from Wed 3 Mar, 3 to 4 PM to Sat 6 Mar, 7 to 8 PM"
+        );
+        let new = json!({"amount": "1200.00", "method": "cash", "paper_date": "2027-03-03",
+            "reference_number": "20270303"});
+        assert_eq!(
+            sentence("payment.approved", None, Some(&new)),
+            "Payment approved: amount ₱1,200.00, method cash, paper date 3 March 2027, reference number 20270303"
+        );
+        assert_eq!(sentence("check_in.undone", None, None), "Check-in undone");
+        assert_eq!(
+            sentence("hold.ended", Some(&json!({"state": "held"})), None),
+            "Hold ended: state was held"
+        );
+    }
 
     #[test]
     fn contact_details_enter_the_log_shortened() {
