@@ -15,6 +15,7 @@ mod desk;
 mod money_back;
 mod picture;
 mod settle;
+mod waiting;
 
 /// A proof that waits for a clerk.
 struct Proof<'a> {

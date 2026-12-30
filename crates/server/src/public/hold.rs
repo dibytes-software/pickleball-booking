@@ -122,11 +122,13 @@ pub async fn hold(
 ) -> Result<Json<Value>, Problem> {
     let wanted = form.checked()?;
     let connection = client_address(&app, &headers);
-    let now = app.clock.now();
     let mut tx = app.db.begin().await?;
-    if let Some(answer) = once.before(&mut tx, now, &form).await? {
+    if let Some(answer) = once.before(&mut tx, app.clock.now(), &form).await? {
         return Ok(Json(answer));
     }
+    take_turns(&mut tx, &wanted, connection).await?;
+    // The clock counts from here, because another tab may have had its turn until now.
+    let now = app.clock.now();
     let hours = &wanted.hours;
     venue::must_be_open(&mut tx).await?;
     let opening = venue::opening(&mut tx).await?;
@@ -156,18 +158,16 @@ async fn taken(app: &App, now: Timestamp, hours: &[Timestamp]) -> Result<Problem
     Ok(Problem::conflict("taken", message).with_data(view))
 }
 
-/// GV-22. A hold whose time is over does not count, whether or not it was tidied up.
-async fn refuse_too_many(
-    app: &App,
-    db: &mut PgConnection,
-    now: Timestamp,
-    wanted: &New,
-    connection: Source,
-) -> Result<(), Problem> {
+/// How the limits of GV-22 name a person.
+fn email_and_mobile(wanted: &New) -> (String, String) {
     let key = |of: &Option<Keyed>| of.as_ref().map(|k| k.key.clone()).unwrap_or_default();
-    let (email, mobile) = (key(&wanted.email), key(&wanted.mobile));
-    // Two tabs at the same moment would both count "one so far". So they take turns, until the commit. Everybody
-    // takes these locks in the same order, so nobody waits in a circle.
+    (key(&wanted.email), key(&wanted.mobile))
+}
+
+/// Two tabs at the same moment would both count "one so far". So they take turns, until the commit. Everybody takes
+/// these locks in the same order, so nobody waits in a circle.
+async fn take_turns(db: &mut PgConnection, wanted: &New, connection: Source) -> sqlx::Result<()> {
+    let (email, mobile) = email_and_mobile(wanted);
     let mut turns = [
         format!("hold email {email}"),
         format!("hold mobile {mobile}"),
@@ -182,6 +182,18 @@ async fn refuse_too_many(
         .execute(&mut *db)
         .await?;
     }
+    Ok(())
+}
+
+/// GV-22. A hold whose time is over does not count, whether or not it was tidied up.
+async fn refuse_too_many(
+    app: &App,
+    db: &mut PgConnection,
+    now: Timestamp,
+    wanted: &New,
+    connection: Source,
+) -> Result<(), Problem> {
+    let (email, mobile) = email_and_mobile(wanted);
     let from_here = app.players.holds.of(connection, now);
     let unpaid = sqlx::query!(
         r#"select count(*) filter (where email_key = $1) as "email!",

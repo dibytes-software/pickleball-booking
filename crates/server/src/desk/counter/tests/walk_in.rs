@@ -1,5 +1,8 @@
 //! Walk-ins, and sales that were written on paper.
 
+use axum::http::Method;
+use futures_util::FutureExt;
+
 use super::*;
 
 /// One hour in cash, nothing else.
@@ -45,6 +48,25 @@ async fn gv_18_at_the_counter_the_running_hour_is_for_sale(db: PgPool) {
     // Written on paper while it ran.
     let (status, _) = kit.post("/api/staff/quote", &ben, wish(true)).await;
     assert_eq!(status, StatusCode::OK);
+}
+
+/// The same request came in twice. The first one fails after 8 PM, and the second one is not earlier than that.
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_18_a_walk_in_reads_the_clock_when_its_turn_comes(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 19:59:59");
+    let ben = kit.sign_in("Ben").await;
+    let first = "insert into request (key, what, created_at)
+        values ('018f0000-0000-7000-8000-000000000001', 'x', '2027-03-03')";
+    let key: Uuid = "018f0000-0000-7000-8000-000000000001".parse().expect("key");
+    let form = cash(1, "2027-03-03 19:00", "Leo");
+    let request = kit.send(Method::POST, "/api/staff/walk-ins", &ben, key, form);
+    let until = "2027-03-03 20:00:00";
+    let answers = kit
+        .behind_a_lock(first, until, vec![request.boxed_local()])
+        .await;
+    assert_eq!(answers[0].0, StatusCode::BAD_REQUEST, "{}", answers[0].1);
+    assert_eq!(answers[0].1["message"], "This hour has already ended");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
