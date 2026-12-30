@@ -359,7 +359,7 @@ impl<'a> Change<'a> {
                 by: By::Staff(self.me),
                 action,
                 booking: None,
-                old: Some(Value::Object(before)).filter(|_| !old.is_empty()),
+                old: (!old.is_empty()).then_some(Value::Object(before)),
                 new: Some(Value::Object(after)),
                 reason: None,
             };
