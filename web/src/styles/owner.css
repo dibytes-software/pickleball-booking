@@ -29,7 +29,7 @@
 
   /* ---- forms ---- */
   .halves { display: grid; gap: var(--space-3) var(--space-4) }
-  .fill, .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-frame); align-items: start }
+  .fill, .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-frame); align-items: start }
   .two { grid-template-columns: repeat(auto-fit, minmax(max(160px, 40%), 1fr)) } /* side by side, never three */
   .fill > :is(legend, p, .bz-btn, .whole) { grid-column: 1 / -1 }
   .fill > .bz-btn { justify-self: start }
@@ -57,7 +57,7 @@
     .money .sheet thead th:first-child { display: none }
     .money .sheet tbody th { grid-column: 1 / -1; border-bottom: 0; padding-bottom: 0 }
     .money .sheet :is(th, td) { padding-right: 0 }
-    .money .sheet td.num { font: 500 16px/1.45 var(--font-sans) }
+    .money .sheet td.num { font: 500 14px/1.45 var(--font-sans) }
   }
   @media (min-width: 600px) {
     .goals { grid-template-columns: repeat(2, minmax(0, 1fr)) }
