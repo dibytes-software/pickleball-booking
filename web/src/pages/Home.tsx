@@ -62,6 +62,8 @@ function Who({ venue }: { venue: Venue }) {
         height={photo?.height ?? 560}
         alt={photo ? `The courts of ${name}` : 'The courts at dusk, seen from above'}
         fetchPriority="high"
+        // the next two pages come after the main content, so that the way on does not wait for them
+        onLoad={() => void Promise.allSettled([import('./Book'), import('./Booking')])}
       />
       <div className="name bz-card bz-green">
         <span className={cn('wordmark bz-foil', name.length > 14 && 'long')}>{name}</span>
