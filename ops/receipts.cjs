@@ -1,17 +1,16 @@
 // The receipts for the final verdict: node ops/receipts.cjs <run-dir> <folder of forge's scripts>
 // Run it after `proof.cjs collect`, on the commit that CI tested. It pins the approved checks together with the command that
-// proves each, lets forge run that command for every proven row and points build-results.tsv at the receipts.
+// proves each, points build-results.tsv at the receipts and lets forge run that command for every proven row.
 const fs = require('node:fs')
 const path = require('node:path')
+const execFile = require('node:util').promisify(require('node:child_process').execFile)
 
 const ROOT = path.join(__dirname, '..')
 const [run, scripts] = process.argv.slice(2)
 const acceptance = require(path.join(scripts, 'acceptance.cjs'))
-const verification = require(path.join(scripts, 'verification.cjs'))
 const at = (...parts) => path.join(ROOT, run, ...parts)
-const read = (file) => JSON.parse(fs.readFileSync(file, 'utf8'))
 
-const approved = read(path.join(ROOT, 'forge/requirements-261230-1357/acceptance-plan.json'))
+const approved = JSON.parse(fs.readFileSync(path.join(ROOT, 'forge/requirements-261230-1357/acceptance-plan.json'), 'utf8'))
 const results = fs.readdirSync(at('evidence/ci'), { recursive: true, withFileTypes: true }).filter((e) => e.isFile())
 const inputs = [
   'ops/proof.cjs',
@@ -38,19 +37,26 @@ fs.rmSync(at('acceptance-plan.json'), { force: true })
 fs.writeFileSync(at('checks.json'), JSON.stringify({ checks, hosting: approved.hosting }) + '\n')
 acceptance.snapshot(ROOT, `${run}/checks.json`, plan, Object.keys(approved.inputs))
 
-const rows = fs.readFileSync(at('build-results.tsv'), 'utf8').trim().split('\n').map((l) => l.split('\t'))
+// A receipt holds for one state of the files that git knows. So the table points at the receipts before the first one is
+// made, and nothing may change afterwards.
+const table = at('build-results.tsv')
+const rows = fs.readFileSync(table, 'utf8').trim().split('\n').map((l) => l.split('\t'))
+const proven = rows.filter((r) => r[4] === 'pass')
+for (const r of proven) r[5] = `evidence:evidence/receipts/${r[2]}.json`
+fs.writeFileSync(table, rows.map((r) => r.join('\t')).join('\n') + '\n')
 fs.rmSync(at('evidence/receipts'), { recursive: true, force: true })
 fs.mkdirSync(at('evidence/receipts'), { recursive: true })
-const open = rows.filter((r) => r[4] === 'pass')
+
+const open = [...proven]
+const refused = []
 const work = async () => {
   for (let r = open.shift(); r; r = open.shift()) {
-    const receipt = `evidence/receipts/${r[2]}.json`
-    r[4] = (await verification.execute(ROOT, plan, r[0], r[2], `${run}/${receipt}`)).status
-    r[5] = `evidence:${receipt}`
+    const args = ['run', ROOT, plan, r[0], r[2], `${run}/evidence/receipts/${r[2]}.json`]
+    await execFile(process.execPath, [path.join(scripts, 'verification.cjs'), ...args]).catch((e) => refused.push(`${r[2]}: ${e.stdout}${e.stderr}`))
   }
 }
 Promise.all(Array.from({ length: 6 }, work)).then(() => {
-  fs.writeFileSync(at('build-results.tsv'), rows.map((r) => r.join('\t')).join('\n') + '\n')
-  const count = (s) => rows.filter((r) => r[4] === s).length
-  console.log(`receipts: pass=${count('pass')} fail=${count('fail')} blocked=${count('blocked')} of ${rows.length}`)
+  console.log(`receipts: ${proven.length - refused.length} of ${proven.length} proven rows, ${rows.length} rows in all`)
+  for (const line of refused) console.log(line)
+  process.exitCode = refused.length ? 1 : 0
 })
