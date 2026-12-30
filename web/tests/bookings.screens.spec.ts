@@ -4,7 +4,7 @@ import { bookingLine, deskDay, desk } from './desk.fixtures'
 import { problem, slot, TODAY } from './fixtures'
 import { never, noConnection, refuse, type Api } from './harness'
 import { screens } from './look'
-import { after, anas, INVOICE, leos, LEOS, MIAS, page as pageOf, paid, RAMONS, signedIn } from './record.fixtures'
+import { after, ANAS, anas, INVOICE, leos, LEOS, MIAS, page as pageOf, paid, RAMONS, signedIn } from './record.fixtures'
 
 const LIST = 'GET /api/staff/bookings'
 const ONE = 'GET /api/staff/bookings/KT7-42Q'
@@ -196,6 +196,7 @@ screens([
   { name: 'record-paper-number', path: `${RECORD}?panel=paper_number`, prepare: (api) => record(api, anas({ paper_needed: true, may: ['paper_number'] })), says: 'Number of the paper invoice' },
 
   { name: 'to-settle', path: '/staff/to-settle', prepare: (api) => signedIn(api).on(SETTLE, pageOf([LEOS, RAMONS, MIAS])), says: 'The venue closed the court.' },
+  { name: 'to-settle-two-payments', path: '/staff/to-settle?entry=s4&panel=close', prepare: (api) => signedIn(api).on(SETTLE, pageOf(ANAS)), says: /^Only when ₱285\.71 never arrived\./ },
   { name: 'to-settle-empty', path: '/staff/to-settle', prepare: (api) => signedIn(api).on(SETTLE, pageOf([])), says: 'Nothing to settle' },
   { name: 'to-settle-loading', path: '/staff/to-settle', prepare: (api) => signedIn(api).on(SETTLE, never), says: 'To settle' },
   { name: 'to-settle-not-loaded', path: '/staff/to-settle', prepare: (api) => signedIn(api).on(SETTLE, noConnection), says: 'We could not load this' },

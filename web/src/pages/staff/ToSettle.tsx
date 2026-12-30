@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { BookingRecord, CloseSettleRequest, SettleLine } from '@/lib/api'
 import { useNow } from '@/lib/clock'
 import * as fields from '@/lib/fields'
-import { peso, when } from '@/lib/format'
+import { METHODS, peso, when } from '@/lib/format'
 import { Button } from '@/ui/Button'
 import { Choice } from '@/ui/Choice'
 import { Panel } from '@/ui/Dialog'
@@ -74,14 +74,18 @@ export default function ToSettle() {
   )
 }
 
-function Entry({ entry: { id, booking, why, amount, created_at, mobile, email }, off, onOpen }: {
+/** Without a court only a new time, a refund or "no money" ends the booking; other words would leave it like that. */
+const lostCourt = ({ booking, why }: SettleLine) => booking.state === 'no_court' && (why === 'slot_gone' || why === 'closed_court')
+
+function Entry({ entry, off, onOpen }: {
   entry: SettleLine
   off: boolean
   onOpen: (panel: string) => void
 }) {
   const now = useNow(60_000)
+  const { id, booking, why, amount, method, purpose, created_at, mobile, email } = entry
   const { code, name, slot } = booking
-  const lost = why === 'slot_gone' || why === 'closed_court'
+  const lost = lostCourt(entry)
   const way = (panel: string) => ({ 'data-opens': `${panel} ${id}`, disabled: off, onClick: () => onOpen(panel) })
   return (
     <li>
@@ -93,16 +97,18 @@ function Entry({ entry: { id, booking, why, amount, created_at, mobile, email },
           </Link>
         </div>
         <p>
-          {WHY[why]} It was {slot.court}, {when(slot.starts_at, slot.ends_at)}.
+          {METHODS[method]}
+          {purpose === 'difference' && ', the difference paid at the door'}. {WHY[why]} It was {slot.court}, {when(slot.starts_at, slot.ends_at)}.
         </p>
         <p className="small">
           Waits {waited(created_at, now).replace('just now', 'since a moment ago')}. {[mobile, email].filter(Boolean).join(', ') || 'No mobile number and no email address.'}
         </p>
       </div>
-      <div className="act" role="group" aria-label={`Ways out for ${name}, ${code}`}>
+      <div className="act" role="group" aria-label={`Ways out for ${name}, ${code}, ${peso(amount)}`}>
         {lost && <Button {...way('move')}>New time</Button>}
         <Button {...way('refund')}>Refund</Button>
-        <Button {...way('close')}>Reason</Button>
+        {/* staff took the difference at the door themselves, so the server refuses "no money" for it */}
+        {!(lost && purpose === 'difference') && <Button {...way('close')}>{lost ? 'No money arrived' : 'Reason'}</Button>}
       </div>
     </li>
   )
@@ -151,7 +157,9 @@ const HOW: { value: CloseSettleRequest['how']; text: string }[] = [
 ]
 
 /** The third way out: somebody writes why nothing has to happen any more. */
-function Close({ entry: { id, amount, booking }, ...rest }: WayProps) {
+function Close({ entry, ...rest }: WayProps) {
+  const { id, amount, booking } = entry
+  const lost = lostCourt(entry)
   const [how, setHow] = useState<CloseSettleRequest['how']>('no_money')
   return (
     <Act
@@ -165,10 +173,18 @@ function Close({ entry: { id, amount, booking }, ...rest }: WayProps) {
     >
       {(errors) => (
         <>
-          <p>
-            {peso(amount)} is then settled without a refund and without a new time. This cannot be undone. The reason stays in the history of the booking.
-          </p>
-          <Choice name="how" label="What happened" value={how} onChange={setHow} options={HOW} />
+          {lost ? (
+            <p>
+              Only when {peso(amount)} never arrived. The payment is then rejected, and an invoice for it is cancelled. {booking.name} is told by email. This cannot be undone.
+            </p>
+          ) : (
+            <>
+              <p>
+                {peso(amount)} is then settled without a refund and without a new time. This cannot be undone. The reason stays in the history of the booking.
+              </p>
+              <Choice name="how" label="What happened" value={how} onChange={setHow} options={HOW} />
+            </>
+          )}
           <Field label="Reason" name="note" autoComplete="off" error={errors.note} />
         </>
       )}

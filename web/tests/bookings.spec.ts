@@ -3,7 +3,7 @@ import { momentOf } from '../src/lib/format'
 import { bookingLine, desk } from './desk.fixtures'
 import { problem, slot, TODAY } from './fixtures'
 import { expect, nothing, refuse, test } from './harness'
-import { after, anas, leos, LEOS, page as pageOf, RAMONS, signedIn } from './record.fixtures'
+import { after, ANAS, anas, leos, LEOS, page as pageOf, RAMONS, signedIn } from './record.fixtures'
 
 const LIST = 'GET /api/staff/bookings'
 const ONE = 'GET /api/staff/bookings/KT7-42Q'
@@ -143,7 +143,7 @@ test('To settle: a refund with its number and a written reason each take their e
       return nothing()
     })
   await page.goto('/staff/to-settle')
-  await page.getByRole('group', { name: 'Ways out for Leo Santos, LE9-4QT' }).getByRole('button', { name: 'Refund' }).click()
+  await page.getByRole('group', { name: 'Ways out for Leo Santos, LE9-4QT, ₱800.00' }).getByRole('button', { name: 'Refund' }).click()
   const panel = page.getByRole('dialog', { name: 'Money back to Leo Santos' })
   await expect(panel.getByLabel('Amount sent back')).toHaveValue('800.00')
   await panel.getByLabel('Reference number').fill('9001 223 344')
@@ -161,6 +161,23 @@ test('To settle: a refund with its number and a written reason each take their e
   await expect(page.getByText('Ramon Lim is off the list, with your reason.')).toBeFocused()
   await expect(page.getByRole('heading', { name: 'Nothing to settle' })).toBeVisible()
   expect(api.called(CLOSE).map((request) => request.postDataJSON() as CloseSettleRequest)).toEqual([{ how: 'no_money', note: 'The bank took it back' }])
+})
+
+test('two payments of one booking stand apart, and without a court no other words than "no money" end one', async ({ page, api }) => {
+  const CLOSE = 'POST /api/staff/to-settle/s4/close'
+  signedIn(api).on(SETTLE, pageOf(ANAS)).on(CLOSE, nothing)
+  await page.goto('/staff/to-settle')
+  const lines = page.getByRole('list', { name: 'To settle' }).getByRole('listitem')
+  await expect(lines.nth(0)).toContainText(/₱285\.71.*GCash\. The venue closed the court\./)
+  await expect(lines.nth(1)).toContainText(/₱114\.29.*Cash, the difference paid at the door\. The venue closed the court\./)
+  await expect(lines.nth(1).getByRole('button')).toHaveText(['New time', 'Refund'])
+  await lines.nth(0).getByRole('button', { name: 'No money arrived' }).click()
+  const panel = page.getByRole('dialog', { name: 'Take Ana Reyes off the list' })
+  await expect(panel).toContainText('Only when ₱285.71 never arrived.')
+  await expect(panel.getByRole('button', { name: 'Another reason' })).toHaveCount(0)
+  await panel.getByLabel('Reason').fill('Nothing came on GCash')
+  await panel.getByRole('button', { name: 'Take it off the list' }).click()
+  await expect.poll(() => api.called(CLOSE).map((request) => request.postDataJSON() as CloseSettleRequest)).toEqual([{ how: 'no_money', note: 'Nothing came on GCash' }])
 })
 
 test('an entry that somebody else settled meanwhile says so, and the list is asked again', async ({ page, api }) => {

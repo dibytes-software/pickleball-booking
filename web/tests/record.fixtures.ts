@@ -53,13 +53,20 @@ export const settle = (id: string, booking: Partial<BookingLine>, changes: Parti
   booking: bookingLine({ state: 'no_court', ...booking }),
   why: 'closed_court',
   amount: '400.00',
+  method: 'gcash',
+  purpose: 'booking',
   created_at: '2027-02-28T04:00:00Z',
   mobile: '0917 000 0004',
   email: 'leo@example.com',
   closed: null,
   ...changes,
 })
-export const LEOS = settle('s1', { code: 'LE9-4QT', name: 'Leo Santos', slot: slot('2027-03-02', 18, 2, 4), total: '800.00' }, { amount: '800.00' })
+export const LEOS = settle('s1', { code: 'LE9-4QT', name: 'Leo Santos', slot: slot('2027-03-02', 18, 2, 4), total: '800.00' }, { amount: '800.00', method: 'maya' })
+/** Rain took a whole booking whose player had paid the difference at the door: one booking, two entries. */
+export const ANAS = [
+  settle('s4', { code: 'KT7-42Q' }, { amount: '285.71' }),
+  settle('s5', { code: 'KT7-42Q' }, { amount: '114.29', method: 'cash', purpose: 'difference' }),
+]
 export const RAMONS = settle('s2', { code: 'RL6-2WX', name: 'Ramon Lim', state: 'rejected' }, { why: 'wrong_amount', amount: '350.00', created_at: '2027-03-03T06:30:00Z', mobile: null, email: 'ramon@example.com' })
 export const MIAS = settle('s3', { code: 'MC3-7RA', name: 'Mia Cruz', state: 'confirmed' }, { why: 'extra_amount', amount: '100.00', created_at: '2027-03-03T09:14:30Z', mobile: null, email: null })
 

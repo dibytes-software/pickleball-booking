@@ -20,7 +20,7 @@ export function Refund({ record, entry, ...rest }: ActProps & { entry?: SettleLi
   const { code, name, state } = record.booking
   const today = dayOf(useNow(60_000))
   const open = entry ?? record.to_settle.find(({ closed }) => !closed)
-  const [method, setMethod] = useState<Method>(record.payments[0]?.method ?? 'gcash')
+  const [method, setMethod] = useState<Method>(open?.method ?? record.payments[0]?.method ?? 'gcash')
   const [amount, setAmount] = useState<string>()
   const invoiced = record.documents.some(({ kind }) => kind === 'invoice') && open?.why !== 'extra_amount'
   return (
