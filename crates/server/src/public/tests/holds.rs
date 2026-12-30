@@ -1,6 +1,7 @@
 //! Holding hours for 15 minutes.
 
 use axum::http::{Method, StatusCode};
+use futures_util::FutureExt;
 use futures_util::future::join_all;
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -72,6 +73,20 @@ async fn gv_18_last_moment_online(db: PgPool) {
     assert_eq!(late.1["message"], "This hour has already started");
     kit.at("2027-03-03 18:59:59");
     held(&kit, 1, 1, tonight).await;
+}
+
+/// 7 PM comes while another tab with the same email has its turn.
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_18_a_hold_reads_the_clock_when_its_turn_comes(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:59:59");
+    let form = kit.ana(&["2027-03-03 19:00"]);
+    let turn = "select pg_advisory_xact_lock(hashtextextended('hold email ana@example.com', 0))";
+    let request = hold_from(&kit, "198.51.100.1", &form).boxed_local();
+    let until = "2027-03-03 19:00:00";
+    let answers = kit.behind_a_lock(turn, until, vec![request]).await;
+    assert_eq!(refusal(&answers[0]), (400, "hours"), "{}", answers[0].1);
+    assert_eq!(answers[0].1["message"], "This hour has already started");
 }
 
 /// The hours are refused, with this sentence, and nothing is kept.

@@ -13,10 +13,10 @@ use serde_json::Value;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::Problem;
 use crate::error::check;
 use crate::mail::{self, Letter};
 use crate::routes::{Routes, Who};
+use crate::{App, Problem};
 
 mod decide;
 mod queue;
@@ -100,17 +100,26 @@ struct Standing {
     email: Option<String>,
     court: i32,
     starts_at: Timestamp,
+    /// "booking", or "difference" for what was paid at the door.
+    purpose: String,
     decision: Option<String>,
     due: Money,
     /// `None` until a person has said how much arrived.
     arrived: Option<Money>,
     /// Sent back so far, over all payments of the booking.
     refunded: Money,
+    /// Sent back so far of this payment.
+    own_refunded: Money,
     reference_number: Option<String>,
 }
 
-/// Locks the booking of a payment and reads both.
-async fn lock(db: &mut PgConnection, payment: Uuid) -> Result<Standing, Problem> {
+/// Locks the booking of a payment and reads both, and then the clock: whoever waited here is decided and dated when
+/// the turn comes.
+async fn lock(
+    app: &App,
+    db: &mut PgConnection,
+    payment: Uuid,
+) -> Result<(Standing, Timestamp), Problem> {
     sqlx::query_scalar!(
         "select b.id from booking b join payment p on p.booking_id = b.id where p.id = $1 for update of b",
         payment
@@ -119,7 +128,7 @@ async fn lock(db: &mut PgConnection, payment: Uuid) -> Result<Standing, Problem>
     .await?
     .ok_or_else(Problem::not_found)?;
     // A question of its own: the one above may have waited, and would still see the payment as it was before.
-    Ok(standing(db, payment).await?)
+    Ok((standing(db, payment).await?, app.clock.now()))
 }
 
 /// The payment that a locked booking was made with. A difference paid at the door is another one.
@@ -138,8 +147,8 @@ async fn standing_of(db: &mut PgConnection, booking: Uuid) -> Result<Standing, P
 async fn standing(db: &mut PgConnection, payment: Uuid) -> sqlx::Result<Standing> {
     sqlx::query_as!(
         Standing,
-        r#"select p.id, b.id as booking, b.state, b.email, b.court_id as court, b.starts_at, p.decision,
-             p.amount_due as due, p.amount_arrived as arrived, p.reference_number,
+        r#"select p.id, b.id as booking, b.state, b.email, b.court_id as court, b.starts_at, p.purpose, p.decision,
+             p.amount_due as due, p.amount_arrived as arrived, p.reference_number, p.refunded_total as own_refunded,
              (select sum(o.refunded_total) from payment o where o.booking_id = b.id) as "refunded!"
            from payment p join booking b on b.id = p.booking_id where p.id = $1"#,
         payment

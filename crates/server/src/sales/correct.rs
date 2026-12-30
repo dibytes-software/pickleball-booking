@@ -11,10 +11,9 @@ use serde_json::{Value, json};
 use super::issue::{credit_memo, sale, valid_invoice};
 use crate::activity::{By, Entry};
 use crate::auth::Me;
-use crate::bookings::Company;
+use crate::bookings::{self, Company};
 use crate::desk::counter::Change;
 use crate::error::{At, Sent, check};
-use crate::mail::{self, Letter};
 use crate::once::Once;
 use crate::{App, Problem};
 
@@ -70,28 +69,18 @@ pub(super) async fn invoice(
     }
     let memo = credit_memo(db, now, booking, &old.left, &to.reason).await?;
     let company = to.company.as_ref();
-    let email = sqlx::query_scalar!(
-        "update booking set name = $2, company_name = $3, company_address = $4, company_tin = $5
-         where id = $1 returning email",
+    sqlx::query!(
+        "update booking set name = $2, company_name = $3, company_address = $4, company_tin = $5 where id = $1",
         booking,
         to.name,
         company.map(|c| c.name.as_str()),
         company.map(|c| c.address.as_str()),
         company.map(|c| c.tin.as_str()),
     )
-    .fetch_one(&mut *db)
+    .execute(&mut *db)
     .await?;
     let new = sale(db, now, booking, old.left).await?;
-    if let Some(to) = &email {
-        let letter = Letter {
-            kind: "yours",
-            to,
-            booking: Some(booking),
-            document: Some(new.id),
-            ..Default::default()
-        };
-        mail::queue(db, now, letter).await?;
-    }
+    bookings::mail_paper(db, now, booking, new.id).await?;
     let buyer = &old.paper.buyer;
     let entry = Entry {
         by: By::Staff(&me),
