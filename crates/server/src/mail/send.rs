@@ -2,9 +2,12 @@
 //!
 //! Taking an email from the table already plans its next try. So whatever happens after that, a crash, a lost answer
 //! or a service that is down, the email comes up again by itself. The email's id is the Idempotency-Key, and Resend
-//! remembers it for 24 hours, so a second try does not become a second email.
-//! ponytail: an email that Resend took without our hearing of it goes out twice if the next try comes more than a day
-//! later. Asking Resend for the email first would close that; two outages in a row are needed to get there.
+//! remembers it for 24 hours, so a second try with the same words does not become a second email.
+//!
+//! With other words Resend refuses the key and does not say whether the earlier try went out. Its signed report does,
+//! and marks the email (`reports`). So the email waits for one more pause, and then goes out with a new key.
+//! ponytail: an email that Resend took without our hearing of it goes out twice if every answer fails for a day, or if
+//! its words change and no report comes within that pause. Asking Resend for the email first would close both.
 
 use std::time::Duration;
 
@@ -57,6 +60,10 @@ async fn send_next(app: &App) -> Result<bool, Problem> {
     match answer {
         Answer::Taken(name) => finish(app, due.id, "sent", Some(now), name).await?,
         Answer::Refused => finish(app, due.id, "not_sent", None, None).await?,
+        Answer::KeyUsed => {
+            new_key(app, due.id).await?;
+            wait(app, &due, None).await?;
+        }
         Answer::Later(pause) => {
             wait(app, &due, pause.map(|pause| now + pause)).await?;
             return Ok(false);
@@ -152,11 +159,25 @@ async fn wait(app: &App, due: &Due, wish: Option<Timestamp>) -> sqlx::Result<()>
     Ok(())
 }
 
+/// The next try has a key of its own. Only a second try can meet a used key, so the pause is 5 minutes or more. The
+/// pauses and the three days go on as they were.
+async fn new_key(app: &App, id: Uuid) -> sqlx::Result<()> {
+    sqlx::query!(
+        "update email set data = data || jsonb_build_object('key', tries) where id = $1 and state = 'waiting'",
+        id
+    )
+    .execute(&app.db)
+    .await?;
+    Ok(())
+}
+
 enum Answer {
     /// With the name that Resend gave it, which its reports use.
     Taken(Option<String>),
     /// This email can never be sent.
     Refused,
+    /// An earlier try used up the key, with other words. It went out or it failed.
+    KeyUsed,
     /// Not now. Perhaps with a pause that the service asked for.
     Later(Option<SignedDuration>),
 }
@@ -185,12 +206,16 @@ async fn hand_over(app: &App, due: &Due, mail: &Mail) -> Answer {
     if let Some(reply_to) = &mail.reply_to {
         body["reply_to"] = json!(reply_to);
     }
+    let key = match due.data["key"].as_i64() {
+        Some(number) => format!("{}/{number}", due.id),
+        None => due.id.to_string(),
+    };
     let request = app
         .http
         .post(format!("{}/emails", s.resend_url))
         .timeout(PATIENCE)
         .bearer_auth(&s.resend_api_key)
-        .header("idempotency-key", due.id.to_string())
+        .header("idempotency-key", key)
         .json(&body);
     match request.send().await {
         Ok(response) => understood(response).await,
@@ -236,8 +261,7 @@ async fn understood(response: reqwest::Response) -> Answer {
         "the mail service did not take an email"
     );
     match status {
-        // The first try went out and the words have changed since, such as the list of today's bookings.
-        StatusCode::CONFLICT if code == "invalid_idempotent_request" => Answer::Taken(None),
+        StatusCode::CONFLICT if code == "invalid_idempotent_request" => Answer::KeyUsed,
         // Only a bad address ends an email. A wrong key or sender is our own mistake: all emails wait for its repair.
         StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY
             if word("message").contains("`to`") =>
@@ -255,7 +279,7 @@ async fn understood(response: reqwest::Response) -> Answer {
 mod tests {
     use futures_util::future::join;
 
-    use super::super::testing::{Fake, Kind, approve, booked, files, letter, queued};
+    use super::super::testing::{Fake, Kind, approve, booked, files, letter, minutes, queued};
     use super::*;
     use crate::testkit::Kit;
 
@@ -265,16 +289,6 @@ mod tests {
             .fetch_one(&kit.admin)
             .await
             .expect("email")
-    }
-
-    async fn minutes(kit: &Kit, from: &str, minutes: std::ops::Range<i64>) {
-        let from = crate::testkit::manila(from);
-        for minute in minutes {
-            kit.app
-                .clock
-                .freeze(from + SignedDuration::from_mins(minute));
-            send_due(&kit.app).await.expect("job");
-        }
     }
 
     #[sqlx::test(migrations = "../../migrations")]
@@ -385,15 +399,11 @@ mod tests {
         assert_eq!(fake.sent().len(), 1, "Ana has one email");
         assert_eq!(state(&kit, id).await, ("sent".into(), 2));
 
-        // The same when only the answer is lost, and when the words changed before the second try.
+        // The same when only the answer is lost.
         let id = queued(&kit, letter("checking", booking)).await;
         fake.set(Kind::TakesItAndFails);
         minutes(&kit, "2027-03-02 18:00", 0..1).await;
         fake.set(Kind::Fine);
-        sqlx::query("update venue set phone = '0917 000 0009'")
-            .execute(&kit.admin)
-            .await
-            .expect("other words");
         minutes(&kit, "2027-03-02 18:01", 0..10).await;
         assert_eq!(fake.sent().len(), 2);
         assert_eq!(state(&kit, id).await, ("sent".into(), 2));

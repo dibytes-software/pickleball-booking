@@ -148,6 +148,37 @@ async fn fr_34_a_paper_arrives_although_the_court_was_closed(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn a_missing_card_costs_the_same_in_the_email_and_at_the_door(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    kit.at("2027-03-03 17:00");
+    let hours = ["2027-03-03 20:00", "2027-03-03 21:00"];
+    let ramon = booked(&kit, "to_check", "Ramon", 2, &hours).await;
+    sqlx::query(
+        "update booking set discount_kind = 'senior', discount_id_number = 'S-1', before_vat = 714.29,
+           discount = 142.86, vat = 0, total = 571.43 where id = $1",
+    )
+    .bind(ramon)
+    .execute(&kit.admin)
+    .await
+    .expect("senior");
+    // Rain takes the first of the two hours before Ben approves.
+    let ben = kit.sign_in("Ben").await;
+    rain(&kit, &ben).await;
+    approve(&kit, ramon).await;
+    send_all(&kit).await;
+    let sent = fake.sent();
+    let yours = sent.iter().find(|m| part(m, "subject").ends_with("yours"));
+    let text = part(yours.expect("approved"), "text");
+    assert!(text.contains("you pay ₱114.29 more"), "{text}");
+
+    kit.at("2027-03-03 20:55");
+    let code = json!({"code": code_of(&kit, "Ramon").await});
+    let (_, door) = kit.post("/api/staff/check-in", &ben, code).await;
+    assert_eq!(door["card"]["to_pay_without"], "114.29", "{door}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn fr_34_both_invoices_arrive_after_a_reversal(db: PgPool) {
     let mut kit = Kit::venue(db).await;
     let fake = Fake::start(&mut kit).await;

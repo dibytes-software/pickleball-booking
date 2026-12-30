@@ -179,7 +179,7 @@ async fn booking(app: &App, db: &mut PgConnection, id: Uuid) -> Result<Option<Bo
         return Ok(None);
     };
     let b = sqlx::query!(
-        r#"select b.link_secret, b.proof_at, b.discount_kind, b.listed, b.card_seen_at,
+        r#"select b.link_secret, b.proof_at, b.discount_kind, b.card_seen_at,
              (select d.token from door_code d where d.booking_id = b.id and d.replaced_at is null) as door,
              (select bool_and(t.closed_at is not null) from to_settle t
               where t.booking_id = b.id and t.why = 'closed_court') as answered
@@ -189,7 +189,7 @@ async fn booking(app: &App, db: &mut PgConnection, id: Uuid) -> Result<Option<Bo
     .fetch_one(db)
     .await?;
     let card = b.discount_kind.and_then(|kind| kind.parse().ok());
-    let without_card = rules::amounts(b.listed, None).total - line.total;
+    let without_card = rules::to_pay_without_card(&bookings::paid_for(db, id).await?);
     Ok(Some(Booking {
         link: b
             .link_secret
