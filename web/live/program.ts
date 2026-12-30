@@ -1,5 +1,5 @@
-import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, openSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, readlinkSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 
 const app = process.env.PUBLIC_URL ?? 'http://localhost:8080'
@@ -48,39 +48,52 @@ export const signals = async (): Promise<Signal[]> => (await ask(`${standIns}/si
 /** Forgets emails and signals and takes emails again. The database stays as it is. */
 export const forget = () => ask(`${standIns}/reset`, {})
 
-const logs = new URL('../../results/app/', import.meta.url)
+const root = new URL('../../', import.meta.url)
 
-/** The program and its settings. The runner is Linux, so /proc knows how it was started. */
+/** The program that runs now. Only on Linux, as on the runner. */
 function running() {
-  const pid = Number(readFileSync(new URL('app.pid', logs), 'utf8'))
-  const lines = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').filter(Boolean)
-  const env = Object.fromEntries(lines.map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
-  return { pid, program: readlinkSync(`/proc/${pid}/exe`), env }
+  const pid = readFileSync(new URL('results/app/app.pid', root), 'utf8').trim()
+  return { pid, program: readlinkSync(`/proc/${pid}/exe`) }
 }
 
 /** Runs another command of the program beside it, at the same time of day, and gives what it prints:
  *  `command('owner', '--name', 'Carla', '--email', 'carla@example.com')`. */
 export async function command(...words: string[]) {
-  const { program, env } = running()
-  return execFileSync(program, words, { env: { ...env, TEST_CLOCK: await programTime() }, encoding: 'utf8' })
+  const env = { ...process.env, TEST_CLOCK: await programTime() }
+  return execFileSync('bash', ['-c', 'source ops/test/settings.sh; "$0" "$@"', running().program, ...words], { cwd: root, env, encoding: 'utf8' })
 }
 
-/** Stops the program the way the host does and starts it again on the same database. Its clock goes on. */
-export async function restart() {
-  const { pid, program, env } = running()
-  const at = await programTime()
-  process.kill(pid)
+/** Stops the program the way the host does. */
+async function stop() {
+  const { pid, program } = running()
+  process.kill(Number(pid))
   await expect.poll(() => existsSync(`/proc/${pid}`), 'the program stops').toBe(false)
-  const log = openSync(new URL('app.log', logs), 'a')
-  const next = spawn(program, ['serve'], { env: { ...env, TEST_CLOCK: at }, detached: true, stdio: ['ignore', log, log] })
-  next.unref()
-  writeFileSync(new URL('app.pid', logs), String(next.pid))
-  await expect.poll(() => fetch(`${app}/healthz`).then((answer) => answer.ok, () => false), 'the program answers again').toBe(true)
+  return program
 }
+const start = (program: string, at: string, how: object) =>
+  execFileSync('bash', ['ops/test/start-app.sh', program], { cwd: root, env: { ...process.env, TEST_CLOCK: at, ...how }, stdio: 'ignore' })
+
+/** Stops the program and starts it again on the same database. Its clock goes on. */
+export async function restart() {
+  const at = await programTime()
+  start(await stop(), at, { MIGRATE: 'no' })
+}
+
+const DATABASE = process.env.DATABASE_OWNER_URL ?? 'postgres://postgres:ci-only@localhost:5432/booking'
+const psql = (database: string, ...what: string[]) => execFileSync('psql', [database, '-qAt', '-v', 'ON_ERROR_STOP=1', ...what], { encoding: 'utf8' }).trim()
 
 /** Runs SQL as the owner of the tables, for what no page can do, and gives what psql prints: values apart by |. */
-export const sql = (text: string) =>
-  execFileSync('psql', [process.env.DATABASE_OWNER_URL ?? 'postgres://postgres:ci-only@localhost:5432/booking', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', text], { encoding: 'utf8' }).trim()
+export const sql = (text: string) => psql(DATABASE, '-c', text)
+
+/** The program on a new database, at this moment in Manila, with the test venue of venue.sql, or with nothing at all as
+ *  on the first day. Everything from before is gone, so a test that calls it does so first. */
+export async function newSystem(manila: string, { venue = true } = {}) {
+  const program = await stop()
+  const name = new URL(DATABASE).pathname.slice(1)
+  psql(DATABASE.replace(/[^/]+$/, 'postgres'), '-c', `drop database ${name} with (force)`, '-c', `create database ${name}`)
+  await forget()
+  start(program, momentIn(manila), venue ? { VENUE_SQL: 'web/live/venue.sql' } : {})
+}
 
 /** The rows of a list for the bookkeeper. Each value has the name of its column. */
 export function rowsOf(csv: Buffer): Record<string, string>[] {
