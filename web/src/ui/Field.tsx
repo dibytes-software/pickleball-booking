@@ -40,13 +40,52 @@ export function Field({ label, name, error, hint, as = 'input', children, ...con
   )
 }
 
-/** A tick box with its text beside it. */
-export const Check = ({ children, ...input }: ComponentProps<'input'>) => (
-  <label className="bz-check">
-    <input type="checkbox" {...input} />
-    <span>{children}</span>
-  </label>
-)
+/** A picture to add. The browser's own file button cannot take our look, so its label is the button and the name of the
+ *  chosen file stands under it. */
+export function FileField({ label, name, error, accept = 'image/jpeg,image/png,image/webp', ...input }: Omit<FieldProps, 'hint' | 'as'>) {
+  const id = useId()
+  const [chosen, setChosen] = useState('')
+  return (
+    <div className="bz-field file">
+      <input
+        {...input}
+        type="file"
+        id={id}
+        name={name}
+        accept={accept}
+        className="sr-only"
+        aria-invalid={error ? true : undefined}
+        aria-describedby={`${id}-note`}
+        onChange={(event) => setChosen(event.target.files?.[0]?.name ?? '')}
+      />
+      <label className="bz-btn wide" htmlFor={id}>
+        {label}
+      </label>
+      <div id={`${id}-note`}>
+        {chosen && <p className="small">{chosen}</p>}
+        {error && <p className="small wrong">{error}</p>}
+      </div>
+    </div>
+  )
+}
+
+/** A tick box with its text beside it. `off` says why it cannot be ticked now, and switches it off. */
+export function Check({ children, off, ...input }: ComponentProps<'input'> & { off?: string | false }) {
+  const id = useId()
+  return (
+    <div>
+      <label className="bz-check">
+        <input type="checkbox" disabled={!!off} aria-describedby={off ? id : undefined} {...input} />
+        <span>{children}</span>
+      </label>
+      {off && (
+        <p className="small" id={id}>
+          {off}
+        </p>
+      )}
+    </div>
+  )
+}
 
 /** Reads a form through a zod schema whose keys are the names of the fields.
  *  `read()` gives the clean values, or marks what is wrong and gives null. `mark(error.fields)` does the same with the
