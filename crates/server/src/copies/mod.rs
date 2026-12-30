@@ -57,9 +57,13 @@ pub async fn make(app: &App) -> Result<(), Problem> {
         sqlx::query_scalar!(r#"select pg_try_advisory_xact_lock(hashtext('copies')) as "mine!""#)
             .fetch_one(&mut *one)
             .await?;
-    if !mine {
-        return Ok(());
-    }
+    let done = if mine { due(app).await } else { Ok(()) };
+    // Lets go of the lock now, not some time after this function has returned.
+    one.rollback().await?;
+    done
+}
+
+async fn due(app: &App) -> Result<(), Problem> {
     let now = jiff::tz::offset(8).to_datetime(app.clock.now());
     let hour = |at: DateTime| at.strftime("%Y-%m-%dT%H").to_string();
     let store = Store::open(app)?;

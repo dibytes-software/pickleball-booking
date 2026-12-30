@@ -1,7 +1,7 @@
 -- 200 paid bookings of the last 45 days for the drills, on top of crates/server/src/testkit.sql. All names are invented.
 create temp table made as
 select i, current_date - 1 - i % 45 as day, 6 + i % 16 as hour, 1 + i % 5 as court,
-  array['Ana Cruz', 'Leo Santos', 'Ramon Reyes'] [1 + i % 3] as name,
+  (array['Ana Cruz', 'Leo Santos', 'Ramon Reyes'])[1 + i % 3] as name,
   (300 + 50 * (i % 3))::numeric(10, 2) as total, round((300 + 50 * (i % 3)) / 1.12, 2) as net,
   ('00000000-0000-7000-8000-b' || lpad(i::text, 11, '0'))::uuid as booking,
   ('00000000-0000-7000-8000-a' || lpad(i::text, 11, '0'))::uuid as payment,
