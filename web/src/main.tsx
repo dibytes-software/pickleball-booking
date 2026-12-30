@@ -9,6 +9,8 @@ import { dayQuery, queryClient } from './lib/queries'
 import { routes } from './routes'
 import './styles/index.css'
 
+globalThis.asked ??= new Map() // a first.js that comes after the app has nothing to do any more
+
 // The first page needs the venue and today's hours. Asked together they are there one round trip earlier.
 if (location.pathname === '/') void queryClient.prefetchQuery(dayQuery(dayOf(serverNow())))
 

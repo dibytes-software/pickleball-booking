@@ -61,6 +61,8 @@ async function timed(what, request) {
 let slowest = 0;
 for (const [what, q] of Object.entries(needles)) slowest = Math.max(slowest, await timed(`search by ${what}`, () => find(q)));
 await timed('one payment, its picture compared with all of the same amount', () => ask(`/api/staff/payments/${payment}`));
+const regular = sql(`select email from booking where code = '${code}'`);
+await timed(`everything about a player with ${sql(`select count(*) from booking where mobile = '${mobile}'`)} bookings`, () => ask('/api/staff/privacy/find', { email: regular, mobile }));
 lines.push(`searched ${sql('select count(*) from booking')} bookings, slowest answer ${Math.round(slowest)} ms`);
 test(slowest <= 1000, 'nfr_3_search_within_a_second');
 
@@ -111,7 +113,10 @@ sql(`insert into sales_document select (jsonb_populate_record(d, jsonb_build_obj
 await section('sales_one', () => ask(`/api/staff/downloads/sales.csv?from=${dayOfOne}&to=${dayOfOne}`));
 await section('sales_many', () => ask(`/api/staff/downloads/sales.csv?from=${dayOfMany}&to=${dayOfMany}`));
 await section('log', () => ask(`/api/staff/log?from=${dayAfter(today, -900)}&to=${dayAfter(today, -900)}`));
-await section('person', () => ask('/api/staff/privacy/find', { email: sql(`select email from booking where code = '${code}'`), mobile }));
+// Somebody with a handful of bookings: PostgreSQL writes every id into the plan, and one above 64 KB comes out in pieces.
+const [email, their] = sql(`select email || '|' || mobile from booking where email is not null and mobile is not null
+  group by email, mobile having count(*) between 5 and 20 order by email limit 1`).split('|');
+await section('person', () => ask('/api/staff/privacy/find', { email, mobile: their }));
 
 // The same lists with a single row left. Which rows go does not matter to the plans.
 const rows = { many: { queue: sql(`select count(*) from booking where state = 'to_check'`), to_settle: sql('select count(*) from to_settle where closed_at is null') } };

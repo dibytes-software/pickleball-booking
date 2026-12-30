@@ -140,16 +140,21 @@ jobs:
         with: { name: app, path: target/release/pickleball-booking, retention-days: 3 }
 
   # A browser against the running program: real pages, real database, stand-ins for Resend and the watcher.
-  # The tests are in web/live. A second part gets its own runner and database: add its number to "part".
+  # The tests are in web/live. Each part has a program, a database and a clock of its own, and runs the files whose names
+  # begin with it. For another part add its word to "part".
   live:
     needs: app
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
-    strategy: { fail-fast: false, matrix: { part: [1] } }
+    strategy: { fail-fast: false, matrix: { part: [player] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: every file belongs to a part
+        run: |
+          names=$(yq '.jobs.live.strategy.matrix.part | join("|")' ../.github/workflows/ci.yml)
+          if ls live/*.spec.ts | grep -vE "^live/($names)-"; then echo "::error::These files would never run. Put their first word into the matrix."; exit 1; fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
       - run: npm ci --no-audit --no-fund
@@ -160,8 +165,8 @@ jobs:
         with: { name: app, path: program }
       - run: bash ops/test/start-app.sh program/pickleball-booking results/app
         working-directory: .
-        env: { VENUE_SQL: crates/server/src/testkit.sql }
-      - run: npx playwright test --config live --shard ${{ matrix.part }}/${{ strategy.job-total }}
+        env: { VENUE_SQL: web/live/venue.sql }
+      - run: npx playwright test --config live "live/${{ matrix.part }}-"
       - run: bash ops/test/logs.sh results/app/app.log
         if: always()
         working-directory: .
@@ -170,7 +175,7 @@ jobs:
         with: { name: "tests-live-${{ matrix.part }}", path: results/, retention-days: 30 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
-        with: { name: "live-${{ matrix.part }}-failures", path: web/live/test-results, retention-days: 3 }
+        with: { name: "live-${{ matrix.part }}-failures", path: web/test-results, retention-days: 3 }
 
   # Five years of made-up data: the plan of every question, the number of questions of each list, the race for one hour.
   # The ten minutes of load are in load.yml.

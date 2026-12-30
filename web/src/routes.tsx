@@ -1,12 +1,9 @@
 import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router'
-import About from './pages/About'
-import Book from './pages/Book'
-import Booking from './pages/Booking'
 import Home from './pages/Home'
 import { Broken, NotFound, PlayerLayout, Waiting } from './pages/Layout'
 
-/** A page of the staff. It is a file of its own that players never download. */
+/** A page in a file of its own. The first visit loads only what `/` shows, and players never download the staff's pages. */
 const later = (load: () => Promise<{ default: ComponentType }>) => async () => ({ Component: (await load()).default })
 
 /** The Navigation table of DESIGN.md. web/routes.txt lists the same addresses for the checks. */
@@ -19,9 +16,9 @@ export const routes: RouteObject[] = [
         Component: PlayerLayout,
         children: [
           { path: '/', Component: Home },
-          { path: '/book', Component: Book },
-          { path: '/booking', Component: Booking },
-          { path: '/about', Component: About },
+          { path: '/book', lazy: later(() => import('./pages/Book')) },
+          { path: '/booking', lazy: later(() => import('./pages/Booking')) },
+          { path: '/about', lazy: later(() => import('./pages/About')) },
         ],
       },
       { path: '/staff/sign-in', lazy: later(() => import('./pages/staff/SignIn')) },

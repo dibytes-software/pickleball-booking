@@ -80,6 +80,18 @@
    "_log_day_in_"
   ],
   "data-no-lost-update": ["_one_of_64_gets_the_hour_", "_no_hold_is_lost$", "_no_hour_has_two_bookings$"],
+  "FR-6": [
+   "two browsers press",
+   "fr_6_the_database_refuses_double_bookings"
+  ],
+  "FR-14": [
+   "the TIN field says it is needed",
+   "the invoice shows"
+  ],
+  "FR-59": [
+   "after the program has restarted",
+   "new system"
+  ],
   "design-conformance": [
    "\\] home(-|$)",
    "\\] book(-|$)",
