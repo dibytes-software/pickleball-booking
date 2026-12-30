@@ -57,7 +57,7 @@ const MADE = { online: 'Booked online', counter: 'Walk-in, entered', paper: 'Sol
 function Known({ record, off, stale }: { record: Record; off: boolean; stale: React.ReactNode }) {
   const now = useNow(60_000)
   const { asked, go } = useAddress()
-  const [said, setSaid] = useState<string>()
+  const [said, setSaid] = useState<{ text: string }>()
   const { booking, may, email, history } = record
   const { slot } = booking
   const close = () => go(SHUT)
@@ -65,8 +65,8 @@ function Known({ record, off, stale }: { record: Record; off: boolean; stale: Re
     record,
     off,
     onClose: close,
-    onDone: (sentence) => {
-      setSaid(sentence)
+    onDone: (text) => {
+      setSaid({ text })
       close()
     },
   })
@@ -79,7 +79,7 @@ function Known({ record, off, stale }: { record: Record; off: boolean; stale: Re
     },
   })
   // a new booking after every change, so that the same press on purpose counts again
-  const press = (what: string) => ({ key: `${what} ${history[0]?.id}`, path: `/api/staff/bookings/${booking.code}/${what}`, off, onDone: setSaid })
+  const press = (what: string) => ({ key: `${what} ${history[0]?.id}`, path: `/api/staff/bookings/${booking.code}/${what}`, off, onDone: (text: string) => setSaid({ text }) })
 
   return (
     <StaffPage title={booking.name}>

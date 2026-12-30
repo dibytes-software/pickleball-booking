@@ -25,7 +25,7 @@ const fifty = Array.from({ length: 50 }, (_, count) =>
 const cut = async (page: Page, first: string) => {
   await page.getByText(first).first().waitFor()
   await page.route('**/api/**', (route) => route.abort('connectionfailed'))
-  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
   await page.clock.runFor(1500) // it is tried once more after a second
 }
 const record = (api: Api, answer = anas()) => signedIn(api).on(ONE, answer)
@@ -158,7 +158,7 @@ screens([
     prepare: (api) =>
       record(api)
         .on(DESK, desk())
-        .on('POST /api/staff/bookings/KT7-42Q/move', after('Booking moved: hours from Wed 3 Mar, 7 to 8 PM to Wed 3 Mar, 10 to 11 PM', { booking: bookingLine({ slot: slot(TODAY, 22) }) })),
+        .on('POST /api/staff/bookings/KT7-42Q/move', after('Booking moved: hours from Wed 3 Mar, 7 to 8 PM to Wed 3 Mar, 10 to 11 PM', { booking: bookingLine({ slot: slot(TODAY, 22, 1, 1) }) })),
     open: async (page) => {
       await page.getByRole('button', { name: /^10 ?PM/ }).click()
       await page.getByRole('button', { name: /^Move to/ }).click()

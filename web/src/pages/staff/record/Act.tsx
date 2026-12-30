@@ -95,8 +95,9 @@ export function Press({ path, said, busy, off, onDone, children }: {
 }
 
 /** A page whose work happens in a panel: beside it on the counter's screen, in its place on a phone. Afterwards the focus
- *  goes to the sentence about what was done, or back to the button with `data-opens` that opened the panel. */
-export function Work({ open, panel, said, children }: { open?: string; panel: ReactNode; said?: string; children: ReactNode }) {
+ *  goes to the sentence about what was done, or back to the button with `data-opens` that opened the panel. `said` is a new
+ *  object each time, so that the same sentence twice in a row takes the focus twice. */
+export function Work({ open, panel, said, children }: { open?: string; panel: ReactNode; said?: { text: string }; children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null)
   const before = useRef(open)
   useEffect(() => {
@@ -107,10 +108,10 @@ export function Work({ open, panel, said, children }: { open?: string; panel: Re
   }, [open, said])
   return (
     <div className="work" ref={root}>
-      <div className="grid gap-frame">
+      <div>
         {said && (
           <p className="warn done" tabIndex={-1}>
-            {said}
+            {said.text}
           </p>
         )}
         {children}

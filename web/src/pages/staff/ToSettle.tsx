@@ -24,7 +24,7 @@ import { Refund } from './record/Refund'
 /** Money the venue has without a court for it. An entry leaves only by a new time, a refund, or a written reason. */
 export default function ToSettle() {
   const { asked, go } = useAddress()
-  const [said, setSaid] = useState<string>()
+  const [said, setSaid] = useState<{ text: string }>()
   const query = useInfiniteQuery({ ...listQuery<SettleLine>('to-settle', '/api/staff/to-settle'), refetchInterval: 20_000 })
   const entries = query.data?.pages.flatMap((page) => page.rows) ?? []
   const entry = entries.find(({ id }) => id === asked.entry)
@@ -32,8 +32,8 @@ export default function ToSettle() {
   const props = {
     off,
     onClose: () => go(SHUT),
-    onDone: (sentence: string) => {
-      setSaid(sentence)
+    onDone: (text: string) => {
+      setSaid({ text })
       go(SHUT)
     },
   }

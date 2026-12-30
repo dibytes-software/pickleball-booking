@@ -29,7 +29,7 @@ export default function Bookings() {
       {query.isPending && <Loading on="cream" />}
       {!query.data && query.isError && <Problem query={query} />}
       {query.data && (
-        <p role="status" className="small">
+        <p role="status" className={rows.length > 0 ? 'small' : 'sr-only'}>
           {counted(rows.length, query.hasNextPage, q, day)}
         </p>
       )}

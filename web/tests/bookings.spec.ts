@@ -2,7 +2,7 @@ import type { CloseSettleRequest, ContactRequest, MoveRequest, RefundRequest } f
 import { momentOf } from '../src/lib/format'
 import { bookingLine, desk } from './desk.fixtures'
 import { problem, slot, TODAY } from './fixtures'
-import { expect, refuse, test } from './harness'
+import { expect, nothing, refuse, test } from './harness'
 import { after, anas, leos, LEOS, page as pageOf, RAMONS, signedIn } from './record.fixtures'
 
 const LIST = 'GET /api/staff/bookings'
@@ -140,7 +140,7 @@ test('To settle: a refund with its number and a written reason each take their e
     })
     .on(CLOSE, () => {
       left = []
-      return {}
+      return nothing()
     })
   await page.goto('/staff/to-settle')
   await page.getByRole('group', { name: 'Ways out for Leo Santos, LE9-4QT' }).getByRole('button', { name: 'Refund' }).click()
@@ -158,6 +158,7 @@ test('To settle: a refund with its number and a written reason each take their e
   await page.getByRole('group', { name: /Ramon Lim/ }).getByRole('button', { name: 'Reason' }).click()
   await page.getByLabel('Reason').fill('The bank took it back')
   await page.getByRole('button', { name: 'Take it off the list' }).click()
+  await expect(page.getByText('Ramon Lim is off the list, with your reason.')).toBeFocused()
   await expect(page.getByRole('heading', { name: 'Nothing to settle' })).toBeVisible()
   expect(api.called(CLOSE).map((request) => request.postDataJSON() as CloseSettleRequest)).toEqual([{ how: 'no_money', note: 'The bank took it back' }])
 })
