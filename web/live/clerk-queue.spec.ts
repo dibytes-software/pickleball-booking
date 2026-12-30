@@ -138,9 +138,9 @@ test('[SC-3] Ben clears the queue: oldest first with urgent ones marked, one app
   await setClock('2027-12-07 17:05', false)
   const ben = await atDesk(visit)
   await expect(inQueue(ben, 'Reihe')).toHaveText([
-    /^Ana Reihe₱400\.00Court 2, 8 to 9 PMUrgent, 1[45] min$/,
-    /^Leo Reihe₱400\.00Court 3, 6 to 7 PMUrgent, [34] min$/,
-    /^Mia Reihe₱400\.00Court 4, 9 to 10 PM[12] min$/,
+    /^Ana Reihe₱400\.00GCash, Court 2, 8 to 9 PMUrgent, 1[45] min$/,
+    /^Leo Reihe₱400\.00GCash, Court 3, 6 to 7 PMUrgent, [34] min$/,
+    /^Mia Reihe₱400\.00GCash, Court 4, 9 to 10 PMwaits [12] min$/,
   ])
 
   // 2. the screenshot beside the amount due and the reference number, and how soon play starts
