@@ -16,6 +16,8 @@ test('[screen-court-hours] [FR-1] without a tap: tonight, its prices, the next f
   await expect(page.getByRole('button', { name: 'Court 2' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: /^6 ?PM/ })).toContainText('Full')
   await expect(page.getByRole('button', { name: /^6 ?PM/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /^5 ?PM/ })).toContainText('Started')
+  await expect(page.getByRole('button', { name: /^5 ?PM/ })).toBeDisabled()
   await expect(page.getByRole('link', { name: 'Book Court 2' })).toBeVisible()
 })
 
