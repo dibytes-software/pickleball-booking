@@ -1,4 +1,6 @@
-import type { Page } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, readlinkSync } from 'node:fs'
+import { expect, type Page } from '@playwright/test'
 
 const app = process.env.PUBLIC_URL ?? 'http://localhost:8080'
 // ops/test/stand-ins.mjs, in place of Resend and the watcher
@@ -27,6 +29,8 @@ async function ask(url: string, body?: object) {
 export async function setClock(manila: string, runs = true) {
   await ask(`${app}/test/clock`, { at: momentIn(manila), runs })
 }
+/** What the program's clock says now. */
+export const programTime = async (): Promise<string> => (await (await ask(`${app}/api/venue`)).json()).now
 export const momentIn = (manila: string) => new Date(`${manila.replace(' ', 'T')}+08:00`).toISOString()
 
 /** The same moment for the browser, so that countdowns on the page agree with the program. Before `goto`. */
@@ -43,3 +47,13 @@ export const signals = async (): Promise<Signal[]> => (await ask(`${standIns}/si
 
 /** Forgets emails and signals and takes emails again. The database stays as it is. */
 export const forget = () => ask(`${standIns}/reset`, {})
+
+/** Stops the program the way the host does and starts it again on the same database. Afterwards its clock is the one of
+ *  the computer: set it again. Only on Linux, as on the runner. */
+export async function restart() {
+  const pid = readFileSync(new URL('../../results/app/app.pid', import.meta.url), 'utf8').trim()
+  const program = readlinkSync(`/proc/${pid}/exe`)
+  process.kill(Number(pid))
+  await expect.poll(() => existsSync(`/proc/${pid}`), 'the program stops').toBe(false)
+  execFileSync('bash', ['../ops/test/start-app.sh', program], { env: { ...process.env, MIGRATE: 'no' }, stdio: 'ignore' })
+}
