@@ -147,6 +147,65 @@ async fn fr_34_a_paper_arrives_although_the_court_was_closed(db: PgPool) {
     assert!(part(&sent[1], "text").contains(words));
 }
 
+/// The newest "Court 2 is yours" of this booking and the check-in screen name the same sum.
+async fn without_card(kit: &Kit, fake: &Fake, ben: &As, name: &str, more: &str) {
+    send_all(kit).await;
+    let code = code_of(kit, name).await;
+    let sent = fake.sent();
+    let yours =
+        |m: &&Sent| part(m, "subject").ends_with("yours") && part(m, "text").contains(&code);
+    let text = part(sent.iter().rfind(yours).expect("approved"), "text");
+    assert!(text.contains(&format!("you pay ₱{more} more")), "{text}");
+    let form = json!({"code": code});
+    let (_, door) = kit.post("/api/staff/check-in", ben, form).await;
+    assert_eq!(door["card"]["to_pay_without"], more, "{name}: {door}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_missing_card_costs_the_same_in_the_email_and_at_the_door(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    kit.at("2027-03-03 17:00");
+    kit.permit(41).await;
+    let hours = ["2027-03-03 20:00", "2027-03-03 21:00"];
+    let mia = booked(&kit, "to_check", "Mia", 4, &hours).await;
+    let ramon = booked(&kit, "to_check", "Ramon", 2, &hours).await;
+    sqlx::query(
+        "with b as (update booking set discount_kind = 'senior', discount_id_number = 'S-1', before_vat = 714.29,
+           discount = 142.86, vat = 0, total = 571.43 returning id)
+         update payment set amount_due = 571.43 from b where booking_id = b.id",
+    )
+    .execute(&kit.admin)
+    .await
+    .expect("seniors");
+    // Rain takes the first of Ramon's two hours before Ben approves.
+    rain(&kit, &kit.sign_in("Ben").await).await;
+    approve(&kit, mia).await;
+    approve(&kit, ramon).await;
+
+    kit.at("2027-03-03 20:55");
+    let ben = kit.sign_in("Ben").await;
+    without_card(&kit, &fake, &ben, "Mia", "228.57").await;
+    without_card(&kit, &fake, &ben, "Ramon", "114.29").await;
+
+    // The money for the lost hour goes back, and then the owner corrects the name on the invoice.
+    let path = format!("/api/staff/bookings/{}", code_of(&kit, "Ramon").await);
+    let back = json!({
+        "to_settle_id": null, "amount": "285.72", "method": "gcash", "reference_number": "8800 1234",
+        "refunded_on": "2027-03-03", "reason": "Rain closed the court",
+    });
+    let (status, answer) = kit.post(&format!("{path}/refund"), &ben, back).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let carla = kit.sign_in("Carla").await;
+    let right = json!({"name": "Ramon", "company": null, "reason": "Wrong name"});
+    let correct = format!("{path}/correct-invoice");
+    let (status, record) = kit.post(&correct, &carla, right).await;
+    assert_eq!(status, StatusCode::OK, "{record}");
+    let papers = record["documents"].as_array().expect("documents");
+    assert_eq!(papers[papers.len() - 1]["total"], "285.71", "of 400.00");
+    without_card(&kit, &fake, &ben, "Ramon", "114.29").await;
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_34_both_invoices_arrive_after_a_reversal(db: PgPool) {
     let mut kit = Kit::venue(db).await;
@@ -465,6 +524,7 @@ async fn to_players(kit: &Kit) -> Vec<Named> {
         ("checking", "sent", "to_check"),
         ("checking-slot-gone", "slot_gone", "no_court"),
         ("checking-taken-back", "taken_back", "to_check"),
+        ("checking-taken-back-no-court", "taken_back", "no_court"),
         ("checking-reversed", "reversed", "to_check"),
     ] {
         let booking = booked(kit, state, "Ana Cruz", 2, &[&hour()]).await;

@@ -26,9 +26,9 @@ async function ask(url: string, body?: object) {
 }
 
 /** Sets the program's clock to a moment in Manila, "2027-03-03 19:00". It goes on from there, or stands still. */
-export async function setClock(manila: string, runs = true) {
-  await ask(`${app}/test/clock`, { at: momentIn(manila), runs })
-}
+export const setClock = (manila: string, runs = true) => moveClock(momentIn(manila), runs)
+/** The same with a moment as the program writes it. */
+export const moveClock = (at: string, runs = true) => ask(`${app}/test/clock`, { at, runs })
 /** What the program's clock says now. */
 export const programTime = async (): Promise<string> => (await (await ask(`${app}/api/venue`)).json()).now
 export const momentIn = (manila: string) => new Date(`${manila.replace(' ', 'T')}+08:00`).toISOString()
@@ -48,12 +48,63 @@ export const signals = async (): Promise<Signal[]> => (await ask(`${standIns}/si
 /** Forgets emails and signals and takes emails again. The database stays as it is. */
 export const forget = () => ask(`${standIns}/reset`, {})
 
-/** Stops the program the way the host does and starts it again on the same database. Afterwards its clock is the one of
- *  the computer: set it again. Only on Linux, as on the runner. */
-export async function restart() {
-  const pid = readFileSync(new URL('../../results/app/app.pid', import.meta.url), 'utf8').trim()
-  const program = readlinkSync(`/proc/${pid}/exe`)
+const root = new URL('../../', import.meta.url)
+
+/** The program that runs now. Only on Linux, as on the runner. */
+function running() {
+  const pid = readFileSync(new URL('results/app/app.pid', root), 'utf8').trim()
+  return { pid, program: readlinkSync(`/proc/${pid}/exe`) }
+}
+
+/** Runs another command of the program beside it, at the same time of day, and gives what it prints:
+ *  `command('owner', '--name', 'Carla', '--email', 'carla@example.com')`. */
+export async function command(...words: string[]) {
+  const env = { ...process.env, TEST_CLOCK: await programTime() }
+  return execFileSync('bash', ['-c', 'source ops/test/settings.sh; "$0" "$@"', running().program, ...words], { cwd: root, env, encoding: 'utf8' })
+}
+
+/** Stops the program the way the host does. */
+async function stop() {
+  const { pid, program } = running()
   process.kill(Number(pid))
   await expect.poll(() => existsSync(`/proc/${pid}`), 'the program stops').toBe(false)
-  execFileSync('bash', ['../ops/test/start-app.sh', program], { env: { ...process.env, MIGRATE: 'no' }, stdio: 'ignore' })
+  return program
 }
+const start = (program: string, at: string, how: object) =>
+  execFileSync('bash', ['ops/test/start-app.sh', program], { cwd: root, env: { ...process.env, TEST_CLOCK: at, ...how }, stdio: 'ignore' })
+
+/** Stops the program and starts it again on the same database. Its clock goes on. */
+export async function restart() {
+  const at = await programTime()
+  start(await stop(), at, { MIGRATE: 'no' })
+}
+
+const DATABASE = process.env.DATABASE_OWNER_URL ?? 'postgres://postgres:ci-only@localhost:5432/booking'
+const psql = (database: string, ...what: string[]) => execFileSync('psql', [database, '-qAt', '-v', 'ON_ERROR_STOP=1', ...what], { encoding: 'utf8' }).trim()
+
+/** Runs SQL as the owner of the tables, for what no page can do, and gives what psql prints: values apart by |. */
+export const sql = (text: string) => psql(DATABASE, '-c', text)
+
+/** The program on a new database, at this moment in Manila, with the test venue of venue.sql, or with nothing at all as
+ *  on the first day. Everything from before is gone, so a test that calls it does so first. */
+export async function newSystem(manila: string, { venue = true } = {}) {
+  const program = await stop()
+  const name = new URL(DATABASE).pathname.slice(1)
+  psql(DATABASE.replace(/[^/]+$/, 'postgres'), '-c', `drop database ${name} with (force)`, '-c', `create database ${name}`)
+  await forget()
+  start(program, momentIn(manila), venue ? { VENUE_SQL: 'web/live/venue.sql' } : {})
+}
+
+/** The rows of a list for the bookkeeper. Each value has the name of its column. */
+export function rowsOf(csv: Buffer): Record<string, string>[] {
+  const rows: string[][] = [[]]
+  for (const [, cell, end] of csv.toString('utf8').replace('\uFEFF', '').matchAll(/("(?:[^"]|"")*"|[^",\n]*)(,|\n|$)/g)) {
+    rows[rows.length - 1].push(cell.startsWith('"') ? cell.slice(1, -1).replaceAll('""', '"') : cell)
+    if (end === '\n') rows.push([])
+  }
+  const [names, ...more] = rows.slice(0, -1) // every line ends with a line break, so the last one is empty
+  return more.map((row) => Object.fromEntries(names.map((name, i) => [name, row[i]])))
+}
+
+/** The words of a PDF, such as an attachment: `textOf(Buffer.from(file.content, 'base64'))`. */
+export const textOf = (pdf: Buffer) => execFileSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' })

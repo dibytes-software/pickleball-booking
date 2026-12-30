@@ -33,13 +33,15 @@ pub async fn take(
     let report: Value = serde_json::from_slice(&body)
         .map_err(|_| Problem::refused("not_json", "This report cannot be read."))?;
     let state = match report["type"].as_str().unwrap_or_default() {
+        "email.sent" => "sent",
         "email.delivered" => "delivered",
         "email.bounced" | "email.complained" | "email.failed" | "email.suppressed" => {
             "did_not_arrive"
         }
         _ => return Ok(StatusCode::OK),
     };
-    // Our own id comes back as a tag. It finds the email also when the answer to our request was lost.
+    // Our own id comes back as a tag. It finds the email also when the answer to our request was lost, whichever key
+    // that try had. Once we know which try went out, only reports about that one count.
     let ours: Option<Uuid> = report["data"]["tags"]["email"]
         .as_str()
         .and_then(|id| id.parse().ok());
@@ -54,11 +56,12 @@ pub async fn take(
     .execute(&mut *tx)
     .await?;
     if new.rows_affected() == 1 {
-        // "Did not arrive" is the last word: reports can come in any order.
+        // "Did not arrive" is the last word, and "sent" is the first: reports can come in any order.
         sqlx::query!(
             "update email set state = $3, next_try_at = null, sent_at = coalesce(sent_at, $4),
                provider_id = coalesce(provider_id, $1), data = data - 'link'
-             where (provider_id = $1 or id = $2) and state <> 'did_not_arrive'",
+             where (provider_id = $1 or (provider_id is null and id = $2)) and state <> 'did_not_arrive'
+               and ($3 <> 'sent' or state in ('waiting', 'not_sent'))",
             theirs,
             ours,
             state,
@@ -110,7 +113,7 @@ mod tests {
     use serde_json::json;
 
     use super::super::send::send_due;
-    use super::super::testing::{Fake, booked, letter, queued};
+    use super::super::testing::{Fake, Kind, booked, letter, minutes, queued};
     use super::*;
     use crate::testkit::Kit;
 
@@ -297,5 +300,94 @@ mod tests {
         assert_eq!(state(&kit).await, "did_not_arrive");
         send_due(&kit.app).await.expect("job");
         assert_eq!(state(&kit).await, "did_not_arrive");
+    }
+
+    const START: &str = "2027-03-02 17:00";
+
+    /// The first try of an email fails like this at 5 PM. Then its words change, and the second try meets a used key.
+    async fn used_key(kit: &mut Kit, first: Kind) -> (Fake, Uuid) {
+        let fake = Fake::start(kit).await;
+        kit.at(START);
+        let booking = booked(kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        let id = queued(kit, letter("checking", booking)).await;
+        fake.set(first);
+        minutes(kit, START, 0..1).await;
+        fake.set(Kind::Fine);
+        sqlx::query("update venue set phone = '0917 000 0009'")
+            .execute(&kit.admin)
+            .await
+            .expect("other words");
+        minutes(kit, START, 1..6).await;
+        assert_eq!(fake.asked(), 2, "5 minutes for the report");
+        assert_eq!(state(kit).await, "waiting");
+        (fake, id)
+    }
+
+    fn new_words(fake: &Fake) -> Vec<bool> {
+        let texts = fake.sent().into_iter().map(|m| m.body["text"].to_string());
+        texts.map(|text| text.contains("0917 000 0009")).collect()
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_57_a_failed_try_that_used_up_its_key_does_not_stop_the_email(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let (fake, _) = used_key(&mut kit, Kind::OnlyNotesTheKey).await;
+        minutes(&kit, START, 6..120).await;
+        assert_eq!(new_words(&fake), [true], "once, with the new words");
+        assert_eq!((fake.asked(), state(&kit).await), (3, "sent".into()));
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_57_a_new_key_does_not_start_the_pauses_or_the_three_days_again(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let (fake, _) = used_key(&mut kit, Kind::OnlyNotesTheKey).await;
+        fake.set(Kind::Down);
+        let mut tries = Vec::new();
+        for minute in 6..142 {
+            let before = fake.asked();
+            minutes(&kit, START, minute..minute + 1).await;
+            tries.extend((fake.asked() > before).then_some(minute));
+        }
+        assert_eq!(tries, [6, 21, 81, 141]);
+        minutes(&kit, START, 142..4320).await;
+        assert_eq!(state(&kit).await, "not_sent");
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_57_a_report_in_time_prevents_a_second_email(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let (fake, id) = used_key(&mut kit, Kind::TakesItAndFails).await;
+        let name = fake.sent()[0].id.clone();
+        let says = |msg: &'static str, kind| report(&kit, msg, kind, &name, json!({"email": id}));
+        assert_eq!(
+            deliver(&kit, &says("msg_1", "email.sent")).await,
+            StatusCode::OK
+        );
+        assert_eq!(state(&kit).await, "sent");
+        minutes(&kit, START, 6..120).await;
+        assert_eq!((fake.asked(), new_words(&fake)), (2, vec![false]));
+        for (msg, kind) in [("msg_2", "email.delivered"), ("msg_3", "email.sent")] {
+            assert_eq!(deliver(&kit, &says(msg, kind)).await, StatusCode::OK);
+            assert_eq!(state(&kit).await, "delivered", "after {kind}");
+        }
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_57_accepted_rest_two_emails_when_answer_and_report_are_lost(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let (fake, id) = used_key(&mut kit, Kind::TakesItAndFails).await;
+        minutes(&kit, START, 6..120).await;
+        assert_eq!(new_words(&fake), [false, true]);
+        assert_eq!(state(&kit).await, "sent");
+        // The report about the first one comes too late and changes nothing. The one about the second counts.
+        let sent = fake.sent();
+        for (msg, mail, kind, then) in [
+            ("msg_1", &sent[0], "email.bounced", "sent"),
+            ("msg_2", &sent[1], "email.delivered", "delivered"),
+        ] {
+            let report = report(&kit, msg, kind, &mail.id, json!({"email": id}));
+            assert_eq!(deliver(&kit, &report).await, StatusCode::OK);
+            assert_eq!(state(&kit).await, then, "after {msg}");
+        }
     }
 }
