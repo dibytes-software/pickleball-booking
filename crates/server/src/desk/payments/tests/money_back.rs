@@ -14,14 +14,14 @@ use super::{
 use crate::testkit::{As, Kit, manila};
 
 /// What a clerk types after sending money by GCash.
-fn by_gcash(amount: &str) -> Value {
+pub(super) fn by_gcash(amount: &str) -> Value {
     json!({
         "to_settle_id": null, "amount": amount, "method": "gcash", "reference_number": "8800 1234",
         "refunded_on": "2027-03-01", "reason": "The court was closed",
     })
 }
 
-async fn refund(kit: &Kit, who: &As, w: &Waiting, body: Value) -> (StatusCode, Value) {
+pub(super) async fn refund(kit: &Kit, who: &As, w: &Waiting, body: Value) -> (StatusCode, Value) {
     let path = format!("/api/staff/bookings/{}/refund", w.code);
     kit.post(&path, who, body).await
 }
