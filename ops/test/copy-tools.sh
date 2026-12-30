@@ -10,4 +10,4 @@ sha256sum --check --quiet <<'SUMS'
 SUMS
 tar xzf age.tar.gz && sudo install age/age age/age-keygen /usr/local/bin/
 sudo dpkg -i rclone.deb > /dev/null
-age --version && rclone version | head -1
+age --version && rclone version | sed -n 1p # not head: it closes the pipe too early
