@@ -362,8 +362,7 @@ async fn manage_core_records_with_old_and_new_value_in_the_log(db: PgPool) {
         sentences,
         [
             "Venue changed: trade name from Test Courts to Smash Test Courts",
-            "Account added: account name Test Courts Inc., account number 0917 000 0004, active yes, \
-             bank name nothing, method maya, qr picture id nothing",
+            "Account added: account name Test Courts Inc., account number 0917 000 0004, active yes, method maya",
             "Price changed: weekday 10 PM from ₱400.00 to ₱350.00",
             "Court changed: court Center Court, name from Court 1 to Center Court",
             "Court added: active yes, name Court 6",
