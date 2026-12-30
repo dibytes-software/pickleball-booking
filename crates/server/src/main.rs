@@ -1,9 +1,8 @@
 use std::error::Error;
-use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
 use server::config::Settings;
-use server::{App, clock, website, worker};
+use server::{App, website, worker};
 use sqlx::postgres::PgPoolOptions;
 use tokio::sync::watch;
 
@@ -51,12 +50,7 @@ async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
         .timeout(std::time::Duration::from_secs(30))
         .build()?;
     let port = settings.port;
-    let app = App {
-        db,
-        clock: clock::Clock::default(),
-        settings: Arc::new(settings),
-        http,
-    };
+    let app = App::new(db, settings, http);
 
     let (stop, stopped) = watch::channel(false);
     let jobs = worker::start(&app, &stopped);
