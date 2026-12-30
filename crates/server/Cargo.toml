@@ -54,6 +54,7 @@ zip.workspace = true
 
 [dev-dependencies]
 image.workspace = true
+pdf-extract.workspace = true
 
 [features]
 # A clock that tests can set, and nothing else. Never switched on for the test copy or the live site.

@@ -110,6 +110,33 @@ pub fn part_lost(paid: &Amounts, kept_listed: Money, kind: Option<DiscountKind>)
     }
 }
 
+/// The amounts behind a refund that is no whole number of hours: the same share of each amount, and
+/// a total of exactly `back`. `sale` is what the invoice still stands for.
+pub fn share_of(sale: &Amounts, back: Money) -> Amounts {
+    if sale.total.is_zero() || back == sale.total {
+        return *sale;
+    }
+    let share = |amount: Money| two_places(amount * back / sale.total);
+    let discount = share(sale.discount);
+    let vat_free = sale.vat.is_zero();
+    let before_vat = if vat_free {
+        back + discount
+    } else {
+        share(sale.before_vat)
+    };
+    let left = before_vat - discount;
+    let zero = Decimal::new(0, 2);
+    Amounts {
+        listed: share(sale.listed),
+        before_vat,
+        discount,
+        vat: back - left,
+        total: back,
+        vatable_sales: if vat_free { zero } else { left },
+        vat_exempt_sales: if vat_free { left } else { zero },
+    }
+}
+
 /// What a player with a legal discount still pays when the card is missing at the door (GV-11).
 pub fn to_pay_without_card(paid: &Amounts) -> Money {
     amounts(paid.listed, None).total - paid.total
