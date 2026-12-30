@@ -52,11 +52,11 @@ grant execute on function purge_tax_records(date) to booking_app;
 
 grant usage on schema public to booking_app;
 grant select, insert, update, delete on all tables in schema public to booking_app;
-grant usage on all sequences in schema public to booking_app;
+grant usage, select on all sequences in schema public to booking_app;
 revoke update, delete, truncate on sales_document, activity_log from booking_app;
 revoke insert, update, delete on activity_log_start from booking_app;
 alter default privileges in schema public grant select, insert, update, delete on tables to booking_app;
-alter default privileges in schema public grant usage on sequences to booking_app;
+alter default privileges in schema public grant usage, select on sequences to booking_app;
 
 -- The list of changes made to the tables is read by /readyz and written only while migrating.
 do $$ begin
