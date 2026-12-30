@@ -5,7 +5,10 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use super::{Proof, Waiting, approve, close_court, emails, entry, proof, reject, state, to_settle};
+use super::{
+    Proof, Waiting, approve, close_court, emails, entry, pay_difference, proof, reject, state,
+    to_settle,
+};
 use crate::testkit::{As, Kit};
 
 /// The path of the only open entry of a booking.
@@ -89,6 +92,27 @@ async fn gv_50_no_money_had_arrived(db: PgPool) {
     let memo = "select count(*) from sales_document where kind = 'credit_memo' and total = 400.00";
     assert_eq!(kit.count(memo).await, 1);
     assert_eq!(emails(&kit, &leo).await, ["yours", "not_accepted"]);
+}
+
+/// The transfer never came, but the cash at the door did. That money stays on the list.
+#[sqlx::test(migrations = "../../migrations")]
+async fn no_money_forgets_only_the_payment_that_never_came(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let ben = kit.sign_in("Ben").await;
+    let senior = Proof {
+        name: "Ramon",
+        kind: Some(rules::DiscountKind::Senior),
+        ..Default::default()
+    };
+    let ramon = proof(&kit, senior).await;
+    approve(&kit, &ben, &ramon, "285.71").await;
+    pay_difference(&kit, &ramon).await;
+    close_court(&kit, &ramon, &["2027-03-03 19:00"]).await;
+    let (status, answer) = close(&kit, &ben, &ramon, "no_money").await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{answer}");
+    assert_eq!(state(&kit, &ramon).await, "rejected");
+    let list = to_settle(&kit, &ben).await;
+    assert_eq!(list, [entry(&ramon, "wrong_amount", "114.29")]);
 }
 
 /// An extra amount or a wrong amount that never came only corrects what arrived. The booking stays as it is.

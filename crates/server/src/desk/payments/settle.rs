@@ -15,31 +15,11 @@ use uuid::Uuid;
 use super::{Standing, input, not_possible, standing, tell};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
-use crate::bookings::{self, BookingLine, PAGE, Page};
+use crate::bookings::{PAGE, Page};
+use crate::desk::counter::{SettleLine, settle_lines};
 use crate::error::{Asked, At, Sent};
 use crate::once::Once;
 use crate::{App, Problem};
-
-/// `SettleLine` in web/src/lib/api.ts.
-#[derive(Debug, Serialize)]
-pub struct SettleLine {
-    pub id: Uuid,
-    pub booking: BookingLine,
-    pub why: String,
-    pub amount: Money,
-    pub created_at: Timestamp,
-    pub mobile: Option<String>,
-    pub email: Option<String>,
-    pub closed: Option<Closed>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct Closed {
-    pub how: String,
-    pub by: String,
-    pub at: Timestamp,
-    pub note: Option<String>,
-}
 
 /// Puts money of one payment on the list.
 pub async fn add(
@@ -165,9 +145,8 @@ pub async fn list(
     Asked(asked): Asked<After>,
 ) -> Result<Json<Page<SettleLine>>, Problem> {
     let mut db = app.db.acquire().await?;
-    let mut rows = sqlx::query!(
-        "select s.id, s.booking_id, s.why, s.amount, s.created_at, b.mobile, b.email
-         from to_settle s join booking b on b.id = s.booking_id
+    let mut ids = sqlx::query_scalar!(
+        "select s.id from to_settle s
          where s.closed_at is null and ($1::uuid is null
            or (s.created_at, s.id) > (select a.created_at, a.id from to_settle a where a.id = $1))
          order by s.created_at, s.id limit $2",
@@ -176,28 +155,11 @@ pub async fn list(
     )
     .fetch_all(&mut *db)
     .await?;
-    let more = rows.len() > PAGE;
-    rows.truncate(PAGE);
-    let next = rows.last().filter(|_| more).map(|last| last.id.to_string());
-    let ids: Vec<Uuid> = rows.iter().map(|row| row.booking_id).collect();
-    let lines = bookings::lines(&mut db, &ids).await?;
-    let rows = rows
-        .into_iter()
-        .zip(lines)
-        .map(|(row, booking)| SettleLine {
-            id: row.id,
-            booking,
-            why: row.why,
-            amount: row.amount,
-            created_at: row.created_at.to_jiff(),
-            mobile: row.mobile,
-            email: row.email,
-            closed: None,
-        });
-    Ok(Json(Page {
-        rows: rows.collect(),
-        next,
-    }))
+    let more = ids.len() > PAGE;
+    ids.truncate(PAGE);
+    let next = ids.last().filter(|_| more).map(Uuid::to_string);
+    let rows = settle_lines(&mut db, &ids).await?;
+    Ok(Json(Page { rows, next }))
 }
 
 /// An open entry of the list.
@@ -343,8 +305,8 @@ async fn never_paid(
 ) -> Result<(), Problem> {
     sqlx::query!(
         "update payment set decision = 'rejected', decided_by = $2, decided_at = $3, amount_arrived = 0,
-           reject_reason = 'no_money', note = $4 where booking_id = $1",
-        p.booking,
+           reject_reason = 'no_money', note = $4 where id = $1",
+        p.id,
         me.id,
         now.to_sqlx(),
         note
@@ -359,6 +321,8 @@ async fn never_paid(
     .execute(&mut *db)
     .await?;
     close_open(db, now, me, p.booking, None, note).await?;
+    // A difference that was paid at the door did arrive.
+    add_all(db, now, p.booking, "wrong_amount").await?;
     if let Some(sale) = sale_left(db, p.booking).await? {
         crate::sales::credit_memo(db, now, p.booking, &sale, note).await?;
     }

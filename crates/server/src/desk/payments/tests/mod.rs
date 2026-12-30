@@ -205,6 +205,29 @@ async fn close_court(kit: &Kit, w: &Waiting, lost: &[&str]) {
     .expect("to settle");
 }
 
+/// A senior without a card paid the rest of the full price in cash at the door: ₱285.71 and ₱114.29.
+async fn pay_difference(kit: &Kit, w: &Waiting) {
+    sqlx::query!(
+        "insert into payment (id, booking_id, purpose, method, amount_due, amount_arrived, arrived_on, sent_at,
+           decision, decided_by, decided_at)
+         select $1, booking_id, 'difference', 'cash', 114.29, 114.29, arrived_on, sent_at, decision, 1, decided_at
+         from payment where id = $2",
+        Uuid::now_v7(),
+        w.payment
+    )
+    .execute(&kit.admin)
+    .await
+    .expect("difference");
+    sqlx::query!(
+        "update booking set discount_kind = null, discount_id_number = null, before_vat = 357.14, discount = 0,
+           vat = 42.86, total = 400 where id = $1",
+        w.booking
+    )
+    .execute(&kit.admin)
+    .await
+    .expect("full price");
+}
+
 /// One step of a clerk with this payment, such as "approve".
 async fn step(kit: &Kit, who: &As, w: &Waiting, step: &str, body: Value) -> (StatusCode, Value) {
     kit.post(
