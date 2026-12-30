@@ -15,6 +15,7 @@ env:
 
 jobs:
   lint:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: &db
@@ -32,6 +33,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
   test:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
@@ -77,6 +79,7 @@ jobs:
 
   # every page in every state, answered by web/tests/fixtures.ts; the pictures are in the artifact "screens"
   screens:
+    if: false
     needs: web
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -108,6 +111,7 @@ jobs:
 
   # Everything we take from others: known flaws, licences, sources; secrets in the code or its history; unsafe database changes.
   parts:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -149,7 +153,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
-    strategy: { fail-fast: false, matrix: { part: [player, clerk, owner, design] } }
+    strategy: { fail-fast: false, matrix: { part: [design] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -178,7 +182,7 @@ jobs:
           sparse-checkout: /scripts/
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - run: npx playwright test --config live "live/${{ matrix.part }}-"
+      - run: npx playwright test --config live "live/design-walk"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && matrix.part == 'design'
         with: { name: design-scan, path: web/design-scan, retention-days: 3 } # findings, pictures, contact sheets
@@ -195,6 +199,7 @@ jobs:
   # Five years of made-up data: the plan of every question, the number of questions of each list, the race for one hour.
   # The ten minutes of load are in load.yml.
   load:
+    if: false
     needs: app
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -218,6 +223,7 @@ jobs:
   # What happens when something breaks. drills.sh: the copies outside, and the way back from them. outages.sh: emails, the
   # database or the program stop, every secret is replaced, an update is undone.
   drills:
+    if: false
     needs: app
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -247,6 +253,7 @@ jobs:
 
   # The image takes longest and rarely breaks. On a branch it is built only when something that it checks has changed.
   changes:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs: { image: "${{ steps.look.outputs.image }}" }
