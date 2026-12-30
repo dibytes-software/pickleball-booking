@@ -96,6 +96,10 @@ opt-level = 2
 [profile.dev.package.image]
 opt-level = 2
 
+# Ours, because the resizing of `image` is generic and compiled where it is used.
+[profile.dev.package.pictures]
+opt-level = 2
+
 [profile.dev.package.image-webp]
 opt-level = 2
 

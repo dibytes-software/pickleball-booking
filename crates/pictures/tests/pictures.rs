@@ -251,15 +251,14 @@ fn gv_35_the_same_screenshot_again_is_recognised_and_another_receipt_is_not() {
                 let copy = imageops::resize(sheet, width, height, FilterType::Lanczos3);
                 let copy = take(&jpeg(&copy, quality)).unwrap();
                 let cells = difference(&seen.fingerprint, &copy.fingerprint);
-                println!("blue {blue}, saved again at {width}: {cells}");
                 assert_ne!(copy.sha256, seen.sha256);
-                assert!(cells < SAME_PICTURE_LIMIT, "{cells} at {width}");
+                // Half the limit, so that real pictures have room.
+                assert!(cells < SAME_PICTURE_LIMIT / 2, "{cells} at {width}");
             }
         }
         for (i, a) in first.iter().enumerate() {
             for b in &first[i + 1..] {
                 let cells = difference(&a.fingerprint, &b.fingerprint);
-                println!("blue {blue}, another receipt: {cells}");
                 assert!(cells >= SAME_PICTURE_LIMIT, "{cells}");
             }
         }
@@ -292,7 +291,6 @@ fn gv_35_pictures_of_another_shape_are_never_the_same() {
 #[test]
 fn a_screenshot_is_stored_small_and_stays_readable() {
     let new = take(&png(&receipts(true)[0])).unwrap();
-    println!("{} bytes, print {}", new.bytes.len(), new.fingerprint.len());
     assert!(new.bytes.len() <= 200 * 1024);
     assert_eq!((new.width, new.height), (924, 2000));
     assert!(new.fingerprint.len() < 4000);
