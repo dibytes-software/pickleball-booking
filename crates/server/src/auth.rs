@@ -1,4 +1,4 @@
-//! Who is asking: a signed-in person, or a player with the link of one booking.
+//! Who is asking: a signed-in person, a player with the link of one booking, and from which connection.
 
 use axum::http::{HeaderMap, StatusCode, header};
 use base64::Engine;
@@ -91,6 +91,12 @@ pub fn booking_link(app: &App, code: &str, secret: &[u8]) -> String {
 /// What stands after the # of a private link.
 pub fn link_text(code: &str, secret: &[u8]) -> String {
     format!("{code}.{}", as_text(secret))
+}
+
+/// The internet connection a request comes from, as the host reports it. Empty when the host does not say.
+pub fn connection(app: &App, headers: &HeaderMap) -> String {
+    let address = crate::people::access::client_address(app, headers);
+    address.map(|a| a.to_string()).unwrap_or_default()
 }
 
 pub async fn linked_booking(app: &App, headers: &HeaderMap) -> Result<Linked, Problem> {

@@ -40,18 +40,22 @@ pub struct App {
     pub http: reqwest::Client,
     /// Counts what each internet connection asks for.
     pub limits: Arc<people::access::Limits>,
+    /// Holds and pictures that `public` keeps count of.
+    pub players: public::Shared,
 }
 
 impl App {
+    /// The clock runs; tests stop it with `clock.freeze`.
     pub fn new(db: sqlx::PgPool, settings: config::Settings, http: reqwest::Client) -> Self {
         let clock = clock::Clock::default();
-        let times = people::access::times(&settings, cfg!(feature = "test-clock"));
+        let limits = people::access::Limits::new(&clock, settings.limits_times());
         Self {
             db,
-            limits: Arc::new(people::access::Limits::new(&clock, times)),
             clock,
             settings: Arc::new(settings),
             http,
+            limits: Arc::new(limits),
+            players: public::Shared::default(),
         }
     }
 }
