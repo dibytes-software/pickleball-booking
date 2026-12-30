@@ -1,0 +1,50 @@
+# The load of NFR-1 and the race for one court hour, five times side by side, each on its own runner with its own
+# database and five years of made-up data. It takes the program that CI built from the same commit, so CI comes first.
+# Started by hand (gh workflow run load.yml --ref <branch>) and once a week.
+# The numbers come from a runner of GitHub, shared with the database and k6, not from the plan we will pay for at
+# Railway. The program has the same build settings as Railway's; only the clock that tests can set is added.
+name: Load
+on:
+  workflow_dispatch:
+  schedule: [{ cron: '0 23 * * 0' }] # Mondays 7 AM in Manila, two hours after CI
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: load-${{ github.ref }}
+env:
+  DATABASE_URL: postgres://postgres:ci-only@localhost:5432/booking # exists for the length of one run
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { run: [1, 2, 3, 4, 5] } }
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_PASSWORD: ci-only, POSTGRES_DB: booking }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$id" --name app --dir program || { echo "CI has not built the program of this commit"; exit 1; }
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: bash ops/test/postgres-tools.sh # the app needs them to make a copy
+      - run: bash ops/load/start.sh program/pickleball-booking
+      # After two minutes the copy of the hour becomes due, so that it falls into the load, as it can on a busy evening.
+      - run: |
+          (sleep 120; psql "$DATABASE_URL" -c "delete from copy_made where kind = 'hourly'") &
+          bash ops/load/run.sh http://localhost:8080
+        env: { RUN: "${{ matrix.run }}", DATABASE_OWNER_URL: "${{ env.DATABASE_URL }}" }
+      - run: psql "$DATABASE_URL" -c "select kind, period, bytes, made_at from copy_made where kind = 'hourly'" | tee results/copy.txt
+        if: always()
+      - if: always()
+        run: |
+          mkdir -p results
+          { echo "commit $GITHUB_SHA, $(date -u +%F), run ${{ matrix.run }}"; nproc; free -h; grep -m1 'model name' /proc/cpuinfo; } > results/runner.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "tests-load-${{ matrix.run }}", path: results/, retention-days: 90 }
