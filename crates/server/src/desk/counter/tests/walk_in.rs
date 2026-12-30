@@ -76,22 +76,7 @@ async fn gv_27_walk_in_against_online(db: PgPool) {
     // The other way round.
     let (status, _) = enter(&kit, &ben, &cash(2, three, "Leo")).await;
     assert_eq!(status, StatusCode::OK);
-    let ana = New {
-        state: "held",
-        channel: Channel::Online,
-        court: Some(2),
-        hours: vec![manila(three)],
-        name: "Ana".to_owned(),
-        email: None,
-        mobile: None,
-        company: None,
-        discount: None,
-        card_seen: false,
-        made_by: None,
-    };
-    let mut tx = kit.app.db.begin().await.expect("begin");
-    let made = bookings::make(&mut tx, kit.app.clock.now(), &ana).await;
-    assert!(made.expect("answer").is_none(), "Ana is refused");
+    assert!(!hold(&kit, 2, three).await, "Ana is refused");
 }
 
 #[sqlx::test(migrations = "../../migrations")]

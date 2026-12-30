@@ -9,8 +9,6 @@
 //! }
 //! ```
 
-use std::sync::Arc;
-
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use jiff::Timestamp;
@@ -22,7 +20,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 use crate::config::Settings;
-use crate::{App, auth, clock::Clock, website};
+use crate::{App, auth, website};
 
 pub struct Kit {
     pub app: App,
@@ -65,12 +63,7 @@ impl Kit {
             .connect_with(options)
             .await
             .expect("database");
-        let app = App {
-            db,
-            clock: Clock::default(),
-            settings: Arc::new(settings()),
-            http: reqwest::Client::new(),
-        };
+        let app = App::new(db, settings(), reqwest::Client::new());
         app.clock.freeze(manila("2027-03-01 09:00"));
         Self {
             web: website(app.clone()),
