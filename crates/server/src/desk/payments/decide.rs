@@ -89,12 +89,11 @@ pub async fn reference(
     let number = input::reference_number(&sent.reference_number);
     let number = needed("reference_number", number)?;
 
-    let now = app.clock.now();
     let mut tx = app.db.begin().await?;
-    if let Some(answer) = once.before(&mut tx, now, &sent).await? {
+    if let Some(answer) = once.before(&mut tx, app.clock.now(), &sent).await? {
         return Ok(Json(answer));
     }
-    let p = lock(&mut tx, id).await?;
+    let (p, now) = lock(&app, &mut tx, id).await?;
     still_to_decide(&app, &mut tx, now, &p).await?;
     sqlx::query!(
         "update payment set reference_number = $2, reference_key = $3 where id = $1",
@@ -149,12 +148,11 @@ pub async fn approve(
 ) -> Result<Json<Value>, Problem> {
     let (arrived, reason, paper) = sent.checked()?;
 
-    let now = app.clock.now();
     let mut tx = app.db.begin().await?;
-    if let Some(answer) = once.before(&mut tx, now, &sent).await? {
+    if let Some(answer) = once.before(&mut tx, app.clock.now(), &sent).await? {
         return Ok(Json(answer));
     }
-    let p = lock(&mut tx, id).await?;
+    let (p, now) = lock(&app, &mut tx, id).await?;
     still_to_decide(&app, &mut tx, now, &p).await?;
     let reused = !used_before(&app, &mut tx, id).await?.is_empty();
     let extra = rules::check_approval(p.due, arrived, reused, reason.as_deref());
@@ -273,12 +271,11 @@ pub async fn reject(
 ) -> Result<Json<Value>, Problem> {
     let (arrived, note) = sent.checked()?;
 
-    let now = app.clock.now();
     let mut tx = app.db.begin().await?;
-    if let Some(answer) = once.before(&mut tx, now, &sent).await? {
+    if let Some(answer) = once.before(&mut tx, app.clock.now(), &sent).await? {
         return Ok(Json(answer));
     }
-    let p = lock(&mut tx, id).await?;
+    let (p, now) = lock(&app, &mut tx, id).await?;
     still_to_decide(&app, &mut tx, now, &p).await?;
     sqlx::query!(
         "update payment set decision = 'rejected', decided_by = $2, decided_at = $3, amount_arrived = $4,
@@ -333,12 +330,11 @@ pub async fn take_back(
     At(id): At<Uuid>,
     once: Once,
 ) -> Result<Json<Value>, Problem> {
-    let now = app.clock.now();
     let mut tx = app.db.begin().await?;
-    if let Some(answer) = once.before(&mut tx, now, &()).await? {
+    if let Some(answer) = once.before(&mut tx, app.clock.now(), &()).await? {
         return Ok(Json(answer));
     }
-    let p = lock(&mut tx, id).await?;
+    let (p, now) = lock(&app, &mut tx, id).await?;
     if p.state != "rejected" || p.decision.as_deref() != Some("rejected") {
         let otherwise = "This rejection was already taken back.";
         return Err(decided(&app, &mut tx, now, id, otherwise).await);
