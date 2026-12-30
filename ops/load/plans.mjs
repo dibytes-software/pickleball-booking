@@ -108,7 +108,7 @@ const first = sql('select min(issued_on) from sales_document');
 const [dayOfOne, dayOfMany] = [dayAfter(first, -2), dayAfter(first, -1)];
 sql(`insert into sales_document select (jsonb_populate_record(d, jsonb_build_object('id', gen_random_uuid(), 'number', 900000 + n,
     'issued_on', date '${first}' - case n when 0 then 2 else 1 end))).*
-    from (select * from sales_document where number = 1 and kind = 'invoice') d, generate_series(0, 100) n;
+    from sales_document d, generate_series(0, 100) n where d.number = 1 and d.kind = 'invoice';
   insert into document_file select id, 'x', sha256('x'), issued_at from sales_document where number >= 900000`);
 await section('sales_one', () => ask(`/api/staff/downloads/sales.csv?from=${dayOfOne}&to=${dayOfOne}`));
 await section('sales_many', () => ask(`/api/staff/downloads/sales.csv?from=${dayOfMany}&to=${dayOfMany}`));
