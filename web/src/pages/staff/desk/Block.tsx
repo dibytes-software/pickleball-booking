@@ -12,7 +12,7 @@ import { Piece } from '@/ui/Choice'
 import { Panel } from '@/ui/Dialog'
 import { Field, useForm } from '@/ui/Field'
 import { Ledger } from '@/ui/pieces'
-import { Loading, Problem, Warning } from '@/ui/states'
+import { Loading, Off, Problem, Warning } from '@/ui/states'
 import { useDayInput } from './PickSlot'
 import { deskQuery } from './queries'
 import { slotTime } from './words'
@@ -170,7 +170,7 @@ function Make({ day, view, off, onClose, onDone }: Props & { view: DeskDay; onDo
       <Field label="Reason" name="reason" autoComplete="off" error={form.errors.reason} hint="Players read it: your court is closed because of net repair." />
       {error && Object.keys(error.fields).length === 0 && <Warning>{error.message}</Warning>}
       {hits && <Hits hits={hits} />}
-      {off && <p className="small">These buttons are off until the connection is back.</p>}
+      {off && <Off />}
       {hits ? (
         <Button type="submit" look="main-on-paper" wide disabled={off} busy={make.isPending && 'Closing'}>
           {count === 0 ? `Close ${namesOf(view, area.courts)}` : `Close, and take the hours from ${count === 1 ? '1 booking' : `${count} bookings`}`}
@@ -251,7 +251,7 @@ function Change({ view, block, off, onClose, onDone }: Props & { view: DeskDay; 
       <AreaFields view={view} area={area} onChange={setArea} errors={errors} within={before} />
       <p className="small">A block can get shorter here. For more time or more courts, add another one.</p>
       {error && Object.keys(error.fields).length === 0 && <Warning>{error.message}</Warning>}
-      {off && <p className="small">These buttons are off until the connection is back.</p>}
+      {off && <Off />}
       <Button type="submit" look="main-on-paper" wide disabled={off || !changed} busy={save.isPending && 'Saving'}>
         Save the shorter block
       </Button>

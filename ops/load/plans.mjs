@@ -70,7 +70,8 @@ test(slowest <= 1000, 'nfr_3_search_within_a_second');
 
 sql(`load 'auto_explain'`);
 for (const [name, value] of Object.entries({ 'session_preload_libraries': 'auto_explain', 'auto_explain.log_min_duration': '0', 'auto_explain.log_analyze': 'on',
-  'auto_explain.log_timing': 'off', 'auto_explain.log_format': 'json' }))
+  // Without the last one a new invoice file stands in the log as text, and Docker cuts an entry above 64 KB into pieces.
+  'auto_explain.log_timing': 'off', 'auto_explain.log_format': 'json', 'auto_explain.log_parameter_max_length': '100' }))
   sql(`load 'auto_explain'; alter role booking_app set ${name} = '${value}'`);
 sql(`select pg_terminate_backend(pid) from pg_stat_activity where usename = 'booking_app'`);
 await wait(1000);
