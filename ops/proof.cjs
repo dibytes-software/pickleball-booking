@@ -1,13 +1,16 @@
 // Which rows of the spec are proven, read from the results of the tests, never from what someone says.
 //
-//   node ops/proof.cjs collect <run-dir> <results-dir> [note]   writes <run-dir>/evidence/rows/<id>.json and build-results.tsv
-//   node ops/proof.cjs row <run-dir> <id>                       ends with 0 only if this row is proven
+//   node ops/proof.cjs collect <run-dir> <results-dir> <commit> [note]   keeps the results in <run-dir>/evidence/ci, writes
+//                                                                       evidence/rows/<id>.json and build-results.tsv
+//   node ops/proof.cjs row <run-dir> <id>   judges one row again from the kept results. Ends with 0 only if it is proven
+//                                           and the files here are those of the tested commit
 //
 // <results-dir> holds the artifacts of ONE run of CI: `gh run download <id> -D <results-dir>`; their names begin with `tests-`.
 // A test belongs to a row by its name: `gv_13_…`, `fr_6_…`, `threat_own_price_…` in Rust, `[FR-9] …` in a browser,
 // a line `test configuration_… ... ok` in a text file of a script.
 const fs = require('node:fs')
 const path = require('node:path')
+const { spawnSync } = require('node:child_process')
 
 const ROOT = path.join(__dirname, '..')
 const SPEC = 'pickleball-booking'
@@ -79,12 +82,21 @@ function judge(check, all, plan) {
   return { id: check.id, dimension: check.dimension, status, missing, waiting, tests: mine }
 }
 
-function collect(run, results, note = '') {
-  const plan = JSON.parse(fs.readFileSync(PLAIN, 'utf8'))
-  const { checks } = JSON.parse(fs.readFileSync(CHECKS, 'utf8'))
-  const all = tests(results)
+const lists = () => ({ plan: JSON.parse(fs.readFileSync(PLAIN, 'utf8')), checks: JSON.parse(fs.readFileSync(CHECKS, 'utf8')).checks })
+
+function collect(run, results, commit, note = '') {
+  const { plan, checks } = lists()
   const out = path.join(run, 'evidence/rows')
+  const kept = path.join(run, 'evidence/ci')
+  for (const dir of [out, kept]) fs.rmSync(dir, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
+  for (const file of files(results).filter((f) => /\.(xml|txt)$/.test(f))) {
+    const to = path.join(kept, path.relative(results, file))
+    fs.mkdirSync(path.dirname(to), { recursive: true })
+    fs.copyFileSync(file, to)
+  }
+  fs.writeFileSync(path.join(kept, 'commit'), commit + '\n')
+  const all = tests(kept)
   const lines = checks.map((c) => {
     const row = judge(c, all, plan)
     fs.writeFileSync(path.join(out, `${c.id}.json`), JSON.stringify({ note, ...row }, null, 1) + '\n')
@@ -100,10 +112,15 @@ function collect(run, results, note = '') {
 }
 
 function row(run, id) {
-  const r = JSON.parse(fs.readFileSync(path.join(run, 'evidence/rows', `${id}.json`), 'utf8'))
-  console.log(`${id} ${r.status} (${r.note})`)
+  const { plan, checks } = lists()
+  const kept = path.join(run, 'evidence/ci')
+  const commit = fs.readFileSync(path.join(kept, 'commit'), 'utf8').trim()
+  // forge/ holds the records themselves; everything else has to be what CI tested.
+  const same = spawnSync('git', ['diff', '--quiet', commit, '--', '.', ':!forge'], { cwd: ROOT }).status === 0
+  const r = judge(checks.find((c) => c.id === id), tests(kept), plan)
+  console.log(`${id} ${r.status}, tested ${commit}${same ? '' : ', but the files here are different'}`)
   for (const t of r.tests) console.log(`${t.ok ? 'ok ' : 'RED'} ${t.level} ${t.name}`)
-  process.exitCode = r.status === 'pass' ? 0 : 1
+  process.exitCode = r.status === 'pass' && same ? 0 : 1
 }
 
 /** node ops/proof.cjs check: the few things that would make this list lie. */
@@ -130,10 +147,10 @@ function check() {
 }
 
 const [action, ...args] = process.argv.slice(2)
-if (action === 'collect' && args.length >= 2) collect(...args)
+if (action === 'collect' && args.length >= 3) collect(...args)
 else if (action === 'row' && args.length === 2) row(...args)
 else if (action === 'check') check()
 else {
-  console.error('collect <run-dir> <results-dir> [note] | row <run-dir> <id> | check')
+  console.error('collect <run-dir> <results-dir> <commit> [note] | row <run-dir> <id> | check')
   process.exitCode = 2
 }
