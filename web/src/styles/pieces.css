@@ -14,6 +14,7 @@ html:has(dialog:modal) { overflow: hidden }
 
 /* ---- pages ---- */
 .player { width: 100%; max-width: 480px; margin: 0 auto; padding: var(--space-frame) var(--space-frame) var(--space-4); display: grid; gap: var(--space-frame) }
+main { grid-template-columns: minmax(0, 1fr) } /* nothing inside makes the page wider */
 .bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-frame); min-height: 48px }
 .bar .wordmark { font-size: 30px; text-wrap: balance; overflow-wrap: anywhere }
 .bar a.wordmark { padding: var(--space-2) 0 }
@@ -99,6 +100,11 @@ dialog.panel { position: fixed; inset: 0 0 0 auto; margin: 0; border: 0; width: 
 .sheet .num { text-align: right; white-space: nowrap }
 .sheet td.num { font: 500 24px/1.1 var(--font-serif) }
 .sheet tr:last-child > td { border-bottom: 0 }
+
+/* ---- long reading on cream ---- */
+.bz-card > .bz-rule:first-child { display: none }
+.list { display: grid; gap: var(--space-2); list-style: disc; padding-left: var(--space-3) }
+.certificate { width: 100%; height: auto; min-height: 120px; border: 1px solid var(--edge) }
 
 /* ---- on paper: dark green on white, without felt, texture and buttons ---- */
 @media print {

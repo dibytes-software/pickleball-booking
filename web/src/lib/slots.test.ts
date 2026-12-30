@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { DayView } from './api'
 import { momentOf } from './format'
-import { byPrice, courtsFor, notOver, tap } from './slots'
+import { byPrice, courtsFor, notOver, priceRanges, tap } from './slots'
 
 const day = '2027-03-03'
 const at = (hour: number) => momentOf(day, hour)
@@ -47,4 +47,12 @@ test('[FR-1] hours stand under their price, and hours that are over are gone', (
   expect(byPrice(view().hours).map((group) => [group.price, group.hours.length])).toEqual([['300.00', 1], ['400.00', 7]])
   expect(notOver(view(), Date.parse(at(17)) + 60_000)[0].starts_at).toBe(at(17))
   expect(notOver(view(), Date.parse(at(18)))[0].starts_at).toBe(at(18))
+})
+
+test('[FR-47] the price list joins hours with one price, and never across a closed hour', () => {
+  expect(priceRanges([null, '300.00', '300.00', '400.00', null, '400.00'])).toEqual([
+    { from: 1, to: 3, price: '300.00' },
+    { from: 3, to: 4, price: '400.00' },
+    { from: 5, to: 6, price: '400.00' },
+  ])
 })

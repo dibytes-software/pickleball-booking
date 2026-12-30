@@ -59,6 +59,8 @@ export const hoursLabel = (starts: Moment, ends: Moment) => {
   const to = clockHour(hourOf(ends) || 24)
   return to.endsWith(half) ? `${from} to ${to}` : `${from} ${half} to ${to}`
 }
+/** "Court 2" and "7 to 8 PM" in a sentence: the last word never stands alone on the next line. */
+export const tied = (words: string) => words.replace(/ (?=\S+$)/, '\u00a0')
 /** "Sat 6 Mar, 7 to 8 PM" */
 export const when = (starts: Moment, ends: Moment) => `${shortDay(dayOf(starts))}, ${hoursLabel(starts, ends)}`
 /** "Tonight", "Today", "Tomorrow" or "Sat 6 Mar", seen from `now`. */
