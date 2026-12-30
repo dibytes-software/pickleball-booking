@@ -2,7 +2,8 @@ import type { Day, DiscountKind, Method, Moment, Money, PaymentAccount } from '.
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+/** Index 0 is Sunday; an OpeningDay's weekday % 7 fits. */
+export const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 // ---- money: strings with two decimals, added up in centavos, never as floats

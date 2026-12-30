@@ -97,6 +97,10 @@ dialog.panel { position: fixed; inset: 0 0 0 auto; margin: 0; border: 0; width: 
 .sheet td.num { font: 500 24px/1.1 var(--font-serif) }
 .sheet tr:last-child > td { border-bottom: 0 }
 
+/* ---- long reading on cream ---- */
+.list { display: grid; gap: var(--space-2); list-style: disc; padding-left: var(--space-3) }
+.certificate { width: 100%; height: auto; min-height: 120px; border: 1px solid var(--edge) }
+
 /* ---- the staff's bar ---- */
 .top { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); font-weight: 500 }
 .top .wordmark { font-size: 30px; margin-right: var(--space-2) }

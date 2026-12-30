@@ -1,0 +1,38 @@
+import { quote, TODAY, tonight, venue } from './fixtures'
+import type { QuoteRequest } from '../src/lib/api'
+import { expect, test } from './harness'
+
+test('[FR-47] one tap from the first page: name, address, phone, email, prices, certificate, complaints and privacy', async ({ page, api }) => {
+  api.on('GET /api/venue', venue()).on(`GET /api/days/${TODAY}`, tonight())
+  await page.goto('/')
+  await expect(page.locator('[data-slot=venue-photo]')).toBeVisible()
+  await page.getByRole('link', { name: 'Prices, rules and privacy' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('About us')
+  await expect(page.getByText('Sample Sports Ventures Inc.').first()).toBeVisible()
+  await expect(page.getByText('12 Sample Street, Quezon City')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Call the venue, 0917 000 0000' })).toHaveAttribute('href', 'tel:09170000000')
+  await expect(page.getByRole('link', { name: 'hello@venue.example' }).first()).toHaveAttribute('href', 'mailto:hello@venue.example')
+  const prices = page.getByRole('table')
+  await expect(prices.getByRole('row')).toHaveText([
+    'DayTimeOne hour',
+    'Monday to Friday6 AM to 4 PM₱300.00',
+    'Monday to Friday4 PM to 11 PM₱400.00',
+    'Weekends and holidays6 AM to 11 PM₱450.00',
+  ])
+  await expect(page.getByRole('img', { name: /^BIR certificate of registration/ })).toBeAttached()
+  await expect(page.getByRole('heading', { name: 'How to complain' })).toBeAttached()
+  await expect(page.getByText('Tell the counter, call us or write to us. We answer within 7 days.')).toBeAttached()
+  await expect(page.getByRole('heading', { name: 'How we use your details' })).toBeAttached()
+})
+
+test('[FR-4] "How we use your details" leads right to that part', async ({ page, api }) => {
+  api
+    .on('GET /api/venue', venue())
+    .on(`GET /api/days/${TODAY}`, tonight())
+    .on('POST /api/quote', (request) => quote(request.postDataJSON() as QuoteRequest))
+  await page.goto('/book?from=2027-03-03T11:00:00Z&hours=1&court=2')
+  await page.getByRole('link', { name: 'How we use your details' }).click()
+  const part = page.getByRole('heading', { name: 'How we use your details' })
+  await expect(part).toBeInViewport()
+  await expect(part).toBeFocused()
+})
