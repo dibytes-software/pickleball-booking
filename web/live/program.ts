@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, openSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 
@@ -35,6 +35,18 @@ export const momentIn = (manila: string) => new Date(`${manila.replace(' ', 'T')
 
 /** The same moment for the browser, so that countdowns on the page agree with the program. Before `goto`. */
 export const setPageClock = (page: Page, manila: string) => page.clock.install({ time: new Date(momentIn(manila)) })
+
+/** Runs SQL as the owner of the tables, for what no page can set up: another age, thousands of rows. Gives what psql prints. */
+export const sql = (text: string) =>
+  execFileSync('psql', [process.env.DATABASE_URL ?? 'postgres://postgres:ci-only@localhost:5432/booking', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', text], { encoding: 'utf8' }).trim()
+
+/** Both BIR numbers are in since this moment in Manila, or not yet: null. A sale before it gets a payment receipt. */
+export const invoicesSince = (manila: string | null) =>
+  sql(`update venue set ${
+    manila
+      ? `certificate_number = 'AC-039-052027-000123', certificate_date = '2027-04-15', permit_number = 'PTI-039-2027-0456', permit_date = '2027-04-20', invoices_since = '${momentIn(manila)}'`
+      : 'certificate_number = null, certificate_date = null, permit_number = null, permit_date = null, invoices_since = null'
+  }`)
 
 /** Emails that left the program, oldest first. The program sends within seconds, so wait: `expect.poll(() => outbox(to))`. */
 export const outbox = async (to = ''): Promise<Mail[]> => (await ask(`${standIns}/outbox?to=${encodeURIComponent(to)}`)).json()
