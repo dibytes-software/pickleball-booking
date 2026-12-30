@@ -9,10 +9,11 @@ export const Piece = ({ chosen, look, ...rest }: ButtonProps & { chosen: boolean
   <Button look={chosen ? 'up' : look} aria-pressed={chosen} {...rest} />
 )
 
-/** One hour of a day, with the number of free courts. While the answer is on its way it lies there blank. */
+/** One hour of a day, with the number of free courts. While the answer is on its way it lies there blank. `started`: too
+ *  late to book it here, whether or not anybody plays. */
 export function HourPiece({ hour, waiting, chosen, started, onClick }: { hour: Hour; waiting: boolean; chosen: boolean; started?: boolean; onClick: () => void }) {
   const [figure, half] = clockHour(hourOf(hour.starts_at)).split(' ')
-  const state = started ? 'Started' : isFree(hour) ? `${hour.free_courts.length} free` : 'Full'
+  const state = isFree(hour) ? `${hour.free_courts.length} free` : started ? 'Started' : 'Full'
   return (
     <Piece className="hour" look="second" chosen={chosen} disabled={!waiting && !isFree(hour)} aria-disabled={waiting} onClick={waiting ? undefined : onClick}>
       <b>
