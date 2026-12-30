@@ -34,7 +34,6 @@ SQL
   ! grep -nFf "$marks" "$log" > "$found" || { cut -c1-300 "$found" | head; return 1; }
 }
 
-RESULTS=results/logs.txt
 check nfr_27_every_log_line_has_time_level_and_request_number every_line_has_its_parts
 check nfr_27_nothing_about_people_or_keys_in_the_logs nothing_about_people
 exit $failed

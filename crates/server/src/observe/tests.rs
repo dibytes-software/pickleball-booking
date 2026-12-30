@@ -85,6 +85,7 @@ async fn watch_5_the_nightly_check_reports_a_changed_log_entry(db: PgPool) {
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn nfr_26_alive_and_ready_and_counters(db: PgPool) {
+    super::counters::handle(); // the program does this first of all, in logs::start
     let kit = Kit::venue(db).await;
     assert_eq!(kit.get("/healthz", &As::Player).await.0, StatusCode::OK);
     assert_eq!(kit.get("/readyz", &As::Player).await.0, StatusCode::OK);

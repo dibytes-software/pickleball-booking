@@ -155,12 +155,32 @@ jobs:
         working-directory: .
         env: { VENUE_SQL: crates/server/src/testkit.sql }
       - run: npx playwright test --config live --shard ${{ matrix.part }}/${{ strategy.job-total }}
+      - run: bash ops/test/logs.sh results/app/app.log
+        if: always()
+        working-directory: .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "tests-live-${{ matrix.part }}", path: results/, retention-days: 30 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: "live-${{ matrix.part }}-failures", path: web/live/test-results, retention-days: 3 }
+
+  # What happens when something breaks: copies restored, a missing night, damage, the app and the database cut off.
+  drills:
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services: *db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash ops/test/postgres-tools.sh
+      - run: bash ops/test/copy-tools.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: app, path: program }
+      - run: bash ops/test/drills.sh program/pickleball-booking
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: tests-drills, path: results/, retention-days: 30 }
 
   # The image, built as Railway builds it.
   image:
@@ -184,7 +204,7 @@ jobs:
 
   # Railway builds the test copy from the branch "test-copy". It moves only when every job above is green.
   test-copy:
-    needs: [lint, test, web, screens, parts, app, live, image]
+    needs: [lint, test, web, screens, parts, app, live, drills, image]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5

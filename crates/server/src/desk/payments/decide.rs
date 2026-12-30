@@ -1,0 +1,408 @@
+//! What a clerk decides about a payment: correct its number, approve, reject, take a rejection back.
+
+use std::collections::BTreeMap;
+
+use axum::extract::State;
+use axum::{Extension, Json};
+use jiff::Timestamp;
+use jiff_sqlx::ToSqlx;
+use rules::{ApprovalProblem, Money, RejectReason, words};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sqlx::PgConnection;
+use uuid::Uuid;
+
+use super::record::{record, used_before};
+use super::{Standing, input, lock, not_possible, optional, settle, tell};
+use crate::activity::{self, By, Entry};
+use crate::auth::Me;
+use crate::error::{At, Sent, broke_rule, check};
+use crate::once::Once;
+use crate::{App, Problem, bookings};
+
+/// The answer to somebody who came too late: who decided and when (GV-36), with the payment as it is now.
+async fn decided(
+    app: &App,
+    db: &mut PgConnection,
+    now: Timestamp,
+    payment: Uuid,
+    otherwise: &str,
+) -> Problem {
+    match record(app, db, now, payment).await {
+        Ok(record) => {
+            let message = match &record.decision {
+                Some(d) => words::already_decided(d.what == "approved", &d.by, d.at),
+                None => otherwise.to_owned(),
+            };
+            Problem::conflict("decided", message).with_data(record)
+        }
+        Err(problem) => problem,
+    }
+}
+
+/// The first decision counts.
+async fn still_to_decide(
+    app: &App,
+    db: &mut PgConnection,
+    now: Timestamp,
+    p: &Standing,
+) -> Result<(), Problem> {
+    match (p.state.as_str(), &p.decision) {
+        ("to_check", None) => Ok(()),
+        _ => {
+            let otherwise =
+                "This booking has lost its court. Its money is settled on the To settle list.";
+            Err(decided(app, db, now, p.id, otherwise).await)
+        }
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct CorrectReference {
+    reference_number: String,
+}
+
+/// POST /api/staff/payments/{id}/reference
+pub async fn reference(
+    State(app): State<App>,
+    Extension(me): Extension<Me>,
+    At(id): At<Uuid>,
+    once: Once,
+    Sent(sent): Sent<CorrectReference>,
+) -> Result<Json<Value>, Problem> {
+    let number = input::reference_number(&sent.reference_number)
+        .map_err(|fix| Problem::fields([("reference_number", fix.to_owned())].into()))?;
+
+    let now = app.clock.now();
+    let mut tx = app.db.begin().await?;
+    if let Some(answer) = once.before(&mut tx, now, &sent).await? {
+        return Ok(Json(answer));
+    }
+    let p = lock(&mut tx, id).await?;
+    still_to_decide(&app, &mut tx, now, &p).await?;
+    sqlx::query!(
+        "update payment set reference_number = $2, reference_key = $3 where id = $1",
+        id,
+        number.value,
+        number.key
+    )
+    .execute(&mut *tx)
+    .await?;
+    let entry = Entry {
+        by: By::Staff(&me),
+        action: "payment.reference_corrected",
+        booking: Some(p.booking),
+        old: Some(json!({"reference_number": p.reference_number})),
+        new: Some(json!({"reference_number": number.value})),
+        reason: None,
+    };
+    activity::write(&mut tx, now, entry).await?;
+    let answer = record(&app, &mut tx, now, id).await?;
+    let answer = once.after(&mut tx, &answer).await?;
+    tx.commit().await?;
+    Ok(Json(answer))
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Approve {
+    amount_arrived: String,
+    reuse_reason: Option<String>,
+    paper_number: Option<String>,
+}
+
+/// POST /api/staff/payments/{id}/approve
+pub async fn approve(
+    State(app): State<App>,
+    Extension(me): Extension<Me>,
+    At(id): At<Uuid>,
+    once: Once,
+    Sent(sent): Sent<Approve>,
+) -> Result<Json<Value>, Problem> {
+    let mut wrong = BTreeMap::new();
+    let arrived = input::amount_arrived(&sent.amount_arrived);
+    let arrived = check(&mut wrong, "amount_arrived", arrived);
+    let typed = sent.reuse_reason.as_deref();
+    let reason = optional(&mut wrong, "reuse_reason", typed, input::reason);
+    let typed = sent.paper_number.as_deref();
+    let paper = optional(&mut wrong, "paper_number", typed, input::paper_number);
+    let (Some(arrived), true) = (arrived, wrong.is_empty()) else {
+        return Err(Problem::fields(wrong));
+    };
+
+    let now = app.clock.now();
+    let mut tx = app.db.begin().await?;
+    if let Some(answer) = once.before(&mut tx, now, &sent).await? {
+        return Ok(Json(answer));
+    }
+    let p = lock(&mut tx, id).await?;
+    still_to_decide(&app, &mut tx, now, &p).await?;
+    let reused = !used_before(&app, &mut tx, id).await?.is_empty();
+    let extra = rules::check_approval(p.due, arrived, reused, reason.as_deref()).map_err(|e| {
+        let code = match e {
+            ApprovalProblem::TooLittle => "too_little",
+            ApprovalProblem::ReasonNeeded => "reason_needed",
+        };
+        Problem::refused(code, e.to_string())
+    })?;
+    let reason = reason.filter(|_| reused);
+    sqlx::query!(
+        "update payment set decision = 'approved', decided_by = $2, decided_at = $3, amount_arrived = $4,
+           reuse_reason = $5 where id = $1",
+        id,
+        me.id,
+        now.to_sqlx(),
+        arrived,
+        reason
+    )
+    .execute(&mut *tx)
+    .await?;
+    if let Some(number) = &paper {
+        note_paper_number(&mut tx, now, p.booking, number).await?;
+    }
+    let document = bookings::confirm(&mut tx, now, p.booking).await?;
+    if extra > Money::ZERO {
+        settle::add(&mut tx, now, p.booking, id, "extra_amount", extra).await?;
+    }
+    let entry = Entry {
+        by: By::Staff(&me),
+        action: "payment.approved",
+        booking: Some(p.booking),
+        old: None,
+        new: Some(json!({
+            "amount_due": p.due, "amount_arrived": arrived, "reference_number": p.reference_number,
+            "used_before": reused, "invoice": document.number, "paper_number": paper,
+        })),
+        reason: reason.as_deref(),
+    };
+    activity::write(&mut tx, now, entry).await?;
+    let answer = record(&app, &mut tx, now, id).await?;
+    let answer = once.after(&mut tx, &answer).await?;
+    tx.commit().await?;
+    Ok(Json(answer))
+}
+
+/// Before the BIR permit the clerk may already have written the paper invoice.
+async fn note_paper_number(
+    db: &mut PgConnection,
+    now: Timestamp,
+    booking: Uuid,
+    number: &str,
+) -> Result<(), Problem> {
+    let since = sqlx::query_scalar!("select invoices_since from venue")
+        .fetch_optional(&mut *db)
+        .await?
+        .flatten();
+    if rules::makes_invoice(since.map(|t| t.to_jiff()), now) {
+        let fix = "Invoices go out by email now. Leave this empty".to_owned();
+        return Err(Problem::fields([("paper_number", fix)].into()));
+    }
+    let noted = sqlx::query!(
+        "update booking set paper_number = $2, paper_date = $3 where id = $1",
+        booking,
+        number,
+        rules::day_of(now).to_sqlx()
+    )
+    .execute(db)
+    .await;
+    match noted {
+        Err(e) if broke_rule(&e, "booking_paper_number") => Err(Problem::conflict(
+            "number_used",
+            format!("Paper invoice {number} already belongs to another booking."),
+        )),
+        other => Ok(other.map(|_| ())?),
+    }
+}
+
+#[derive(Deserialize, Serialize)]
+pub struct Reject {
+    reason: RejectReason,
+    note: Option<String>,
+    amount_arrived: String,
+}
+
+impl Reject {
+    fn checked(&self) -> Result<(Money, Option<String>), Problem> {
+        let mut wrong = BTreeMap::new();
+        let arrived = match input::amount_arrived(&self.amount_arrived) {
+            Ok(some) if self.reason == RejectReason::NoMoney && some > Money::ZERO => {
+                Err("Type 0.00 when no money arrived, or choose another reason")
+            }
+            other => other,
+        };
+        let arrived = check(&mut wrong, "amount_arrived", arrived);
+        let typed = self.note.as_deref();
+        let note = match self.reason {
+            RejectReason::Other => {
+                check(&mut wrong, "note", input::reason(typed.unwrap_or_default()))
+            }
+            _ => optional(&mut wrong, "note", typed, input::reason),
+        };
+        match arrived {
+            Some(arrived) if wrong.is_empty() => Ok((arrived, note)),
+            _ => Err(Problem::fields(wrong)),
+        }
+    }
+}
+
+/// POST /api/staff/payments/{id}/reject
+pub async fn reject(
+    State(app): State<App>,
+    Extension(me): Extension<Me>,
+    At(id): At<Uuid>,
+    once: Once,
+    Sent(sent): Sent<Reject>,
+) -> Result<Json<Value>, Problem> {
+    let (arrived, note) = sent.checked()?;
+
+    let now = app.clock.now();
+    let mut tx = app.db.begin().await?;
+    if let Some(answer) = once.before(&mut tx, now, &sent).await? {
+        return Ok(Json(answer));
+    }
+    let p = lock(&mut tx, id).await?;
+    still_to_decide(&app, &mut tx, now, &p).await?;
+    sqlx::query!(
+        "update payment set decision = 'rejected', decided_by = $2, decided_at = $3, amount_arrived = $4,
+           reject_reason = $5, note = $6 where id = $1",
+        id,
+        me.id,
+        now.to_sqlx(),
+        arrived,
+        sent.reason.as_str(),
+        note
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query!(
+        "update booking set state = 'rejected' where id = $1",
+        p.booking
+    )
+    .execute(&mut *tx)
+    .await?;
+    bookings::free_hours(&mut tx, p.booking).await?;
+    // All the money that is here now stands on the list once, also what a closed court had put there.
+    settle::close_open(
+        &mut tx,
+        now,
+        &me,
+        p.booking,
+        None,
+        "The payment was rejected",
+    )
+    .await?;
+    settle::add_all(&mut tx, now, p.booking, "wrong_amount").await?;
+    let words = json!({"reason": sent.reason, "note": note});
+    tell(&mut tx, now, &p, "not_accepted", None, words).await?;
+    let entry = Entry {
+        by: By::Staff(&me),
+        action: "payment.rejected",
+        booking: Some(p.booking),
+        old: None,
+        new: Some(json!({
+            "amount_due": p.due, "amount_arrived": arrived, "reference_number": p.reference_number,
+            "reject_reason": sent.reason, "note": note,
+        })),
+        reason: Some(sent.reason.sentence(note.as_deref())),
+    };
+    activity::write(&mut tx, now, entry).await?;
+    let answer = record(&app, &mut tx, now, id).await?;
+    let answer = once.after(&mut tx, &answer).await?;
+    tx.commit().await?;
+    Ok(Json(answer))
+}
+
+/// POST /api/staff/payments/{id}/take-back
+pub async fn take_back(
+    State(app): State<App>,
+    Extension(me): Extension<Me>,
+    At(id): At<Uuid>,
+    once: Once,
+) -> Result<Json<Value>, Problem> {
+    let now = app.clock.now();
+    let mut tx = app.db.begin().await?;
+    if let Some(answer) = once.before(&mut tx, now, &()).await? {
+        return Ok(Json(answer));
+    }
+    let p = lock(&mut tx, id).await?;
+    if p.state != "rejected" || p.decision.as_deref() != Some("rejected") {
+        let otherwise = "This rejection was already taken back.";
+        return Err(decided(&app, &mut tx, now, id, otherwise).await);
+    }
+    if p.refunded > Money::ZERO {
+        return Err(not_possible(
+            "The money of this payment was already sent back, so there is nothing left to check.",
+        ));
+    }
+    let why = put_back(&mut tx, now, &me, &p).await?;
+    tell(&mut tx, now, &p, "checking", None, json!({"why": why})).await?;
+    let entry = Entry {
+        by: By::Staff(&me),
+        action: "payment.taken_back",
+        booking: Some(p.booking),
+        old: Some(json!({"state": "rejected"})),
+        new: Some(json!({"state": if why == "slot_gone" { "no_court" } else { "to_check" }})),
+        reason: None,
+    };
+    activity::write(&mut tx, now, entry).await?;
+    let answer = record(&app, &mut tx, now, id).await?;
+    let answer = once.after(&mut tx, &answer).await?;
+    tx.commit().await?;
+    Ok(Json(answer))
+}
+
+/// Claims the hours again. Free: to check, as it was before the rejection. Taken, or play has started: To settle.
+/// Gives the word for the email.
+async fn put_back(
+    db: &mut PgConnection,
+    now: Timestamp,
+    me: &Me,
+    p: &Standing,
+) -> Result<&'static str, Problem> {
+    let hours: Vec<Timestamp> = sqlx::query_scalar!(
+        "select starts_at from booking_line where booking_id = $1 and lost_at is null order by 1",
+        p.booking
+    )
+    .fetch_all(&mut *db)
+    .await?
+    .into_iter()
+    .map(|hour| hour.to_jiff())
+    .collect();
+    let has_court = !hours.is_empty()
+        && now < p.starts_at
+        && bookings::take_hours(db, now, p.booking, Some(p.court), &hours)
+            .await?
+            .is_some();
+    settle::close_open(db, now, me, p.booking, None, "The rejection was taken back").await?;
+    if has_court {
+        // What a closed court had put on the list before the rejection stands there again.
+        sqlx::query!(
+            "update to_settle s set closed_at = null, closed_by = null, closed_how = null, note = null
+             from payment p where p.id = $1 and s.booking_id = p.booking_id and s.why = 'closed_court'
+               and s.closed_how = 'other' and s.closed_at = p.decided_at",
+            p.id
+        )
+        .execute(&mut *db)
+        .await?;
+    }
+    sqlx::query!(
+        "update payment set decision = null, decided_by = null, decided_at = null, reject_reason = null, note = null,
+           amount_arrived = case when $2 then null else nullif(amount_arrived, 0) end where id = $1",
+        p.id,
+        has_court
+    )
+    .execute(&mut *db)
+    .await?;
+    let state = if has_court { "to_check" } else { "no_court" };
+    sqlx::query!(
+        "update booking set state = $2 where id = $1",
+        p.booking,
+        state
+    )
+    .execute(&mut *db)
+    .await?;
+    if has_court {
+        return Ok("taken_back");
+    }
+    settle::add_all(db, now, p.booking, "slot_gone").await?;
+    Ok("slot_gone")
+}
