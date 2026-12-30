@@ -8,7 +8,7 @@ create table number_series (
   range_from int not null default 1,
   range_to int not null default 999999,
   check (range_to >= range_from),
-  check (last_number <= range_to)
+  constraint number_series_range check (last_number <= range_to)
 );
 insert into number_series (kind) values ('invoice'), ('credit_memo');
 

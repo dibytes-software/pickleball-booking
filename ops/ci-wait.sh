@@ -10,6 +10,6 @@ gh run view "$id" --json conclusion,url,jobs --jq '"run '"$id"': \(.conclusion) 
 [ "$(gh run view "$id" --json conclusion --jq .conclusion)" = success ] && exit 0
 # errors first; without any, the end of the log
 log=$(gh run view "$id" --log-failed | sed -E 's/^[^\t]*\t[^\t]*\t[0-9TZ:.-]+ //')
-hits=$(grep -nE '^(error|warning: unused)|^ +--> |panicked at|^test .* FAILED|assertion|Error:|✘|expected|received|^ *[0-9]+ \| ' -A 6 <<<"$log" | cut -c1-220 | head -${LINES_MAX:-160})
+hits=$(grep -nE '^(error|warning: unused)|^ +--> |panicked at|^test .* FAILED|assertion|Error:|✘|^ +FAIL |expected|received|^ *[0-9]+ \| ' -A 6 <<<"$log" | cut -c1-220 | head -${LINES_MAX:-160})
 [ -n "$hits" ] && echo "$hits" || tail -60 <<<"$log" | cut -c1-220
 exit 1
