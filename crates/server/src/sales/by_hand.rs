@@ -170,6 +170,36 @@ mod tests {
         assert_eq!(kit.count(used).await, 0);
     }
 
+    /// "000123" and "123" are one paper, and so are "a-07" and "A-7". The app shows what was typed.
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn gv_41_one_paper_in_two_spellings(db: PgPool) {
+        let kit = Kit::venue(db).await;
+        let ben = kit.sign_in("Ben").await;
+        let mut codes = Vec::new();
+        for court in 1..=3 {
+            let booking = ana().of("Ana Cruz", court).sold(&kit).await.0;
+            codes.push(code_of(&kit, booking).await);
+        }
+        sqlx::query("insert into cancelled_paper_number (number) values ('000200')")
+            .execute(&kit.admin)
+            .await
+            .expect("a cancelled number");
+        let body = |number: &str| json!({"number": number, "date": "2027-03-01"});
+        for (code, number) in codes.iter().zip(["000123", "a-07"]) {
+            let (status, record) = type_number(&kit, &ben, code, body(number)).await;
+            assert_eq!((status, &record["paper_number"]), (200, &json!(number)));
+        }
+        for used in ["123", "0123", "A-7", "a-007", "A-07", "200", "00200"] {
+            let (status, answer) = type_number(&kit, &ben, &codes[2], body(used)).await;
+            let refused = (409, &json!("number_used"));
+            assert_eq!((status, &answer["code"]), refused, "{used}");
+        }
+        for free in ["1230", "10023", "A-70", "A7", "2000", "0", "000"] {
+            let (status, answer) = type_number(&kit, &ben, &codes[2], body(free)).await;
+            assert_eq!(status, 200, "{free}: {answer}");
+        }
+    }
+
     #[sqlx::test(migrations = "../../migrations")]
     async fn fr_40_two_numbers_typed_and_one_missing(db: PgPool) {
         let kit = Kit::venue(db).await;

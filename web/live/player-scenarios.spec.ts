@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { reach } from '../tests/reach'
 import { bookAddress, bookingCode, chooseHours, chosenHours, expect, h1, hold, holdButton, hour, readQr, someone, subjects, test, typeDetails } from './players'
 import { outbox, setClock, textOf } from './program'
-import { approve, asOwner, atDesk, CERTIFICATE, download, inQueue, PASSWORD, PERMIT, receipt, sendsReceipt, startInvoices } from './staff'
+import { approve, approveButton, asOwner, atDesk, CERTIFICATE, download, inQueue, PASSWORD, PERMIT, receipt, sendsReceipt, startInvoices } from './staff'
 
 // 21 to 29 April 2027 belong to this file. The rows of a scenario prove its details; here it is walked from end to end.
 // The last test starts emailed invoices, and there is no way back.
@@ -141,6 +141,7 @@ test('[NFR-13] keyboard only: SC-1', async ({ visit }) => {
   await reach(ben, /^Ana Domingo/)
   await ben.keyboard.press('Enter')
   await expect(ben.getByRole('heading', { name: person.name })).toBeFocused()
+  await approveButton(ben).waitFor()
   await reach(ben, 'Money arrived, approve')
   await ben.keyboard.press('Enter')
   await expect(ben.getByText('Approved: Ana Domingo, Court 2, 7 to 8 PM.')).toBeVisible()
