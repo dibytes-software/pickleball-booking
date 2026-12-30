@@ -1,11 +1,10 @@
 use std::error::Error;
 use std::path::PathBuf;
-use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
 use server::config::Settings;
 use server::copies::check;
-use server::{App, clock, observe, website, worker};
+use server::{App, observe, website, worker};
 use sqlx::postgres::PgPoolOptions;
 use tokio::sync::watch;
 
@@ -95,12 +94,7 @@ async fn app(settings: Settings) -> Result<App, Box<dyn Error>> {
     let http = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
         .build()?;
-    Ok(App {
-        db,
-        clock: clock::Clock::default(),
-        settings: Arc::new(settings),
-        http,
-    })
+    Ok(App::new(db, settings, http))
 }
 
 async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {

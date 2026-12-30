@@ -41,6 +41,21 @@ pub struct App {
     pub settings: Arc<config::Settings>,
     /// For the three services the app calls: Resend, the bucket for copies, the watcher.
     pub http: reqwest::Client,
+    /// Holds and pictures that `public` keeps count of.
+    pub players: public::Shared,
+}
+
+impl App {
+    /// The clock runs; tests stop it with `clock.freeze`.
+    pub fn new(db: sqlx::PgPool, settings: config::Settings, http: reqwest::Client) -> Self {
+        Self {
+            db,
+            clock: clock::Clock::default(),
+            settings: Arc::new(settings),
+            http,
+            players: public::Shared::default(),
+        }
+    }
 }
 
 /// The whole website: calls, health pages and the pages themselves.
