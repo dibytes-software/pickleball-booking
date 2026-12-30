@@ -10,6 +10,8 @@ const QR = readFileSync(new URL('./qr.svg', import.meta.url))
 
 /** Return these from an answer. */
 export const refuse = (status: number, body: ApiProblem) => ({ [STATUS]: status, body })
+/** 204, for what has nothing to say but that it is done. */
+export const nothing = () => ({ [STATUS]: 204, body: undefined })
 export const noConnection = () => ({ [STATUS]: 0, body: null })
 export const never = () => new Promise<never>(() => {})
 const STATUS = Symbol('status')

@@ -59,6 +59,8 @@ pub struct SettleLine {
     pub booking: BookingLine,
     pub why: String,
     pub amount: Money,
+    pub method: String,
+    pub purpose: String,
     pub created_at: Timestamp,
     pub mobile: Option<String>,
     pub email: Option<String>,
@@ -219,9 +221,10 @@ async fn emails(db: &mut PgConnection, booking: Uuid) -> sqlx::Result<Vec<EmailL
 pub async fn settle_lines(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<Vec<SettleLine>> {
     let rows = sqlx::query!(
         r#"select t.id, t.booking_id, t.why, t.amount, t.created_at, t.closed_at, t.closed_how, t.note, b.mobile, b.email,
-             coalesce(s.name, 'system') as "by!"
+             p.method, p.purpose, coalesce(s.name, 'system') as "by!"
            from unnest($1::uuid[]) with ordinality as wanted(id, place)
-           join to_settle t on t.id = wanted.id join booking b on b.id = t.booking_id left join staff s on s.id = t.closed_by
+           join to_settle t on t.id = wanted.id join booking b on b.id = t.booking_id
+             join payment p on p.id = t.payment_id left join staff s on s.id = t.closed_by
            order by wanted.place"#,
         ids
     )
@@ -237,6 +240,8 @@ pub async fn settle_lines(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<V
             booking,
             why: t.why,
             amount: t.amount,
+            method: t.method,
+            purpose: t.purpose,
             created_at: t.created_at.to_jiff(),
             mobile: t.mobile,
             email: t.email,
