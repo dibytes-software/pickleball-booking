@@ -9,7 +9,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::extract::Path;
+use crate::error::At;
 use crate::{App, Problem};
 
 /// Documents that are read into memory at a time.
@@ -114,10 +114,7 @@ pub fn pdf_answer(name: &str, pdf: Vec<u8>) -> Response {
 }
 
 /// GET /api/staff/documents/{id}. A copy that staff print always says REPRINT.
-pub(super) async fn reprint(
-    State(app): State<App>,
-    Path(id): Path<Uuid>,
-) -> Result<Response, Problem> {
+pub(super) async fn reprint(State(app): State<App>, At(id): At<Uuid>) -> Result<Response, Problem> {
     let d = sqlx::query!("select kind, number from sales_document where id = $1", id)
         .fetch_optional(&app.db)
         .await?
