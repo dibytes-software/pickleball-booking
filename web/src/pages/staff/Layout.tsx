@@ -1,21 +1,28 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useLayoutEffect, type ReactNode } from 'react'
 import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, useOutletContext } from 'react-router'
 import type { Me } from '@/lib/api'
-import type { ApiError } from '@/lib/http'
 import { meQuery, venueQuery } from '@/lib/queries'
 import { useSend } from '@/lib/send'
 import { Page, TestCopy } from '@/ui/Page'
 import { Problem } from '@/ui/states'
 import '@/styles/desk.css'
 import { Waiting } from '../Layout'
+import { forget, restoreLast } from './offline'
 
 /** Every page behind the sign-in. Whoever is not signed in goes to the sign-in page, which finds the way back in
  *  `useLocation().state.from`. */
 export default function StaffLayout() {
   const here = useLocation()
+  const client = useQueryClient()
   const me = useQuery(meQuery)
-  if ((me.error as ApiError | null)?.status === 401) return <Navigate to="/staff/sign-in" replace state={{ from: here.pathname + here.search }} />
+  const out = me.error?.status === 401
+  const lost = me.error?.status === 0 && !me.data
+  useLayoutEffect(() => {
+    if (out) forget()
+    if (lost) restoreLast(client)
+  }, [out, lost, client])
+  if (out) return <Navigate to="/staff/sign-in" replace state={{ from: here.pathname + here.search }} />
   if (me.isPending) return <Waiting />
   if (!me.data) {
     return (
@@ -76,6 +83,7 @@ function SignOut() {
     onSuccess: async () => {
       await navigate('/staff/sign-in', { replace: true })
       client.clear() // nothing that this person has seen stays
+      forget()
     },
   })
   return (
