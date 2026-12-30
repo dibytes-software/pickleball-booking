@@ -390,7 +390,7 @@ async fn put_back(
     .collect();
     let has_court = !hours.is_empty()
         && now < p.starts_at
-        && bookings::take_hours(db, now, p.booking, Some(p.court), &hours)
+        && bookings::take_hours(db, p.booking, Some(p.court), &hours)
             .await?
             .is_some();
     settle::close_open(db, now, me, p.booking, None, "The rejection was taken back").await?;
