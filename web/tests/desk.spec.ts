@@ -37,6 +37,7 @@ test('[screen-desk] on a phone the courts open at the present hour', async ({ pa
   await page.setViewportSize({ width: 360, height: 740 })
   counter(api)
   await page.goto('/staff')
+  await page.locator('.lanes').scrollIntoViewIfNeeded() // down to the courts; sideways nothing moves
   await expect(page.locator('.hrs > .at')).toBeInViewport({ ratio: 1 })
 })
 
