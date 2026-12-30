@@ -43,6 +43,16 @@ const NotOpen = ({ name }: { name: string }) => (
   </Page>
 )
 
+/** The venue's number, to press. */
+export function Phone() {
+  const { phone } = useVenue()
+  return (
+    <a className="bz-link whitespace-nowrap" href={`tel:${phone.replace(/\s/g, '')}`}>
+      {phone}
+    </a>
+  )
+}
+
 /** The head of every player's page but the first: the venue's name leads home. */
 export const Bar = ({ children }: { children?: ReactNode }) => (
   <nav className="bar" aria-label="Main">
