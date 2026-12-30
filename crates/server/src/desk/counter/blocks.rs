@@ -258,11 +258,12 @@ pub async fn make(
     let reason = check(&mut wrong, "reason", input::block_reason(&form.reason));
     let reason = reason.ok_or_else(|| Problem::fields(wrong))?;
     let area = form.area.checked()?;
+    bookings::sweep(&app).await?;
     let mut tx = app.db.begin().await?;
     if let Some(answer) = once.before(&mut tx, app.clock.now(), &form).await? {
         return Ok(Json(answer));
     }
-    let locked = lock_everything(&mut tx, app.clock.now(), &area).await?;
+    let locked = lock_everything(&mut tx, &area).await?;
     // The clock counts from here, because another block may have had its turn until now.
     let now = app.clock.now();
     let area = area.for_a_new_block(&mut tx, now).await?;
@@ -294,13 +295,8 @@ pub async fn make(
 /// After this nobody else can take or free an hour until the block stands: first the bookings in order of id, then the
 /// court hours as a whole. Whoever is about to take one of them finishes first, or finds the block. A booking that came
 /// in between the two steps is not in the answer.
-async fn lock_everything(
-    db: &mut PgConnection,
-    now: Timestamp,
-    area: &Area,
-) -> sqlx::Result<Vec<Uuid>> {
+async fn lock_everything(db: &mut PgConnection, area: &Area) -> sqlx::Result<Vec<Uuid>> {
     one_block_at_a_time(db).await?;
-    bookings::free_ran_out(db, now, Some(&area.hours())).await?;
     let ids = sqlx::query_scalar!(
         "select id from booking where id in (select h.booking_id from court_hour h
            where h.court_id = any($1) and h.starts_at >= $2 and h.starts_at < $3) order by id for update",
