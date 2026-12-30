@@ -1,5 +1,8 @@
 #![allow(clippy::unwrap_used)]
 
+// Only the printed side of FR-34, FR-36, FR-37, FR-39 and FR-42. No test here carries the name of a row: the proof
+// list would count it as done, and issuing, sending and guarding a paper is the work of the server.
+
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::Pdf;
 use hayro::vello_cpu::color::palette::css::WHITE;
@@ -157,7 +160,7 @@ const APPROVALS: &str = "Certificate number AC-039-012027-000123 of 15 January 2
     numbers 000001 to 100000. Permit number PTI-039-2027-0456.";
 
 #[test]
-fn fr_34_an_invoice_shows_every_listed_item() {
+fn an_invoice_shows_every_listed_item() {
     let paper = invoice();
     assert_shows(&paper, &SELLER_AND_COURT);
     assert_shows(
@@ -184,7 +187,7 @@ fn fr_34_an_invoice_shows_every_listed_item() {
 }
 
 #[test]
-fn fr_34_a_senior_pays_no_vat() {
+fn a_senior_pays_no_vat() {
     assert_shows(
         &senior(),
         &[
@@ -202,7 +205,7 @@ fn fr_34_a_senior_pays_no_vat() {
 }
 
 #[test]
-fn fr_34_an_athlete_pays_vat_on_what_is_left() {
+fn an_athlete_pays_vat_on_what_is_left() {
     let paper = athlete();
     assert_shows(
         &paper,
@@ -240,7 +243,7 @@ fn company() -> Paper {
 }
 
 #[test]
-fn fr_34_a_company_stands_with_address_and_tin() {
+fn a_company_stands_with_address_and_tin() {
     assert_shows(
         &company(),
         &[
@@ -255,7 +258,7 @@ fn fr_34_a_company_stands_with_address_and_tin() {
 }
 
 #[test]
-fn fr_36_a_credit_memo_cites_the_invoice_and_the_reason() {
+fn a_credit_memo_cites_the_invoice_and_the_reason() {
     let paper = credit_memo();
     assert_shows(&paper, &SELLER_AND_COURT);
     assert_shows(
@@ -275,7 +278,7 @@ fn fr_36_a_credit_memo_cites_the_invoice_and_the_reason() {
 }
 
 #[test]
-fn fr_37_a_payment_receipt_warns_and_has_no_number() {
+fn a_payment_receipt_warns_and_has_no_number() {
     let paper = payment_receipt();
     assert_shows(&paper, &SELLER_AND_COURT);
     assert_shows(
@@ -305,7 +308,7 @@ fn reprint() -> Paper {
 }
 
 #[test]
-fn fr_36_a_copy_says_reprint() {
+fn a_copy_says_reprint() {
     assert_shows(&reprint(), &["REPRINT", "No. 000042"]);
 }
 
@@ -322,7 +325,7 @@ fn sample() -> Paper {
 }
 
 #[test]
-fn fr_42_a_sample_says_so_and_never_shows_a_real_number() {
+fn a_sample_says_so_and_never_shows_a_real_number() {
     let paper = sample();
     assert_shows(&paper, &["No. SAMPLE", "Invoice SAMPLE of 2 March 2027"]);
     let text = text(&paper);
@@ -351,7 +354,7 @@ fn outage() -> Paper {
 }
 
 #[test]
-fn fr_39_an_invoice_cites_the_paper_number() {
+fn an_invoice_cites_the_paper_number() {
     assert_shows(
         &outage(),
         &["No. 000043", "Paper invoice 000124 of 3 March 2027"],
