@@ -148,6 +148,7 @@ test('[SC-7, FR-43] the setup asks an owner on the first day for every part; wit
   await next()
 
   await closedAfter(6)
+  await card.getByRole('button', { name: 'Add a person' }).click()
   await card.getByLabel('Name', { exact: true }).fill('Ben')
   await card.getByLabel('Email', { exact: true }).fill('ben@example.com')
   await card.getByRole('button', { name: 'Send invitation' }).click()

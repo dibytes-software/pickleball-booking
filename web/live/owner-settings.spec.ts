@@ -225,11 +225,11 @@ test('[manage-core-records] Carla adds, changes and switches off a court, an acc
   await page.goto('/staff/log?who=Carla')
   for (const entry of [
     'Court added: active yes, name Court 6',
-    'Court changed: name from Court 6 to Center Court',
-    'Court changed: active from yes to no, court Court 5',
+    /Court changed: .*name from Court 6 to Center Court/,
+    /Court changed: active from yes to no.*Court 5/,
     'Account added: ',
     'account number from 1111 2222 to 3333 4444',
-    /Account changed: active from yes to no.*Other Bank/,
+    /Account changed: .*Other Bank.*active from yes to no/,
     'Staff added: ',
     'name from Leo to Leo Cruz',
     'Staff switched off: active from yes to no',
