@@ -154,11 +154,12 @@ pub fn sentence(action: &str, old: Option<&Value>, new: Option<&Value>) -> Strin
             said(before),
             said(now)
         )),
+        None if now.is_null() => None,
         None => Some(format!("{} {}", label(name), said(now))),
     });
     let gone = old
         .iter()
-        .filter(|(name, _)| !new.contains_key(*name))
+        .filter(|(name, before)| !before.is_null() && !new.contains_key(*name))
         .map(|(name, before)| format!("{} was {}", label(name), said(before)));
     let details: Vec<_> = changed.chain(gone).collect();
     if details.is_empty() {
@@ -245,6 +246,11 @@ mod tests {
             "Payment approved: amount ₱1,200.00, method cash, paper date 3 March 2027, reference number 20270303"
         );
         assert_eq!(sentence("check_in.undone", None, None), "Check-in undone");
+        let new = json!({"invoice": 42, "paper_number": null});
+        assert_eq!(
+            sentence("walk_in.entered", None, Some(&new)),
+            "Walk-in entered: invoice 42"
+        );
         assert_eq!(
             sentence("hold.ended", Some(&json!({"state": "held"})), None),
             "Hold ended: state was held"

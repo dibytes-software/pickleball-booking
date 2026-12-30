@@ -1,4 +1,6 @@
-//! Who is asking: a signed-in person, or a player with the link of one booking.
+//! Who is asking: a signed-in person, a player with the link of one booking, and from which connection.
+
+use std::net::{IpAddr, Ipv6Addr};
 
 use axum::http::{HeaderMap, StatusCode, header};
 use base64::Engine;
@@ -91,6 +93,22 @@ pub fn booking_link(app: &App, code: &str, secret: &[u8]) -> String {
 /// What stands after the # of a private link.
 pub fn link_text(code: &str, secret: &[u8]) -> String {
     format!("{code}.{}", as_text(secret))
+}
+
+/// The internet connection a request comes from, as the host reports it. No other header counts, because a visitor
+/// could write it. One connection with IPv6 has a whole network of addresses, so only the first half is compared.
+pub fn connection(app: &App, headers: &HeaderMap) -> String {
+    let address = headers
+        .get(app.settings.client_address_header.as_str())
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default()
+        .trim();
+    match address.parse() {
+        Ok(IpAddr::V6(six)) if six.to_ipv4_mapped().is_none() => {
+            Ipv6Addr::from_bits(six.to_bits() >> 64 << 64).to_string()
+        }
+        _ => address.to_owned(),
+    }
 }
 
 pub async fn linked_booking(app: &App, headers: &HeaderMap) -> Result<Linked, Problem> {
