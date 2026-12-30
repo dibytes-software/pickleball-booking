@@ -92,7 +92,7 @@ impl Sale {
         .execute(&mut *tx)
         .await
         .expect("booking");
-        let court = bookings::take_hours(&mut tx, now, id, Some(self.court), &hours).await;
+        let court = bookings::take_hours(&mut tx, id, Some(self.court), &hours).await;
         assert_eq!(court.expect("hours"), Some(self.court), "the hour is free");
         for hour in &hours {
             let price = prices.price(*hour).expect("a price");
