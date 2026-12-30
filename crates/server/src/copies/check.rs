@@ -205,6 +205,21 @@ async fn document_files(app: &App) -> Result<Compared, Problem> {
     })
 }
 
+/// Entries of the log that do not fit the one before, and copies whose last entry is no longer in the log as it was.
+/// The first finds a changed entry, the second a log that was cut short or calculated anew.
+async fn log(app: &App) -> Result<i64, Problem> {
+    let ends = Store::open(app)?.log_ends().await?;
+    let (ids, chains): (Vec<_>, Vec<_>) = ends.into_iter().map(|end| (end.id, end.chain)).unzip();
+    let wrong = sqlx::query_scalar!(
+        r#"select (select count(*) from activity_log_broken)
+             + (select count(*) from unnest($1::bigint[], $2::text[]) as e(id, chain) where not exists (
+                 select from activity_log l where l.id = e.id and encode(l.chain, 'hex') = e.chain)) as "n!""#,
+        &ids,
+        &chains
+    );
+    Ok(wrong.fetch_one(&app.db).await?)
+}
+
 /// Once a night, after the copies: everything above and the chain of the log. The watcher hears the result; when it
 /// hears nothing, it tells the owner too.
 pub async fn nightly(app: &App, today: Date) -> Result<(), Problem> {
@@ -218,9 +233,7 @@ pub async fn nightly(app: &App, today: Date) -> Result<(), Problem> {
         return Ok(());
     }
     let mut result = serde_json::Map::new();
-    let log = sqlx::query_scalar!(r#"select count(*) as "n!" from activity_log_broken"#)
-        .fetch_one(&app.db)
-        .await?;
+    let log = log(app).await?;
     result.insert("activity_log".into(), json!({ "wrong": log }));
     let mut right = log == 0;
     for what in ALL {

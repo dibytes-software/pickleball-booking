@@ -6,6 +6,7 @@
 
 pub mod archive;
 pub mod check;
+pub mod restored;
 pub mod seal;
 mod store;
 #[cfg(test)]
@@ -23,7 +24,7 @@ use crate::observe::watcher;
 use crate::routes::{Routes, Who};
 use crate::{App, Problem};
 use seal::Sealing;
-use store::{Store, Table, Tables};
+use store::{LogEnd, Store, Table, Tables};
 
 pub const HOURLY: &str = "hourly";
 pub const NIGHTLY: &str = "nightly";
@@ -111,6 +112,12 @@ async fn tables(app: &App, store: &Store, kind: &str, period: &str) -> Result<()
         .await?;
     let mut counts = summary(&mut tx).await?;
     counts.remove("document_file");
+    let log = sqlx::query_as!(
+        LogEnd,
+        r#"select id, encode(chain, 'hex') as "chain!" from activity_log order by id desc limit 1"#
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
     let empty = ["screenshot", "document_file"];
     let dump = seal::dump(app, &snapshot, &empty, Sealing::start(app)?).await?;
     let mut files = vec![("tables.dump", dump.finish()?)];
@@ -121,7 +128,7 @@ async fn tables(app: &App, store: &Store, kind: &str, period: &str) -> Result<()
         copy_out(&mut tx, &rows, &mut sealing).await?;
         files.push(("document_file.copy", sealing.finish()?));
     }
-    store.keep(app, (kind, period), counts, files).await
+    store.keep(app, (kind, period), (counts, log), files).await
 }
 
 async fn summary(db: &mut PgConnection) -> Result<Tables, Problem> {

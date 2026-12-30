@@ -31,6 +31,14 @@ pub struct Table {
     pub digest: String,
 }
 
+/// The newest entry of the activity log when a copy was made. Whoever has the login of the database can delete the
+/// end of the log or calculate it anew, but cannot reach this.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct LogEnd {
+    pub id: i64,
+    pub chain: String,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct About {
     pub format: u32,
@@ -40,6 +48,8 @@ pub struct About {
     /// The version of the app that made it.
     pub version: String,
     pub tables: Tables,
+    #[serde(default)]
+    pub log: Option<LogEnd>,
     pub files: Vec<Listed>,
 }
 
@@ -51,6 +61,11 @@ pub struct Listed {
 }
 
 pub struct Store(Arc<dyn ObjectStore>);
+
+/// "hourly/2027-03-03T17/about.json" is of "2027-03-03T17".
+fn period_of(at: &Path) -> Option<String> {
+    at.parts().nth(1).map(|p| p.as_ref().to_owned())
+}
 
 impl From<object_store::Error> for Problem {
     /// The answer of the storage can quote the key, so only the kind of trouble is logged.
@@ -88,7 +103,7 @@ impl Store {
         &self,
         app: &App,
         (kind, period): (&str, &str),
-        tables: Tables,
+        (tables, log): (Tables, Option<LogEnd>),
         files: Vec<(&str, Sealed)>,
     ) -> Result<(), Problem> {
         let mut listed = Vec::new();
@@ -112,6 +127,7 @@ impl Store {
             made_at: app.clock.now(),
             version: env!("CARGO_PKG_VERSION").into(),
             tables,
+            log,
             files: listed,
         };
         let text = serde_json::to_vec_pretty(&about).map_err(|_| Problem::broken("copy: json"))?;
@@ -155,6 +171,21 @@ impl Store {
         Ok((about, Sha256::digest(&text).to_vec()))
     }
 
+    /// The end of the log in every hourly and nightly copy that is there.
+    pub async fn log_ends(&self) -> Result<Vec<LogEnd>, Problem> {
+        let mut ends = Vec::new();
+        for kind in [super::HOURLY, super::NIGHTLY] {
+            let all: Vec<_> = self.0.list(Some(&Path::from(kind))).try_collect().await?;
+            let whole = all
+                .iter()
+                .filter(|o| o.location.filename() == Some("about.json"));
+            for period in whole.filter_map(|o| period_of(&o.location)) {
+                ends.extend(self.about(kind, &period).await?.0.log);
+            }
+        }
+        Ok(ends)
+    }
+
     /// The check sum of a file as it lies there now. None if it is gone.
     pub async fn sha256(
         &self,
@@ -178,10 +209,9 @@ impl Store {
     /// Deletes the copies of this kind from before `first_kept`. The names of periods sort by time.
     pub async fn forget(&self, app: &App, kind: &str, first_kept: &str) -> Result<(), Problem> {
         let all: Vec<_> = self.0.list(Some(&Path::from(kind))).try_collect().await?;
-        let folder = |at: &Path| at.parts().nth(1).map(|p| p.as_ref().to_owned());
         for old in all
             .iter()
-            .filter(|o| folder(&o.location).is_some_and(|p| p.as_str() < first_kept))
+            .filter(|o| period_of(&o.location).is_some_and(|p| p.as_str() < first_kept))
         {
             self.0.delete(&old.location).await?;
         }
