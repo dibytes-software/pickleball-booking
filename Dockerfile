@@ -8,7 +8,7 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
-FROM rust:1.99.0-slim-trixie@sha256:2752b332db73fdbb7dc576f06c82ed1f312005784ef913d7e04a28f5f55dc581 AS program
+FROM rust:1.99.0-slim-trixie@sha256:2752b332db73fdbb7dc576f06c82ed1f312005784ef913d7e04a28f5f55dc581 AS packages
 # sqlx checks every query against real tables while it compiles, so a throwaway PostgreSQL lives in this stage.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates postgresql-common \
@@ -26,6 +26,8 @@ RUN mkdir -p crates/papers/src crates/pictures/src crates/rules/src crates/serve
  && touch crates/papers/src/lib.rs crates/pictures/src/lib.rs crates/rules/src/lib.rs crates/server/src/lib.rs \
  && echo 'fn main() {}' > crates/server/src/main.rs \
  && cargo build --release --locked
+
+FROM packages AS program
 COPY . .
 COPY --from=pages /src/web/dist web/dist
 RUN find crates -name '*.rs' -exec touch {} + \
