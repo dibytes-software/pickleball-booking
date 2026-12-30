@@ -51,6 +51,13 @@ screens([
       await page.getByRole('button', { name: 'Maya' }).click()
     },
   },
+  {
+    ...answered('check-in-no-card-paper', senior('A-000123'), 'Paper invoice that is cancelled, as on the paper'),
+    open: async (page) => {
+      await type(page)
+      await page.getByRole('button', { name: 'No card, ₱114.29 to pay' }).click()
+    },
+  },
   answered('check-in-already', door('already_in', 'Already checked in at 6:52 PM by Ben'), 'Already checked in at 6:52 PM by Ben'),
   answered('check-in-wrong-day', door('wrong_day', 'This is for Sun 7 Mar, 1 PM', bookingLine({ slot: slot('2027-03-07', 13, 2) })), 'This is for Sun 7 Mar, 1 PM'),
   answered('check-in-ended', door('ended', 'This booking ended at 8 PM'), 'This booking ended at 8 PM'),
