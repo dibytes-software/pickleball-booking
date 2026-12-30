@@ -248,6 +248,8 @@ export type DeskHour = {
   name: string | null
   checked_in: boolean
   missed: boolean
+  /** While it is held. */
+  hold_ends_at: Moment | null
   block_id: Id | null
   reason: string | null
 }
@@ -292,6 +294,10 @@ export type ApproveRequest = { amount_arrived: Money; reuse_reason?: string; pap
 /** POST /api/staff/payments/:id/reject */
 export type RejectRequest = { reason: RejectReason; note?: string; amount_arrived: Money }
 /** POST /api/staff/payments/:id/take-back — a wrong rejection. The payment is to check again, or stands on To settle. */
+
+/** POST /api/staff/quote — the price of a walk-in before it is entered. As /api/quote, but also for the hour that is
+ *  running and, with `paper`, for hours in the past. Answers Quote. */
+export type StaffQuoteRequest = QuoteRequest & { paper: boolean }
 
 /** POST /api/staff/walk-ins. 409 "taken", data = DeskDay. Answers WalkInAnswer. */
 export type WalkInRequest = {

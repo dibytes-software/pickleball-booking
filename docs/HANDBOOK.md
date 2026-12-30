@@ -76,6 +76,9 @@ Reading a package's source is free: `~/.cargo/registry/src/*/<name>-<version>/`.
 ## Tests
 
 - Each row of the spec needs a test that carries its name: `gv_13_hold_ends_at_15_minutes` in Rust, `[FR-9] copies the amount` in a browser. A script builds the proof list from these names, so a row without a named test counts as not done.
+- What a test can prove depends on where it runs (`ops/proof.cjs`): rows FR and SC need a browser against the running app (artifact `tests-live-…`). Pages with typed-in answers (`tests-screens`) prove only how a page looks. Unit tests of the pages prove no row by themselves.
+- A row that names several pages or things needs a passing test for each. `claims` in `ops/proof-rows.json` lists the patterns. In `tests/*.screens.spec.ts` the name of a state therefore begins with its page: `home`, `book`, `booking`, `about`, `sign-in`, `password`, `desk`, `check-in`, `bookings`, `record`, `to-settle`, `money`, `settings`, `setup`, `bir`, `log`, `privacy`, then a dash and the state: `desk-no-connection`.
+- Put a row's name only on a test that shows what the row says. If you cover half of it, say so in your report.
 - Rust tests with a database use `#[sqlx::test(migrations = "../../migrations")]`: each gets a new empty database on the runner.
 - Test the behaviour the row describes, with its exact numbers and words. Not the private parts of a function.
 - All people and amounts are invented. The names are Ana, Ben, Mia, Carla, Leo, Ramon.
