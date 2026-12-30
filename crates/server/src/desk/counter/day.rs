@@ -34,6 +34,8 @@ pub struct DeskHour {
     pub court_id: i32,
     /// The state of the booking, or "block".
     pub what: String,
+    /// While it is "held".
+    pub hold_ends_at: Option<Timestamp>,
     pub code: Option<String>,
     pub name: Option<String>,
     pub checked_in: bool,
@@ -75,7 +77,7 @@ pub async fn day(db: &mut PgConnection, now: Timestamp, day: Date) -> Result<Des
 async fn taken(db: &mut PgConnection, now: Timestamp, day: Date) -> sqlx::Result<Vec<DeskHour>> {
     let rows = sqlx::query!(
         r#"select h.starts_at, h.court_id, h.block_id, k.reason as "reason?", b.code as "code?", b.name as "name?",
-             b.state as "state?", b.checked_in_at is not null as "checked_in!", b.missed_at is not null as "missed!"
+             b.state as "state?", case when b.state = 'held' then b.hold_ends_at end as "hold_ends_at?", b.checked_in_at is not null as "checked_in!", b.missed_at is not null as "missed!"
            from court_hour h left join booking b on b.id = h.booking_id left join block k on k.id = h.block_id
            where h.starts_at >= $1 and h.starts_at < $2 and (b.state is distinct from 'held' or b.hold_ends_at > $3)
            order by h.starts_at, h.court_id"#,
@@ -89,6 +91,7 @@ async fn taken(db: &mut PgConnection, now: Timestamp, day: Date) -> sqlx::Result
         starts_at: r.starts_at.to_jiff(),
         court_id: r.court_id,
         what: r.state.unwrap_or_else(|| "block".to_owned()),
+        hold_ends_at: r.hold_ends_at.map(|at| at.to_jiff()),
         code: r.code,
         name: r.name,
         checked_in: r.checked_in,
