@@ -195,7 +195,7 @@ async fn a_lost_hour_stays_on_the_list_when_a_rejection_is_taken_back(db: PgPool
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn nfr_3_to_settle_comes_in_pages_of_fifty(db: PgPool) {
+async fn to_settle_comes_in_pages_of_fifty(db: PgPool) {
     let kit = Kit::venue(db).await;
     let ben = kit.sign_in("Ben").await;
     let ana = proof(&kit, Proof::default()).await;

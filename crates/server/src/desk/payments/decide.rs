@@ -13,7 +13,7 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::record::{record, used_before};
-use super::{Standing, input, lock, not_possible, optional, settle, tell};
+use super::{Standing, input, lock, needed, not_possible, optional, settle, tell};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
 use crate::error::{At, Sent, broke_rule, check};
@@ -70,8 +70,8 @@ pub async fn reference(
     once: Once,
     Sent(sent): Sent<CorrectReference>,
 ) -> Result<Json<Value>, Problem> {
-    let number = input::reference_number(&sent.reference_number)
-        .map_err(|fix| Problem::fields([("reference_number", fix.to_owned())].into()))?;
+    let number = input::reference_number(&sent.reference_number);
+    let number = needed("reference_number", number)?;
 
     let now = app.clock.now();
     let mut tx = app.db.begin().await?;

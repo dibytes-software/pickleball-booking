@@ -11,6 +11,8 @@ use crate::testkit::{As, Kit, manila};
 use crate::{bookings, venue};
 
 mod decide;
+mod desk;
+mod money_back;
 mod settle;
 
 /// A proof that waits for a clerk.
