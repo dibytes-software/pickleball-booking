@@ -12,6 +12,11 @@ pub fn time(at: Timestamp) -> String {
     local(at).strftime("%-I:%M %p").to_string()
 }
 
+/// In spreadsheet files, so that they sort: "2027-03-02 17:12:00".
+pub fn day_and_time(at: Timestamp) -> String {
+    local(at).strftime("%Y-%m-%d %H:%M:%S").to_string()
+}
+
 /// The start of a court hour: "7 PM".
 pub fn hour(starts_at: Timestamp) -> String {
     local(starts_at).strftime("%-I %p").to_string()

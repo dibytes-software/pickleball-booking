@@ -555,6 +555,8 @@ struct Document {
 async fn write(db: &mut PgConnection, now: Timestamp, d: Document) -> Result<Issued, Problem> {
     let id = Uuid::now_v7();
     let (paper, amounts) = (&d.paper, &d.amounts);
+    // It can never be changed, so one that cannot be printed must not be saved, and its number goes back.
+    papers::check(paper).map_err(|e| Problem::broken(&format!("paper: {e}")))?;
     let company = paper.buyer.company.as_ref();
     let (paper_number, paper_date) = d.paper_invoice.unzip();
     sqlx::query!(
