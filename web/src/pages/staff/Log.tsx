@@ -65,7 +65,7 @@ function Filter() {
   return (
     <Card on="cream" className="no-print">
       <form
-        className="fill"
+        className="fill two-or-four"
         onSubmit={(event) => {
           event.preventDefault()
           const typed = new URLSearchParams([...new FormData(event.currentTarget)].filter(([, chosen]) => chosen !== '') as [string, string][])

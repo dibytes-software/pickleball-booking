@@ -35,6 +35,7 @@ pub async fn move_to(
     once: Once,
     Sent(form): Sent<MoveRequest>,
 ) -> Result<Json<Value>, Problem> {
+    bookings::sweep(&app).await?;
     let mut change = match Change::begin(&app, once, &code, &form).await? {
         Ok(change) => change,
         Err(answer) => return Ok(answer),
@@ -56,7 +57,7 @@ pub async fn move_to(
     if new.is_empty() {
         return Err(not_possible("The booking has this court and time already."));
     }
-    let court = bookings::take_hours(&mut change.tx, now, b.id, Some(form.court_id), &new).await?;
+    let court = bookings::take_hours(&mut change.tx, b.id, Some(form.court_id), &new).await?;
     if court.is_none() {
         change.tx.rollback().await?;
         return Err(taken(&app, now, &hours).await?);

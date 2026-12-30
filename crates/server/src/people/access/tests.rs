@@ -677,7 +677,9 @@ async fn threat_stolen_session(db: PgPool) {
     let As::Staff(token) = &session else {
         panic!("a session")
     };
-    let changed = As::Staff(format!("{}A", &token[..token.len() - 1]));
+    // One token in 16 ends with an A already.
+    let other = if token.ends_with('A') { 'E' } else { 'A' };
+    let changed = As::Staff(format!("{}{other}", &token[..token.len() - 1]));
     let hashed = As::Staff(auth::as_text(&auth::hash(token)));
     for forged in [
         changed,

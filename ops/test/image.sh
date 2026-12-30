@@ -17,6 +17,14 @@ declare -A settings=(
   [RESEND_WEBHOOK_SECRET]=whsec_bWFkZS11cC1mb3ItdGVzdHM=
   [MAIL_FROM]=courts@example.com
   [METRICS_TOKEN]=made-up
+  [COPY_ENDPOINT]=file:///tmp
+  [COPY_BUCKET]=made-up
+  [COPY_KEY_ID]=made-up
+  [COPY_KEY_SECRET]=made-up
+  [COPY_PUBLIC_KEY]=$(cat ops/test/copy-key.pub)
+  [WATCH_HOURLY_COPY_URL]=http://localhost:9/hourly-copy
+  [WATCH_NIGHTLY_CHECK_URL]=http://localhost:9/nightly-check
+  [WATCH_EMAILS_URL]=http://localhost:9/emails
 )
 without= # the name of a setting to leave out
 # serve [docker options]: the app with all settings. Nothing outside is reached: Resend is an address where nobody listens.
@@ -78,7 +86,7 @@ knows_itself_alive() {
   return 1
 }
 
-check configuration_names_each_missing_setting names_each_missing_setting
+check configuration_does_not_start_without_a_required_setting names_each_missing_setting
 check configuration_test_copy_needs_the_owners_address test_copy_needs_the_owners_address
 check configuration_example_explains_every_setting example_explains_every_setting
 check configuration_no_secret_in_the_built_app no_secret_inside

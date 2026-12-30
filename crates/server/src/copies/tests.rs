@@ -1,0 +1,287 @@
+use std::io::{Cursor, Read};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use axum::http::{Method, StatusCode};
+use serde_json::Value;
+use sqlx::PgPool;
+use tempfile::TempDir;
+use uuid::Uuid;
+
+use super::check::{What, compare};
+use super::make;
+use crate::mail::{self, Letter};
+use crate::observe::tests::watcher_for;
+use crate::testkit::{As, Kit, manila};
+
+/// The test venue with a folder of its own as the storage outside, and the owner's key.
+struct Outside {
+    kit: Kit,
+    folder: TempDir,
+    key: age::pq::Identity,
+}
+
+impl Outside {
+    async fn new(db: PgPool) -> Self {
+        let mut kit = Kit::venue(db).await;
+        watcher_for(&mut kit).await; // one that answers, or each copy tries again for 6 seconds
+        let folder = tempfile::tempdir().expect("folder");
+        let key = age::pq::Identity::generate();
+        let settings = Arc::make_mut(&mut kit.app.settings);
+        settings.copy_endpoint = format!("file://{}", folder.path().display());
+        settings.copy_public_key = key.to_public();
+        Self { kit, folder, key }
+    }
+
+    async fn make_at(&self, time: &str) {
+        self.kit.at(time);
+        make(&self.kit.app).await.expect("copies");
+    }
+
+    fn periods(&self, kind: &str) -> Vec<String> {
+        let mut names: Vec<_> = std::fs::read_dir(self.folder.path().join(kind))
+            .expect("folder")
+            .filter_map(|entry| {
+                let path = entry.expect("entry").path();
+                // Deleting an object leaves an empty folder on a disk; in a bucket there are no folders.
+                let full = std::fs::read_dir(&path).expect("folder").next().is_some();
+                full.then(|| {
+                    path.file_name()
+                        .expect("name")
+                        .to_string_lossy()
+                        .into_owned()
+                })
+            })
+            .collect();
+        names.sort();
+        names
+    }
+
+    fn about(&self, copy: &str) -> Value {
+        let text = std::fs::read(self.folder.path().join(copy).join("about.json"));
+        serde_json::from_slice(&text.expect("about.json")).expect("json")
+    }
+
+    fn file(&self, copy: &str, name: &str) -> PathBuf {
+        let folder = self.folder.path().join(copy);
+        std::fs::read_dir(folder)
+            .expect("folder")
+            .map(|entry| entry.expect("entry").path())
+            .find(|p| p.to_string_lossy().ends_with(name))
+            .expect("file")
+    }
+
+    fn open(&self, path: &Path) -> Vec<u8> {
+        age::decrypt(&self.key, &std::fs::read(path).expect("file"))
+            .expect("the owner's key opens it")
+    }
+}
+
+/// Ana's booking for 7 PM, approved, with invoice 1 and its PDF.
+async fn sale(kit: &Kit, day: &str) {
+    let sql = format!(
+        "insert into booking (id, code, link_secret, state, channel, name, email, email_key, mobile, mobile_key, court_id,
+           starts_at, ends_at, play_day, listed, before_vat, discount, vat, total, made_at)
+         values ('00000000-0000-7000-8000-0000000000b1', 'KT7-42Q', '\\x000102030405060708090a0b0c0d0e0f', 'confirmed',
+           'online', '=1+1', 'ana@example.com', 'ana@example.com', '0917 123 4567', '639171234567', 2,
+           '{day} 19:00+08', '{day} 20:00+08', '{day}', 400, 357.14, 0, 42.86, 400, '{day} 09:00+08');
+         insert into payment (id, booking_id, method, reference_number, reference_key, amount_due, amount_arrived,
+           arrived_on, sent_at, decision, decided_by, decided_at)
+         values ('00000000-0000-7000-8000-0000000000a1', '00000000-0000-7000-8000-0000000000b1', 'gcash', '1234567890123',
+           '1234567890123', 400, 400, '{day}', '{day} 09:05+08', 'approved', 1, '{day} 09:10+08');
+         insert into screenshot (payment_id, mime, bytes)
+         values ('00000000-0000-7000-8000-0000000000a1', 'image/webp', 'picture');
+         insert into sales_document (id, kind, number, booking_id, payment_id, issued_at, issued_on, buyer_name, listed,
+           before_vat, discount, vat, total, vatable_sales, vat_exempt_sales, content)
+         values ('00000000-0000-7000-8000-0000000000d1', 'invoice', 1, '00000000-0000-7000-8000-0000000000b1',
+           '00000000-0000-7000-8000-0000000000a1', '{day} 09:10+08', '{day}', '=1+1', 400, 357.14, 0, 42.86, 400,
+           357.14, 0, '{{}}');
+         insert into document_file (document_id, pdf, sha256, made_at)
+         values ('00000000-0000-7000-8000-0000000000d1', 'the paper', sha256('the paper'), '{day} 09:11+08')"
+    );
+    sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
+        .execute(&kit.admin)
+        .await
+        .expect("sale");
+    let yours = Letter {
+        kind: "yours",
+        to: "ana@example.com",
+        booking: "00000000-0000-7000-8000-0000000000b1".parse().ok(),
+        ..Default::default()
+    };
+    let mut db = kit.app.db.acquire().await.expect("db");
+    mail::queue(&mut db, manila(&format!("{day} 09:11")), yours)
+        .await
+        .expect("queued");
+    sqlx::raw_sql("update email set state = 'sent', next_try_at = null")
+        .execute(&kit.admin)
+        .await
+        .expect("sent");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_derived_reconciles_a_copy_agrees_and_a_damaged_one_is_found(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2027-03-03").await;
+    outside.make_at("2027-03-03 19:30").await;
+
+    let about = outside.about("hourly/2027-03-03T19");
+    assert_eq!(about["tables"]["booking"]["rows"], 1);
+    assert_eq!(about["tables"]["staff"]["rows"], 3);
+    for left_out in ["screenshot", "document_file"] {
+        assert_eq!(about["tables"][left_out], Value::Null, "{left_out}");
+    }
+    let nightly = outside.about("nightly/2027-03-03");
+    assert_eq!(nightly["tables"]["document_file"]["rows"], 1);
+    assert_eq!(nightly["tables"]["screenshot"], Value::Null);
+
+    let dump = outside.file("hourly/2027-03-03T19", "tables.dump.age");
+    assert!(outside.open(&dump).starts_with(b"PGDMP"));
+    let app = &outside.kit.app;
+    for what in super::check::ALL {
+        let compared = compare(app, what).await.expect("compared");
+        assert!(compared.is_right(), "{what:?}: {compared:?}");
+    }
+
+    let mut bytes = std::fs::read(&dump).expect("file");
+    let last = bytes.len() - 1;
+    bytes[last] ^= 1;
+    std::fs::write(&dump, bytes).expect("damaged");
+    let compared = compare(app, What::HourlyCopy).await.expect("compared");
+    let name = dump.file_name().expect("name").to_string_lossy();
+    assert_eq!(compared.wrong(), [name.as_ref()]);
+    std::fs::remove_file(&dump).expect("gone");
+    let compared = compare(app, What::HourlyCopy).await.expect("compared");
+    assert_eq!(compared.wrong(), [name.as_ref()]);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_derived_reconciles_a_damaged_invoice_file_and_a_missing_email_are_found(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    sale(&kit, "2027-03-03").await;
+    kit.at("2027-03-03 19:30");
+    for what in [What::DocumentFiles, What::Emails] {
+        assert!(compare(&kit.app, what).await.expect("compared").is_right());
+    }
+    sqlx::raw_sql("update document_file set pdf = 'another paper'; delete from email")
+        .execute(&kit.admin)
+        .await
+        .expect("damage");
+    let paper = compare(&kit.app, What::DocumentFiles)
+        .await
+        .expect("compared");
+    assert_eq!(paper.wrong(), ["00000000-0000-7000-8000-0000000000d1"]);
+    let email = compare(&kit.app, What::Emails).await.expect("compared");
+    assert_eq!(email.wrong(), ["00000000-0000-7000-8000-0000000000b1"]);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_9_one_copy_an_hour_and_old_ones_go(db: PgPool) {
+    let outside = Outside::new(db).await;
+    outside.make_at("2027-03-03 02:10").await;
+    outside.make_at("2027-03-03 02:50").await;
+    outside.make_at("2027-03-03 03:00").await;
+    assert_eq!(
+        outside.periods("hourly"),
+        ["2027-03-03T02", "2027-03-03T03"]
+    );
+    assert!(
+        !outside.folder.path().join("nightly").exists(),
+        "not before 4 AM"
+    );
+
+    outside.make_at("2027-03-03 04:00").await;
+    outside.make_at("2027-03-05 03:59").await;
+    assert_eq!(
+        outside.periods("hourly"),
+        ["2027-03-03T03", "2027-03-03T04", "2027-03-05T03"],
+        "48 hours"
+    );
+    outside.make_at("2027-03-16 04:00").await;
+    assert_eq!(outside.periods("nightly"), ["2027-03-03", "2027-03-16"]);
+    outside.make_at("2027-03-17 04:00").await;
+    assert_eq!(
+        outside.periods("nightly"),
+        ["2027-03-16", "2027-03-17"],
+        "14 nights"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_10_the_archive_of_a_month_is_written_once(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2027-02-28").await;
+    outside.make_at("2027-03-01 03:59").await;
+    assert!(!outside.folder.path().join("tax_archive").exists());
+    outside.make_at("2027-03-01 04:00").await;
+    let about = outside.about("tax_archive/2027-02");
+    for table in ["sales_document", "payment", "document_file"] {
+        assert_eq!(about["tables"][table]["rows"], 1, "{table}");
+    }
+    let path = outside.file("tax_archive/2027-02", "archive.zip.age");
+    let mut zip = zip::ZipArchive::new(Cursor::new(outside.open(&path))).expect("zip");
+    let mut paper = String::new();
+    zip.by_name("files/invoice-000001.pdf")
+        .expect("invoice")
+        .read_to_string(&mut paper)
+        .expect("read");
+    assert_eq!(paper, "the paper");
+    // Its files are in the archive now, so the nightly copy leaves them out.
+    outside.make_at("2027-03-02 04:00").await;
+    let nightly = outside.about("nightly/2027-03-02");
+    assert_eq!(nightly["tables"]["document_file"]["rows"], 0);
+
+    // The app forgets that it made it, as after a restore from an older copy. What is there stays.
+    let before = std::fs::read(&path).expect("file");
+    sqlx::raw_sql("delete from copy_made where kind = 'tax_archive'")
+        .execute(&outside.kit.admin)
+        .await
+        .expect("forgotten");
+    outside.make_at("2027-03-02 05:00").await;
+    assert_eq!(outside.about("tax_archive/2027-02"), about);
+    assert_eq!(std::fs::read(&path).expect("file"), before);
+    let compared = compare(&outside.kit.app, What::TaxArchive).await;
+    assert!(compared.expect("compared").is_right());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_62_the_owner_downloads_everything(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    sale(&kit, "2027-03-01").await;
+    let address = "/api/staff/downloads/everything.zip";
+    let ben = kit.sign_in("Ben").await;
+    assert_eq!(kit.get(address, &ben).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(
+        kit.get(address, &As::Player).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+
+    let carla = kit.sign_in("Carla").await;
+    let request = kit.request(Method::GET, address, &carla, Uuid::now_v7());
+    let request = request.body(axum::body::Body::empty()).expect("request");
+    let (status, bytes) = kit.raw(request).await;
+    assert_eq!(status, StatusCode::OK);
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip");
+    let mut read = |name: &str| {
+        let mut bytes = Vec::new();
+        let mut file = zip.by_name(name).expect(name);
+        file.read_to_end(&mut bytes).expect("read");
+        bytes
+    };
+    assert!(read("database.dump").starts_with(b"PGDMP"));
+    assert_eq!(read("files/invoice-000001.pdf"), b"the paper");
+    // [FR-50] The same files as the single downloads. The player's name is =1+1 and stays text.
+    for list in ["sales", "discounts", "bookings", "payments"] {
+        let csv = read(&format!("spreadsheets/{list}.csv"));
+        let address = format!("/api/staff/downloads/{list}.csv?from=2027-03-01&to=2027-03-01");
+        let request = kit.request(Method::GET, &address, &carla, Uuid::now_v7());
+        let request = request.body(axum::body::Body::empty()).expect("request");
+        assert_eq!(csv, kit.raw(request).await.1, "{list}");
+        let csv = String::from_utf8(csv).expect("text");
+        assert!(!csv.contains(",=1+1"), "a formula runs: {csv}");
+        assert_eq!(csv.contains(",'=1+1"), list != "discounts", "{list}: {csv}");
+    }
+    assert!(!read("spreadsheets/log.csv").is_empty());
+    let log = "select count(*) from activity_log where action = 'everything.downloaded'";
+    assert_eq!(kit.count(log).await, 1);
+}

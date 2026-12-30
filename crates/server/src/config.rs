@@ -37,6 +37,26 @@ pub struct Settings {
     /// Opens /metrics.
     #[arg(long, env, hide_env_values = true, value_parser = Filled::new())]
     pub metrics_token: String,
+    /// Where the copies go: the S3 address of the storage outside Railway. "file:///folder" in tests.
+    #[arg(long, env, value_parser = Filled::new())]
+    pub copy_endpoint: String,
+    #[arg(long, env, value_parser = Filled::new())]
+    pub copy_bucket: String,
+    /// A key for this one bucket.
+    #[arg(long, env, value_parser = Filled::new())]
+    pub copy_key_id: String,
+    #[arg(long, env, hide_env_values = true, value_parser = Filled::new())]
+    pub copy_key_secret: String,
+    /// Closes the copies: age1pq1… The key that opens them stays with the owner and never comes here.
+    #[arg(long, env)]
+    pub copy_public_key: age::pq::Recipient,
+    /// Three addresses of the watcher, one for each signal. Whoever knows one can send false signals.
+    #[arg(long, env, hide_env_values = true, value_parser = Filled::new())]
+    pub watch_hourly_copy_url: String,
+    #[arg(long, env, hide_env_values = true, value_parser = Filled::new())]
+    pub watch_nightly_check_url: String,
+    #[arg(long, env, hide_env_values = true, value_parser = Filled::new())]
+    pub watch_emails_url: String,
     #[arg(long, env, default_value_t = 8080)]
     pub port: u16,
     /// The header in which the host reports the visitor's address. A visitor cannot set it.

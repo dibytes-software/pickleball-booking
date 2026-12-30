@@ -26,9 +26,10 @@ export function useDayInput(day: Day, onDay: (day: Day) => void) {
 
 const later = (start: Moment, hours: number) => new Date(Date.parse(start) + hours * 3_600_000).toISOString().replace('.000Z', 'Z')
 
-/** Day, hours and court, for a walk-in and for a new time. `count` fixes how many hours it has to be. The next free hour
- *  is chosen before anything is pressed; a choice that somebody else takes meanwhile falls back to it and says so. */
-export function useSlot({ start, paper = false, count }: { start: Day; paper?: boolean; count?: number }) {
+/** Day, hours and court, for a walk-in and for a new time. `count` fixes how many hours it has to be, and the hours of
+ *  the booking `own` count as free, because it may move by one hour. The next free hour is chosen before anything is
+ *  pressed; a choice that somebody else takes meanwhile falls back to it and says so. */
+export function useSlot({ start, paper = false, count, own }: { start: Day; paper?: boolean; count?: number; own?: string }) {
   const now = useNow(30_000)
   const [day, setDay] = useState(start)
   const [picked, setPicked] = useState<Chosen>({ hours: [] })
@@ -39,7 +40,7 @@ export function useSlot({ start, paper = false, count }: { start: Day; paper?: b
     setPicked({ hours: [] })
   })
 
-  const view = query.data && asDayView(query.data.day, now, paper)
+  const view = query.data && asDayView({ ...query.data.day, taken: query.data.day.taken.filter(({ code }) => !own || code !== own) }, now, paper)
   const run = (first: Moment) => Array.from({ length: count ?? 1 }, (_, more) => later(first, more))
   const free = (hours: Moment[]) => (view && hours.length > 0 ? courtsFor(view, hours) : [])
   // a new time needs all of its hours in a row, so an hour that is too close to the next booking counts as full

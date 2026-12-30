@@ -50,7 +50,7 @@ export function Pay({ booking, secret }: { booking: PlayerBooking; secret: strin
             note={`in the name of ${account.account_name}`}
           />
           {account.qr_picture_id && (
-            <SaveButton key={account.id} path={`/api/pictures/${account.qr_picture_id}`} name={`${accountName(account)}-qr.png`}>
+            <SaveButton key={account.id} path={`/api/pictures/${account.qr_picture_id}`} name={`${accountName(account)}-qr.jpg`}>
               Save the QR code to my photos
             </SaveButton>
           )}
@@ -108,7 +108,7 @@ const Figure = ({ label, figure, copy, what, note }: { label: string; figure: st
     <span className="label">{label}</span>
     <b className="figure">{figure}</b>
     {note && <span className="small">{note}</span>}
-    <CopyButton value={copy} what={what} />
+    <CopyButton key={copy} value={copy} what={what} />
   </div>
 )
 
