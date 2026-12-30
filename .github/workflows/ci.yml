@@ -49,6 +49,15 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: papers, path: target/papers, if-no-files-found: ignore, retention-days: 3 } # every kind, to look at
+      - if: always() && github.ref == 'refs/heads/part/mail'
+        run: |
+          for mode in light dark; do for size in 2540,1100 360,800; do
+            name=all; test $size = 360,800 && name=yours-senior
+            npx -y playwright@1.66.1 screenshot --channel chrome --full-page --color-scheme $mode --viewport-size $size "file://$PWD/target/emails/$name.html" "target/emails/$name-$mode.png"
+          done; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: emails, path: target/emails, if-no-files-found: ignore, retention-days: 3 }
 
   web:
     runs-on: ubuntu-latest
