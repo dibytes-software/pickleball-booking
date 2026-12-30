@@ -1,0 +1,81 @@
+import { useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
+import { Link, Outlet, ScrollRestoration, useOutletContext, useRouteError } from 'react-router'
+import type { Venue } from '@/lib/api'
+import { venueQuery } from '@/lib/queries'
+import { Button } from '@/ui/Button'
+import { Page, TestCopy } from '@/ui/Page'
+import { Loading, Message, Problem } from '@/ui/states'
+
+/** Everything a player sees needs the venue, so it is asked for here, once. */
+export function PlayerLayout() {
+  const venue = useQuery(venueQuery)
+  if (venue.isPending) return <Waiting />
+  if (!venue.data) {
+    return (
+      <Page title="No connection">
+        <Problem query={venue} first />
+      </Page>
+    )
+  }
+  return (
+    <>
+      {venue.data.test_copy && <TestCopy />}
+      <ScrollRestoration />
+      {venue.data.open ? <Outlet context={venue.data} /> : <NotOpen name={venue.data.trade_name} />}
+    </>
+  )
+}
+
+export const useVenue = () => useOutletContext<Venue>()
+
+export const Waiting = () => (
+  <main className="player">
+    <Loading />
+  </main>
+)
+
+const NotOpen = ({ name }: { name: string }) => (
+  <Page title="Booking is not open yet" bar={name && <p className="bar"><span className="wordmark bz-foil">{name}</span></p>}>
+    <Message title="Booking is not open yet" first on="green">
+      <p>We are still setting up. Come back soon to book a court here.</p>
+    </Message>
+  </Page>
+)
+
+/** The head of every player's page but the first: the venue's name leads home. */
+export const Bar = ({ children }: { children?: ReactNode }) => (
+  <nav className="bar" aria-label="Main">
+    <Link to="/" className="wordmark bz-foil">
+      {useVenue().trade_name}
+    </Link>
+    {children}
+  </nav>
+)
+
+export const NotFound = () => (
+  <Page title="Page not found">
+    <Message title="There is no page here" first>
+      <p>The address may be typed wrong or out of date.</p>
+      <Button look="main-on-paper" asChild>
+        <Link to="/">See free courts</Link>
+      </Button>
+    </Message>
+  </Page>
+)
+
+/** A part of the app could not be loaded, most often because a new version went online meanwhile. */
+export function Broken() {
+  const error = useRouteError()
+  return (
+    <Page title="This page did not load">
+      <Message title="This page did not load" first>
+        <p role="alert">There may be a new version, or the connection was lost. Nothing you sent before is lost.</p>
+        {import.meta.env.DEV && <p className="small">{String(error)}</p>}
+        <Button look="main-on-paper" onClick={() => location.reload()}>
+          Load it again
+        </Button>
+      </Message>
+    </Page>
+  )
+}

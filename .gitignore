@@ -11,3 +11,6 @@ node_modules
 # made again from the .md files at any time
 /forge/requirements-261230-1357/requirements.html
 /forge/requirements-261230-1357/playback.html
+/web/screens
+/web/test-results
+/web/playwright-report

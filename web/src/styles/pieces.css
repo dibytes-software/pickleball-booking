@@ -1,0 +1,94 @@
+/* What the app lays on Baize's table. Only sizes and arrangement; colours, edges and letters come from Baize.
+   One rule runs through it: a piece that is chosen, or that waits for a person, is face up (bz-cream). */
+body { font-variant-numeric: lining-nums tabular-nums }
+html:has(dialog:modal) { overflow: hidden }
+[tabindex="-1"]:focus { outline: none } /* headings that take the focus after a change of page */
+.figure { font: 500 24px/1.1 var(--font-serif) }
+.bz-link { text-decoration-line: underline } /* Tailwind's reset takes it away */
+.bz-card, .letter-paper { display: grid; gap: var(--space-frame); align-content: start }
+.bz-btn { text-align: center }
+@media (prefers-reduced-motion: reduce) { .bz-btn:not(:disabled):active { transform: none } }
+.bz-btn[aria-disabled="true"] { cursor: progress }
+.bz-btn.wide { width: 100%; min-height: 54px }
+.hairline { border-top: 1px solid color-mix(in srgb, var(--edge) 45%, #0000) }
+
+/* ---- pages ---- */
+.player { width: 100%; max-width: 480px; margin: 0 auto; padding: var(--space-frame) var(--space-frame) var(--space-4); display: grid; gap: var(--space-frame) }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-frame); min-height: 48px }
+.bar .wordmark { font-size: 30px; text-wrap: balance; overflow-wrap: anywhere }
+.bar .bz-link, .foot .bz-link { display: inline-block; padding: var(--space-frame) 0; font-weight: 500; white-space: nowrap }
+.foot { display: grid; gap: var(--space-2) }
+.test-copy { background: var(--shade); color: var(--foil); font: 500 14px/1.45 var(--font-sans); text-align: center; padding: var(--space-1) var(--space-frame); max-width: none }
+
+/* ---- the venue shows itself: its print and its visiting card lie on the felt ---- */
+.who { position: relative; height: 196px }
+.print { position: absolute; right: 4px; top: 46px; width: 216px; height: 144px; object-fit: cover; border: var(--space-2) solid var(--cream-lit); border-radius: var(--radius-stock); box-shadow: var(--shadow-stock); transform: rotate(2.5deg) }
+.name { position: absolute; left: 0; top: var(--space-frame); width: 204px; min-height: 129px; padding: var(--space-frame); align-content: center; text-align: center; transform: rotate(-3.5deg) }
+.name .wordmark { font-size: 30px; overflow-wrap: anywhere }
+.name .wordmark.long { font-size: 24px }
+.mine { position: absolute; right: 0; top: 0; z-index: 1 }
+@media (min-width: 1024px) {
+  .home { max-width: 1160px; grid-template-columns: minmax(0, 1fr) 480px; column-gap: var(--space-5); padding-top: var(--space-4); align-items: start }
+  .home > .foot { grid-column: 1 / -1 }
+  .home .who { height: 460px }
+  .home .print { width: 540px; height: 360px; right: 0; top: 72px }
+  .home .name { width: 320px; min-height: 202px }
+  .home .name .wordmark { font-size: 44px }
+  .home .name .wordmark.long { font-size: 30px }
+}
+
+/* ---- pieces to choose from ---- */
+.choice { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap }
+.choice > .bz-btn { flex: 1 1 auto; padding: 0 var(--space-2); white-space: nowrap }
+.choice.even { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)) }
+.hours { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2) }
+.bz-btn.hour { flex-direction: column; gap: var(--space-1); min-height: 66px; padding: 0 }
+.hour b { font: 500 24px/1 var(--font-serif) }
+.hour b small { font: 600 14px/1 var(--font-sans); margin-left: var(--space-1) }
+.hour span { font: 500 14px/1 var(--font-sans) }
+.line-up { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-frame) }
+
+/* a figure with its label over it and a Copy button beside it */
+.copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-frame) }
+.copy > .bz-btn { grid-area: 1 / 2 / span 3; min-width: 92px; padding: 0 var(--space-frame) }
+.copy > .figure, .copy > .heading { overflow-wrap: anywhere }
+
+/* ---- states: words with a heavier border ---- */
+.mark { display: inline-block; border: 2px solid var(--edge); border-radius: var(--radius-stock); padding: 0 var(--space-2); font: 600 14px/1.7 var(--font-sans); color: var(--ink) }
+.warn { border: 3px solid var(--edge); border-radius: var(--radius-stock); padding: var(--space-frame); max-width: none; min-width: 0 }
+.wrong { color: var(--ink); font-weight: 600 }
+.blank { min-height: 320px }
+
+/* ---- letter and envelope ---- */
+.middle { text-align: center; justify-items: center }
+.in-envelope .bz-letter { margin: 0 var(--space-3) }
+.in-envelope .letter-paper { height: 150px; border-radius: var(--radius-inset) var(--radius-inset) 0 0 }
+.in-envelope .bz-envelope { margin-top: calc(-1 * var(--space-5)); position: relative; padding: var(--space-4) 21%; display: grid; gap: var(--space-frame) }
+.under-letter { margin: calc(-1 * var(--space-5)) var(--space-frame) 0; padding: calc(var(--space-5) + var(--space-3)) 18% var(--space-3) }
+.under-letter + *, .bz-letter:has(+ .under-letter) { position: relative; z-index: 1 }
+.qr { width: 232px; height: 232px; padding: var(--space-frame); background: var(--cream-lit); border-radius: var(--radius-stock); image-rendering: pixelated }
+
+/* ---- dialog and panel: the browser's own <dialog> ---- */
+dialog.bz-letter { border: 0; margin: auto; width: min(480px, 100% - 28px); max-width: none; max-height: calc(100dvh - 28px); overflow: auto }
+dialog.bz-letter:modal { position: fixed; inset: 0; height: fit-content }
+dialog::backdrop { background: color-mix(in srgb, var(--shade) 72%, #0000) }
+dialog.panel { position: fixed; inset: 0 0 0 auto; margin: 0; border: 0; width: min(480px, 100%); max-width: none; height: 100dvh; max-height: none; overflow: auto; z-index: 2 }
+
+/* ---- lists on cream ---- */
+.sheet { overflow-x: auto }
+.sheet table { width: 100%; border-collapse: collapse; font: 450 16px/1.45 var(--font-sans) }
+.sheet th { font: 550 14px/1.3 var(--font-sans); color: var(--ink-soft); text-align: left; vertical-align: bottom }
+.sheet :is(th, td) { padding: var(--space-2) var(--space-frame) var(--space-2) 0; border-bottom: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
+.sheet :is(th, td):last-child { padding-right: 0 }
+.sheet .num { text-align: right; white-space: nowrap }
+.sheet td.num { font: 500 24px/1.1 var(--font-serif) }
+.sheet tr:last-child > td { border-bottom: 0 }
+
+/* ---- the staff's bar ---- */
+.top { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); font-weight: 500 }
+.top .wordmark { font-size: 30px; margin-right: var(--space-2) }
+.top a { padding: var(--space-frame) 0 var(--space-2); border-bottom: 3px solid #0000 }
+.top a[aria-current] { font-weight: 600; border-color: var(--gold) }
+.top > :last-child { margin-left: auto }
+.staff { padding: var(--space-1) var(--space-3) var(--space-3); display: grid; gap: var(--space-frame) }
+@media (max-width: 600px) { .top, .staff { padding-inline: var(--space-frame) } }

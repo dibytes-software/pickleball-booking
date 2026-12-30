@@ -1,0 +1,37 @@
+import { QueryClient, queryOptions } from '@tanstack/react-query'
+import type { Day, DayView, Me, PlayerBooking, Venue } from './api'
+import { api, ApiError } from './http'
+
+const worthAnotherTry = (failures: number, error: Error) =>
+  failures < 1 && error instanceof ApiError && (error.status === 0 || error.status >= 500)
+
+// 'always': a lost connection is a failure that the page can show, not a question that waits in silence.
+// Answers live in memory only and are gone when the page is closed.
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { networkMode: 'always', refetchOnReconnect: true, retry: worthAnotherTry, retryDelay: 1000 },
+    mutations: { networkMode: 'always' },
+  },
+})
+
+export const venueQuery = queryOptions({
+  queryKey: ['venue'],
+  queryFn: () => api<Venue>('/api/venue'),
+  staleTime: 5 * 60_000,
+})
+
+export const dayQuery = (day: Day) =>
+  queryOptions({ queryKey: ['day', day], queryFn: () => api<DayView>(`/api/days/${day}`), refetchInterval: 20_000 })
+
+export const bookingQuery = (secret: string) =>
+  queryOptions({
+    queryKey: ['booking', secret],
+    queryFn: () => api<PlayerBooking>('/api/booking', { as: `Booking ${secret}` }),
+    refetchInterval: 5000,
+  })
+
+export const meQuery = queryOptions({
+  queryKey: ['me'],
+  queryFn: () => api<Me>('/api/staff/me', { background: true }),
+  staleTime: 60_000,
+})

@@ -44,21 +44,41 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@v7
-      - id: has
-        run: test -f web/package-lock.json && echo yes=1 >> "$GITHUB_OUTPUT" || echo "no pages yet"
       - uses: actions/setup-node@v7
-        if: steps.has.outputs.yes
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
-      - if: steps.has.outputs.yes
-        working-directory: web
-        run: |
-          npm ci --no-audit --no-fund
-          npm run lint
-          npm run typecheck
-          npm test
-          npm run build
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
       - uses: actions/upload-artifact@v7
-        if: steps.has.outputs.yes
         with: { name: web-dist, path: web/dist, retention-days: 3 }
+
+  # every page in every state, answered by web/tests/fixtures.ts; the pictures are in the artifact "screens"
+  screens:
+    needs: web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: web } }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v8
+        with: { name: web-dist, path: web/dist }
+      - uses: actions/cache@v6
+        with: { path: ~/.cache/ms-playwright, key: "playwright-${{ hashFiles('web/package-lock.json') }}" }
+      - run: npx playwright install chromium --only-shell
+      - run: npm run screens
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screens
+          path: |
+            web/screens
+            web/test-results
+          retention-days: 3
