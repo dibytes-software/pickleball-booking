@@ -1,0 +1,32 @@
+// Serves dist/ the way the real server will: small files, the content policy, and index.html for every page.
+// The API is not here; the tests answer it (harness.ts). usage: node tests/serve.mjs [port]
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { extname, join, normalize } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { brotliCompressSync } from 'node:zlib'
+
+const dist = fileURLToPath(new URL('../dist/', import.meta.url))
+const types = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
+  '.woff2': 'font/woff2', '.webp': 'image/webp', '.txt': 'text/plain',
+}
+const policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'"
+
+createServer(async (request, response) => {
+  const path = normalize(new URL(request.url, 'http://localhost').pathname)
+  const name = extname(path) ? path : 'index.html'
+  try {
+    const content = await readFile(join(dist, name))
+    const small = ['.html', '.js', '.css'].includes(extname(name))
+    response.writeHead(200, {
+      'Content-Type': types[extname(name)] ?? 'application/octet-stream',
+      'Content-Security-Policy': policy,
+      'Cache-Control': 'no-cache',
+      ...(small && { 'Content-Encoding': 'br' }),
+    })
+    response.end(small ? brotliCompressSync(content) : content)
+  } catch {
+    response.writeHead(404).end()
+  }
+}).listen(Number(process.argv[2] ?? 4173))
