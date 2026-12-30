@@ -1,0 +1,477 @@
+//! Hands waiting emails to Resend (FR-57).
+//!
+//! Taking an email from the table already plans its next try. So whatever happens after that, a crash, a lost answer
+//! or a service that is down, the email comes up again by itself. The email's id is the Idempotency-Key, and Resend
+//! remembers it for 24 hours, so a second try does not become a second email.
+//! ponytail: an email that Resend took without our hearing of it goes out twice if the next try comes more than a day
+//! later. Asking Resend for the email first would close that; two outages in a row are needed to get there.
+
+use std::time::Duration;
+
+use axum::http::{StatusCode, header};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use super::letters::{self, Due, File, Mail};
+use crate::{App, Problem};
+
+const GIVE_UP_AFTER: SignedDuration = SignedDuration::from_hours(3 * 24);
+/// Shorter than the first pause, so that a slow try is over before the next one begins.
+const PATIENCE: Duration = Duration::from_secs(20);
+/// Resend takes 10 requests a second from one team. The job runs once a second, one email after the other.
+const PER_RUN: usize = 8;
+
+/// The job: everything that is due, the oldest first.
+pub async fn send_due(app: &App) -> Result<(), Problem> {
+    for _ in 0..PER_RUN {
+        if !send_next(app).await? {
+            break;
+        }
+    }
+    Ok(())
+}
+
+/// False: nothing is due, or the service is in trouble and the others can wait too.
+async fn send_next(app: &App) -> Result<bool, Problem> {
+    let now = app.clock.now();
+    let Some(due) = claim(app, now).await? else {
+        return Ok(false);
+    };
+    let written = {
+        let mut db = app.db.acquire().await?;
+        letters::write(app, &mut db, now, &due).await
+    };
+    let answer = match written {
+        Ok(Some(mail)) => hand_over(app, &due, &mail).await,
+        Ok(None) => {
+            tracing::info!(kind = due.kind, "email dropped, it is no longer true");
+            Answer::Refused
+        }
+        // The log already has the reason.
+        Err(_) => Answer::Later(None),
+    };
+    match answer {
+        Answer::Taken(name) => finish(app, due.id, "sent", Some(now), name).await?,
+        Answer::Refused => finish(app, due.id, "not_sent", None, None).await?,
+        Answer::Later(pause) => {
+            wait(app, &due, pause.map(|pause| now + pause)).await?;
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// Takes the oldest email that is due. The pauses are those of DATA.md: 1, 5, 15 and 60 minutes, then every hour.
+///
+/// An email whose PDF is not made yet stays where it is, and "We are checking your payment" always leaves before
+/// what comes after it for the same booking. A player's address is the one of the booking as it is now,
+/// so a corrected mistake counts for emails that still wait.
+async fn claim(app: &App, now: Timestamp) -> sqlx::Result<Option<Due>> {
+    let row = sqlx::query!(
+        r#"with due as (
+             select w.id from email w
+             where w.state = 'waiting' and w.next_try_at <= $1
+               and (w.document_id is null or w.created_at <= $2
+                 or exists (select from document_file f where f.document_id = w.document_id))
+               and not exists (select from email c where c.booking_id = w.booking_id and c.kind = 'checking'
+                 and c.state = 'waiting' and w.staff_id is null and (c.created_at, c.id) < (w.created_at, w.id))
+             order by w.created_at, w.id limit 1 for update skip locked)
+           update email e set tries = e.tries + 1,
+             next_try_at = $1::timestamptz + case e.tries when 0 then interval '1 minute' when 1 then interval '5 minutes'
+               when 2 then interval '15 minutes' else interval '1 hour' end,
+             to_address = coalesce(
+               (select b.email from booking b where b.id = e.booking_id and e.staff_id is null), e.to_address)
+           from due where e.id = due.id
+           returning e.id, e.kind, e.to_address, e.booking_id, e.document_id, e.data, e.created_at,
+             e.next_try_at as "next_try_at!",
+             exists (select from email n where n.kind = e.kind and n.booking_id is not distinct from e.booking_id
+               and n.staff_id is not distinct from e.staff_id and (n.created_at, n.id) > (e.created_at, e.id)) as "newer!",
+             exists (select from staff s where s.id = e.staff_id and s.switched_off_at is not null) as "switched_off!""#,
+        now.to_sqlx(),
+        (now - GIVE_UP_AFTER).to_sqlx(),
+    )
+    .fetch_optional(&app.db)
+    .await?;
+    Ok(row.map(|r| Due {
+        id: r.id,
+        kind: r.kind,
+        to: r.to_address,
+        booking: r.booking_id,
+        document: r.document_id,
+        data: r.data,
+        created_at: r.created_at.to_jiff(),
+        next_try_at: r.next_try_at.to_jiff(),
+        newer: r.newer,
+        switched_off: r.switched_off,
+    }))
+}
+
+/// The end of an email's way. A delivery report can be faster than this; then it has written everything already.
+/// The link to set a password is not kept.
+async fn finish(
+    app: &App,
+    id: Uuid,
+    state: &str,
+    sent_at: Option<Timestamp>,
+    name_at_resend: Option<String>,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "update email set state = $2, sent_at = $3, provider_id = $4, next_try_at = null, data = data - 'link'
+         where id = $1 and state = 'waiting'",
+        id,
+        state,
+        sent_at.map(|at| at.to_sqlx()),
+        name_at_resend,
+    )
+    .execute(&app.db)
+    .await?;
+    Ok(())
+}
+
+/// Leaves the email for its next try, at the moment the service asked for if it named one.
+async fn wait(app: &App, due: &Due, wish: Option<Timestamp>) -> sqlx::Result<()> {
+    let next = wish.unwrap_or(due.next_try_at);
+    if next >= due.created_at + GIVE_UP_AFTER {
+        tracing::warn!(kind = due.kind, "email given up after 3 days");
+        return finish(app, due.id, "not_sent", None, None).await;
+    }
+    if wish.is_some() {
+        sqlx::query!(
+            "update email set next_try_at = $2 where id = $1 and state = 'waiting'",
+            due.id,
+            next.to_sqlx()
+        )
+        .execute(&app.db)
+        .await?;
+    }
+    Ok(())
+}
+
+enum Answer {
+    /// With the name that Resend gave it, which its reports use.
+    Taken(Option<String>),
+    /// This email can never be sent.
+    Refused,
+    /// Not now. Perhaps with a pause that the service asked for.
+    Later(Option<SignedDuration>),
+}
+
+async fn hand_over(app: &App, due: &Due, mail: &Mail) -> Answer {
+    let s = &app.settings;
+    let Some(real) = &due.to else {
+        return Answer::Refused;
+    };
+    let (to, subject) = match &s.mail_only_to {
+        Some(only) => (only, format!("[{real}] {}", mail.subject)),
+        // The program does not start like this. If it ever does, nobody gets an email from a test.
+        None if s.test_copy => return Answer::Later(None),
+        None => (real, mail.subject.clone()),
+    };
+    let mut body = json!({
+        "from": s.mail_from,
+        "to": [to],
+        "subject": subject,
+        "html": mail.html,
+        "text": mail.text,
+        "attachments": mail.files.iter().map(attachment).collect::<Vec<_>>(),
+        // Comes back with each delivery report. "format" is the version of what we send (DATA.md).
+        "tags": [{"name": "email", "value": due.id}, {"name": "format", "value": "1"}],
+    });
+    if let Some(reply_to) = &mail.reply_to {
+        body["reply_to"] = json!(reply_to);
+    }
+    let request = app
+        .http
+        .post(format!("{}/emails", s.resend_url))
+        .timeout(PATIENCE)
+        .bearer_auth(&s.resend_api_key)
+        .header("idempotency-key", due.id.to_string())
+        .json(&body);
+    match request.send().await {
+        Ok(response) => understood(response).await,
+        Err(_) => {
+            tracing::warn!(kind = due.kind, "the mail service did not answer");
+            Answer::Later(None)
+        }
+    }
+}
+
+fn attachment(file: &File) -> Value {
+    let mut value = json!({
+        "filename": file.name,
+        "content_type": file.mime,
+        "content": STANDARD.encode(&file.bytes),
+    });
+    if let Some(name) = file.shown_as {
+        value["content_id"] = json!(name);
+    }
+    value
+}
+
+/// What an answer of Resend means for the email. Its message can quote the address, so only the code is logged.
+async fn understood(response: reqwest::Response) -> Answer {
+    let status = response.status();
+    let seconds = response
+        .headers()
+        .get(header::RETRY_AFTER)
+        .and_then(|v| v.to_str().ok()?.parse::<i64>().ok());
+    let body: Value = response.json().await.unwrap_or_default();
+    let word = |name: &str| body[name].as_str().unwrap_or_default();
+    if status.is_success() {
+        return Answer::Taken(body["id"].as_str().map(str::to_owned));
+    }
+    let code: String = word("name")
+        .chars()
+        .filter(|c| c.is_ascii_lowercase() || *c == '_')
+        .take(40)
+        .collect();
+    tracing::warn!(
+        status = status.as_u16(),
+        code,
+        "the mail service did not take an email"
+    );
+    match status {
+        // The first try went out and the words have changed since, such as the list of today's bookings.
+        StatusCode::CONFLICT if code == "invalid_idempotent_request" => Answer::Taken(None),
+        // Only a bad address ends an email. A wrong key or sender is our own mistake: all emails wait for its repair.
+        StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY
+            if word("message").contains("`to`") =>
+        {
+            Answer::Refused
+        }
+        StatusCode::TOO_MANY_REQUESTS => {
+            Answer::Later(seconds.map(|s| SignedDuration::from_secs(s.clamp(1, 3600))))
+        }
+        _ => Answer::Later(None),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use futures_util::future::join;
+
+    use super::super::testing::{Fake, Kind, approve, booked, files, letter, queued};
+    use super::*;
+    use crate::testkit::Kit;
+
+    async fn state(kit: &Kit, id: Uuid) -> (String, i16) {
+        sqlx::query_as("select state, tries from email where id = $1")
+            .bind(id)
+            .fetch_one(&kit.admin)
+            .await
+            .expect("email")
+    }
+
+    async fn minutes(kit: &Kit, from: &str, minutes: std::ops::Range<i64>) {
+        let from = crate::testkit::manila(from);
+        for minute in minutes {
+            kit.app
+                .clock
+                .freeze(from + SignedDuration::from_mins(minute));
+            send_due(&kit.app).await.expect("job");
+        }
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_57_service_down_for_20_minutes_then_each_email_once(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let fake = Fake::start(&mut kit).await;
+        fake.set(Kind::Down);
+        let mut ids = Vec::new();
+        for minute in 0..20 {
+            kit.at(&format!("2027-03-02 17:{minute:02}"));
+            if minute % 4 == 0 {
+                // Bookings go on as if nothing had happened.
+                let hour = format!("2027-03-03 {:02}:00", 8 + minute / 2);
+                let booking = booked(&kit, "to_check", "Ana Cruz", 2, &[&hour]).await;
+                ids.push(queued(&kit, letter("checking", booking)).await);
+                approve(&kit, booking).await;
+                files(&kit).await;
+            }
+            send_due(&kit.app).await.expect("job");
+        }
+        let confirmed = "select count(*) from booking where state = 'confirmed'";
+        assert_eq!(kit.count(confirmed).await, 5);
+        assert!(fake.asked() > 5, "it kept trying");
+        assert!(fake.sent().is_empty());
+        fake.set(Kind::Fine);
+        minutes(&kit, "2027-03-02 17:20", 0..61).await;
+        let sent = fake.sent();
+        assert_eq!(sent.len(), 10, "two emails for each of the 5 bookings");
+        for id in ids {
+            assert_eq!(sent.iter().filter(|m| m.key == id.to_string()).count(), 1);
+            assert_eq!(state(&kit, id).await.0, "sent");
+        }
+        let waiting = "select count(*) from email where state <> 'sent' or next_try_at is not null";
+        assert_eq!(kit.count(waiting).await, 0);
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_57_tries_for_3_days_then_not_sent(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let fake = Fake::start(&mut kit).await;
+        fake.set(Kind::Down);
+        kit.at("2027-03-02 17:00");
+        let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        let id = queued(&kit, letter("checking", booking)).await;
+        let mut tries = Vec::new();
+        for minute in 0..142 {
+            let before = fake.asked();
+            minutes(&kit, "2027-03-02 17:00", minute..minute + 1).await;
+            tries.extend((fake.asked() > before).then_some(minute));
+        }
+        assert_eq!(tries, [0, 1, 6, 21, 81, 141]);
+        minutes(&kit, "2027-03-02 17:00", 142..4320).await;
+        assert_eq!(state(&kit, id).await.0, "not_sent");
+        let asked = fake.asked();
+        assert_eq!(asked, 4 + 71, "every hour until the third day is over");
+        fake.set(Kind::Fine);
+        minutes(&kit, "2027-03-05 17:00", 0..120).await;
+        assert_eq!(fake.asked(), asked);
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn a_bad_address_ends_at_once_and_a_wrong_key_does_not(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let fake = Fake::start(&mut kit).await;
+        let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        let id = queued(&kit, letter("checking", booking)).await;
+        fake.set(Kind::WrongKey);
+        minutes(&kit, "2027-03-02 17:00", 0..1).await;
+        assert_eq!(state(&kit, id).await, ("waiting".into(), 1));
+        fake.set(Kind::BadAddress);
+        minutes(&kit, "2027-03-02 17:01", 0..120).await;
+        assert_eq!(state(&kit, id).await, ("not_sent".into(), 2));
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn a_busy_service_is_asked_again_when_it_says(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let fake = Fake::start(&mut kit).await;
+        let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        let id = queued(&kit, letter("checking", booking)).await;
+        fake.set(Kind::Busy);
+        for (second, tries) in [("00", 1), ("06", 1), ("07", 2)] {
+            kit.at(&format!("2027-03-02 17:00:{second}"));
+            send_due(&kit.app).await.expect("job");
+            assert_eq!(state(&kit, id).await, ("waiting".into(), tries), "{second}");
+        }
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn data_idempotent_retry_email_after_a_crash_before_recording(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let fake = Fake::start(&mut kit).await;
+        kit.at("2027-03-02 17:00");
+        let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        let id = queued(&kit, letter("checking", booking)).await;
+        // Everything up to the answer of the service, and then the power goes.
+        let now = kit.app.clock.now();
+        let due = claim(&kit.app, now).await.expect("db").expect("due");
+        let mut db = kit.app.db.acquire().await.expect("db");
+        let mail = letters::write(&kit.app, &mut db, now, &due).await;
+        let mail = mail.expect("words").expect("still true");
+        let answer = hand_over(&kit.app, &due, &mail).await;
+        assert!(matches!(answer, Answer::Taken(Some(_))));
+        assert_eq!(state(&kit, id).await, ("waiting".into(), 1));
+
+        minutes(&kit, "2027-03-02 17:00", 0..10).await;
+        assert_eq!(fake.asked(), 2);
+        assert_eq!(fake.sent().len(), 1, "Ana has one email");
+        assert_eq!(state(&kit, id).await, ("sent".into(), 2));
+
+        // The same when only the answer is lost, and when the words changed before the second try.
+        let id = queued(&kit, letter("checking", booking)).await;
+        fake.set(Kind::TakesItAndFails);
+        minutes(&kit, "2027-03-02 18:00", 0..1).await;
+        fake.set(Kind::Fine);
+        sqlx::query("update venue set phone = '0917 000 0009'")
+            .execute(&kit.admin)
+            .await
+            .expect("other words");
+        minutes(&kit, "2027-03-02 18:01", 0..10).await;
+        assert_eq!(fake.sent().len(), 2);
+        assert_eq!(state(&kit, id).await, ("sent".into(), 2));
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn two_copies_of_the_app_send_each_email_once(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let fake = Fake::start(&mut kit).await;
+        fake.set(Kind::Slow);
+        for hour in 10..16 {
+            let hour = format!("2027-03-03 {hour}:00");
+            let booking = booked(&kit, "to_check", "Ana Cruz", 2, &[&hour]).await;
+            queued(&kit, letter("checking", booking)).await;
+        }
+        let (one, two) = join(send_due(&kit.app), send_due(&kit.app)).await;
+        one.and(two).expect("jobs");
+        assert_eq!((fake.asked(), fake.sent().len()), (6, 6));
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn an_email_waits_for_its_pdf(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let fake = Fake::start(&mut kit).await;
+        kit.at("2027-03-02 17:00");
+        let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        approve(&kit, booking).await;
+        minutes(&kit, "2027-03-02 17:00", 0..5).await;
+        assert_eq!(fake.asked(), 0);
+        files(&kit).await;
+        minutes(&kit, "2027-03-02 17:05", 0..1).await;
+        let sent = fake.sent();
+        let files = sent[0].body["attachments"].as_array().expect("files");
+        assert_eq!(files[0]["content_id"], "door-code");
+        assert_eq!(files[1]["filename"], "payment-receipt.pdf");
+        let paper = sqlx::query_scalar("select id from sales_document");
+        let paper = paper.fetch_one(&kit.admin).await.expect("paper");
+        let pdf = crate::sales::pdf(&kit.app, paper, false).await;
+        assert_eq!(files[1]["content"], STANDARD.encode(pdf.expect("pdf")));
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn the_test_copy_writes_only_to_the_owner(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let fake = Fake::start(&mut kit).await;
+        let settings = std::sync::Arc::make_mut(&mut kit.app.settings);
+        settings.test_copy = true;
+        let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        queued(&kit, letter("checking", booking)).await;
+        minutes(&kit, "2027-03-02 17:00", 0..1).await;
+        assert_eq!(fake.asked(), 0, "no address for tests, no email");
+        std::sync::Arc::make_mut(&mut kit.app.settings).mail_only_to =
+            Some("carla@example.com".into());
+        minutes(&kit, "2027-03-02 17:01", 0..1).await;
+        let mail = &fake.sent()[0].body;
+        assert_eq!(mail["to"], json!(["carla@example.com"]));
+        assert_eq!(
+            mail["subject"],
+            "[ana@example.com] We are checking your payment"
+        );
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn a_corrected_address_counts_for_waiting_emails(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let fake = Fake::start(&mut kit).await;
+        let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        let id = queued(&kit, letter("checking", booking)).await;
+        sqlx::query("update booking set email = 'ana.cruz@example.com'")
+            .execute(&kit.admin)
+            .await
+            .expect("corrected");
+        minutes(&kit, "2027-03-02 17:00", 0..1).await;
+        assert_eq!(fake.sent()[0].body["to"], json!(["ana.cruz@example.com"]));
+        let to: String = sqlx::query_scalar("select to_address from email where id = $1")
+            .bind(id)
+            .fetch_one(&kit.admin)
+            .await
+            .expect("address");
+        assert_eq!(to, "ana.cruz@example.com");
+    }
+}
