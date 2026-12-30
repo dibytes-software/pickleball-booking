@@ -1,7 +1,8 @@
 # The load of NFR-1 and the race for one court hour, five times side by side, each on its own runner with its own
 # database and five years of made-up data. It takes the program that CI built from the same commit, so CI comes first.
 # Started by hand (gh workflow run load.yml --ref <branch>) and once a week.
-# This is a runner of GitHub (2 processors, shared with the database and k6), not the plan we will pay for at Railway.
+# The numbers come from a runner of GitHub, shared with the database and k6, not from the plan we will pay for at
+# Railway. The program has the same build settings as Railway's; only the clock that tests can set is added.
 name: Load
 on:
   workflow_dispatch:

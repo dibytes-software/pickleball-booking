@@ -179,7 +179,7 @@ insert into refund (id, payment_id, to_settle_id, credit_memo_id, amount, method
     (decided_at + interval '1 day')::date, 'The court was closed', decided_at + interval '1 day', 1
   from papers where state = 'refunded' order by i;
 insert into document_file (document_id, pdf, sha256, made_at)
-  select id, id::text::bytea, sha256(id::text::bytea), issued_at from sales_document order by id;
+  select d.id, d.id::text::bytea, sha256(d.id::text::bytea), d.issued_at from sales_document d order by d.id;
 
 -- ---- emails and the log
 
