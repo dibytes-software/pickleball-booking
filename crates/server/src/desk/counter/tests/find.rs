@@ -155,3 +155,26 @@ async fn fr_28_a_mistyped_address_and_the_email_again(db: PgPool) {
     let (status, _) = act(&kit, &ben, &code, "send-again", Value::Null).await;
     assert_eq!(status, StatusCode::CONFLICT, "no address");
 }
+
+/// The new time was the last email. It goes out again, but a corrected address first needs the invoice.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_28_the_new_time_and_a_mistyped_address(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    kit.at("2027-03-03 17:00:00");
+    let code = booked(&kit, "confirmed", "Ana", 2, &["2027-03-03 19:00"], None).await;
+    let ben = kit.sign_in("Ben").await;
+    let place = json!({"court_id": 3, "hours": [manila("2027-03-03 19:00")]});
+    let (status, r) = act(&kit, &ben, &code, "move", place).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    let (_, r) = act(&kit, &ben, &code, "send-again", Value::Null).await;
+    assert_eq!(r["emails"][2]["kind"], "new_time");
+
+    let right = json!({"name": "Ana", "email": "ana@courts.example", "mobile": "0917 123 4567"});
+    act(&kit, &ben, &code, "contact", right).await;
+    let (_, r) = act(&kit, &ben, &code, "send-again", Value::Null).await;
+    assert_eq!(r["emails"][3]["kind"], "yours");
+    let second_copy = "select count(*) from email e join sales_document d on d.id = e.document_id
+        where e.to_address = 'ana@courts.example' and d.number = 42 and e.data->'reprint' = 'true'";
+    assert_eq!(kit.count(second_copy).await, 1);
+}
