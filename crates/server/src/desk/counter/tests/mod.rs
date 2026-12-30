@@ -10,7 +10,9 @@ use uuid::Uuid;
 use crate::bookings::{self, Discount, New};
 use crate::testkit::{As, Kit, manila};
 
+mod check_in;
 mod door;
+mod walk_in;
 
 /// A booking as the player's side leaves it: "held", "to_check", or "confirmed" after Ben approved the payment.
 /// Its email is <name>@example.com. Gives the booking code.
