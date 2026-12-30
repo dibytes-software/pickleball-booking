@@ -80,6 +80,8 @@ jobs:
     needs: web
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Every page in every state at three widths: more than one machine does in time. The speed is measured alone.
+    strategy: { fail-fast: false, matrix: { part: [1, 2, 3, speed] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,18 +93,18 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: ~/.cache/ms-playwright, key: "playwright-${{ hashFiles('web/package-lock.json') }}" }
       - run: npx playwright install chromium --only-shell
-      - run: npm run screens
+      - run: npm run screens -- ${{ matrix.part == 'speed' && '--project speed --no-deps' || format('--project pages --shard {0}/3', matrix.part) }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: screens
+          name: screens-${{ matrix.part }}
           path: |
             web/screens
             web/test-results
           retention-days: 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: tests-screens, path: results/, retention-days: 30 }
+        with: { name: "tests-screens-${{ matrix.part }}", path: results/, retention-days: 30 }
 
   # Everything we take from others: known flaws, licences, sources; secrets in the code or its history; unsafe database changes.
   parts:
