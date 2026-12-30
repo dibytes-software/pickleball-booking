@@ -4978,6 +4978,7 @@ dependencies = [
  "metrics-exporter-prometheus",
  "object_store",
  "papers",
+ "pdf-extract",
  "pictures",
  "rand 0.10.5",
  "reqwest",
