@@ -1,13 +1,16 @@
 //! Every address of the server with who may call it. The guard sits here and nowhere else, and a test walks through
 //! the same list with every kind of visitor (NFR-16).
 
+use std::convert::Infallible;
+
 use axum::Router;
-use axum::extract::{Request, State};
+use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::handler::Handler;
-use axum::http::{HeaderValue, Method, header};
+use axum::http::Method;
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::Response;
 use axum::routing::{MethodFilter, on};
+use tower_http::limit::RequestBodyLimitLayer;
 
 use crate::{App, Problem, auth};
 
@@ -41,13 +44,29 @@ impl Routes {
         T: 'static,
     {
         let filter = MethodFilter::try_from(method.clone()).expect("a usual method");
-        let guarded =
-            on(filter, handler).route_layer(from_fn_with_state((self.app.clone(), who), guard));
+        let size = RequestBodyLimitLayer::new(size_limit(path));
+        let guarded = on(filter, handler)
+            .layer::<_, Infallible>((DefaultBodyLimit::disable(), size))
+            .route_layer(from_fn_with_state((self.app.clone(), who), guard));
         self.router = self.router.route(path, guarded);
         self.list.push((method, path, who));
         self
     }
 }
+
+/// A picture and the fields around it, or a form.
+fn size_limit(path: &str) -> usize {
+    const FORM: usize = 64 * 1024;
+    match path {
+        "/api/booking/proof" | "/api/staff/settings/pictures" => pictures::MAX_BYTES + FORM,
+        _ => FORM,
+    }
+}
+
+/// Tests look for this mark: the request got past the guard.
+#[cfg(test)]
+#[derive(Clone)]
+pub struct PastTheGuard;
 
 async fn guard(
     State((app, who)): State<(App, Who)>,
@@ -74,12 +93,13 @@ async fn guard(
             request.extensions_mut().insert(me);
         }
     }
-    let mut response = next.run(request).await;
-    // Private data is never stored on the way. A public picture sets its own header.
-    response
-        .headers_mut()
-        .entry(header::CACHE_CONTROL)
-        .or_insert(HeaderValue::from_static("no-store"));
+    let response = next.run(request).await;
+    #[cfg(test)]
+    let response = {
+        let mut response = response;
+        response.extensions_mut().insert(PastTheGuard);
+        response
+    };
     Ok(response)
 }
 

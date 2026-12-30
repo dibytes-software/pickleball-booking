@@ -1,7 +1,7 @@
 //! The pages, built by Vite and carried inside the program.
 
 use axum::body::Body;
-use axum::http::{StatusCode, Uri, header};
+use axum::http::{Method, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 
 use crate::Problem;
@@ -11,12 +11,19 @@ use crate::Problem;
 #[allow_missing = true]
 struct Files;
 
-/// A file of the pages, or the page itself: the browser finds out which one from the address.
-pub async fn serve(uri: Uri) -> Response {
+pub async fn serve(method: Method, uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
     if path.starts_with("api/") {
         return Problem::not_found().into_response();
     }
+    if method != Method::GET && method != Method::HEAD {
+        return StatusCode::METHOD_NOT_ALLOWED.into_response();
+    }
+    answer::<Files>(path)
+}
+
+/// A file of the pages, or the page itself: the browser finds out which one from the address.
+fn answer<Files: rust_embed::RustEmbed>(path: &str) -> Response {
     if let Some(file) = Files::get(path).filter(|_| path != "index.html") {
         // Vite puts a fingerprint into the names under assets/, so they never change.
         let keep = if path.starts_with("assets/") {
