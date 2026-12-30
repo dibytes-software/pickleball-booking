@@ -36,7 +36,7 @@ export const amount = z
   .string()
   .transform((typed) => typed.replace(/[₱\s]/g, '').replace(/,(?=\d{3}(\D|$))/g, ''))
   .pipe(z.string().regex(/^\d{1,7}(\.\d{1,2})?$/, 'Type an amount such as 400.00.'))
-  .transform((plain) => Number(plain).toFixed(2))
+  .transform((digits) => Number(digits).toFixed(2))
 export const reason = between(5, 300, 'Write the reason, 5 to 300 characters.')
 export const picture = z
   .file()

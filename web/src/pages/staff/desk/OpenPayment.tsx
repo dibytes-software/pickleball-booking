@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { z } from 'zod'
 import type { CorrectReferenceRequest, Id, PaymentLine, PaymentRecord } from '@/lib/api'
@@ -93,7 +93,7 @@ function Facts({ record, off }: { record: PaymentRecord; off: boolean }) {
                     </Button>
                   </>,
                 ],
-              ] as [string, React.ReactNode][])
+              ] as [string, ReactNode][])
             : []),
         ]}
       />

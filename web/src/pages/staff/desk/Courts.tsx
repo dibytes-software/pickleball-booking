@@ -96,8 +96,8 @@ function Lanes({ day, hours, now, lines }: { day: DeskDay; hours: number[]; now:
           <b key={court.id}>{court.name}</b>
         ))}
       </div>
-      {/* the box scrolls sideways, so the keyboard has to reach it
-          oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      {/* the box scrolls sideways, so the keyboard has to reach it */}
+      {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <section ref={box} className="lanes" data-scrolls tabIndex={0} aria-label="Courts hour by hour">
         <div className="track" style={{ '--hours': hours.length } as CSSProperties}>
           <div className="lane hrs" aria-hidden="true">

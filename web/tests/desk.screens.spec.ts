@@ -1,0 +1,278 @@
+import { readFileSync } from 'node:fs'
+import type { Page } from '@playwright/test'
+import type { PaymentLine } from '../src/lib/api'
+import { momentOf } from '../src/lib/format'
+import { ANA, counter, decided, desk, deskDay, LEO, line, MIA, payment, RAMON, reused } from './desk.fixtures'
+import { me, NOW, problem, slot, TODAY, venue } from './fixtures'
+import { never, noConnection, refuse, type Api } from './harness'
+import { screens } from './look'
+
+const DESK = 'GET /api/staff/desk'
+const RECEIPT = readFileSync(new URL('./receipt.svg', import.meta.url), 'utf8')
+const open = `/staff?payment=${LEO.id}`
+
+/** A real screenshot is a tall picture, not a QR code. */
+const shots = (page: Page) =>
+  page.route('**/api/staff/payments/*/picture', (route) => route.fulfill({ body: RECEIPT, contentType: 'image/svg+xml' }))
+/** The pictures are asked for as soon as the payment opens, so the answer has to be there before: load the page once more. */
+const withReceipt = async (page: Page) => {
+  await shots(page)
+  await page.reload()
+}
+const approve = (page: Page) => page.getByRole('button', { name: 'Money arrived, approve' }).click()
+const reject = async (page: Page, reason?: string) => {
+  await page.getByRole('button', { name: 'Reject with a reason' }).click()
+  if (reason) await page.getByLabel('Why it is rejected').selectOption(reason)
+}
+
+const LONG = 'Maria Concepcion Evangelista-Villanueva de los Santos'
+const many: PaymentLine[] = Array.from({ length: 50 }, (_, count) =>
+  line(`m${count}`, count === 1 ? LONG : `Player ${count + 1}`, {
+    code: `MA${2 + (count % 8)}-${2 + Math.floor(count / 8)}KX`,
+    slot: slot('2027-03-13', 6 + (count % 12), 4, 5),
+    amount_due: '1800.00',
+    sent_at: new Date(Date.parse(NOW) - (1500 - count) * 60_000).toISOString(),
+    urgent: count < 3,
+  }),
+)
+
+screens([
+  { name: 'desk', path: '/staff', prepare: counter, open: withReceipt, says: '4 to check' },
+  { name: 'desk-open-payment', path: open, prepare: counter, open: withReceipt, says: 'Money arrived, approve' },
+  {
+    name: 'desk-owner-test-copy',
+    path: open,
+    prepare: (api) => counter(api).on('GET /api/staff/me', me({ name: 'Carla', role: 'owner', test_copy: true })),
+    open: withReceipt,
+    says: 'Settings',
+  },
+  {
+    name: 'desk-loading',
+    path: '/staff',
+    prepare: (api) => counter(api).on(DESK, never),
+    says: 'To check',
+  },
+  {
+    name: 'desk-empty',
+    path: '/staff',
+    prepare: (api) => counter(api).on(DESK, desk([], { to_settle_total: 0, day: deskDay({ taken: [] }) })),
+    says: 'All payments are checked. New ones show up here by themselves.',
+  },
+  {
+    name: 'desk-long-queue',
+    path: '/staff?payment=m1',
+    prepare: (api) =>
+      counter(api)
+        .on(DESK, desk(many, { to_check_total: 63, paper_missing_total: 12 }))
+        .on(
+          'GET /api/staff/payments/m1',
+          payment(many[1], {
+            paper_invoice: true,
+            discount: { kind: 'pwd', id_number: '13-7404-000-0001' },
+            used_before: [
+              { what: 'number', code: 'M4P-9RD', day: '2026-12-03' },
+              { what: 'picture', code: 'M4P-9RD', day: '2026-12-03' },
+              { what: 'picture', code: 'QW3-7TN', day: '2027-03-01' },
+            ],
+          }),
+        ),
+    open: withReceipt,
+    says: 'This reference number and this picture were used on 3 Dec.',
+  },
+  {
+    name: 'desk-used-before',
+    path: open,
+    prepare: (api) => counter(api).on('GET /api/staff/payments/p1', reused()),
+    open: withReceipt,
+    says: 'This reference number was used on 3 Dec.',
+  },
+  {
+    name: 'desk-used-before-without-reason',
+    path: open,
+    prepare: (api) => counter(api).on('GET /api/staff/payments/p1', reused()),
+    open: async (page) => {
+      await withReceipt(page)
+      await approve(page)
+    },
+    says: 'Write the reason, 5 to 300 characters.',
+  },
+  {
+    name: 'desk-too-little',
+    path: open,
+    prepare: (api) =>
+      counter(api).on('POST /api/staff/payments/p1/approve', () =>
+        refuse(400, problem('too_little', 'Less than the amount due arrived. Reject it, and the money goes on the To settle list.')),
+      ),
+    open: async (page) => {
+      await withReceipt(page)
+      await page.getByLabel('What arrived').fill('350')
+      await approve(page)
+    },
+    says: 'Less than the amount due arrived.',
+  },
+  {
+    name: 'desk-correct-reference',
+    path: open,
+    prepare: counter,
+    open: async (page) => {
+      await withReceipt(page)
+      await page.getByRole('button', { name: 'Correct' }).click()
+    },
+    says: 'Reference number on the screenshot',
+  },
+  {
+    name: 'desk-reject',
+    path: open,
+    prepare: counter,
+    open: async (page) => {
+      await withReceipt(page)
+      await reject(page, 'wrong_amount')
+    },
+    says: 'A wrong amount arrived',
+  },
+  {
+    name: 'desk-reject-other',
+    path: open,
+    prepare: counter,
+    open: async (page) => {
+      await withReceipt(page)
+      await reject(page, 'other')
+      await page.getByRole('button', { name: 'Reject and tell the player' }).click()
+    },
+    says: 'Write the reason, 5 to 300 characters.',
+  },
+  {
+    name: 'desk-approved',
+    path: open,
+    prepare: (api) =>
+      counter(api).on('POST /api/staff/payments/p1/approve', () => {
+        api.on(DESK, desk([MIA, ANA, RAMON]))
+        return decided(LEO, 'approved')
+      }),
+    open: async (page) => {
+      await withReceipt(page)
+      await approve(page)
+    },
+    says: 'Approved: Leo Santos',
+  },
+  {
+    name: 'desk-rejected',
+    path: open,
+    prepare: (api) =>
+      counter(api).on('POST /api/staff/payments/p1/reject', () => {
+        api.on(DESK, desk([MIA, ANA, RAMON]))
+        return decided(LEO, 'rejected')
+      }),
+    open: async (page) => {
+      await withReceipt(page)
+      await reject(page, 'no_money')
+      await page.getByRole('button', { name: 'Reject and tell the player' }).click()
+    },
+    says: 'Rejected: Leo Santos',
+  },
+  {
+    name: 'desk-already-approved',
+    path: open,
+    prepare: (api) =>
+      counter(api).on('POST /api/staff/payments/p1/approve', () => {
+        api.on(DESK, desk([MIA, ANA, RAMON]))
+        return refuse(409, problem('decided', 'Already approved by Mia, 5:12 PM', { data: decided(LEO, 'approved', 'Mia', '2027-03-03T09:12:00Z') }))
+      }),
+    open: async (page) => {
+      await withReceipt(page)
+      await approve(page)
+    },
+    says: 'Already approved by Mia, 5:12 PM.',
+  },
+  {
+    name: 'desk-decided-while-reading',
+    path: open,
+    prepare: (api) =>
+      counter(api)
+        .on(DESK, desk([MIA, ANA, RAMON]))
+        .on('GET /api/staff/payments/p1', decided(LEO, 'approved', 'Mia', '2027-03-03T09:12:00Z')),
+    open: withReceipt,
+    says: 'Show the next one',
+  },
+  {
+    name: 'desk-last-one-decided',
+    path: open,
+    prepare: (api) =>
+      counter(api)
+        .on(DESK, desk([LEO]))
+        .on('POST /api/staff/payments/p1/approve', () => {
+          api.on(DESK, desk([]))
+          return decided(LEO, 'approved')
+        }),
+    open: async (page) => {
+      await withReceipt(page)
+      await approve(page)
+    },
+    says: 'Approved: Leo Santos',
+  },
+  {
+    name: 'desk-payment-not-loaded',
+    path: open,
+    prepare: (api) => counter(api).on('GET /api/staff/payments/p1', noConnection),
+    says: 'No connection',
+  },
+  {
+    name: 'desk-screenshot-large',
+    path: open,
+    prepare: counter,
+    open: async (page) => {
+      await withReceipt(page)
+      await page.getByRole('button', { name: 'Enlarge the screenshot from Leo Santos' }).click()
+    },
+    says: 'Screenshot from Leo Santos',
+  },
+  {
+    name: 'desk-screenshot-missing',
+    path: open,
+    prepare: (api) => counter(api).on('GET /api/staff/payments/p1/picture', noConnection),
+    says: 'The screenshot did not arrive.',
+  },
+  {
+    name: 'desk-another-day',
+    path: '/staff?day=2027-03-06',
+    prepare: (api) =>
+      counter(api).on(DESK, (request) =>
+        request.url().includes('day=')
+          ? desk(undefined, { day: deskDay({ day: '2027-03-06', taken: [{ ...deskDay().taken[4], starts_at: momentOf('2027-03-06', 7) }] }) })
+          : desk(),
+      ),
+    open: withReceipt,
+    says: 'Back to today',
+  },
+  {
+    name: 'desk-closed-day',
+    path: '/staff?day=2027-03-25',
+    prepare: (api) =>
+      counter(api).on(DESK, (request) =>
+        request.url().includes('day=') ? desk(undefined, { day: deskDay({ day: '2027-03-25', opens: null, closes: null, taken: [], prices: [] }) }) : desk(),
+      ),
+    open: withReceipt,
+    says: 'The venue is closed on this day, and nothing is booked.',
+  },
+  {
+    name: 'desk-no-connection',
+    path: open,
+    prepare: counter,
+    open: async (page) => {
+      await withReceipt(page)
+      await page.getByText('Money arrived, approve').waitFor()
+      await page.route('**/api/**', (route) => route.abort('connectionfailed'))
+      await page.clock.runFor(6000)
+    },
+    says: /^No connection\. Last updated 5:15 PM\./,
+  },
+  {
+    name: 'desk-not-loaded',
+    path: '/staff',
+    prepare: (api: Api) => api.on('GET /api/venue', venue()).on('GET /api/staff/me', me()).on(DESK, noConnection),
+    says: 'We could not load this',
+  },
+])
+
+// the day of the fixtures and the day of the pages are the same one
+if (deskDay().day !== TODAY) throw new Error('desk.fixtures.ts and fixtures.ts disagree about today')
