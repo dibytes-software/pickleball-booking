@@ -40,6 +40,10 @@ test('[screen-pay] [FR-9] Copy puts 400.00 on the clipboard and says so for 2 se
   await expect(page.getByText('0917 000 0001', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Copy the Maya number' }).click()
   expect(await clipboard(page)).toBe('09170000001')
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
+  // the next number was not copied by anybody, so nothing beside it may say so
+  await page.getByRole('button', { name: 'GCash' }).click()
+  expect(await page.getByRole('button', { name: 'Copied' }).count()).toBe(0)
 })
 
 test('[FR-9] the payment QR code can be saved as a picture', async ({ page, api }) => {
@@ -47,7 +51,7 @@ test('[FR-9] the payment QR code can be saved as a picture', async ({ page, api 
   await page.goto(path)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save the QR code to my photos' }).click()
-  expect((await download).suggestedFilename()).toBe('GCash-qr.png')
+  expect((await download).suggestedFilename()).toBe('GCash-qr.jpg')
 })
 
 test('[screen-pay] the countdown runs on the time of the server and is not read out every second', async ({ page, api }) => {
