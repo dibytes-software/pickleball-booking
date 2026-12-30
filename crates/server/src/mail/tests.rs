@@ -173,6 +173,7 @@ async fn a_missing_card_costs_the_same_in_the_email_and_at_the_door(db: PgPool) 
     assert!(text.contains("you pay ₱114.29 more"), "{text}");
 
     kit.at("2027-03-03 20:55");
+    let ben = kit.sign_in("Ben").await;
     let code = json!({"code": code_of(&kit, "Ramon").await});
     let (_, door) = kit.post("/api/staff/check-in", &ben, code).await;
     assert_eq!(door["card"]["to_pay_without"], "114.29", "{door}");
