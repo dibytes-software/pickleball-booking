@@ -128,7 +128,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "../../migrations")]
-    async fn a_wrong_amount_that_arrived_and_went_back_leaves_nothing(db: PgPool) {
+    async fn fr_48_a_wrong_amount_that_arrived_and_went_back(db: PgPool) {
         let kit = Kit::venue(db).await;
         let booking = ana().to_check(&kit).await;
         sqlx::query(
