@@ -99,7 +99,7 @@ async fn proof(kit: &Kit, p: Proof<'_>) -> Waiting {
         .await
         .expect("line");
     }
-    let court = bookings::take_hours(&mut db, sent_at, made.booking, Some(p.court), &hours).await;
+    let court = bookings::take_hours(&mut db, made.booking, Some(p.court), &hours).await;
     assert_eq!(court.expect("hours"), Some(p.court), "the hours are free");
     add_payment(&mut db, &made, &p, amounts.total).await;
     made
