@@ -1,0 +1,55 @@
+/* The owner's pages and the money page. Loaded with them, so players never download it.
+   As in pieces.css: only sizes and arrangement; colours, edges and letters come from Baize. */
+@layer components {
+  /* ---- a list of parts at the left, the open part at the right. A phone shows one of the two ---- */
+  .parts { display: grid; gap: var(--space-frame) }
+  .parts > * { min-width: 0 }
+  .parts > .warn { grid-column: 1 / -1; justify-self: start }
+  .bz-btn.part { justify-content: space-between; text-align: left; padding: 0 var(--space-frame) }
+  .back { display: inline-block; padding: var(--space-frame) 0; font-weight: 500 }
+  @media (max-width: 767px) {
+    .parts[data-open] > nav { display: none }
+    .steps > nav { order: 1 }
+  }
+  @media (min-width: 768px) {
+    .parts { grid-template-columns: 252px minmax(0, 1fr); column-gap: var(--space-3) }
+    .parts .back { display: none }
+  }
+  @media (min-width: 1024px) { .parts .bz-card { max-width: 860px } }
+
+  /* ---- lines of a list on a card, each with its button ---- */
+  .lines > li { padding: var(--space-frame) 0; border-bottom: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
+  .lines > li:first-child { border-top: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
+  .lines .line-up { align-items: center }
+  .lines .email { overflow-wrap: anywhere }
+
+  /* ---- forms ---- */
+  .halves { display: grid; gap: var(--space-3) var(--space-4) }
+  .fill { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-frame); align-items: start }
+  .fill > :is(legend, p, .bz-btn) { grid-column: 1 / -1 }
+  .fill > .bz-btn { justify-self: start }
+  .fill > legend { margin-bottom: var(--space-2) }
+  .added { max-width: 100%; max-height: 240px; border: 1px solid var(--edge); border-radius: var(--radius-stock) }
+  @media (min-width: 1024px) {
+    .halves { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .fill { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  }
+
+  /* ---- opening hours: one line for each day ---- */
+  .days { display: grid; gap: var(--space-2) }
+  .day { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-1) var(--space-2) }
+  .day > :is(:first-child, .wrong) { grid-column: 1 / -1 }
+  .day:has([type="checkbox"]:checked) > .when-closed, .day:not(:has([type="checkbox"]:checked)) > .when-open { display: none }
+  @media (min-width: 600px) {
+    .day { grid-template-columns: 160px 150px auto 150px; justify-content: start }
+    .day > :first-child { grid-column: auto }
+    .day > .wrong { grid-column: 2 / -1 }
+  }
+
+  /* ---- prices by hour ---- */
+  .prices { width: 100%; max-width: 460px; border-collapse: collapse }
+  .prices th { font: 550 14px/1.3 var(--font-sans); text-align: left; padding: var(--space-1) var(--space-2) var(--space-1) 0; vertical-align: bottom }
+  .prices tbody th { font: 500 16px/1.45 var(--font-sans); white-space: nowrap; vertical-align: middle }
+  .prices td { padding: var(--space-1) var(--space-2) var(--space-1) 0; width: 38% }
+  .prices input { text-align: right }
+}
