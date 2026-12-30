@@ -28,7 +28,7 @@ VENUE_SQL=$tmp/start.sql bash ops/test/start-app.sh "$program" "$out" || exit 1
 today=$(TZ=Asia/Manila date +%F)
 lay() { rclone lsf "copies:pickleball/$1/about.json" 2> /dev/null | grep -q about.json; }
 wait_for() { for _ in $(seq 100); do "$@" && return 0; sleep 1; done; return 1; }
-clock() { curl -sf -X POST "$PUBLIC_URL/test/clock" -H 'content-type: application/json' -d "{\"at\":\"$1+08:00\",\"runs\":true}"; }
+clock() { curl -sf -X POST "$PUBLIC_URL/test/clock" -H 'content-type: application/json' -H "origin: $PUBLIC_URL" -d "{\"at\":\"$1+08:00\",\"runs\":true}"; }
 signals() { curl -sf "$RESEND_URL/signals" | grep -oE "\"name\":\"$1\",\"ok\":$2" | wc -l; }
 database() { echo "${DATABASE_OWNER_URL%/*}/$1"; }
 empty() { psql "$DATABASE_OWNER_URL" -qc "create database $1"; }
@@ -152,7 +152,7 @@ change_to() {
 }
 # One court hour, taken as a player does; says the private link. usage: book <days from today>
 book() {
-  curl -sSf "$PUBLIC_URL/api/bookings" -H 'content-type: application/json' -H "idempotency-key: $(cat /proc/sys/kernel/random/uuid)" \
+  curl -sSf "$PUBLIC_URL/api/bookings" -H 'content-type: application/json' -H "origin: $PUBLIC_URL" -H "idempotency-key: $(cat /proc/sys/kernel/random/uuid)" \
     -d "{\"court_id\":1,\"hours\":[\"$(TZ=Asia/Manila date -d "+$1 days" +%F)T10:00:00+08:00\"],\"name\":\"Leo Santos\",
       \"email\":\"leo$1@example.com\",\"mobile\":\"0917 556 00$1\",\"company\":null,\"discount\":null}" | grep -oE '"link":"[^"]+"' | cut -d'"' -f4 | sed 's/.*#//'
 }

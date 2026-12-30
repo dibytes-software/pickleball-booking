@@ -15,6 +15,9 @@ pub struct Settings {
     /// 32 random bytes in base64. Encrypts the authenticator secrets of the owners.
     #[arg(long, env, hide_env_values = true, value_parser = Filled::new())]
     pub secret_key: String,
+    /// Only while SECRET_KEY is being replaced: the key before. The app then seals everything anew at start.
+    #[arg(long, env, hide_env_values = true)]
+    pub secret_key_before: Option<String>,
     #[arg(long, env, hide_env_values = true, value_parser = Filled::new())]
     pub resend_api_key: String,
     /// Signs the delivery reports.
@@ -68,9 +71,14 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// How many times higher the limits per connection are than the rules say: once, except on the test copy.
+    /// How many times higher the limits per connection are than the rules say: once, except on the test copy and in
+    /// the program that is built for browser tests.
     pub fn limits_times(&self) -> u32 {
-        if self.test_copy {
+        self.times(cfg!(feature = "test-clock"))
+    }
+
+    pub(crate) fn times(&self, test_program: bool) -> u32 {
+        if self.test_copy || test_program {
             self.limit_factor.max(1)
         } else {
             1

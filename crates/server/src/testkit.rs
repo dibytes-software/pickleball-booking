@@ -9,8 +9,11 @@
 //! }
 //! ```
 
+use std::sync::{Arc, Mutex};
+
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
+use axum::response::Response;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};
@@ -20,6 +23,7 @@ use tower::ServiceExt;
 use uuid::Uuid;
 
 use crate::config::Settings;
+use crate::people::access;
 use crate::{App, auth, website};
 
 pub struct Kit {
@@ -38,6 +42,9 @@ pub enum As {
     Link(String),
     /// A signed-in person; get one from `Kit::sign_in`.
     Staff(String),
+    /// A signed-in owner who types a fresh code with every request, ten times; get one from
+    /// `Kit::sign_in_with_codes`.
+    Codes(String, Arc<Mutex<Vec<String>>>),
 }
 
 /// A moment in Manila: "2027-03-03 19:00" or with seconds.
@@ -65,11 +72,20 @@ impl Kit {
             .expect("database");
         let app = App::new(db, settings(), reqwest::Client::new());
         app.clock.freeze(manila("2027-03-01 09:00"));
-        Self {
-            web: website(app.clone()),
+        let kit = Self {
+            web: axum::Router::new(),
             app,
             admin,
-        }
+        };
+        // Tests ask more often than people. The limits have their own test.
+        kit.with(|app| app.limits = Arc::new(access::Limits::new(&app.clock, 1000)))
+    }
+
+    /// The same system with something else set, such as `kit.with(|app| app.http = …)`.
+    pub fn with(mut self, change: impl FnOnce(&mut App)) -> Self {
+        change(&mut self.app);
+        self.web = website(self.app.clone());
+        self
     }
 
     /// The test venue of requirements.md: 5 courts, 6 AM to 11 PM, ₱300 on weekdays before 4 PM, ₱400 from 4 PM,
@@ -129,6 +145,21 @@ impl Kit {
         As::Staff(token)
     }
 
+    /// Carla with a fresh session and ten codes, for addresses that ask for the second step.
+    pub async fn sign_in_with_codes(&self, name: &str) -> As {
+        let As::Staff(token) = self.sign_in(name).await else {
+            unreachable!("sign_in gives a session")
+        };
+        let mut db = self.app.db.acquire().await.expect("connection");
+        let staff: i32 = sqlx::query_scalar("select id from staff where name = $1")
+            .bind(name)
+            .fetch_one(&mut *db)
+            .await
+            .expect("person");
+        let codes = access::new_backup_codes(&mut db, staff).await;
+        As::Codes(token, Arc::new(Mutex::new(codes.expect("codes"))))
+    }
+
     pub async fn get(&self, path: &str, who: &As) -> (StatusCode, Value) {
         self.send(Method::GET, path, who, Uuid::now_v7(), Value::Null)
             .await
@@ -183,11 +214,22 @@ impl Kit {
             As::Player => request,
             As::Link(link) => request.header(header::AUTHORIZATION, format!("Booking {link}")),
             As::Staff(token) => request.header(header::COOKIE, format!("{}={token}", auth::COOKIE)),
+            As::Codes(token, codes) => {
+                let code = codes.lock().expect("codes").pop();
+                request
+                    .header(header::COOKIE, format!("{}={token}", auth::COOKIE))
+                    .header("second-step", code.expect("a code is left"))
+            }
         }
     }
 
+    /// The whole answer with its headers.
+    pub async fn answer(&self, request: Request<Body>) -> Response {
+        self.web.clone().oneshot(request).await.expect("answer")
+    }
+
     pub async fn raw(&self, request: Request<Body>) -> (StatusCode, Vec<u8>) {
-        let response = self.web.clone().oneshot(request).await.expect("answer");
+        let response = self.answer(request).await;
         let status = response.status();
         let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
             .await
@@ -218,6 +260,7 @@ fn settings() -> Settings {
         public_url: "https://courts.example".into(),
         // 32 zero bytes. Only for tests.
         secret_key: "A".repeat(43) + "=",
+        secret_key_before: None,
         resend_api_key: "made-up".into(),
         resend_webhook_secret: "whsec_bWFkZS11cC1mb3ItdGVzdHM=".into(),
         mail_from: "Test Courts <courts@example.com>".into(),

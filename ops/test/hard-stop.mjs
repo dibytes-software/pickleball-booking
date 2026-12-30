@@ -27,7 +27,7 @@ async function player() {
     const answer = await fetch(`${app}/api/bookings`, {
       method: 'POST',
       // each player on a phone connection of their own, because one connection may hold only 6 unpaid bookings
-      headers: { 'content-type': 'application/json', 'idempotency-key': randomUUID(), 'x-real-ip': `10.0.${free.length >> 8}.${free.length & 255}` },
+      headers: { 'content-type': 'application/json', origin: app, 'idempotency-key': randomUUID(), 'x-real-ip': `10.0.${free.length >> 8}.${free.length & 255}` },
       body: JSON.stringify(body),
     }).then(async (r) => [r.status, await r.json()]).catch((error) => [0, error])
     if (answer[0] >= 200 && answer[0] < 300) codes.push(answer[1].booking.code)

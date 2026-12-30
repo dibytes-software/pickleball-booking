@@ -28,6 +28,7 @@ argon2 = "0.6"
 axum = { version = "0.8", features = ["multipart", "macros"] }
 axum-extra = { version = "0.12", features = ["cookie"] }
 base64 = "0.22"
+chacha20poly1305 = "0.11"
 clap = { version = "4", features = ["derive", "env"] }
 csv = "1"
 futures-util = "0.3"
@@ -58,7 +59,7 @@ subtle = "2"
 tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
-totp-rs = "6"
+totp-rs = { version = "6", features = ["otpauth"] }
 tower = { version = "0.5", features = ["util"] }
 tower-http = { version = "0.7", features = ["trace", "compression-br", "compression-gzip", "set-header", "timeout", "limit", "request-id", "catch-panic"] }
 tracing = "0.1"

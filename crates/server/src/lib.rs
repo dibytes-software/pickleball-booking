@@ -41,6 +41,8 @@ pub struct App {
     pub settings: Arc<config::Settings>,
     /// For the three services the app calls: Resend, the bucket for copies, the watcher.
     pub http: reqwest::Client,
+    /// Counts what each internet connection asks for.
+    pub limits: Arc<people::access::Limits>,
     /// Holds and pictures that `public` keeps count of.
     pub players: public::Shared,
 }
@@ -48,11 +50,14 @@ pub struct App {
 impl App {
     /// The clock runs; tests stop it with `clock.freeze`.
     pub fn new(db: sqlx::PgPool, settings: config::Settings, http: reqwest::Client) -> Self {
+        let clock = clock::Clock::default();
+        let limits = people::access::Limits::new(&clock, settings.limits_times());
         Self {
             db,
-            clock: clock::Clock::default(),
+            clock,
             settings: Arc::new(settings),
             http,
+            limits: Arc::new(limits),
             players: public::Shared::default(),
         }
     }
@@ -60,9 +65,9 @@ impl App {
 
 /// The whole website: calls, health pages and the pages themselves.
 pub fn website(app: App) -> axum::Router {
-    routes::all(&app)
-        .router
-        .fallback(pages::serve)
+    let inside = routes::all(&app).router.fallback(pages::serve);
+    people::access::outside::around(&app, inside)
+        // The outermost, so that refused requests are counted too.
         .layer(axum::middleware::from_fn(observe::logs::request))
         .with_state(app)
 }
