@@ -103,7 +103,7 @@ At UptimeRobot, add an HTTP(s) monitor named `site` for `https://<your address>/
 
 1. Resend, **Domains**, **Add domain**. Enter the lines it shows at the company where you bought your address. Wait for "Verified".
 2. **API keys**, **Create**: permission "Sending access", only this domain. One key for each environment.
-3. **Webhooks**, **Add**: `https://<your address>/hooks/resend`, with the events delivered, bounced, complained, failed and delivery delayed. Copy the signing secret.
+3. **Webhooks**, **Add**: `https://<your address>/hooks/resend`, with the events sent, delivered, bounced, complained, failed, suppressed and delivery delayed. Without "sent", an email could go out twice. Copy the signing secret.
 
 ### F. Railway
 

@@ -6,7 +6,7 @@ use server::config::Settings;
 use server::copies::check;
 use server::people::access;
 use server::{App, observe, website, worker};
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::sync::watch;
 
 /// Court booking for one pickleball venue.
@@ -102,9 +102,13 @@ async fn compare(
 /// The app with its connections, ready to work.
 async fn app(settings: Settings) -> Result<App, Box<dyn Error>> {
     observe::logs::start();
+    // PostgreSQL plans for a disk with a moving arm unless it is told otherwise, and then reads whole tables where an
+    // index is faster.
+    let login: PgConnectOptions = settings.database_url.parse()?;
+    let login = login.options([("random_page_cost", "1.1")]);
     let db = PgPoolOptions::new()
         .max_connections(20)
-        .connect(&settings.database_url)
+        .connect_with(login)
         .await?;
     let http = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
