@@ -2,7 +2,7 @@ import { createHmac, randomInt } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { bookAddress, expect, h1, hold, proofButton, someone } from './players'
-import { command, moveClock, programTime, sql } from './program'
+import { command, moveClock, outbox, programTime, sql } from './program'
 
 /** Ben and Mia have it in the test venue, web/live/venue.sql. Carla chooses it with her link. */
 export const PASSWORD = 'made-up for the live tests'
@@ -10,9 +10,9 @@ export const PASSWORD = 'made-up for the live tests'
 type Visit = (address?: string) => Promise<Page>
 
 /** Email and password on /staff/sign-in. Clerks are in then; Carla is asked for her code next. */
-export async function signIn(page: Page, who: 'Ben' | 'Mia' | 'Carla') {
+export async function signIn(page: Page, who: string, password = PASSWORD) {
   await page.getByLabel('Email').fill(`${who.toLowerCase()}@example.com`)
-  await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
+  await page.getByLabel('Password', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
@@ -45,12 +45,21 @@ export type Owner = {
   code: () => Promise<string>
 }
 
+const PASSWORD_LINK = /http\S+\/staff\/password#[\w-]+/
+
 /** The link that the program's own command makes for the first owner. */
 export async function ownerLink() {
   const said = await command('owner', '--name', 'Carla', '--email', 'carla@example.com')
-  const link = said.match(/http\S+\/staff\/password#\S+/)
+  const link = said.match(PASSWORD_LINK)
   if (!link) throw new Error(`no link in: ${said}`)
   return link[0]
+}
+
+/** The link in the email number `count` that lets this person set a password. */
+export async function emailedLink(who: string, count = 1) {
+  const links = async () => (await outbox(`${who.toLowerCase()}@example.com`)).flatMap(({ text }) => text?.match(PASSWORD_LINK)?.[0] ?? [])
+  await expect.poll(async () => (await links()).length, `links in the mailbox of ${who}`).toBe(count)
+  return (await links())[count - 1]
 }
 
 /** On the page of an owner's invitation: types the key of the page into an authenticator app, chooses the password and
