@@ -89,7 +89,8 @@ fn signed_id<'a>(
         return None;
     }
     let key = secret.strip_prefix("whsec_").unwrap_or(secret);
-    let key = STANDARD.decode(key).ok()?;
+    // Everybody knows the empty key. It would come from a secret that was pasted in part.
+    let key = STANDARD.decode(key).ok().filter(|key| !key.is_empty())?;
     let mut mac = Hmac::<Sha256>::new_from_slice(&key).ok()?;
     for part in [id.as_bytes(), b".", at.as_bytes(), b".", body] {
         mac.update(part);
@@ -127,14 +128,41 @@ mod tests {
         let key = STANDARD
             .decode("bWFkZS11cC1mb3ItdGVzdHM=")
             .expect("secret of the test kit");
-        let mut mac = Hmac::<Sha256>::new_from_slice(&key).expect("key");
-        mac.update(format!("{id}.{}.{body}", at.as_second()).as_bytes());
-        let signature = format!("v1,{}", STANDARD.encode(mac.finalize().into_bytes()));
+        let signature = signed(&key, &format!("{id}.{}.{body}", at.as_second()));
         Report {
             id,
             at,
             body,
             signature,
+        }
+    }
+
+    fn signed(key: &[u8], text: &str) -> String {
+        let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("key");
+        mac.update(text.as_bytes());
+        format!("v1,{}", STANDARD.encode(mac.finalize().into_bytes()))
+    }
+
+    #[test]
+    fn threat_false_delivery_report_signed_with_an_empty_key() {
+        let now = crate::testkit::manila("2027-03-02 17:00");
+        let at = now.as_second().to_string();
+        for (secret, key, counts) in [
+            ("whsec_", "", false),
+            ("whsec_not base64", "", false),
+            ("whsec_a2V5", "key", true),
+        ] {
+            let signature = signed(key.as_bytes(), &format!("msg_1.{at}.{{}}"));
+            let mut headers = HeaderMap::new();
+            for (name, value) in [
+                ("svix-id", "msg_1"),
+                ("svix-timestamp", &at),
+                ("svix-signature", &signature),
+            ] {
+                headers.insert(name, value.parse().expect("value"));
+            }
+            let id = signed_id(&headers, b"{}", secret, now);
+            assert_eq!(id.is_some(), counts, "{secret}");
         }
     }
 

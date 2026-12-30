@@ -2,7 +2,9 @@
 //!
 //! Taking an email from the table already plans its next try. So whatever happens after that, a crash, a lost answer
 //! or a service that is down, the email comes up again by itself. The email's id is the Idempotency-Key, and Resend
-//! remembers it for 24 hours, so a second try never becomes a second email.
+//! remembers it for 24 hours, so a second try does not become a second email.
+//! ponytail: an email that Resend took without our hearing of it goes out twice if the next try comes more than a day
+//! later. Asking Resend for the email first would close that; two outages in a row are needed to get there.
 
 use std::time::Duration;
 
