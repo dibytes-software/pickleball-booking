@@ -1,0 +1,15 @@
+Everything the booking app has stored.
+
+spreadsheets/   Lists that open in any spreadsheet program: bookings, payments, invoices, refunds, the log, prices.
+                Moments are in world time (UTC). Manila is 8 hours ahead.
+files/          Every invoice, credit memo and payment receipt as PDF.
+database.dump   A standard copy of the whole PostgreSQL 18 database, payment pictures included. Only the sign-ins,
+                password links and backup codes of staff are left out.
+
+To load the copy into an empty PostgreSQL 18 database, with its own tools:
+
+  psql --command "create role booking_app" <address of the database>
+  pg_restore --no-owner --exit-on-error --dbname <address of the database> database.dump
+
+This download holds names, phone numbers and emails of your players. Keep it where only you can open it, and delete it
+when you no longer need it.

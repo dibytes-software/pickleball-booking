@@ -8,7 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 chmod +x "$1" # an artifact of GitHub loses it
 program=$(realpath "$1") logs=${2:-results/app}
-mkdir -p "$logs"
+mkdir -p "$logs/outside" # where the copies go instead of the storage outside
 set -a
 # Made up for tests. No value here opens anything anywhere.
 : "${DATABASE_OWNER_URL:=postgres://postgres:ci-only@localhost:5432/booking}"
@@ -24,6 +24,14 @@ DATABASE_URL=${APP_DATABASE_URL:-postgres://booking_app:madeupmadeupmadeup@local
 : "${MAIL_FROM:=Test Courts <courts@example.com>}"
 : "${METRICS_TOKEN:=made-up}"
 : "${LIMIT_FACTOR:=100}"
+: "${COPY_ENDPOINT:=file://$PWD/$logs/outside}"
+: "${COPY_BUCKET:=made-up}"
+: "${COPY_KEY_ID:=made-up}"
+: "${COPY_KEY_SECRET:=made-up}"
+: "${COPY_PUBLIC_KEY:=$(cat ops/test/copy-key.pub)}"
+: "${WATCH_HOURLY_COPY_URL:=$RESEND_URL/watch/hourly-copy}"
+: "${WATCH_NIGHTLY_CHECK_URL:=$RESEND_URL/watch/nightly-check}"
+: "${WATCH_EMAILS_URL:=$RESEND_URL/watch/emails}"
 set +a
 
 "$program" migrate

@@ -1,9 +1,11 @@
 use std::error::Error;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
 use server::config::Settings;
-use server::{App, clock, website, worker};
+use server::copies::check;
+use server::{App, clock, observe, website, worker};
 use sqlx::postgres::PgPoolOptions;
 use tokio::sync::watch;
 
@@ -28,6 +30,16 @@ enum What {
         #[arg(long, env, hide_env_values = true)]
         database_url: String,
     },
+    /// Compares what the app makes with the database: the copies outside, the emails, the invoice files.
+    /// Ends with an error when something is missing, extra, different or late.
+    Check {
+        what: check::What,
+        /// Writes both sides as tables into this folder: source.tsv and copy.tsv.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[command(flatten)]
+        settings: Box<Settings>,
+    },
 }
 
 #[tokio::main]
@@ -38,11 +50,44 @@ async fn main() -> Result<(), Box<dyn Error>> {
             database_owner_url,
             database_url,
         } => migrate(&database_owner_url, &database_url).await,
+        What::Check {
+            what,
+            out,
+            settings,
+        } => compare(what, out, *settings).await,
     }
 }
 
-async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
-    tracing_subscriber::fmt().json().init();
+async fn compare(
+    what: check::What,
+    out: Option<PathBuf>,
+    settings: Settings,
+) -> Result<(), Box<dyn Error>> {
+    observe::logs::start();
+    let app = app(settings).await?;
+    let compared = check::compare(&app, what).await.map_err(|p| p.message)?;
+    if let Some(folder) = out {
+        compared.write_to(&folder)?;
+    }
+    let (wrong, late) = (compared.wrong(), if compared.late { ", late" } else { "" });
+    println!(
+        "{}: {} compared, {} wrong{late}",
+        check::name(what),
+        compared.here.len(),
+        wrong.len()
+    );
+    for name in &wrong {
+        println!("  {name}");
+    }
+    if compared.is_right() {
+        Ok(())
+    } else {
+        Err("not the same".into())
+    }
+}
+
+/// The app with its connections, ready to work.
+async fn app(settings: Settings) -> Result<App, Box<dyn Error>> {
     let db = PgPoolOptions::new()
         .max_connections(20)
         .connect(&settings.database_url)
@@ -50,13 +95,18 @@ async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
     let http = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
         .build()?;
-    let port = settings.port;
-    let app = App {
+    Ok(App {
         db,
         clock: clock::Clock::default(),
         settings: Arc::new(settings),
         http,
-    };
+    })
+}
+
+async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
+    observe::logs::start();
+    let port = settings.port;
+    let app = app(settings).await?;
 
     let (stop, stopped) = watch::channel(false);
     let jobs = worker::start(&app, &stopped);
@@ -85,7 +135,7 @@ async fn asked_to_stop() {
 
 async fn migrate(owner_url: &str, app_url: &str) -> Result<(), Box<dyn Error>> {
     let mut db = <sqlx::PgConnection as sqlx::Connection>::connect(owner_url).await?;
-    sqlx::migrate!("../../migrations").run(&mut db).await?;
+    server::MIGRATIONS.run(&mut db).await?;
     let url = reqwest::Url::parse(app_url)?;
     let password = url
         .password()
