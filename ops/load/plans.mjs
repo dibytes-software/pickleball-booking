@@ -34,7 +34,7 @@ async function ask(path, body) {
   const more = { cookie, 'idempotency-key': crypto.randomUUID() };
   const answer = await fetch(base + path, { method: body ? 'POST' : 'GET', headers: { ...headers(base, 1), ...more }, body: body && JSON.stringify(body) });
   const text = await answer.text();
-  if (!answer.ok) throw Object.assign(new Error(`${path}: ${answer.status} ${text.slice(0, 200)}`), { status: answer.status });
+  if (!answer.ok) throw new Error(`${path}: ${answer.status} ${text.slice(0, 200)}`);
   return text.startsWith('{') ? JSON.parse(text) : text;
 }
 
@@ -73,17 +73,10 @@ for (const [name, value] of Object.entries({ 'session_preload_libraries': 'auto_
 sql(`select pg_terminate_backend(pid) from pg_stat_activity where usename = 'booking_app'`);
 await wait(1000);
 
-const waiting = new Set(); // questions whose address another part of the app does not have yet
 async function section(name, request) {
   for (let n = 0; n < TIMES; n++) {
     sql(`do $$ begin raise log 'SECTION ${name} ${n}'; end $$`);
-    try {
-      await request(n);
-    } catch (e) {
-      if (e.status !== 404) throw e;
-      waiting.add(name);
-      break;
-    }
+    await request(n);
   }
   sql(`do $$ begin raise log 'SECTION between 0'; end $$`);
 }
@@ -169,6 +162,7 @@ const PROOF = {
   payment_day: ['money'],
   to_settle_open: ['to_settle_many'],
   email_due: ['jobs'],
+  email_address: ['person'],
   log_booking: ['record'],
   document_day: ['sales_many'],
   log_day: ['log'],
@@ -176,10 +170,6 @@ const PROOF = {
 for (const [index, sections] of Object.entries(PROOF)) {
   const row = index.replace(/_key$/, '');
   for (const name of sections) {
-    if (waiting.has(name)) {
-      lines.push(`waits: ${row} in ${name}, its address is not there yet`);
-      continue;
-    }
     const all = of(name);
     const uses = all.some((a) => nodes(a.plan).some((n) => (n['Index Name'] ?? '').startsWith(index)));
     const scans = all.filter((a) => nodes(a.plan).some(readAll));
@@ -214,11 +204,8 @@ for (const [list, few, many, size] of [
   ['to_settle', 'to_settle_one', 'to_settle_many', `1 and ${rows.many.to_settle} entries`],
   ['sales_list', 'sales_one', 'sales_many', '1 and 100 invoices'],
 ]) {
-  if (waiting.has(many)) lines.push(`waits: ${list}, its address is not there yet`);
-  else {
-    lines.push(`${list}: ${count(few)} and ${count(many)} questions for ${size}`);
-    test(count(few) > 0 && count(few) === count(many), `data_hot_paths_indexed_same_questions_${list}`, `nfr_3_same_questions_${list}`);
-  }
+  lines.push(`${list}: ${count(few)} and ${count(many)} questions for ${size}`);
+  test(count(few) > 0 && count(few) === count(many), `data_hot_paths_indexed_same_questions_${list}`, `nfr_3_same_questions_${list}`);
 }
 lines.push(`day view without a free hour: ${count('day_full')} questions, one more for all the days after it`);
 // The jobs that ran in those 6 seconds run all day long. Whatever they read, they read tens of thousands of times a day.

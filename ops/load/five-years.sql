@@ -211,7 +211,8 @@ insert into copy_made (kind, period, object_name, bytes, sha256, row_counts, mad
     union all select 'hourly', :'today' || 'T' || lpad(hour::text, 2, '0') from generate_series(0, 23) hour
     union all select 'nightly', :'today') done;
 insert into job_run (name, period, started_at, done_at)
-  select name, :'today', now(), now() from unnest(array['nightly_check', 'clean_up']) name;
+  select name, period, now(), now() from unnest(array['nightly_check', 'clean_up']) name,
+    unnest(array[:'today', (:'today'::date - 1)::text]) period; -- until 3 AM the night before counts
 
 vacuum (analyze);
 \pset footer off
