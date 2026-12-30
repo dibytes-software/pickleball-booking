@@ -177,7 +177,7 @@ async fn checked(app: &App, form: Form) -> Result<Proof, Problem> {
     let method = check(&mut wrong, "method", method);
     let reference = input::reference_number(&form.reference_number);
     let reference = check(&mut wrong, "reference_number", reference);
-    let picture = made_anew(app, form.picture).await?;
+    let picture = made_anew(app, form.picture, pictures::take).await?;
     let picture = check(&mut wrong, "picture", picture);
     match (method, reference, picture) {
         (Some(method), Some(reference), Some(picture)) => Ok(Proof {
@@ -191,7 +191,12 @@ async fn checked(app: &App, form: Form) -> Result<Proof, Problem> {
 
 /// Opens the picture and saves it as a new one, away from the threads that answer requests and one at a time. Who waits
 /// too long is asked to send it again. Nothing is written until then, so the same Idempotency-Key still works.
-async fn made_anew(app: &App, bytes: Bytes) -> Result<Result<Picture, PictureError>, Problem> {
+/// Every picture that is sent to the app goes through here, also those of the settings.
+pub async fn made_anew(
+    app: &App,
+    bytes: Bytes,
+    take: impl FnOnce(&[u8]) -> Result<Picture, PictureError> + Send + 'static,
+) -> Result<Result<Picture, PictureError>, Problem> {
     let turn = app.players.pictures.clone().acquire_owned();
     let turn = tokio::time::timeout(LONGEST_WAIT, turn).await;
     let turn = turn.map_err(|_| {
@@ -201,7 +206,7 @@ async fn made_anew(app: &App, bytes: Bytes) -> Result<Result<Picture, PictureErr
     })?;
     let turn = turn.map_err(|_| Problem::broken("pictures"))?;
     let work = tokio::task::spawn_blocking(move || {
-        let picture = pictures::take(&bytes);
+        let picture = take(&bytes);
         drop(turn);
         picture
     });
