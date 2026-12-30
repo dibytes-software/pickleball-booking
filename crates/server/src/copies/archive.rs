@@ -21,6 +21,7 @@ use super::store::{Store, Tables};
 use super::{TAX_ARCHIVE, copy_out, count};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
+use crate::sales::{List, write_list};
 use crate::{App, Problem};
 
 impl From<zip::result::ZipError> for Problem {
@@ -33,21 +34,6 @@ type Zip<W> = ZipWriter<StreamWriter<W>>;
 
 /// What a stolen download must not open: sessions and links that still work.
 const NOT_IN_DOWNLOADS: [&str; 4] = ["session", "staff_link", "backup_code", "request"];
-/// Tables that make sense in a spreadsheet.
-const SPREADSHEETS: [&str; 12] = [
-    "booking",
-    "booking_line",
-    "block",
-    "payment",
-    "to_settle",
-    "refund",
-    "sales_document",
-    "activity_log",
-    "court",
-    "opening_hours",
-    "price",
-    "marked_date",
-];
 const PIECE: usize = 64 * 1024;
 
 /// The first closed month without an archive, as its first day. A month waits until all its files are made.
@@ -185,14 +171,14 @@ pub async fn everything(
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     zip.start_file("database.dump", stored.large_file(true))?;
     let mut zip = seal::dump(&app, &snapshot, &NOT_IN_DOWNLOADS, zip).await?;
-    for table in SPREADSHEETS {
-        let columns = spreadsheet_columns(&mut tx, table).await?;
-        zip.start_file(format!("spreadsheets/{table}.csv"), packed())?;
-        let rows = format!("copy (select {columns} from {table}) to stdout (format csv, header)");
-        copy_out(&mut tx, &rows, &mut zip).await?;
-    }
     invoices(&mut tx, (Date::constant(1, 1, 1), Date::MAX), &mut zip).await?;
+    let (from, to) = all_days(&mut tx, rules::day_of(app.clock.now())).await?;
     tx.rollback().await?;
+    // The same files as the downloads for the bookkeeper. They are read a moment later than the copy above.
+    for list in List::ALL {
+        zip.start_file(format!("spreadsheets/{}.csv", list.name()), packed())?;
+        write_list(&app, list, from, to, &mut zip).await?;
+    }
     let mut file = zip.finish()?.into_inner();
     let bytes = file.stream_position()?;
     file.rewind()?;
@@ -207,6 +193,22 @@ pub async fn everything(
         ),
     ];
     Ok((headers, Body::from_stream(pieces(file))).into_response())
+}
+
+/// From the first to the last day that any list has a row for.
+async fn all_days(db: &mut PgConnection, today: Date) -> Result<(Date, Date), Problem> {
+    let days = sqlx::query!(
+        r#"select min(day) as "first?", max(day) as "last?" from (
+             select play_day as day from booking
+             union all select issued_on from sales_document
+             union all select arrived_on from payment
+             union all select refunded_on from refund
+             union all select (at at time zone 'Asia/Manila')::date from activity_log) d"#
+    )
+    .fetch_one(db)
+    .await?;
+    let or_today = |day: Option<jiff_sqlx::Date>| day.map_or(today, |day| day.to_jiff());
+    Ok((or_today(days.first), or_today(days.last)))
 }
 
 async fn noted(app: &App, me: &Me) -> Result<(), Problem> {
@@ -232,17 +234,4 @@ fn pieces(file: std::fs::File) -> impl futures_util::Stream<Item = io::Result<By
             .await?;
         Ok((read > 0).then(|| (Bytes::from(piece), file)))
     })
-}
-
-/// The columns people can read. A text that a spreadsheet would run as a formula gets an apostrophe in front (FR-50).
-async fn spreadsheet_columns(db: &mut PgConnection, table: &str) -> Result<String, Problem> {
-    let columns = sqlx::query_scalar!(
-        r#"select string_agg(case data_type
-             when 'text' then format('regexp_replace(%1$I, ''^[[:cntrl:]=+@-]'', ''''''\&'') as %1$I', column_name)
-             else quote_ident(column_name) end, ', ' order by ordinal_position) as "columns!"
-           from information_schema.columns
-           where table_schema = 'public' and table_name = $1 and data_type <> 'bytea'"#,
-        table
-    );
-    Ok(columns.fetch_one(db).await?)
 }

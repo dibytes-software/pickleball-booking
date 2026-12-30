@@ -113,7 +113,7 @@ async fn sale(kit: &Kit, day: &str) {
     mail::queue(&mut db, manila(&format!("{day} 09:11")), yours)
         .await
         .expect("queued");
-    sqlx::raw_sql("update email set state = 'sent'")
+    sqlx::raw_sql("update email set state = 'sent', next_try_at = null")
         .execute(&kit.admin)
         .await
         .expect("sent");
@@ -270,9 +270,18 @@ async fn fr_62_the_owner_downloads_everything(db: PgPool) {
     };
     assert!(read("database.dump").starts_with(b"PGDMP"));
     assert_eq!(read("files/invoice-000001.pdf"), b"the paper");
-    let bookings = String::from_utf8(read("spreadsheets/booking.csv")).expect("text");
-    assert!(bookings.contains(",'=1+1,"), "no formula runs: {bookings}");
-    assert!(!bookings.contains("link_secret"));
+    // [FR-50] The same files as the single downloads. The player's name is =1+1 and stays text.
+    for list in ["sales", "discounts", "bookings", "payments"] {
+        let csv = read(&format!("spreadsheets/{list}.csv"));
+        let address = format!("/api/staff/downloads/{list}.csv?from=2027-03-01&to=2027-03-01");
+        let request = kit.request(Method::GET, &address, &carla, Uuid::now_v7());
+        let request = request.body(axum::body::Body::empty()).expect("request");
+        assert_eq!(csv, kit.raw(request).await.1, "{list}");
+        let csv = String::from_utf8(csv).expect("text");
+        assert!(!csv.contains(",=1+1"), "a formula runs: {csv}");
+        assert_eq!(csv.contains(",'=1+1"), list != "discounts", "{list}: {csv}");
+    }
+    assert!(!read("spreadsheets/log.csv").is_empty());
     let log = "select count(*) from activity_log where action = 'everything.downloaded'";
     assert_eq!(kit.count(log).await, 1);
 }
