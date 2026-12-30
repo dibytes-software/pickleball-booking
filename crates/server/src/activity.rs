@@ -3,7 +3,7 @@
 
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
-use rules::words;
+use rules::{DiscountKind, PaymentMethod, words};
 use serde::Serialize;
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -221,9 +221,29 @@ fn said_text(text: &str) -> String {
         return words::pesos(amount);
     }
     if text.bytes().all(|b| b.is_ascii_lowercase() || b == b'_') {
-        return label(text);
+        return stored_word(text);
     }
     text.to_owned()
+}
+
+/// Only words of the tables that read badly in a sentence. "wrong_amount" is "wrong amount" without a line here.
+const STORED: &[(&str, &str)] = &[
+    ("to_check", "payment to check"),
+    ("no_money", "no money arrived"),
+    ("slot_gone", "court taken"),
+    ("checking", "payment being checked"),
+    ("yours", "booking confirmed"),
+    ("invite", "invitation"),
+    ("reset", "forgotten password"),
+];
+
+/// Ways to pay and kinds of discount are called the same everywhere.
+fn stored_word(word: &str) -> String {
+    let method = word.parse().ok().map(PaymentMethod::label);
+    let discount = word.parse().ok().map(DiscountKind::label);
+    let other = STORED.iter().find(|(stored, _)| *stored == word);
+    let name = method.or(discount).or(other.map(|(_, words)| *words));
+    name.map_or_else(|| label(word), str::to_owned)
 }
 
 #[cfg(test)]
@@ -243,8 +263,19 @@ mod tests {
             "reference_number": "20270303"});
         assert_eq!(
             sentence("payment.approved", None, Some(&new)),
-            "Payment approved: amount ₱1,200.00, method cash, paper date 3 March 2027, reference number 20270303"
+            "Payment approved: amount ₱1,200.00, method Cash, paper date 3 March 2027, reference number 20270303"
         );
+        for (stored, words) in [
+            (json!({"method": "gcash"}), "method GCash"),
+            (json!({"method": "maya"}), "method Maya"),
+            (json!({"discount": "pwd"}), "discount PWD"),
+            (json!({"discount": "valor"}), "discount Medal of Valor"),
+            (json!({"state": "to_check"}), "state payment to check"),
+            (json!({"why": "wrong_amount"}), "why wrong amount"),
+        ] {
+            let said = sentence("test.done", None, Some(&stored));
+            assert_eq!(said, format!("Test done: {words}"));
+        }
         assert_eq!(sentence("check_in.undone", None, None), "Check-in undone");
         let new = json!({"invoice": 42, "paper_number": null});
         assert_eq!(
