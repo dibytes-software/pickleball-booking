@@ -249,18 +249,13 @@ async fn gv_38_a_walk_in_goes_the_same_way(db: PgPool) {
     });
     let (status, sold) = kit.post("/api/staff/walk-ins", &ben, form).await;
     assert_eq!(status, StatusCode::OK, "{sold}");
-    let (line, paid) = (&sold["booking"]["booking"], &sold["booking"]["payments"][0]);
-    let id = |of: &Value| {
-        of["id"]
-            .as_str()
-            .and_then(|id| id.parse().ok())
-            .expect("id")
-    };
-    let walk_in = Waiting {
-        booking: id(line),
-        payment: id(paid),
-        code: line["code"].as_str().expect("code").to_owned(),
-    };
+    let walk_in = sqlx::query_as!(
+        Waiting,
+        "select b.id as booking, p.id as payment, b.code from booking b join payment p on p.booking_id = b.id"
+    )
+    .fetch_one(&kit.admin)
+    .await
+    .expect("the walk-in");
     let missing = "select count(*) from booking where paper_needed and paper_number is null";
     assert_eq!(kit.count(missing).await, 1);
     let (status, answer) = reverse(&kit, &carla, &walk_in).await;
