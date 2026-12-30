@@ -17,11 +17,13 @@ test('[design-floor] the look rules find what does not belong on a page', async 
     wide.style.width = '2000px'
     type.style.cssText = 'font-family: Arial; font-size: 13px'
     ;(bad.querySelector('button') as HTMLElement).style.height = '20px'
+    const line = document.querySelector<HTMLElement>('.bz-card .line-up')!
+    line.style.width = `${line.offsetWidth + 8}px`
   })
   const found = (await lookAt(page)).join('\n')
   for (const fault of [
     'the page is', '2 h1 on the page', 'more than one main button', '"token" is not a word', 'sign that we do not use', 'a raw value',
     'words in gold', 'words in rgb(255, 0, 0)', 'background rgb(18, 52, 86)', 'corner of 7px', 'paddingTop of 9px', 'typeface Arial',
-    'letters of 13px', '20px high to press',
+    'letters of 13px', '20px high to press', '8px wider than its card',
   ]) expect.soft(found).toContain(fault)
 })
