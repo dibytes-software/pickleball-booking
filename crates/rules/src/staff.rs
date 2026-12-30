@@ -5,7 +5,7 @@ use jiff::{SignedDuration, Timestamp};
 use crate::day::HOUR;
 use crate::day_of;
 
-pub const WRONG_PASSWORDS: i32 = 5;
+pub const WRONG_PASSWORDS: i16 = 5;
 pub const LOCKED_FOR: SignedDuration = SignedDuration::from_mins(15);
 pub const PASSWORD_DAYS: i64 = 30;
 pub const SESSION_LASTS: SignedDuration = SignedDuration::from_hours(12);
@@ -16,23 +16,26 @@ pub const INVITATION_LASTS: SignedDuration = SignedDuration::from_hours(3 * 24);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LoginState {
-    /// The password may be checked. A right one sets the count to 0, a wrong one to this plus 1.
-    /// The count starts again after a lock.
-    Open { wrong_before: i32 },
-    /// Refused without looking at the password.
+    /// The password may be checked. A right one clears the count and the lock.
+    Open,
+    /// Refused without looking at the password, also when it is the right one.
     Locked { until: Timestamp },
 }
 
-/// `wrong` is the number of wrong passwords in a row, `last_wrong_at` the moment of the last one.
-pub fn login_state(wrong: i32, last_wrong_at: Option<Timestamp>, now: Timestamp) -> LoginState {
-    if wrong < WRONG_PASSWORDS {
-        return LoginState::Open {
-            wrong_before: wrong,
-        };
-    }
-    match last_wrong_at.map(|last| last + LOCKED_FOR) {
+pub fn login_state(locked_until: Option<Timestamp>, now: Timestamp) -> LoginState {
+    match locked_until {
         Some(until) if now < until => LoginState::Locked { until },
-        _ => LoginState::Open { wrong_before: 0 },
+        _ => LoginState::Open,
+    }
+}
+
+/// What to store after a wrong password: the new count, and until when the account is locked.
+/// The fifth one locks, and after the lock the count starts again.
+pub fn after_wrong_password(wrong_before: i16, now: Timestamp) -> (i16, Option<Timestamp>) {
+    if wrong_before + 1 >= WRONG_PASSWORDS {
+        (0, Some(now + LOCKED_FOR))
+    } else {
+        (wrong_before + 1, None)
     }
 }
 
