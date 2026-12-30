@@ -1,0 +1,2 @@
+# iteration	commit	change	pass_rate	delta	guard	decision	loc_delta	ponytail
+1	e4bc753	rules with golden examples, server frame, papers, CI with scans (#1 to #5)	0.10	+0.10	green	keep	6110	skipped: a ledger per pull request, add when merges stop overlapping
