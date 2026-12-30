@@ -10,10 +10,9 @@ export const Piece = ({ chosen, look, ...rest }: ButtonProps & { chosen: boolean
 )
 
 /** One hour of a day, with the number of free courts. While the answer is on its way it lies there blank. */
-export function HourPiece({ hour, waiting, chosen, onClick }: { hour: Hour; waiting: boolean; chosen: boolean; onClick: () => void }) {
+export function HourPiece({ hour, waiting, chosen, started, onClick }: { hour: Hour; waiting: boolean; chosen: boolean; started?: boolean; onClick: () => void }) {
   const [figure, half] = clockHour(hourOf(hour.starts_at)).split(' ')
-  const count = hour.free_courts.length
-  const state = count === 0 ? 'Full' : hour.bookable ? `${count} free` : 'Started'
+  const state = started ? 'Started' : isFree(hour) ? `${hour.free_courts.length} free` : 'Full'
   return (
     <Piece className="hour" look="second" chosen={chosen} disabled={!waiting && !isFree(hour)} aria-disabled={waiting} onClick={waiting ? undefined : onClick}>
       <b>
