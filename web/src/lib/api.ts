@@ -448,12 +448,16 @@ export type SettleLine = {
   booking: BookingLine
   why: 'slot_gone' | 'closed_court' | 'wrong_amount' | 'extra_amount'
   amount: Money
+  /** The payment it is about. A booking that lost its court has one entry for each payment. */
+  method: Method
+  purpose: 'booking' | 'difference'
   created_at: Moment
   mobile: string | null
   email: string | null
   closed: { how: 'new_time' | 'refund' | 'no_money' | 'other'; by: string; at: Moment; note: string | null } | null
 }
-/** POST /api/staff/to-settle/:id/close — without a refund. Answers 204. */
+/** POST /api/staff/to-settle/:id/close — without a refund. Answers 204. 409 "not_possible": "other" is no way out for
+ *  a booking that lost its court ("slot_gone", "closed_court"). */
 export type CloseSettleRequest = { how: 'no_money' | 'other'; note: string }
 
 // ---------------------------------------------------------------- money
