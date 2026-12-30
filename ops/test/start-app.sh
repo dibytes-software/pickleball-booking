@@ -12,7 +12,8 @@ mkdir -p "$logs"
 set -a
 # Made up for tests. No value here opens anything anywhere.
 : "${DATABASE_OWNER_URL:=postgres://postgres:ci-only@localhost:5432/booking}"
-: "${DATABASE_URL:=postgres://booking_app:madeupmadeupmadeup@localhost:5432/booking}"
+# In CI DATABASE_URL is the login of the owner of the tables, for sqlx. The app must never run with that one.
+DATABASE_URL=${APP_DATABASE_URL:-postgres://booking_app:madeupmadeupmadeup@localhost:5432/booking}
 : "${PORT:=8080}"
 : "${PUBLIC_URL:=http://localhost:$PORT}"
 : "${SECRET_KEY:=bWFkZS11cC1tYWRlLXVwLW1hZGUtdXAtbWFkZS11cCE=}"
