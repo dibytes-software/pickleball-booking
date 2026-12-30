@@ -310,6 +310,8 @@ async fn leftovers(app: &App, now: Timestamp, day: Date) -> Result<u64, Problem>
     // A session is over after 12 hours at most. It stays a while to show the owner when someone was last here.
     let sessions = sqlx::query!("delete from session where last_used_at < $1", month_ago);
     let sessions = sessions.execute(&app.db).await?.rows_affected();
+    // These rows let a repeated report count once. Resend repeats one for about 28 hours, and a signature is good for
+    // 5 minutes (mail/reports.rs).
     let reports = sqlx::query!("delete from mail_report where at < $1", month_ago);
     let reports = reports.execute(&app.db).await?.rows_affected();
     let runs = sqlx::query!("delete from job_run where started_at < $1", half_year_ago);

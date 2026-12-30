@@ -7,15 +7,14 @@ use axum::extract::State;
 use axum::{Extension, Json};
 use rules::{PaymentMethod, input};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use uuid::Uuid;
 
 use super::pictures::must_exist;
 use super::{Account, Answer, Change, Words, in_words};
 use crate::auth::Me;
 use crate::error::{At, Sent, check};
-use crate::mail::{self, Letter};
 use crate::once::Once;
+use crate::people::access::tell_owners;
 use crate::{App, Problem};
 
 /// `AccountRequest` in web/src/lib/api.ts.
@@ -120,7 +119,7 @@ pub async fn add(
     .execute(&mut *change.tx)
     .await?;
     let what = format!("{} added this account: {}.", me.name, new.sentence());
-    tell_owners(&mut change, &what).await?;
+    tell_owners(&mut change.tx, change.now, &what).await?;
     change
         .finish("account.added", Words::new(), in_words(&new))
         .await
@@ -167,31 +166,10 @@ pub async fn put(
             "{} changed an account. Before: {before}. Now: {now}.{qr}",
             me.name
         );
-        tell_owners(&mut change, &what).await?;
+        tell_owners(&mut change.tx, change.now, &what).await?;
     }
     change.which = Some(("account", old.sentence()));
     change
         .finish("account.changed", in_words(&old), in_words(&new))
         .await
-}
-
-/// Every owner who is active, also the one who made the change: it may not have been this person.
-async fn tell_owners(change: &mut Change<'_>, what: &str) -> Result<(), Problem> {
-    let owners = sqlx::query!(
-        r#"select id, email as "email!" from staff
-           where role = 'owner' and switched_off_at is null and email is not null order by id"#
-    )
-    .fetch_all(&mut *change.tx)
-    .await?;
-    for owner in owners {
-        let letter = Letter {
-            kind: "account_changed",
-            to: &owner.email,
-            staff: Some(owner.id),
-            data: json!({ "what": what }),
-            ..Default::default()
-        };
-        mail::queue(&mut change.tx, change.now, letter).await?;
-    }
-    Ok(())
 }
