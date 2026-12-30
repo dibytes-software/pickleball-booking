@@ -1,0 +1,28 @@
+<!-- @dsCard group="Pieces" height=430 subtitle="Navy leather, folded" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Envelope</title>
+<style>
+body { padding: var(--space-4) var(--space-3) }
+.post { max-width: 620px; margin: 0 auto }
+/* the letter stands in the envelope: only its head shows, and the lip lies on it */
+.bz-letter { margin: 0 36px -62px; height: 176px } .bz-letter > .bz-cream { height: 100%; padding-top: 24px; text-align: center }
+.bz-envelope { position: relative; min-height: 236px; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; padding-inline: 21% }
+.bz-envelope .bz-btn { margin-top: 12px }
+@media (max-width: 600px) { .bz-letter { margin-inline: 14px } }
+</style>
+</head>
+<body class="bz-felt">
+<div class="post">
+  <div class="bz-letter bz-gold"><div class="bz-cream"><p class="wordmark">Baize</p></div></div>
+  <section class="bz-envelope bz-navy">
+    <h2 class="heading">A film for court two</h2>
+    <p class="small">Eleven rallies, kept for thirty days</p>
+    <button class="bz-btn bz-gold">Open it</button>
+  </section>
+</div>
+</body>
+</html>

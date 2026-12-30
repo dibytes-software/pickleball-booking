@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="screen" content="slot-picker"><meta name="lineage" content="othership-booking-app:day-schedule"><meta name="sc" content="SC-1,SC-2">
+<title>Player page in Baize, B: the evening as a menu</title>
+<link rel="stylesheet" href="../design-system/tokens.css"><link rel="stylesheet" href="../design-system/components/bundle.css"><link rel="stylesheet" href="sketch.css">
+<style>
+.page { display: grid; grid-template-columns: minmax(0, 1fr) 500px; gap: 40px 64px; max-width: 1180px; margin: 0 auto; padding: 14px 24px 40px }
+.page nav { grid-column: 1 / -1; display: flex; justify-content: flex-end }
+.page nav .bz-link { padding: 12px 0; font-weight: 500 }
+.left { display: grid; gap: 26px; align-content: start }
+.table-top { position: relative; height: 440px }
+.table-top .print { width: 500px; height: 334px; left: 8px; top: 12px; border-width: 12px; transform: rotate(-2.5deg) }
+.table-top .name { left: 268px; top: 246px; width: 292px; transform: rotate(3.5deg); gap: 14px !important }
+.table-top .wordmark { font-size: 44px !important }
+.page > .bz-letter { align-self: start }
+.menu { padding: 26px 34px 30px !important }
+.menu > :is(.heading, .label) { text-align: center; padding-bottom: 8px; max-width: none }
+.item { width: 100%; min-height: 44px; display: flex; align-items: baseline; gap: 10px; padding: 9px 12px; border: 0; background: none; color: inherit; text-shadow: inherit; font: 500 16px/1.4 var(--font-sans); cursor: pointer }
+.item b { font: 500 24px/1 var(--font-serif) }
+.item::before { content: ""; order: 1; flex: 1; height: 2px; background: radial-gradient(circle at 1px 1px, var(--edge) .9px, #0000 1.1px) right / 7px 2px repeat-x }
+.item span { order: 2 }
+.item:disabled { opacity: .72; cursor: not-allowed }
+.open { border: 3px solid var(--edge); border-radius: var(--radius-stock); padding: 2px 9px 14px; display: grid; gap: 12px; margin: 6px 0 }
+.open .item { padding: 9px 0 0 }
+@media (max-width: 1100px) { .page { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 12px 16px } .table-top { display: none } .menu { padding: 22px 12px !important } }
+</style></head><body class="bz-felt">
+<main class="page">
+  <nav aria-label="Main"><a class="bz-link" href="#">My booking</a></nav>
+  <div class="left">
+    <h1 class="title">Play tonight</h1>
+    <div class="row" style="max-width:420px"><button class="bz-btn bz-cream" aria-pressed="true">Today</button><button class="bz-btn">Tomorrow</button><button class="bz-btn">Another day</button></div>
+    <div class="table-top"><img class="print" src="img/venue-photo.webp" width="640" height="427" alt="The courts at dusk, seen from above"><div class="name bz-card bz-green"><span class="wordmark bz-foil">Your venue</span><hr class="bz-rule"><span class="imprint">Pickleball</span></div></div>
+  </div>
+  <div class="bz-letter bz-gold"><form class="bz-cream menu">
+    <h2 class="heading">This evening</h2><p class="label">₱400 an hour</p><hr class="bz-rule">
+    <button type="button" class="item" disabled><b>5 PM</b><span>Full</span></button><button type="button" class="item" disabled><b>6 PM</b><span>Full</span></button>
+    <fieldset class="open"><button type="button" class="item" aria-expanded="true"><b>7 PM</b><span>₱400</span></button><div class="row even"><span class="label">Court</span><button type="button" class="bz-btn bz-green" aria-pressed="true">2</button><button type="button" class="bz-btn">5</button><button type="button" class="bz-btn">Any</button></div><button class="bz-btn bz-green wide" data-primary>Book Court 2</button></fieldset>
+    <button type="button" class="item"><b>8 PM</b><span>1 free</span></button><button type="button" class="item"><b>9 PM</b><span>3 free</span></button><button type="button" class="item"><b>10 PM</b><span>5 free</span></button>
+  </form></div>
+</main>
+<div class="throw">THROWAWAY drawing, player page in Baize. Courts, prices and names are invented. The later steps are the same as in drawing A.</div>
+<section aria-label="Other moments" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:22px;padding:24px 32px 32px">
+  <figure data-state="empty" class="bz-card bz-green" style="display:grid;gap:8px"><h2 class="heading">Tonight is full</h2><p>The next free hour is Saturday, 9 AM.</p></figure>
+  <figure data-state="error" class="bz-card bz-navy" style="display:grid;gap:8px"><h2 class="heading">Someone was faster</h2><p>Court 2 at 7 PM is taken, Court 5 is still free.</p></figure>
+</section>
+<p class="credit">Photo: Elm Street Park courts, City of Greenville NC, public domain. Yours goes here.</p>
+</body></html>

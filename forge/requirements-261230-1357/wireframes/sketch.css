@@ -1,0 +1,62 @@
+/* THROWAWAY. What the drawings add to Baize; load after ../design-system/tokens.css and ../design-system/components/bundle.css.
+   One rule runs through it: a piece that is chosen, or that waits for you, is turned face up (cream with a gilt foot). */
+body { font-variant-numeric: lining-nums tabular-nums }
+button { font-family: inherit }
+fieldset { margin: 0; min-width: 0 }
+.throw { background: #0d1313; color: #ecdcbb; font: 500 14px/1.4 var(--font-sans); text-align: center; padding: 6px 16px }
+.credit { font: 500 14px/1.45 var(--font-sans); padding: 0 24px 28px; max-width: none }
+
+/* ---- the board that holds the phone screens; not part of the design ---- */
+.board { background: #dcdad4; color: #1f2c2a }
+.board main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(390px, 100%), 390px)); justify-content: center; gap: 34px 26px; padding: 26px 16px }
+.board figcaption { font: 600 16px/1.4 var(--font-sans); padding-bottom: 8px }
+.ph { height: 844px; position: relative; overflow: hidden; padding: 12px 16px 20px; display: flex; flex-direction: column; gap: 14px;
+  background-image: var(--tile), radial-gradient(640px 620px at 50% 60px, var(--felt-lit), #0000), linear-gradient(var(--felt), var(--felt-deep)) }
+.ph.half { height: 409px }
+/* what Baize does below 600 pixels, needed here because the board itself is wide */
+.ph :is(.title, .wordmark) { font-size: 36px }
+.ph :is(.bz-card, .bz-letter > .bz-cream) { padding: var(--space-3) }
+.ph .bz-card { display: grid; gap: 14px }
+.title { position: relative } /* above the shadow of the print */
+
+/* ---- top of a page ---- */
+.bar { display: flex; align-items: center; justify-content: space-between; min-height: 48px }
+.bar .wordmark { font-size: 28px }
+.bar .bz-link { padding: 12px 0; font-weight: 500 }
+/* the venue shows itself: its print and its visiting card lie on the felt */
+.who { position: relative; height: 196px }
+.who .bz-link { position: absolute; right: 0; top: 0; padding: 12px 0; font-weight: 500 }
+.print { position: absolute; border: 7px solid var(--cream-lit); border-radius: 2px; box-shadow: var(--shadow-stock); transform: rotate(2.5deg); object-fit: cover }
+.who .print { width: 216px; height: 144px; right: 2px; top: 46px }
+.ph a.name, .name { position: absolute; left: 0; top: 14px; width: 204px; aspect-ratio: 484/306; padding: 0 12px !important; place-content: center; gap: 9px !important; justify-items: stretch; text-align: center; text-decoration: none; transform: rotate(-3.5deg) }
+.name { display: grid }
+.name .wordmark { font-size: 32px !important }
+.name .imprint { font-size: 15px }
+
+/* ---- pieces to choose from ---- */
+.row { display: flex; gap: 8px; align-items: center }
+.bz-letter .row { flex-wrap: wrap }
+.row > .bz-btn { flex: 1 1 auto; padding: 0 6px; white-space: nowrap }
+.row.even > .bz-btn { flex: 1 1 0 }
+.row > .label { flex: 0 0 auto; padding-right: 6px }
+.by-price { display: grid; gap: 8px }
+.hours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.hour { flex-direction: column; gap: 5px; min-height: 66px; padding: 0 }
+.hour b { font: 500 24px/1 var(--font-serif) }
+.hour b small, .big small { font: 600 14px/1 var(--font-sans); margin-left: 3px }
+.hour span { font: 500 14px/1 var(--font-sans) }
+.bz-btn.wide { width: 100%; min-height: 54px }
+.sum { display: flex; align-items: baseline; justify-content: space-between }
+.fig { font: 500 24px/1.1 var(--font-serif); white-space: nowrap }
+.copy { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px }
+.copy .bz-btn { grid-area: 1 / 2 / span 3; padding: 0 16px }
+.note { font: 500 14px/1.45 var(--font-sans); color: var(--ink-soft) }
+/* a state is said in words, with a heavier border */
+.mark { display: inline-block; border: 2px solid var(--edge); border-radius: var(--radius-stock); padding: 2px 8px; font: 600 14px/1.45 var(--font-sans); color: var(--ink) }
+.qr { background: var(--cream-lit); padding: 14px; border-radius: var(--radius-stock); display: block; margin: 0 auto }
+.mid { text-align: center; display: grid; justify-items: center }
+.mid p { max-width: 30ch }
+/* the letter stands in the envelope while the payment is checked */
+.in-envelope .bz-letter { margin: 0 22px }
+.in-envelope .bz-cream { height: 150px; border-radius: 10px 10px 0 0 !important }
+.in-envelope .bz-envelope { margin-top: -62px; position: relative; padding: 34px 21% 40px; gap: 12px }

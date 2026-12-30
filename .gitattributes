@@ -1,0 +1,10 @@
+* text=auto eol=lf
+*.woff2 binary
+*.webp binary
+*.png binary
+*.pdf binary
+# pinned byte for byte by the acceptance plan
+/forge/** -text
+/evals/** -text
+/docs/adr/** -text
+/.sqlx/** linguist-generated

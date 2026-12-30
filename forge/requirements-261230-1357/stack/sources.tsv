@@ -1,0 +1,48 @@
+id	tier	type	year	title	venue	locator	depth	status
+S-01	T3	docs	2026	PostgreSQL 18: Range Types (8.17)	PostgreSQL documentation	url:https://www.postgresql.org/docs/18/rangetypes.html	full	read
+S-02	T3	docs	2026	PostgreSQL Versioning Policy	PostgreSQL Global Development Group	url:https://www.postgresql.org/support/versioning/	full	read
+S-03	T1	paper	2015	Feral Concurrency Control: An Empirical Investigation of Modern Application Integrity	Bailis et al., ACM SIGMOD 2015	doi:10.1145/2723372.2737784	abstract	read
+S-04	T3	docs	2026	SQLx README	transact-rs/sqlx on GitHub	url:https://raw.githubusercontent.com/transact-rs/sqlx/main/README.md	full	read
+S-05	T3	dataset	2026	Release history of axum	crates.io	url:https://crates.io/api/v1/crates/axum/versions	full	read
+S-06	T3	dataset	2026	Release history of sqlx	crates.io	url:https://crates.io/api/v1/crates/sqlx/versions	full	read
+S-07	T3	docs	2026	axum README	tokio-rs/axum on GitHub	url:https://raw.githubusercontent.com/tokio-rs/axum/main/axum/README.md	full	read
+S-08	T3	docs	2026	How Rust is Made (Appendix G)	The Rust Programming Language	url:https://doc.rust-lang.org/stable/book/appendix-07-nightly-rust.html	full	read
+S-09	T3	docs	2026	Long Term Support	Fastify documentation	url:https://fastify.dev/docs/latest/Reference/LTS/	full	read
+S-10	T3	docs	2026	Node.js Release Working Group: release schedule	nodejs/Release on GitHub	url:https://raw.githubusercontent.com/nodejs/Release/main/README.md	full	read
+S-11	T2	alert	2025	Widespread Supply Chain Compromise Impacting npm Ecosystem	CISA (US cyber security agency)	url:https://www.cisa.gov/news-events/alerts/2025/09/23/widespread-supply-chain-compromise-impacting-npm-ecosystem	full	read
+S-12	T3	docs	2026	PostgreSQL specific database constraints	Django 5.2 documentation	url:https://docs.djangoproject.com/en/5.2/ref/contrib/postgres/constraints/	full	read
+S-13	T3	docs	2026	Download Django: supported versions	Django Software Foundation	url:https://www.djangoproject.com/download/	full	read
+S-14	T3	docs	2026	Archive of security issues	Django documentation	url:https://docs.djangoproject.com/en/dev/releases/security/	abstract	read
+S-15	T3	docs	2026	User authentication in Django	Django 5.2 documentation	url:https://docs.djangoproject.com/en/5.2/topics/auth/	full	read
+S-16	T3	docs	2026	Point-in-time recovery	Railway documentation	url:https://docs.railway.com/volumes/point-in-time-recovery.md	full	read
+S-17	T3	docs	2026	Databases: what Railway manages	Railway documentation	url:https://docs.railway.com/databases.md	full	read
+S-18	T3	pricing	2026	Pricing plans	Railway documentation	url:https://docs.railway.com/pricing/plans.md	full	read
+S-19	T3	news	2026	Google Cloud Suspends Railway's Production Account, Causing Eight-Hour Platform-Wide Outage	InfoQ, Steef-Jan Wiggers	url:https://www.infoq.com/news/2026/05/railway-gcp-account-outage/	full	read
+S-20	T4	report	2026	Incident Report: October 2026 security incident	Railway blog	url:https://blog.railway.com/p/incident-report-october-security-incident	full	read
+S-21	T3	news	2026	Developer platform Railway urges 'all users' to revoke secret keys after cyberattack	TechCrunch, Zack Whittaker	url:https://techcrunch.com/2026/10/22/developer-platform-railway-urges-all-users-to-revoke-secret-keys-after-cyberattack/	full	read
+S-22	T3	legal	2026	App Platform SLA	DigitalOcean	url:https://www.digitalocean.com/sla/app-platform	full	read
+S-23	T3	legal	2025	Managed Databases SLA	DigitalOcean	url:https://docs.digitalocean.com/products/databases/postgresql/details/sla/	full	read
+S-24	T3	docs	2026	How to restore PostgreSQL clusters from backups	DigitalOcean documentation	url:https://docs.digitalocean.com/products/databases/postgresql/how-to/restore-from-backups/	full	read
+S-25	T3	dataset	2026	Status history, January to December 2026	DigitalOcean	url:https://status.digitalocean.com/history.json?page=1	full	read
+S-26	T4	report	2026	Managed Database Clusters, 2 to 3 July 2026	DigitalOcean status page	url:https://status.digitalocean.com/incidents/rjfr3rbzxlx1	full	read
+S-27	T4	report	2026	Cloud Control Panel and API, 24 to 25 August 2026	DigitalOcean status page	url:https://status.digitalocean.com/incidents/4qwm6pzlx1z3	full	read
+S-28	T3	pricing	2026	App Platform pricing	DigitalOcean documentation	url:https://docs.digitalocean.com/products/app-platform/details/pricing/	full	read
+S-29	T3	pricing	2026	PostgreSQL pricing	DigitalOcean documentation	url:https://docs.digitalocean.com/products/databases/postgresql/details/pricing/	full	read
+S-30	T3	pricing	2026	Pricing	Resend	url:https://resend.com/pricing	abstract	read
+S-31	T3	docs	2026	Account quotas and limits	Resend documentation	url:https://resend.com/docs/knowledge-base/account-quotas-and-limits	full	read
+S-32	T3	dataset	2026	Exchange rates for US dollar	ExchangeRate-API	url:https://open.er-api.com/v6/latest/USD	full	read
+S-33	T2	dataset	2026	OpenSSF Scorecard results	Open Source Security Foundation	url:https://api.scorecard.dev/projects/github.com/tokio-rs/axum	full	read
+S-34	T2	dataset	2026	OSV.dev: known flaws of the pinned versions	OSV (Google and the open source community)	url:https://api.osv.dev/v1/query	full	read
+S-35	T3	dataset	2025	Framework Benchmarks, round 23	TechEmpower	url:https://www.techempower.com/benchmarks/results/round23/ph.json	full	read
+S-36	T3	docs	2026	Vite installation	shadcn/ui documentation	url:https://ui.shadcn.com/docs/installation/vite	full	read
+S-37	T2	paper	2025	Quality of code written by AI models across similar libraries	arXiv 2509.11132	arxiv:2509.11132	abstract	read
+S-38	T3	docs	2026	Rust	Railpack documentation (Railway's builder)	url:https://railpack.com/languages/rust	full	read
+S-39	T3	docs	2026	Rust Buildpack on App Platform	DigitalOcean documentation	url:https://docs.digitalocean.com/products/app-platform/reference/buildpacks/rust/index.html.md	full	read
+S-40	T3	docs	2026	Deployment regions	Railway documentation	url:https://docs.railway.com/deployments/regions.md	full	read
+S-41	T3	docs	2026	Regional availability	DigitalOcean documentation	url:https://docs.digitalocean.com/platform/regional-availability/	abstract	read
+S-42	T3	docs	2026	Indexes and constraints (PostgreSQL)	Drizzle ORM documentation	url:https://orm.drizzle.team/docs/indexes-constraints	full	read
+S-43	T3	dataset	2026	Package registries: versions and licences	crates.io, npm and PyPI	url:https://crates.io/api/v1/crates/axum	full	read
+S-44	T3	docs	2026	PostgreSQL 18.7 release notes	PostgreSQL Global Development Group	url:https://www.postgresql.org/docs/release/18.7/	abstract	read
+S-45	T3	docs	2026	Managed Databases version support policy	DigitalOcean documentation	url:https://docs.digitalocean.com/products/databases/version-support-policy/index.html.md	abstract	read
+S-46	T3	docs	2026	How to migrate from managed to self-managed PostgreSQL	DigitalOcean documentation	url:https://docs.digitalocean.com/products/databases/postgresql/how-to/migrate-to-self-managed/index.html.md	abstract	read
+S-47	T3	docs	2026	Lock down a production project	Railway documentation	url:https://docs.railway.com/guides/lock-down-production-project.md	full	read

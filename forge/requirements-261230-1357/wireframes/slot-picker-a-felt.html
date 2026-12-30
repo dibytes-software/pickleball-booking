@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="screen" content="slot-picker"><meta name="lineage" content="playtomic-padel-pickleball:court-list"><meta name="sc" content="SC-1,SC-2,SC-5,SC-13">
+<title>Player page in Baize, A: pieces on the felt</title>
+<link rel="stylesheet" href="../design-system/tokens.css"><link rel="stylesheet" href="../design-system/components/bundle.css"><link rel="stylesheet" href="sketch.css">
+</head><body class="board">
+<div class="throw">THROWAWAY drawing, player page in Baize. Courts, prices and names are invented.</div>
+<main>
+
+<figure><figcaption>1. Choose</figcaption><section class="ph bz-felt">
+  <nav class="who" aria-label="Main"><img class="print" src="img/venue-photo.webp" width="640" height="427" alt="The courts at dusk, seen from above"><a class="name bz-card bz-green" href="#"><span class="wordmark bz-foil">Your venue</span><hr class="bz-rule"><span class="imprint">Pickleball</span></a><a class="bz-link" href="#">My booking</a></nav>
+  <h1 class="title">Play tonight</h1>
+  <div class="bz-card bz-green">
+    <div class="row"><button class="bz-btn bz-cream" aria-pressed="true">Today</button><button class="bz-btn">Tomorrow</button><button class="bz-btn">Another day</button></div>
+    <div class="by-price"><span class="label">₱400 an hour</span><div class="hours"><button class="bz-btn hour" disabled><b>5<small>PM</small></b><span>Full</span></button><button class="bz-btn hour" disabled><b>6<small>PM</small></b><span>Full</span></button><button class="bz-btn bz-cream hour" aria-pressed="true"><b>7<small>PM</small></b><span>2 free</span></button><button class="bz-btn bz-navy hour"><b>8<small>PM</small></b><span>1 free</span></button><button class="bz-btn bz-navy hour"><b>9<small>PM</small></b><span>3 free</span></button><button class="bz-btn bz-navy hour"><b>10<small>PM</small></b><span>5 free</span></button></div></div>
+    <p class="note">Tap the next hour too to play longer.</p>
+    <div class="row even"><span class="label">Court</span><button class="bz-btn bz-cream" aria-pressed="true">2</button><button class="bz-btn bz-navy">5</button><button class="bz-btn bz-navy" data-court="any">Any</button></div>
+    <div class="sum"><span>7 to 8 PM</span><b class="heading">₱400</b></div>
+    <button class="bz-btn bz-gold wide" data-primary>Book Court 2</button>
+  </div>
+</section></figure>
+
+<figure><figcaption>2. Your details</figcaption><section class="ph bz-felt">
+  <nav class="bar" aria-label="Booking"><span class="wordmark bz-foil">Your venue</span><a class="bz-link" href="#">Cancel</a></nav>
+  <div><h2 class="title">Court 2,<br>7 to 8 PM</h2><p style="padding-top:6px">Tonight, ₱400</p></div>
+  <form class="bz-card bz-cream">
+    <div class="bz-field"><label class="label" for="n">Name</label><input id="n" autocomplete="name" value="Ana Reyes"></div>
+    <div class="bz-field"><label class="label" for="e">Email</label><input id="e" type="email" autocomplete="email" value="ana@example.com" aria-describedby="en"><span class="note" id="en">Your QR code and invoice go here.</span></div>
+    <div class="bz-field"><label class="label" for="m">Mobile number</label><input id="m" type="tel" autocomplete="tel" value="0917 000 0001"></div>
+    <label class="bz-check"><input type="checkbox"><span style="text-wrap:balance">Senior, PWD or athlete ID, 20% off</span></label>
+    <p class="note">No refund or change if you cannot come. If we close the court, pick a new time or get your money back. <a class="bz-link" href="#">How we use your details</a></p>
+    <button class="bz-btn bz-green wide">Hold my court for 15 minutes</button>
+  </form>
+</section></figure>
+
+<figure><figcaption>3. Pay within 15 minutes</figcaption><section class="ph bz-felt">
+  <nav class="bar" aria-label="Booking"><span class="wordmark bz-foil">Your venue</span><a class="bz-link" href="#">Cancel</a></nav>
+  <div class="row" style="gap:16px"><h2 class="title" role="timer">14:32</h2><p>left to pay for Court 2,<br>tonight, 7 to 8 PM</p></div>
+  <div class="bz-card bz-green">
+    <div class="copy"><span class="label">Send exactly</span><b class="heading">₱400.00</b><button class="bz-btn bz-navy">Copy</button></div>
+    <div class="row"><button class="bz-btn bz-cream" aria-pressed="true">GCash</button><button class="bz-btn">Maya</button><button class="bz-btn">Bank</button></div>
+    <div class="copy"><span class="label">GCash number</span><b class="fig">0917 000 0000</b><span class="note">in the name of Your Venue</span><button class="bz-btn bz-navy">Copy</button></div>
+    <button class="bz-btn" style="padding:0 8px">Save the QR code to my photos</button>
+  </div>
+  <form class="bz-card bz-cream">
+    <button type="button" class="bz-btn">Add your screenshot</button>
+    <div class="bz-field"><label class="label" for="r">Reference number</label><input id="r" inputmode="numeric" value="5021 334 771209"></div>
+    <button class="bz-btn bz-green wide">Send proof</button>
+  </form>
+</section></figure>
+
+<figure><figcaption>4. While we check the payment</figcaption><section class="ph bz-felt">
+  <nav class="bar" aria-label="Main"><span class="wordmark bz-foil">Your venue</span><a class="bz-link" href="#">My booking</a></nav>
+  <div class="in-envelope">
+    <div class="bz-letter bz-gold"><figure class="bz-cream mid"><span class="wordmark">Court 2</span></figure></div>
+    <div class="bz-envelope bz-navy mid"><h2 class="heading">We're checking your payment</h2><p>The court stays yours, and your QR code comes by email.</p></div>
+  </div>
+  <div class="bz-card bz-green">
+    <dl class="bz-ledger"><div><dt>Tonight</dt><dd>7 to 8 PM</dd></div><div><dt>You sent</dt><dd>₱400.00</dd></div><div><dt>Sent at</dt><dd>5:09 PM</dd></div></dl>
+  </div>
+</section></figure>
+
+<figure><figcaption>5. Show this at the door</figcaption><section class="ph bz-felt" style="gap:0">
+  <nav class="bar" aria-label="Main"><span class="wordmark bz-foil">Your venue</span><a class="bz-link" href="#">My booking</a></nav>
+  <div class="bz-letter bz-gold" style="z-index:1;margin-top:10px"><main class="bz-cream mid" style="gap:14px;padding:22px">
+    <h2 class="title">Court 2<br>is yours</h2>
+    <p class="imprint" style="max-width:none;white-space:nowrap">Tonight, 7 to 8 PM</p>
+    <img class="qr" src="img/qr-sample.svg" width="204" height="204" alt="Sample QR code">
+    <b class="heading">KT7-42Q</b>
+    <div class="row" style="width:100%"><button class="bz-btn bz-green">Save to photos</button><button class="bz-btn">Directions</button></div>
+  </main></div>
+  <div class="bz-envelope bz-navy mid" style="margin:-60px 12px 0;padding:80px 18% 26px"><p>Your invoice is in your email</p></div>
+</section></figure>
+
+<section aria-label="Other moments" style="display:grid;align-content:space-between">
+<figure data-state="error"><figcaption>When someone else was faster</figcaption><div class="ph half bz-felt" style="justify-content:center">
+  <dialog open class="bz-letter bz-gold" style="border:0;position:relative;margin:0;width:100%;max-width:none"><form method="dialog" class="bz-cream" style="display:grid;gap:14px;padding:22px"><h2 class="heading">Someone was faster</h2><p>Court 2 at 7 PM is taken, Court 5 is still free.</p><div class="row"><button class="bz-btn bz-green">Take Court 5</button><button class="bz-btn">Other times</button></div></form></dialog>
+</div></figure>
+<figure data-state="empty"><figcaption>When the day is full</figcaption><div class="ph half bz-felt" style="justify-content:center;height:387px">
+  <div class="bz-card bz-green"><div class="row"><button class="bz-btn bz-cream" aria-pressed="true">Today</button><button class="bz-btn">Tomorrow</button><button class="bz-btn">Another day</button></div><h2 class="heading">Tonight is full</h2><p>The next free hour is Saturday, 9 AM.</p><button class="bz-btn bz-gold wide">Show Saturday</button></div>
+</div></figure>
+</section>
+
+</main>
+<p class="credit">Photo: Elm Street Park courts, City of Greenville NC, public domain. Yours goes here.</p>
+</body></html>

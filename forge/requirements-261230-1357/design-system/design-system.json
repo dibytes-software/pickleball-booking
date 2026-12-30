@@ -1,0 +1,27 @@
+{
+  "v": 3,
+  "layout": "files",
+  "createdOnFiles": { "v": 1, "at": "2026-12-30T10:57:00Z" },
+  "title": "Baize",
+  "namespace": "Baize",
+  "libraries": [],
+  "sections": {},
+  "groups": ["Textures"],
+  "assetGroups": {
+    "Textures": {
+      "name": "Textures",
+      "tile": "l",
+      "order": ["green.webp", "navy.webp", "gold.webp", "cream.webp", "felt.webp"],
+      "files": {
+        "green.webp": { "name": "green.webp", "blob": "0ccd3ace20eb5c16e3adb8ec783b8d22", "size": 16476, "type": "image/webp" },
+        "navy.webp": { "name": "navy.webp", "blob": "d78e50b5b303ca846266d4c42529e1a2", "size": 16394, "type": "image/webp" },
+        "gold.webp": { "name": "gold.webp", "blob": "ae22d38349ad5883bc9ec021b5894b93", "size": 19666, "type": "image/webp" },
+        "cream.webp": { "name": "cream.webp", "blob": "26e9fad1b41d6768b5f23252a2dfb1e4", "size": 25164, "type": "image/webp" },
+        "felt.webp": { "name": "felt.webp", "blob": "e65d7ebec38bd1675c4215c6de07fa62", "size": 127152, "type": "image/webp" }
+      }
+    }
+  },
+  "blobs": {},
+  "docs": { "sections": [] },
+  "lastChange": { "by": "Claude", "at": "2026-12-30T11:14:00Z", "via": "Claude Code", "note": "A grain for each stock, and every piece finished in its own way; Envelope and Ledger added" }
+}

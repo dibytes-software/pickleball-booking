@@ -1,0 +1,15 @@
+date	query	where	result
+2026-12-30	PostgreSQL exclusion constraint room reservation btree_gist	official manual	S-01 used
+2026-12-30	feral concurrency control uniqueness validation duplicates	ACM / author copy	S-03 used; arXiv 1503.03653 is a different paper
+2026-12-30	axum sqlx production problems regret compile times breaking changes 2026	web, against O-1 and O-2	slow builds and breaking releases; no report of a team that left Rust
+2026-12-30	Railway outage 2026 Singapore	web, against O-1, O-3 and O-4	11 Feb, 30 Mar, 19 May and October events
+2026-12-30	Railway October 2026 security incident	web, against O-1, O-3 and O-4	S-20, S-21 used; BleepingComputer agrees
+2026-12-30	Wiz Black October AI developer platforms	web, against O-1, O-3 and O-4	same attack pattern at several platforms; no new facts on Railway
+2026-12-30	DigitalOcean App Platform outage SLA 2026	web, against O-2	S-22, S-23, S-25 used
+2026-12-30	DigitalOcean data breach 2026	web, against O-2	nothing found
+2026-12-30	DigitalOcean App Platform problems downtime slow deploys managed PostgreSQL complaints 2026	web, against O-2	repeated deployment delays and control panel faults; most complaints undated
+2026-12-30	Fastify Node.js production security vulnerabilities npm supply chain attack 2026	web, against O-3	look-alike packages and attacks on maintainers; no break-in at Fastify itself
+2026-12-30	Django HTMX limitations problems production interactive booking UI drawbacks 2026	web, against O-4	a round trip per action and a plainer look; nothing on booking apps
+2026-12-30	Resend outage 2026	web, all options	five sending problems from September to December; longest about 80 minutes
+2026-12-30	Neon 2026 incidents; managed PostgreSQL in Manila price; Alibaba Manila	web, other hosts	no better fit inside the budget
+2026-12-30	OSV, OpenSSF Scorecard, crates.io, npm, PyPI, status pages	scripts	S-05, S-06, S-25, S-33, S-34, S-43

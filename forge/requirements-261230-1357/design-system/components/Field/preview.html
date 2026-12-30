@@ -1,0 +1,30 @@
+<!-- @dsCard group="Pieces" height=520 subtitle="Pressed in, ruled and gilded" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Field</title>
+<style>
+body { padding: var(--space-4); display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); align-items: start }
+form { display: grid; gap: var(--space-3) }
+form > .bz-btn { justify-self: start } .checks { display: grid }
+</style>
+</head>
+<body class="bz-felt">
+<form class="bz-card bz-green" onsubmit="return false">
+  <div class="bz-field"><label class="label" for="a">Email a copy to</label><input id="a" type="email" placeholder="name@example.com"></div>
+  <div class="bz-field"><label class="label" for="b">Court</label><select id="b"><option>Court one</option><option selected>Court two</option></select></div>
+  <div class="checks">
+    <label class="bz-check"><input type="checkbox" id="e" checked>Every rally on its own as well</label>
+    <label class="bz-check"><input type="checkbox" id="f">Upright, for a phone</label>
+  </div>
+  <button class="bz-btn bz-gold">Send the film</button>
+</form>
+<form class="bz-card bz-cream" onsubmit="return false">
+  <div class="bz-field"><label class="label" for="c">Email a copy to</label><input id="c" value="name@example" aria-invalid="true" aria-describedby="d"><p class="small" id="d">Not sent: this address has no ending, such as .com</p></div>
+  <div class="bz-field"><label class="label" for="g">A word to go with it</label><textarea id="g" rows="4">Well played. Look at the ninth rally, you will want to keep that one.</textarea></div>
+  <button class="bz-btn bz-green">Send it again</button>
+</form>
+</body>
+</html>

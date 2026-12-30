@@ -1,0 +1,27 @@
+<!-- @dsCard group="Pieces" height=330 subtitle="Each stock finished in its own way" -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Button</title>
+<style>
+body { display: grid; gap: var(--space-4); padding: var(--space-4) }
+.row { display: flex; flex-wrap: wrap; gap: var(--space-3); align-items: center }
+.trays { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)) }
+.bz-card { padding: 30px var(--space-3) }
+</style>
+</head>
+<body class="bz-felt">
+<div class="row">
+  <button class="bz-btn bz-gold">Watch the film</button>
+  <button class="bz-btn bz-cream">See your last game</button>
+  <button class="bz-btn">Cancel</button>
+  <button class="bz-btn bz-gold" disabled>Not ready yet</button>
+</div>
+<div class="trays">
+  <div class="bz-card bz-cream row"><button class="bz-btn bz-green">Save the film</button><button class="bz-btn">Send it again</button></div>
+  <div class="bz-card bz-green row"><button class="bz-btn bz-navy">Next rally</button><button class="bz-btn bz-gold">Keep it</button></div>
+</div>
+</body>
+</html>

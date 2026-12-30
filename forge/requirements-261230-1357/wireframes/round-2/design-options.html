@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pick a design</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:18px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#1c211f;background:#fff}
+.wrap{max-width:1320px;margin:0 auto;padding:56px 40px}
+h1,h2{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.025em;line-height:1.08;text-wrap:balance}
+h1{font-size:60px;max-width:15em}h2{font-size:42px;margin-bottom:12px}
+p,li{max-width:62ch}
+.lead{font-size:21px;margin-top:18px}
+.new{display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:40px;padding:0;list-style:none;font-size:16px}
+.new b{display:block;font-size:18px;margin-bottom:4px}
+section.opt{padding:64px 0 72px}
+.opt header{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:8px 56px;align-items:end;margin-bottom:34px}
+.opt dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:16px}.opt dt{font-weight:650}.opt dd{margin:0}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}.four img,.wide img{width:100%;height:auto;display:block}.four img{border-radius:9.7%/4.5%}
+.four figcaption{font-size:16px;font-weight:600;margin-bottom:10px;padding-left:6px}
+.wide img{border-radius:20px;box-shadow:0 1px 0 #0002,0 18px 50px -18px #0004}
+.s1{background:#e6ece9}.s2{background:#ece7f3}.s3{background:#e4e9df}.s4{background:#f6f7f6}
+.refs{display:grid;grid-template-columns:repeat(5,1fr);gap:20px;margin-top:28px;font-size:15px}.refs img{width:100%;height:300px;object-fit:cover;object-position:top;border-radius:14px;margin-bottom:10px;border:1px solid #0001}
+a{color:inherit;text-underline-offset:4px}
+@media(max-width:900px){.wrap{padding:32px 18px}h1{font-size:40px}h2{font-size:32px}.new,.opt header{grid-template-columns:1fr}.four{grid-template-columns:repeat(4,72vw);overflow-x:auto}.refs{grid-template-columns:repeat(5,44vw);overflow-x:auto}}
+</style></head><body>
+<div class="wrap">
+<h1>Three ways to book, two ways to run the counter</h1>
+<p class="lead">You asked for something more modern, so I redrew the look and the steps. Names, prices and numbers are invented. Pick one booking style and one counter screen; the counter takes the colours and lettering of the style you pick.</p>
+<ul class="new">
+<li><b>It opens ready to book</b>Tonight, the next free hour and a free court are already chosen. A player who likes that taps once.</li>
+<li><b>One short form</b>Name, email, mobile. The phone can fill all three.</li>
+<li><b>Made for paying on the same phone</b>You cannot scan a QR code that is on your own screen. So it offers Copy buttons and a QR code to save.</li>
+<li><b>The ticket is the last screen</b>Court, time and QR code, large enough for the door. The invoice goes by email.</li>
+</ul>
+</div>
+
+<section class="opt s1"><div class="wrap" style="padding-top:0;padding-bottom:0">
+<header><div><h2>1. Court map</h2><p>You see your venue from above. Painted courts are free, bare ones are taken. The paint drains while you pay, and the ticket is a court too.</p></div>
+<dl><dt>Good at</dt><dd>Showing which court is which, and looking like yours alone.</dd><dt>Weak at</dt><dd>One hour at a time. The small bars show which hours are busy.</dd></dl></header>
+<div class="four"><figure><figcaption>Choose</figcaption><img src="./phone/slot-picker-1-map-step1.png" alt="Six courts drawn from above, two painted as free, with hours below"></figure><figure><figcaption>Your details</figcaption><img src="./phone/slot-picker-1-map-step2.png" alt="Name, email, mobile and the refund rule"></figure><figure><figcaption>Pay within 15 minutes</figcaption><img src="./phone/slot-picker-1-map-step3.png" alt="Countdown, amount and payment number with copy buttons"></figure><figure><figcaption>Show at the door</figcaption><img src="./phone/slot-picker-1-map-step4.png" alt="Ticket shaped like a court with a QR code"></figure></div>
+</div></section>
+
+<section class="opt s2"><div class="wrap" style="padding-top:0;padding-bottom:0">
+<header><div><h2>2. Sky hours</h2><p>The evening runs down the screen, and each hour has the colour of the sky at that time. The hour you tap opens up.</p></div>
+<dl><dt>Good at</dt><dd>Finding a time fast. The whole evening fits on one screen.</dd><dt>Weak at</dt><dd>Courts are only numbers here, not places.</dd></dl></header>
+<div class="four"><figure><figcaption>Choose</figcaption><img src="./phone/slot-picker-2-sky-step1.png" alt="Hours from 4 PM to 10 PM in sunset colours, 7 PM open with two courts"></figure><figure><figcaption>Your details</figcaption><img src="./phone/slot-picker-2-sky-step2.png" alt="Name, email, mobile and the refund rule"></figure><figure><figcaption>Pay within 15 minutes</figcaption><img src="./phone/slot-picker-2-sky-step3.png" alt="Countdown, amount and payment number with copy buttons"></figure><figure><figcaption>Show at the door</figcaption><img src="./phone/slot-picker-2-sky-step4.png" alt="Ticket with a very large 7 PM and a QR code"></figure></div>
+</div></section>
+
+<section class="opt s3"><div class="wrap" style="padding-top:0;padding-bottom:0">
+<header><div><h2>3. Floodlights</h2><p>Your own photo leads. Times and courts are big simple buttons under it. The photo here is a stand-in.</p></div>
+<dl><dt>Good at</dt><dd>Selling the place. It is also the most familiar to use.</dd><dt>Weak at</dt><dd>It needs one or two really good photos of your venue.</dd></dl></header>
+<div class="four"><figure><figcaption>Choose</figcaption><img src="./phone/slot-picker-3-flood-step1.png" alt="Photo of floodlit courts with time buttons below"></figure><figure><figcaption>Your details</figcaption><img src="./phone/slot-picker-3-flood-step2.png" alt="Name, email, mobile and the refund rule"></figure><figure><figcaption>Pay within 15 minutes</figcaption><img src="./phone/slot-picker-3-flood-step3.png" alt="Countdown, amount and payment number with copy buttons"></figure><figure><figcaption>Show at the door</figcaption><img src="./phone/slot-picker-3-flood-step4.png" alt="Ticket card over the photo with a QR code"></figure></div>
+</div></section>
+
+<section class="opt s4"><div class="wrap" style="padding-top:0;padding-bottom:0">
+<header><div><h2>Counter A. Everything on one desk</h2><p>The payment, the queue and tonight's courts share one page. Scanning a QR code and adding a walk-in are always there.</p></div>
+<dl><dt>Good at</dt><dd>One clerk doing everything: payments, walk-ins, the door.</dd><dt>Weak at</dt><dd>More to look at.</dd></dl></header>
+<div class="wide"><img src="./phone/payment-queue-a-desk.png" alt="Counter screen with the queue, one open payment and a timeline of six courts"></div>
+<header style="margin-top:72px"><div><h2>Counter B. One payment at a time</h2><p>The oldest payment fills the screen. Press A to approve or R to reject, and the next one slides in. Courts and door are on their own pages.</p></div>
+<dl><dt>Good at</dt><dd>Clearing a 5 PM rush without mistakes.</dd><dt>Weak at</dt><dd>You switch pages to see the courts.</dd></dl></header>
+<div class="wide"><img src="./phone/payment-queue-b-focus.png" alt="Counter screen filled by one payment with large approve and reject buttons"></div>
+</div></section>
+
+<div class="wrap">
+<h2>What I learned from</h2>
+<p style="margin-top:12px">Popular, current apps. I borrowed how they arrange things, not their code, pictures or words.</p>
+<div class="refs">
+<figure><img src="../refs/seatgeek-buy-event-tickets-seat-map.png" alt="SeatGeek seat map"><figcaption>SeatGeek: choose on a drawing of the place. Used in 1.</figcaption></figure>
+<figure><img src="../refs/othership-booking-app-day-schedule.png" alt="Othership schedule"><figcaption>Othership: days on top, one row per hour. Used in 2.</figcaption></figure>
+<figure><img src="../refs/playtomic-padel-pickleball-court-list.png" alt="Playtomic court list"><figcaption>Playtomic: photo first, times as buttons. Used in 3.</figcaption></figure>
+<figure><img src="../refs/mercury-bank-differently-needs-approval.png" alt="Mercury payments"><figcaption>Mercury: work to approve next to everything else. Used in A.</figcaption></figure>
+<figure><img src="../refs/bill-spend-expense-divvy-approve-request.png" alt="BILL approval"><figcaption>BILL: one request, one amount, two buttons. Used in B.</figcaption></figure>
+</div>
+<p style="margin-top:40px;font-size:15px">Photo in style 3: Elm Street Park courts, City of Greenville NC, public domain.</p>
+</div>
+</body></html>

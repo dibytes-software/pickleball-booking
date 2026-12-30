@@ -1,0 +1,13 @@
+/target
+node_modules
+/web/dist
+/e2e/test-results
+/e2e/playwright-report
+/e2e/.auth
+.env
+.env.*
+!.env.example
+*.age
+# made again from the .md files at any time
+/forge/requirements-261230-1357/requirements.html
+/forge/requirements-261230-1357/playback.html

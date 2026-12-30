@@ -1,0 +1,64 @@
+name: CI
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: 0
+  DATABASE_URL: postgres://postgres:ci-only@localhost:5432/booking # exists for the length of one run
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services: &db
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_PASSWORD: ci-only, POSTGRES_DB: booking }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo fmt --all --check
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: lint, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+      - run: bash ops/ci-schema.sh
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services: *db
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with: { shared-key: test, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+      - run: bash ops/ci-schema.sh
+      - run: cargo test --workspace --all-features --locked --no-fail-fast
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - id: has
+        run: test -f web/package-lock.json && echo yes=1 >> "$GITHUB_OUTPUT" || echo "no pages yet"
+      - uses: actions/setup-node@v7
+        if: steps.has.outputs.yes
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
+      - if: steps.has.outputs.yes
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+      - uses: actions/upload-artifact@v7
+        if: steps.has.outputs.yes
+        with: { name: web-dist, path: web/dist, retention-days: 3 }

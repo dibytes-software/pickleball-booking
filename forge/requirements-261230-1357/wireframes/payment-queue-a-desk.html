@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="screen" content="payment-queue"><meta name="lineage" content="mercury-bank-differently:needs-approval"><meta name="sc" content="SC-3,SC-4,SC-5">
+<title>Counter in Baize, A: everything on one table</title>
+<link rel="stylesheet" href="../design-system/tokens.css"><link rel="stylesheet" href="../design-system/components/bundle.css"><link rel="stylesheet" href="sketch.css"><link rel="stylesheet" href="desk.css">
+</head><body class="bz-felt">
+<nav class="top" aria-label="Main"><span class="wordmark bz-foil">Your venue</span><a href="#" aria-current="page">Desk</a><a href="#">Bookings</a><a href="#">Money</a><a href="#">Settings</a><div class="bz-field scan"><input aria-label="Scan a QR code or type a booking code" placeholder="Scan a QR or type a code"></div><span>Ben</span></nav>
+<main class="desk">
+  <section class="bz-card bz-navy queue" aria-labelledby="q"><h1 class="heading" id="q">4 to check</h1>
+    <button class="bz-btn bz-cream" aria-current="true"><b>Leo Santos</b><i class="fig">₱400</i><span>Court 4, 6 to 7 PM</span><span class="mark">Urgent, 14 min</span></button>
+    <button><b>Mia Cruz</b><i class="fig">₱800</i><span>Court 3, 8 to 10 PM</span><span class="mark">Urgent, 11 min</span></button>
+    <button><b>Ana Reyes</b><i class="fig">₱400</i><span>Court 2, 7 to 8 PM</span><span>6 min</span></button>
+    <button><b>Paolo Lim</b><i class="fig">₱900</i><span>Court 3, Sun, 1 to 3 PM</span><span>2 min</span></button>
+  </section>
+  <section class="bz-card bz-green pay" aria-label="Payment from Leo Santos">
+    <figure class="shot" role="img" aria-label="Screenshot sent by the player: 400 pesos sent on 5 February at 4:58 PM, reference 5021 334 771209"><p>Sent</p><b>₱400.00</b><dl><dt>To</dt><dd>Your Venue<br>0917 000 0000</dd><dt>Date</dt><dd>5 Feb 2027, 4:58 PM</dd><dt>Ref. no.</dt><dd>5021 334 771209</dd></dl></figure>
+    <div class="facts">
+      <div class="sum"><h2 class="heading">Leo Santos</h2><span>GCash, plays in 45 minutes, Court 4</span></div>
+      <dl class="bz-ledger"><div><dt>Should be</dt><dd>₱400.00</dd></div><div><dt>Reference they typed</dt><dd>5021 334 771209</dd><dd><button class="bz-btn bz-navy">Copy</button></dd></div></dl>
+      <fieldset class="warn"><p><b>This reference number was used on 3 Dec.</b><br><span class="note">Booking M4P-9RD, approved by Ben.</span></p><div class="bz-field"><label class="label" for="why">To approve anyway, write why</label><input id="why"></div></fieldset>
+      <div class="act"><button class="bz-btn bz-gold" data-primary>Money arrived, approve</button><button class="bz-btn">Reject with a reason</button></div>
+    </div>
+  </section>
+  <section class="day" aria-labelledby="d"><div class="sum"><h2 class="heading" id="d">Courts tonight</h2><button class="bz-btn">Add a walk-in</button></div>
+    <div class="table">
+      <div class="line"></div><div class="lane hrs"><span></span><span>3 PM</span><span>4 PM</span><span class="at">5:15 PM</span><span>6 PM</span><span>7 PM</span><span>8 PM</span><span>9 PM</span><span>10 PM</span></div>
+      <div class="lane"><b>Court 1</b><button class="bz-btn bz-green" style="grid-column:3/5">Rico Tan<small>Paid</small></button><button class="bz-btn bz-green" style="grid-column:5/8">Smash Club<small>Paid</small></button></div>
+      <div class="lane"><b>Court 2</b><button class="bz-btn bz-green" style="grid-column:2/3">Walk-in<small>Paid, cash</small></button><button class="bz-btn bz-green" style="grid-column:4/6">Joy Lim<small>Paid</small></button><button class="bz-btn bz-cream" style="grid-column:6/7">Ana Reyes<small>To check</small></button><button class="bz-btn bz-green" style="grid-column:8/9">Karl Uy<small>Paid</small></button></div>
+      <div class="lane"><b>Court 3</b><button class="bz-btn bz-green" style="grid-column:3/5">Walk-in<small>Paid, GCash</small></button><button class="bz-btn bz-green" style="grid-column:5/7">Bea Ong<small>Paid</small></button><button class="bz-btn bz-cream" style="grid-column:7/9">Mia Cruz<small>To check</small></button></div>
+      <div class="lane"><b>Court 4</b><button class="bz-btn bz-green" style="grid-column:4/5">Nico Go<small>Paid</small></button><button class="bz-btn bz-cream" style="grid-column:5/6">Leo Santos<small>To check</small></button><button class="bz-btn bz-green" style="grid-column:6/8">Tina Yu<small>Paid</small></button></div>
+      <div class="lane"><b>Court 5</b><button class="bz-btn bz-green" style="grid-column:4/6">Walk-in<small>Paid, cash</small></button><button class="bz-btn held" style="grid-column:7/8">Held<small>9 min left</small></button></div>
+      <div class="lane"><b>Court 6</b><button class="bz-btn bz-navy" style="grid-column:2/10">Closed for net repair</button></div>
+      
+    </div>
+  </section>
+</main>
+<div class="throw">THROWAWAY drawing, counter in Baize. Names, amounts and numbers are invented. Below: two other moments.</div>
+<section class="moments" aria-label="Other moments">
+  <figure data-state="empty"><figcaption>When nothing is waiting</figcaption><div class="bz-card bz-navy"><h2 class="heading">0 to check</h2><p>All payments are checked. New ones show up here by themselves.</p></div></figure>
+  <figure data-state="error"><figcaption>When another clerk was faster</figcaption><div class="bz-card bz-green"><p class="warn" role="status"><b>Already approved by Joy, 5:12 PM.</b><br>Nothing was changed. Showing the next one.</p></div></figure>
+</section>
+</body></html>
