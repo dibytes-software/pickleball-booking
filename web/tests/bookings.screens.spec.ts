@@ -29,6 +29,7 @@ const cut = async (page: Page, first: string) => {
   await page.clock.runFor(1500) // it is tried once more after a second
 }
 const record = (api: Api, answer = anas()) => signedIn(api).on(ONE, answer)
+const story = anas() // what happened before the approval is in the later part of its lists
 const press = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true }).click()
 
 screens([
@@ -64,7 +65,7 @@ screens([
   {
     name: 'record-to-check',
     path: RECORD,
-    prepare: (api) => record(api, anas({ booking: bookingLine({ state: 'to_check' }), payments: [paid({ amount_arrived: null, decision: null })], documents: [], may: ['send_again'], hours_to_move: null })),
+    prepare: (api) => record(api, anas({ booking: bookingLine({ state: 'to_check' }), payments: [paid({ amount_arrived: null, decision: null })], documents: [], emails: story.emails.slice(1), history: story.history.slice(1), may: ['send_again'], hours_to_move: null })),
     says: 'The payment waits to be checked.',
   },
   {
@@ -109,7 +110,7 @@ screens([
     prepare: (api) =>
       record(
         api,
-        after('Refund recorded: amount ₱400.00, credit memo 7, method gcash, reference number 9001223344, refunded on 3 March 2027', {
+        after('Refund recorded: amount ₱400.00, credit memo 7, method GCash, reference number 9001223344, refunded on 3 March 2027', {
           booking: bookingLine({ state: 'refunded' }),
           payments: [paid({ refunded_total: '400.00' })],
           documents: [INVOICE, { id: 'd2', kind: 'credit_memo', number: 7, issued_at: '2027-03-03T09:14:00Z', total: '400.00', corrects: 118 }],
@@ -129,13 +130,15 @@ screens([
           booking: bookingLine({ state: 'rejected' }),
           payments: [paid({ amount_arrived: '0.00', decision: { what: 'rejected', by: 'Mia', at: '2027-03-03T09:12:00Z', reject_reason: 'other', note: 'The screenshot shows another account.' } })],
           documents: [],
+          emails: [{ ...story.emails[0], kind: 'not_accepted' }, ...story.emails.slice(1)],
+          history: [{ ...story.history[0], who: 'Mia', sentence: 'Payment rejected: amount ₱0.00, reason other' }, ...story.history.slice(1)],
           may: ['send_again'],
           hours_to_move: null,
         }),
       ),
     says: 'The payment was rejected, and the hours are free again.',
   },
-  { name: 'record-held', path: RECORD, prepare: (api) => record(api, anas({ booking: bookingLine({ state: 'held' }), payments: [], documents: [], emails: [], may: [], hours_to_move: null })), says: 'Nothing is paid yet.' },
+  { name: 'record-held', path: RECORD, prepare: (api) => record(api, anas({ booking: bookingLine({ state: 'held' }), payments: [], documents: [], emails: [], history: story.history.slice(2), may: [], hours_to_move: null })), says: 'Nothing is paid yet.' },
   { name: 'record-loading', path: RECORD, prepare: (api) => signedIn(api).on(ONE, never), says: 'Booking KT7-42Q' },
   { name: 'record-not-loaded', path: RECORD, prepare: (api) => signedIn(api).on(ONE, noConnection), says: 'We could not load this' },
   { name: 'record-not-found', path: RECORD, prepare: (api) => signedIn(api).on(ONE, () => refuse(404, problem('not_found', 'We could not find this.'))), says: 'No booking has the code KT7-42Q' },

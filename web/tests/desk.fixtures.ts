@@ -112,9 +112,9 @@ export const walkedIn = (changes: Partial<BookingRecord> = {}): WalkInAnswer => 
 })
 
 export const door = (answer: DoorAnswer['answer'], sentence: string, booking: BookingLine | null = bookingLine()): DoorAnswer => ({ answer, sentence, booking, card: null })
-export const senior = (): DoorAnswer => ({
+export const senior = (paper_number: string | null = null): DoorAnswer => ({
   ...door('card', 'Look at the card first: senior citizen', bookingLine({ total: '285.71' })),
-  card: { kind: 'senior', id_number: 'QC-0012345', name: 'Ana Reyes', to_pay_without: '114.29' },
+  card: { kind: 'senior', id_number: 'QC-0012345', name: 'Ana Reyes', to_pay_without: '114.29', paper_number },
 })
 
 export const hits = (): BlockHits => ({
