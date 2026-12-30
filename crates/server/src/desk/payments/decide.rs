@@ -9,7 +9,7 @@ use jiff_sqlx::ToSqlx;
 use rules::{ApprovalProblem, Money, RejectReason, words};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::record::{record, used_before};
@@ -57,6 +57,22 @@ async fn still_to_decide(
     }
 }
 
+/// Writes the log, saves the answer and commits. The answer is the payment as it is now.
+async fn finish(
+    app: &App,
+    mut tx: Transaction<'static, Postgres>,
+    now: Timestamp,
+    payment: Uuid,
+    once: Once,
+    entry: Entry<'_>,
+) -> Result<Json<Value>, Problem> {
+    activity::write(&mut tx, now, entry).await?;
+    let answer = record(app, &mut tx, now, payment).await?;
+    let answer = once.after(&mut tx, &answer).await?;
+    tx.commit().await?;
+    Ok(Json(answer))
+}
+
 #[derive(Deserialize, Serialize)]
 pub struct CorrectReference {
     reference_number: String,
@@ -96,11 +112,7 @@ pub async fn reference(
         new: Some(json!({"reference_number": number.value})),
         reason: None,
     };
-    activity::write(&mut tx, now, entry).await?;
-    let answer = record(&app, &mut tx, now, id).await?;
-    let answer = once.after(&mut tx, &answer).await?;
-    tx.commit().await?;
-    Ok(Json(answer))
+    finish(&app, tx, now, id, once, entry).await
 }
 
 #[derive(Deserialize, Serialize)]
@@ -108,6 +120,23 @@ pub struct Approve {
     amount_arrived: String,
     reuse_reason: Option<String>,
     paper_number: Option<String>,
+}
+
+impl Approve {
+    /// The amount, the reason and the paper number.
+    fn checked(&self) -> Result<(Money, Option<String>, Option<String>), Problem> {
+        let mut wrong = BTreeMap::new();
+        let arrived = input::amount_arrived(&self.amount_arrived);
+        let arrived = check(&mut wrong, "amount_arrived", arrived);
+        let typed = self.reuse_reason.as_deref();
+        let reason = optional(&mut wrong, "reuse_reason", typed, input::reason);
+        let typed = self.paper_number.as_deref();
+        let paper = optional(&mut wrong, "paper_number", typed, input::paper_number);
+        match arrived {
+            Some(arrived) if wrong.is_empty() => Ok((arrived, reason, paper)),
+            _ => Err(Problem::fields(wrong)),
+        }
+    }
 }
 
 /// POST /api/staff/payments/{id}/approve
@@ -118,16 +147,7 @@ pub async fn approve(
     once: Once,
     Sent(sent): Sent<Approve>,
 ) -> Result<Json<Value>, Problem> {
-    let mut wrong = BTreeMap::new();
-    let arrived = input::amount_arrived(&sent.amount_arrived);
-    let arrived = check(&mut wrong, "amount_arrived", arrived);
-    let typed = sent.reuse_reason.as_deref();
-    let reason = optional(&mut wrong, "reuse_reason", typed, input::reason);
-    let typed = sent.paper_number.as_deref();
-    let paper = optional(&mut wrong, "paper_number", typed, input::paper_number);
-    let (Some(arrived), true) = (arrived, wrong.is_empty()) else {
-        return Err(Problem::fields(wrong));
-    };
+    let (arrived, reason, paper) = sent.checked()?;
 
     let now = app.clock.now();
     let mut tx = app.db.begin().await?;
@@ -137,13 +157,8 @@ pub async fn approve(
     let p = lock(&mut tx, id).await?;
     still_to_decide(&app, &mut tx, now, &p).await?;
     let reused = !used_before(&app, &mut tx, id).await?.is_empty();
-    let extra = rules::check_approval(p.due, arrived, reused, reason.as_deref()).map_err(|e| {
-        let code = match e {
-            ApprovalProblem::TooLittle => "too_little",
-            ApprovalProblem::ReasonNeeded => "reason_needed",
-        };
-        Problem::refused(code, e.to_string())
-    })?;
+    let extra = rules::check_approval(p.due, arrived, reused, reason.as_deref());
+    let extra = extra.map_err(not_approved)?;
     let reason = reason.filter(|_| reused);
     sqlx::query!(
         "update payment set decision = 'approved', decided_by = $2, decided_at = $3, amount_arrived = $4,
@@ -174,11 +189,15 @@ pub async fn approve(
         })),
         reason: reason.as_deref(),
     };
-    activity::write(&mut tx, now, entry).await?;
-    let answer = record(&app, &mut tx, now, id).await?;
-    let answer = once.after(&mut tx, &answer).await?;
-    tx.commit().await?;
-    Ok(Json(answer))
+    finish(&app, tx, now, id, once, entry).await
+}
+
+fn not_approved(why: ApprovalProblem) -> Problem {
+    let code = match why {
+        ApprovalProblem::TooLittle => "too_little",
+        ApprovalProblem::ReasonNeeded => "reason_needed",
+    };
+    Problem::refused(code, why.to_string())
 }
 
 /// Before the BIR permit the clerk may already have written the paper invoice.
@@ -304,11 +323,7 @@ pub async fn reject(
         })),
         reason: Some(sent.reason.sentence(note.as_deref())),
     };
-    activity::write(&mut tx, now, entry).await?;
-    let answer = record(&app, &mut tx, now, id).await?;
-    let answer = once.after(&mut tx, &answer).await?;
-    tx.commit().await?;
-    Ok(Json(answer))
+    finish(&app, tx, now, id, once, entry).await
 }
 
 /// POST /api/staff/payments/{id}/take-back
@@ -343,11 +358,7 @@ pub async fn take_back(
         new: Some(json!({"state": if why == "slot_gone" { "no_court" } else { "to_check" }})),
         reason: None,
     };
-    activity::write(&mut tx, now, entry).await?;
-    let answer = record(&app, &mut tx, now, id).await?;
-    let answer = once.after(&mut tx, &answer).await?;
-    tx.commit().await?;
-    Ok(Json(answer))
+    finish(&app, tx, now, id, once, entry).await
 }
 
 /// Claims the hours again. Free: to check, as it was before the rejection. Taken, or play has started: To settle.
