@@ -80,10 +80,25 @@ export async function restart() {
 }
 
 const DATABASE = process.env.DATABASE_OWNER_URL ?? 'postgres://postgres:ci-only@localhost:5432/booking'
-const psql = (database: string, ...what: string[]) => execFileSync('psql', [database, '-qAt', '-v', 'ON_ERROR_STOP=1', ...what], { encoding: 'utf8' }).trim()
+const psql = (database: string, ...what: string[]) => execFileSync('psql', [database, '-qAt', '-v', 'ON_ERROR_STOP=1', ...what], { encoding: 'utf8', stdio: 'pipe' }).trim()
 
 /** Runs SQL as the owner of the tables, for what no page can do, and gives what psql prints: values apart by |. */
 export const sql = (text: string) => psql(DATABASE, '-c', text)
+
+// ops/test/settings.sh gives the program this login
+const APP_LOGIN = process.env.APP_DATABASE_URL ?? 'postgres://booking_app:madeupmadeupmadeup@localhost:5432/booking'
+/** Runs SQL with the app's own login, which may do less. */
+export const sqlAsApp = (text: string) => psql(APP_LOGIN, '-c', text)
+/** Why the database refuses the app's own login to do this. It is an error when it does not refuse. */
+export function refusalOf(text: string): string {
+  let answer
+  try {
+    answer = sqlAsApp(text)
+  } catch (error) {
+    return (error as { stderr: string }).stderr
+  }
+  throw new Error(`the database did it: ${text} ${answer}`)
+}
 
 /** The program on a new database, at this moment in Manila, with the test venue of venue.sql, or with nothing at all as
  *  on the first day. Everything from before is gone, so a test that calls it does so first. `limits: 1` gives each
