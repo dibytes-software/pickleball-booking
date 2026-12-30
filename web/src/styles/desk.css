@@ -1,0 +1,139 @@
+/* The pages of the counter. Loaded with them (pages/staff/Layout.tsx), so players never download it.
+   As in pieces.css: only sizes and arrangement; colours, edges and letters come from Baize. */
+@layer components {
+  .staff > .top { padding-inline: 0 }
+  .top > :last-child { flex-wrap: wrap; justify-content: flex-end }
+  .top button.bz-link { min-height: 44px }
+  .top .scan { width: 230px }
+  @media (max-width: 600px) { .top .scan { display: none } } /* the page Check-in does the same */
+  .over { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-frame) }
+  .bz-field.beside { grid-auto-flow: column; align-items: center; width: max-content; font-weight: 500 }
+
+  /* ---- one desk: the queue left, the open payment right, the courts below. At 1280 x 800 all of it is in view ---- */
+  .desk { display: grid; gap: var(--space-frame) }
+  .desk > * { min-width: 0 }
+  .queue { padding: var(--space-frame) var(--space-2); gap: var(--space-2) }
+  .queue > :not(ul) { padding-inline: var(--space-frame) }
+  .queue > .line-up { flex-wrap: wrap }
+  .queue .back { padding: 0 var(--space-frame) }
+  .waiting { display: grid; gap: var(--space-1); padding: var(--space-1) var(--space-frame); font: 500 14px/1.45 var(--font-sans); text-decoration: none; border-radius: var(--radius-stock) }
+  .waiting > .line-up { align-items: center; min-height: 28px }
+  .waiting b { font-weight: 600; font-size: 16px; overflow-wrap: anywhere }
+  .waiting .line-up > :last-child { flex: none }
+  .waiting:hover { box-shadow: inset 0 0 0 1px var(--edge) }
+  .waiting:focus-visible { outline-offset: -3px }
+  .waiting.bz-cream { box-shadow: inset 0 -3px 0 var(--gold), var(--shadow-low) }
+  li + li > .waiting:not(.bz-cream) { border-top: 1px solid color-mix(in srgb, var(--edge) 45%, #0000) }
+  li:has(> .bz-cream) + li > .waiting { border-top-color: #0000 }
+
+  .pay { padding: var(--space-frame); gap: var(--space-frame) var(--space-3); align-content: stretch }
+  .said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-frame) }
+  .said:empty { position: absolute }
+  .facts { display: grid; gap: var(--space-2); align-content: space-between; container-type: inline-size }
+  .facts .bz-ledger { gap: var(--space-1) }
+  .facts .bz-ledger > div { align-items: center; flex-wrap: wrap; min-height: 32px }
+  .facts .bz-ledger dt { flex: 1 1 180px }
+  .facts .bz-ledger dd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); white-space: normal }
+  .facts dd .bz-btn, .approve > .bz-btn { padding: 0 var(--space-frame) }
+  .reference { overflow-wrap: anywhere }
+  .decide { display: grid; gap: var(--space-2) }
+  .typed, .reused, .correct { display: grid; gap: var(--space-frame) }
+  .correct { align-items: end }
+  .act { display: flex; flex-wrap: wrap; gap: var(--space-frame) }
+  .act > :first-child { flex: 1 1 auto }
+  .approve { display: grid; gap: var(--space-2) var(--space-frame) }
+  .approve > .bz-field { display: contents }
+  .paper > .bz-field { gap: var(--space-2) var(--space-frame) }
+  @container (min-width: 560px) {
+    .typed { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .typed > :only-child { grid-column: 1 / -1 }
+    .reused { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; padding: var(--space-2) var(--space-frame) }
+    .correct { grid-template-columns: minmax(0, 1fr) auto auto }
+    .correct > .warn { grid-column: 1 / -1 }
+    .approve { grid-template-columns: 140px minmax(0, 1fr) auto }
+    .approve .label, .approve .wrong { grid-column: 1 / -1 }
+    .approve .bz-btn, .approve input { grid-row: 2 }
+    .paper > .bz-field { grid-template-columns: auto minmax(0, 1fr); align-items: center }
+    .paper .wrong { grid-column: 1 / -1 }
+  }
+
+  /* the screenshot: straight, without texture, as wide as its frame; a long one scrolls in it */
+  .shot { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--space-1); height: 420px }
+  .shot > .frame { overflow-y: auto; background: var(--cream-lit); box-shadow: var(--shadow-low) }
+  .shot > .frame:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px }
+  .shot button { display: block; width: 100%; outline: none; cursor: zoom-in }
+  .shot img, .shot-large { display: block; width: 100%; height: auto }
+  dialog.bz-letter:has(.shot-large) { width: min(720px, 100% - 28px) }
+
+  /* a panel takes a column of its own beside the queue and the courts, instead of lying over them */
+  .desk > dialog.panel { position: static; width: auto; height: auto; min-width: 0 }
+  .area { display: grid; gap: var(--space-frame); align-items: start }
+  @media (min-width: 480px) { .area { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) } }
+  .panel .choice > .bz-btn { flex-grow: 0; padding: 0 var(--space-frame) }
+  .desk > .warn, .said > .warn { padding-block: var(--space-1) }
+  .panel .hours { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .hit { padding-block: var(--space-2) }
+  .hit + .hit { border-top: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
+
+  @media (max-width: 1023px) {
+    /* the open payment covers the list and has a way back */
+    .desk:not([data-open]) > .pay, .desk:not([data-open]) > .queue .back, .desk[data-open] > .queue > ul, .desk[data-open] > .queue > .small { display: none }
+  }
+  @media (min-width: 640px) {
+    .pay:has(.shot) { grid-template-columns: 220px minmax(0, 1fr) }
+    .said { grid-column: 1 / -1 }
+    .pay .shot { height: auto; min-height: 315px; contain: size }
+  }
+  @media (min-width: 1024px) {
+    .desk { grid-template-columns: 300px minmax(0, 1fr); column-gap: var(--space-3) }
+    .desk > .warn, .courts, .desk:not(:has(> .pay)) > .queue { grid-column: 1 / -1 }
+    /* the queue is as high as the open payment; a longer one scrolls in itself */
+    .desk:has(> .pay) > .queue { contain: size; min-height: 347px; grid-template-rows: auto minmax(0, 1fr) }
+    .queue > ul { overflow-y: auto }
+    .queue .back { display: none }
+  }
+  @media (min-width: 1024px) {
+    .desk:has(> .panel) { grid-template-columns: minmax(0, 1fr) 480px; grid-template-rows: auto 1fr }
+    .desk:has(> .panel):has(> .warn) { grid-template-rows: auto auto 1fr }
+    .desk:has(> .panel) > :is(.queue, .courts) { grid-column: 1 }
+    .desk > dialog.panel { grid-column: 2; grid-row: span 2; align-self: start }
+  }
+  @media (min-width: 1200px) { .desk:not(:has(> .panel)) { grid-template-columns: 340px minmax(0, 1fr) } }
+
+  /* ---- the door: the answer first, because on a phone it has to be in view ---- */
+  .door, .answer { display: grid; gap: var(--space-frame); align-content: start }
+  .answer .title { text-wrap: balance }
+  .camera { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 46vh; object-fit: cover; background: var(--shade); border-radius: var(--radius-inset) }
+  .typed-code { display: grid; gap: var(--space-frame) }
+  @media (min-width: 600px) { .typed-code { grid-template-columns: minmax(0, 1fr) auto; align-items: end } }
+  @media (min-width: 1024px) {
+    .door { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-3); align-items: start; grid-auto-flow: dense }
+    .door > * { grid-column: 2 }
+    .door > .scanner { grid-column: 1; grid-row: span 2 }
+  }
+
+  /* ---- the courts of a day: one lane to a court, and the bookings lie in them ---- */
+  .courts { display: grid; gap: var(--space-2); align-content: start }
+  .rest, .rest > p { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2) var(--space-frame) }
+  .rest { margin-left: auto }
+  .board { display: grid; grid-template-columns: fit-content(110px) minmax(0, 1fr); gap: 0 var(--space-frame) }
+  .names { padding-top: 22px }
+  .names > b, .lane { height: 48px; border-top: 1px solid color-mix(in srgb, var(--edge) 32%, #0000) }
+  .names > b { display: grid; align-items: center; font: 500 16px/1.1 var(--font-serif) }
+  .lanes { overflow-x: auto; container-type: inline-size }
+  /* eight hours fill the counter's screen; on a smaller one an hour keeps room for a name */
+  .track { position: relative; width: max(100cqw, calc(var(--hours) * max(138px, 12.5cqw))) }
+  .lane { display: grid; grid-template-columns: repeat(var(--hours), minmax(0, 1fr)); align-items: center }
+  .lane.hrs { height: 22px; border: 0; font: 500 14px/1 var(--font-sans); color: var(--ink-soft) }
+  .hrs > .at { font-weight: 600; color: var(--ink) }
+  .lane > li { grid-row: 1; padding-right: var(--space-1) }
+  .lane .bz-btn { width: 100%; height: 44px; min-height: 44px; padding: 0 var(--space-2); flex-direction: column; align-items: flex-start; gap: var(--space-1); font: 600 14px/1 var(--font-sans); --tool: #0000 }
+  .lane .bz-btn > :not(.sr-only) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15 }
+  .lane .bz-btn small { font: 500 14px/1.15 var(--font-sans); color: var(--ink-soft) }
+  .lane .bz-btn:focus-visible { outline-offset: -3px; outline-color: var(--ink) }
+  .lane .bz-green { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, #0000), var(--shadow-low) }
+  .lane .held { border: 1px dashed var(--ink) }
+  .lane span.bz-btn { cursor: default }
+  /* the hairline for now runs behind the pieces */
+  .now { position: absolute; top: 22px; bottom: 0; border-left: 2px solid var(--gold) }
+}

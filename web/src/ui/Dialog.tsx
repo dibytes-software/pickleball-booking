@@ -1,4 +1,4 @@
-import { useEffectEvent, useId, useLayoutEffect, useRef, type ReactNode, type SubmitEvent } from 'react'
+import { useEffectEvent, useId, useLayoutEffect, useRef, type ReactNode, type Ref, type SubmitEvent } from 'react'
 
 type DialogProps = {
   title: string
@@ -7,6 +7,8 @@ type DialogProps = {
   onClose: () => void
   /** The paper is a form: a submit button inside it ends here. */
   onSubmit?: (event: SubmitEvent<HTMLFormElement>) => void
+  /** `ref` of useForm. */
+  form?: Ref<HTMLFormElement>
 }
 
 // The browser's own <dialog> keeps the focus inside and gives it back. Radix's dialog, select and menu add a <style>
@@ -23,7 +25,7 @@ function useDialog(modal: boolean) {
 }
 
 /** A letter over the page, for one question that cannot wait. Prefer a Panel or an undo. */
-export function Dialog({ title, children, onClose, onSubmit }: DialogProps) {
+export function Dialog({ title, children, onClose, onSubmit, form }: DialogProps) {
   const ref = useDialog(true)
   const id = useId()
   return (
@@ -36,7 +38,7 @@ export function Dialog({ title, children, onClose, onSubmit }: DialogProps) {
         onClose()
       }}
     >
-      <Paper className="bz-cream letter-paper" onSubmit={onSubmit}>
+      <Paper className="bz-cream letter-paper" onSubmit={onSubmit} form={form}>
         <h2 className="heading" id={id}>
           {title}
         </h2>
@@ -47,7 +49,7 @@ export function Dialog({ title, children, onClose, onSubmit }: DialogProps) {
 }
 
 /** Cream at the right edge, for a longer form while the page stays in view and in use. */
-export function Panel({ title, children, onClose, onSubmit }: DialogProps) {
+export function Panel({ title, children, onClose, onSubmit, form }: DialogProps) {
   const ref = useDialog(false)
   const id = useId()
   const close = useEffectEvent(onClose)
@@ -60,7 +62,7 @@ export function Panel({ title, children, onClose, onSubmit }: DialogProps) {
   }, [ref])
   return (
     <dialog ref={ref} className="panel bz-card bz-cream" aria-labelledby={id}>
-      <Paper className="letter-paper" onSubmit={onSubmit}>
+      <Paper className="letter-paper" onSubmit={onSubmit} form={form}>
         <h2 className="heading" id={id}>
           {title}
         </h2>
@@ -70,8 +72,9 @@ export function Panel({ title, children, onClose, onSubmit }: DialogProps) {
   )
 }
 
-const Paper = ({ onSubmit, className, children }: Pick<DialogProps, 'onSubmit' | 'children'> & { className: string }) => (
+const Paper = ({ onSubmit, form, className, children }: Pick<DialogProps, 'onSubmit' | 'form' | 'children'> & { className: string }) => (
   <form
+    ref={form}
     noValidate
     className={className}
     onSubmit={(event) => {

@@ -8,7 +8,7 @@ import { dayQuery } from '@/lib/queries'
 import { byPrice, courtsFor, isFree, notOver, opensOn, outline, tap, type Chosen, type Hour } from '@/lib/slots'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/Button'
-import { Choice, Piece } from '@/ui/Choice'
+import { Choice, HourPiece } from '@/ui/Choice'
 import { Field } from '@/ui/Field'
 import { Page } from '@/ui/Page'
 import { Card } from '@/ui/pieces'
@@ -186,21 +186,6 @@ function Slots({ view, hours, waiting, off }: { view: DayView; hours: Hour[]; wa
         </Button>
       )}
     </>
-  )
-}
-
-function HourPiece({ hour, waiting, chosen, onClick }: { hour: Hour; waiting: boolean; chosen: boolean; onClick: () => void }) {
-  const [figure, half] = clockHour(hourOf(hour.starts_at)).split(' ')
-  const count = hour.free_courts.length
-  const state = count === 0 ? 'Full' : hour.bookable ? `${count} free` : 'Started'
-  return (
-    <Piece className="hour" look="second" chosen={chosen} disabled={!waiting && !isFree(hour)} aria-disabled={waiting} onClick={waiting ? undefined : onClick}>
-      <b>
-        {figure}
-        <small>{half}</small>
-      </b>
-      <span>{waiting ? '\u00a0' : state}</span>
-    </Piece>
   )
 }
 
