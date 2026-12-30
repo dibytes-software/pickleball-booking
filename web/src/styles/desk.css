@@ -67,7 +67,8 @@
 
   /* a panel takes a column of its own beside the queue and the courts, instead of lying over them */
   .desk > dialog.panel { position: static; width: auto; height: auto; min-width: 0 }
-  .area { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--space-frame) }
+  .area { display: grid; gap: var(--space-frame); align-items: start }
+  @media (min-width: 480px) { .area { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) } }
   .panel .choice > .bz-btn { flex-grow: 0; padding: 0 var(--space-frame) }
   .desk > .warn, .said > .warn { padding-block: var(--space-1) }
   .panel .hours { grid-template-columns: repeat(4, minmax(0, 1fr)) }

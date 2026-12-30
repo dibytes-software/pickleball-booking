@@ -69,16 +69,19 @@ function PickDay({ today, day }: { today: Day; day: Day }) {
   )
 }
 
-/** One lane to a court, laid out on the felt. It opens two hours before now and scrolls sideways in its own box. */
+/** One lane to a court, laid out on the felt. It opens so that a quarter of what is in view lies behind now, and
+ *  scrolls sideways in its own box. */
 function Lanes({ day, hours, now, lines }: { day: DeskDay; hours: number[]; now: number; lines: PaymentLine[] }) {
   const box = useRef<HTMLDivElement>(null)
   const first = hours[0]
   const past = (now - Date.parse(momentOf(day.day, first))) / 3_600_000
   const running = past >= 0 && past < hours.length ? Math.floor(past) : -1
-  const [start] = useState(Math.max(0, running - 2)) // later the clerk decides what is in view
+  const [start] = useState(running) // later the clerk decides what is in view
   useLayoutEffect(() => {
-    const column = box.current?.querySelector<HTMLElement>(`[data-hour="${start}"]`)
-    if (column) box.current!.scrollLeft = column.offsetLeft
+    const column = box.current?.querySelector<HTMLElement>('.at')
+    if (start < 0 || !column) return
+    const behind = Math.floor(box.current!.clientWidth / column.offsetWidth / 4)
+    box.current!.scrollLeft = (start - behind) * column.offsetWidth
   }, [start])
   const pieces = laid(day)
   return (
@@ -94,7 +97,7 @@ function Lanes({ day, hours, now, lines }: { day: DeskDay; hours: number[]; now:
         <div className="track" style={{ '--hours': hours.length } as CSSProperties}>
           <div className="lane hrs" aria-hidden="true">
             {hours.map((hour, place) => (
-              <span key={hour} data-hour={place} className={cn(place === running && 'at')}>
+              <span key={hour} className={cn(place === running && 'at')}>
                 {place === running ? time(now) : clockHour(hour)}
               </span>
             ))}

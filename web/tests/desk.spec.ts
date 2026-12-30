@@ -33,6 +33,13 @@ test('[screen-desk] the queue, the open payment with its screenshot and five cou
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(800)
 })
 
+test('[screen-desk] on a phone the courts open at the present hour', async ({ page, api }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  counter(api)
+  await page.goto('/staff')
+  await expect(page.locator('.hrs > .at')).toBeInViewport({ ratio: 1 })
+})
+
 test('[screen-desk] oldest first, and an urgent payment is marked where it stands', async ({ page, api }) => {
   counter(api).on(DESK, desk([LEO, { ...RAMON, sent_at: LEO.sent_at }, MIA, ANA]))
   await page.goto('/staff')
