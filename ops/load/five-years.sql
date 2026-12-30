@@ -187,8 +187,10 @@ insert into email (id, kind, to_address, booking_id, document_id, state, tries, 
   select pg_temp.id(what, i), kind, case when reachable then 'p' || who || '@example.com' end, booking, document, 'delivered', 1, at, at + interval '2 seconds',
     pg_temp.id(what, i)
   from sold, lateral (values ('e', 'checking', sent_at, null::uuid),
-    ('7', case state when 'rejected' then 'not_accepted' else 'yours' end, decided_at, case when state <> 'rejected' then paper end)) mail(what, kind, at, document)
-  where state not in ('held', 'ran_out') and not (state = 'to_check' and what = '7') and (channel = 'online' or (who % 2 = 0 and what = '7'))
+    ('7', case state when 'rejected' then 'not_accepted' else 'yours' end, decided_at, case when state <> 'rejected' then paper end),
+    ('6', 'yours', decided_at + interval '3 minutes', paper)) mail(what, kind, at, document) -- sent again, with another address
+  where state not in ('held', 'ran_out') and not (state = 'to_check' and what <> 'e') and (channel = 'online' or (who % 2 = 0 and what = '7'))
+    and (what <> '6' or (i % 2 = 0 and state <> 'rejected'))
   order by at, i;
 insert into activity_log (id, chain, at, staff_id, who, action, booking_id, new_value)
   select 0, '', at, 1 + i % 2, case i % 2 when 0 then 'Ben' else 'Mia' end, action, booking, new_value

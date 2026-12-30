@@ -16,6 +16,11 @@ const test = (ok, ...names) => {
   names.forEach((name) => lines.push(`test ${name} ... ${ok ? 'ok' : 'FAILED'}`));
   if (!ok) process.exitCode = 1;
 };
+process.on('exit', () => {
+  mkdirSync('results', { recursive: true });
+  writeFileSync('results/plans.txt', `${lines.join('\n')}\n`);
+  console.log(lines.join('\n'));
+});
 const sql = (text) => execFileSync('psql', [db, '-qAtX', '-v', 'ON_ERROR_STOP=1', '-c', text], { encoding: 'utf8' }).trim();
 
 // The owner is signed in with a made-up cookie. The clock of the app stands at 5 PM on the first day of the coming ones.
@@ -117,7 +122,7 @@ await section('person', () => ask('/api/staff/privacy/find', { email: sql(`selec
 
 // The same lists with a single row left. Which rows go does not matter to the plans.
 const rows = { many: { queue: sql(`select count(*) from booking where state = 'to_check'`), to_settle: sql('select count(*) from to_settle where closed_at is null') } };
-sql(`update to_settle set closed_at = created_at, closed_by = 1, closed_how = 'other' where closed_at is null
+sql(`update to_settle set closed_at = created_at, closed_by = 1, closed_how = 'other', note = 'settled by hand' where closed_at is null
   and id <> (select id from to_settle where closed_at is null order by created_at limit 1)`);
 sql(`update booking set state = 'confirmed' where state = 'to_check' and id <> (select id from booking where state = 'to_check' order by proof_at limit 1)`);
 await section('desk_one', () => ask(`/api/staff/desk?day=${today}`));
@@ -220,5 +225,3 @@ for (const query of jobs) {
   const worst = asked.filter((a) => a.query === query && nodes(a.plan).some(readAll));
   if (worst.length) lines.push(`a job reads a whole table: ${query.replace(/\s+/g, ' ').slice(0, 200)}`);
 }
-writeFileSync('results/plans.txt', `${lines.join('\n')}\n`);
-console.log(lines.join('\n'));
