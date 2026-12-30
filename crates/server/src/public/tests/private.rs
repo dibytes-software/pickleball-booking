@@ -228,8 +228,9 @@ async fn only_the_venues_own_pictures_are_public(db: PgPool) {
         .fetch_one(&kit.admin)
         .await
         .expect("a screenshot");
-    let answer = kit.get(&format!("/api/pictures/{payment}"), &As::Player);
-    assert_eq!(refusal(&answer.await), (404, "not_found"));
+    let path = format!("/api/pictures/{payment}");
+    let answer = kit.get(&path, &As::Player).await;
+    assert_eq!(refusal(&answer), (404, "not_found"));
 }
 
 #[sqlx::test(migrations = "../../migrations")]

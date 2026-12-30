@@ -67,8 +67,9 @@ pub async fn venue(State(app): State<App>) -> Result<Json<Venue>, Problem> {
     let now = app.clock.now();
     let mut db = app.db.acquire().await?;
     let row = sqlx::query!(
-        r#"select v.trade_name, v.registered_name, v.public_address, v.phone, v.email, v.how_to_complain,
-             v.certificate_picture_id, v.certificate_number, v.opened_at,
+        r#"select v.trade_name as "trade_name!", v.registered_name as "registered_name!",
+             v.public_address as "public_address!", v.phone as "phone!", v.email as "email!",
+             v.how_to_complain as "how_to_complain!", v.certificate_picture_id, v.certificate_number, v.opened_at,
              p.id as "photo?", p.width as "width?", p.height as "height?"
            from venue v left join picture p on p.id = v.photo_id"#
     )
