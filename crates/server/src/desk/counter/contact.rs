@@ -87,7 +87,8 @@ pub async fn correct(
     change.finish(&me, entry).await
 }
 
-/// POST /api/staff/bookings/{code}/send-again. The last email once more, to the address the booking has now.
+/// POST /api/staff/bookings/{code}/send-again. The last email once more, to the address the booking has now. With the
+/// QR code goes the newest invoice or payment receipt, not one that another has replaced since.
 pub async fn send_again(
     State(app): State<App>,
     Extension(me): Extension<Me>,
@@ -100,7 +101,11 @@ pub async fn send_again(
     };
     let id = change.line.id;
     let last = sqlx::query!(
-        r#"select b.email, e.kind as "kind?", e.document_id, e.data as "data?" from booking b left join lateral (
+        r#"select b.email, e.kind as "kind?", e.data as "data?",
+             case when e.kind = 'yours' then (select d.id from sales_document d where d.booking_id = b.id
+                 and d.kind <> 'credit_memo' order by d.issued_at desc, d.id desc limit 1)
+               else e.document_id end as "document_id?"
+           from booking b left join lateral (
              select m.kind, m.document_id, m.data from email m where m.booking_id = b.id and m.staff_id is null
              order by m.created_at desc, m.id desc limit 1) e on true
            where b.id = $1"#,

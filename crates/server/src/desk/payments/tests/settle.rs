@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use super::money_back::{by_gcash, refund};
 use super::{
     Proof, Waiting, approve, close_court, emails, entry, pay_difference, proof, reject, state,
     to_settle,
@@ -23,7 +24,7 @@ async fn entry_path(kit: &Kit, w: &Waiting) -> String {
     format!("/api/staff/to-settle/{id}/close")
 }
 
-async fn close(kit: &Kit, who: &As, w: &Waiting, how: &str) -> (StatusCode, Value) {
+pub(super) async fn close(kit: &Kit, who: &As, w: &Waiting, how: &str) -> (StatusCode, Value) {
     let path = entry_path(kit, w).await;
     let body = json!({"how": how, "note": "Asked the player by phone"});
     kit.post(&path, who, body).await
@@ -56,15 +57,32 @@ async fn fr_22_an_entry_stays_until_someone_settles_it(db: PgPool) {
     assert!(answer["fields"]["note"].is_string());
     assert_eq!(to_settle(&kit, &ben).await.len(), 1);
 
-    let body = json!({"how": "other", "note": "Leo gives it to the junior team"});
+    // Leo has no court. A new time, a refund or "no money" ends that; other words would leave him like this for good.
+    let (status, answer) = close(&kit, &ben, &leo, "other").await;
+    let refused = (StatusCode::CONFLICT, &json!("not_possible"));
+    assert_eq!((status, &answer["code"]), refused);
+    assert_eq!(state(&kit, &leo).await, "no_court");
+    assert_eq!(to_settle(&kit, &ben).await, list);
+
+    // Mia has her court and paid too much.
+    let more = Proof {
+        name: "Mia",
+        hours: &["2027-03-12 19:00"],
+        number: "5555 5555",
+        ..Default::default()
+    };
+    let mia = proof(&kit, more).await;
+    approve(&kit, &ben, &mia, "500.00").await;
+    let path = entry_path(&kit, &mia).await;
+    let body = json!({"how": "other", "note": "Mia gives it to the junior team"});
     let key = Uuid::now_v7();
     for _ in 0..2 {
         let (status, _) = kit.send(Method::POST, &path, &ben, key, body.clone()).await;
         assert_eq!(status, StatusCode::NO_CONTENT);
     }
-    assert!(to_settle(&kit, &ben).await.is_empty());
+    assert_eq!(to_settle(&kit, &ben).await, list);
     let log = "select count(*) from activity_log where action = 'to_settle.closed' and who = 'Ben'
-               and reason = 'Leo gives it to the junior team'";
+               and reason = 'Mia gives it to the junior team'";
     assert_eq!(kit.count(log).await, 1);
     let (status, answer) = kit.post(&path, &ben, body).await;
     assert_eq!(status, StatusCode::CONFLICT);
@@ -116,6 +134,71 @@ async fn no_money_forgets_only_the_payment_that_never_came(db: PgPool) {
     assert_eq!(state(&kit, &ramon).await, "rejected");
     let list = to_settle(&kit, &ben).await;
     assert_eq!(list, [entry(&ramon, "wrong_amount", "114.29")]);
+}
+
+/// Rain takes the whole booking of a senior who paid the difference at the door. "No money" about that difference says
+/// nothing about the transfer, which did arrive.
+#[sqlx::test(migrations = "../../migrations")]
+async fn no_money_about_the_difference_does_not_reject_the_booking(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let ben = kit.sign_in("Ben").await;
+    let senior = Proof {
+        name: "Ramon",
+        kind: Some(rules::DiscountKind::Senior),
+        sent_at: "2027-03-01 09:00",
+        ..Default::default()
+    };
+    let ramon = proof(&kit, senior).await;
+    approve(&kit, &ben, &ramon, "285.71").await;
+    pay_difference(&kit, &ramon).await;
+    close_court(&kit, &ben, &ramon, &["2027-03-03 19:00"]).await;
+    let before = to_settle(&kit, &ben).await;
+    assert_eq!(before.len(), 2);
+
+    let (_, open) = kit.get("/api/staff/to-settle", &ben).await;
+    let mut rows = open["rows"].as_array().expect("rows").iter();
+    let difference = rows.find(|row| row["amount"] == "114.29").expect("entry");
+    let id = difference["id"].as_str().expect("id");
+    let path = format!("/api/staff/to-settle/{id}/close");
+    let body = json!({"how": "no_money", "note": "Nothing in the drawer"});
+    let (status, answer) = kit.post(&path, &ben, body).await;
+    let refused = (StatusCode::CONFLICT, &json!("not_possible"));
+    assert_eq!((status, &answer["code"]), refused);
+    assert_eq!(state(&kit, &ramon).await, "no_court");
+    assert_eq!(to_settle(&kit, &ben).await, before);
+
+    // The difference goes back, and then the transfer turns out to be the one that never came.
+    let (status, answer) = refund(&kit, &ben, &ramon, by_gcash("114.29")).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let (status, answer) = close(&kit, &ben, &ramon, "no_money").await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{answer}");
+    assert_eq!(state(&kit, &ramon).await, "rejected");
+    assert!(to_settle(&kit, &ben).await.is_empty());
+}
+
+/// A late payment whose court is gone waits for a new time or a refund. "Other" would leave it like that for good.
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_late_payment_without_a_court_is_not_closed_with_other(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let ben = kit.sign_in("Ben").await;
+    let ana = proof(&kit, Proof::default()).await;
+    reject(&kit, &ben, &ana, "no_money", "0.00").await;
+    kit.at("2027-03-03 19:00:00");
+    let ben = kit.sign_in("Ben").await;
+    let back = super::step(&kit, &ben, &ana, "take-back", Value::Null).await;
+    assert_eq!(back.0, StatusCode::OK, "{}", back.1);
+    let list = [entry(&ana, "slot_gone", "400.00")];
+    assert_eq!(to_settle(&kit, &ben).await, list);
+    let (status, answer) = close(&kit, &ben, &ana, "other").await;
+    let refused = (StatusCode::CONFLICT, &json!("not_possible"));
+    assert_eq!((status, &answer["code"]), refused);
+    let words = answer["message"].as_str().expect("words");
+    assert!(
+        words.contains("new time") && words.contains("refund"),
+        "{words}"
+    );
+    assert_eq!(state(&kit, &ana).await, "no_court");
+    assert_eq!(to_settle(&kit, &ben).await, list);
 }
 
 /// An extra amount or a wrong amount that never came only corrects what arrived. The booking stays as it is.
