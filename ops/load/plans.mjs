@@ -41,17 +41,19 @@ const often = sql('select name from booking group by name having count(*) > 200 
 const rare = sql(`select name from booking group by name having count(*) = 1 order by name limit 1`);
 const find = (q) => ask(`/api/staff/bookings?q=${encodeURIComponent(q)}`);
 const needles = { code, mobile, reference, often, rare, 'part of a name': often.slice(-4), 'two letters': 'mi', 'one letter': 'A', 'last digits': mobile.slice(-4), nothing: 'Zzyzx' };
-let slowest = 0;
-for (const [what, q] of Object.entries(needles)) {
+async function timed(what, request) {
   const times = [];
   for (let n = 0; n < 5; n++) {
     const start = performance.now();
-    await find(q);
+    await request();
     times.push(performance.now() - start);
   }
-  slowest = Math.max(slowest, ...times);
-  lines.push(`search by ${what}: ${times.map((t) => Math.round(t)).join(' ')} ms`);
+  lines.push(`${what}: ${times.map((t) => Math.round(t)).join(' ')} ms`);
+  return Math.max(...times);
 }
+let slowest = 0;
+for (const [what, q] of Object.entries(needles)) slowest = Math.max(slowest, await timed(`search by ${what}`, () => find(q)));
+await timed('one payment, its picture compared with all of the same amount', () => ask(`/api/staff/payments/${payment}`));
 lines.push(`searched ${sql('select count(*) from booking')} bookings, slowest answer ${Math.round(slowest)} ms`);
 test(slowest <= 1000, 'nfr_3_search_within_a_second');
 
@@ -95,9 +97,23 @@ await section('find_reference', () => find(reference));
 await section('find_day', () => ask(`/api/staff/bookings?day=${today}`));
 await section('record', () => ask(`/api/staff/bookings/${code}`));
 await section('payment', () => ask(`/api/staff/payments/${payment}`));
+const queue = sql(`select p.id || '|' || p.amount_due from booking b join payment p on p.booking_id = b.id where b.state = 'to_check'
+  and p.purpose = 'booking' order by b.proof_at desc limit ${TIMES}`).split('\n').map((line) => line.split('|'));
+await section('approve', (n) => ask(`/api/staff/payments/${queue[n][0]}/approve`, { amount_arrived: queue[n][1] }));
 await section('desk_many', () => ask(`/api/staff/desk?day=${today}`));
 await section('to_settle_many', () => ask('/api/staff/to-settle'));
 await section('money', () => ask(`/api/staff/money/${dayAfter(today, -1)}`));
+// Two days before the first sale get 1 and 100 copies of an invoice, so that only the length of the list differs.
+const first = sql('select min(issued_on) from sales_document');
+const [dayOfOne, dayOfMany] = [dayAfter(first, -2), dayAfter(first, -1)];
+sql(`insert into sales_document select (jsonb_populate_record(d, jsonb_build_object('id', gen_random_uuid(), 'number', 900000 + n,
+    'issued_on', date '${first}' - case n when 0 then 2 else 1 end))).*
+    from (select * from sales_document where number = 1 and kind = 'invoice') d, generate_series(0, 100) n;
+  insert into document_file select id, 'x', sha256('x'), issued_at from sales_document where number >= 900000`);
+await section('sales_one', () => ask(`/api/staff/downloads/sales.csv?from=${dayOfOne}&to=${dayOfOne}`));
+await section('sales_many', () => ask(`/api/staff/downloads/sales.csv?from=${dayOfMany}&to=${dayOfMany}`));
+await section('log', () => ask(`/api/staff/log?from=${dayAfter(today, -900)}&to=${dayAfter(today, -900)}`));
+await section('person', () => ask('/api/staff/privacy/find', { email: sql(`select email from booking where code = '${code}'`), mobile }));
 
 // The same lists with a single row left. Which rows go does not matter to the plans.
 const rows = { many: { queue: sql(`select count(*) from booking where state = 'to_check'`), to_settle: sql('select count(*) from to_settle where closed_at is null') } };
@@ -123,7 +139,7 @@ for (const [, name, n, plan] of log.matchAll(/LOG: {2}SECTION (\w+) (\d+)|LOG: {
 const nodes = (plan) => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
 const readAll = (n) => /Seq Scan/.test(n['Node Type']) && (n['Actual Rows'] + (n['Rows Removed by Filter'] ?? 0)) * n['Actual Loops'] >= LARGE;
 const jobs = new Set(asked.filter((a) => a.section === 'jobs').map((a) => a.query));
-const of = (name) => asked.filter((a) => a.section === name && !jobs.has(a.query));
+const of = (name) => asked.filter((a) => a.section === name && (name === 'jobs' || !jobs.has(a.query)));
 
 mkdirSync('results/plans', { recursive: true });
 for (const name of new Set(asked.map((a) => a.section))) {
@@ -133,13 +149,13 @@ for (const name of new Set(asked.map((a) => a.section))) {
 }
 
 // Which request asks the question that DATA.md names beside each index.
-// ponytail: number and day of a document, emails, the log and deletion follow when their addresses are merged
 const PROOF = {
   court_hour_pk: ['day_many', 'day_full', 'hold'],
   booking_to_check: ['desk_many'],
   booking_held: ['hold'],
   booking_code_key: ['find_code', 'record'],
-  booking_mobile: ['find_mobile'],
+  booking_email: ['person'],
+  booking_mobile: ['find_mobile', 'person'],
   booking_name: ['find_many', 'find_one'],
   booking_play_day: ['find_day'],
   payment_reference: ['find_reference', 'payment'],
@@ -147,7 +163,10 @@ const PROOF = {
   payment_similar: ['payment'],
   payment_day: ['money'],
   to_settle_open: ['to_settle_many'],
+  email_due: ['jobs'],
   log_booking: ['record'],
+  document_day: ['sales_many'],
+  log_day: ['log'],
 };
 for (const [index, sections] of Object.entries(PROOF)) {
   const row = index.replace(/_key$/, '');
@@ -164,8 +183,22 @@ for (const [index, sections] of Object.entries(PROOF)) {
     test(uses && !scans.length, `data_hot_paths_indexed_${row}_in_${name}`, `nfr_3_index_${row}_in_${name}`);
   }
 }
+// The next number comes from the one row of its series. The index on the number is only there to refuse a second one,
+// which no plan shows.
+let refused = 'accepted';
+try {
+  sql(`insert into sales_document select (jsonb_populate_record(d, jsonb_build_object('id', gen_random_uuid()))).* from sales_document d limit 1`);
+} catch (e) {
+  refused = String(e.stderr);
+}
+const scans = of('approve').filter((a) => nodes(a.plan).some(readAll));
+scans.forEach((a) => lines.push(`approve reads a whole table: ${a.query.replace(/\s+/g, ' ').slice(0, 300)}`));
+lines.push(`a second document with the same number: ${refused.split('\n')[0]}`);
+const oneNumber = refused.includes('"document_number"') && of('approve').length > 0 && !scans.length;
+test(oneNumber, 'data_hot_paths_indexed_document_number_in_approve', 'nfr_3_index_document_number_in_approve');
+
 const inDataMd = [...readFileSync('DATA.md', 'utf8').matchAll(/^ {4}(\w+): \{ columns: /gm)].map((m) => m[1]);
-lines.push(`without a question so far: ${inDataMd.filter((i) => !PROOF[i] && !PROOF[`${i}_key`]).join(', ') || 'none'}`);
+lines.push(`without a question so far: ${inDataMd.filter((i) => i !== 'document_number' && !PROOF[i] && !PROOF[`${i}_key`]).join(', ') || 'none'}`);
 
 // A job of the worker may fall into one of the twelve, so the smallest number counts.
 const count = (name) => Math.min(...Array.from({ length: TIMES }, (_, n) => of(name).filter((a) => a.n === String(n)).length));
@@ -174,6 +207,7 @@ for (const [list, few, many, size] of [
   ['queue', 'desk_one', 'desk_many', `1 and ${rows.many.queue} payments`],
   ['search', 'find_one', 'find_many', `1 and ${sql(`select count(*) from booking where name = '${often}'`)} bookings`],
   ['to_settle', 'to_settle_one', 'to_settle_many', `1 and ${rows.many.to_settle} entries`],
+  ['sales_list', 'sales_one', 'sales_many', '1 and 100 invoices'],
 ]) {
   if (waiting.has(many)) lines.push(`waits: ${list}, its address is not there yet`);
   else {
