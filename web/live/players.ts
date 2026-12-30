@@ -74,7 +74,7 @@ export const sendStraight = (page: Page, form: object) =>
     return `${answer.status} ${said.code}: ${said.message}`
   }, form)
 
-/** Somebody holds a court:`await hold(await visit(bookAddress('2027-04-07 19:00', 2)))`. */
+/** Somebody holds a court: `await hold(await visit(bookAddress('2027-04-07 19:00', 2)))`. */
 export async function hold(page: Page, person = someone('Leo')) {
   await typeDetails(page, person)
   await holdButton(page).click()
