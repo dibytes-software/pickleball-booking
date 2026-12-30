@@ -1,4 +1,6 @@
-import type { Page } from '@playwright/test'
+import { spawn } from 'node:child_process'
+import { existsSync, openSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
+import { expect, type Page } from '@playwright/test'
 
 const app = process.env.PUBLIC_URL ?? 'http://localhost:8080'
 // ops/test/stand-ins.mjs, in place of Resend and the watcher
@@ -25,6 +27,8 @@ async function ask(url: string, body?: object) {
 export async function setClock(manila: string, runs = true) {
   await ask(`${app}/test/clock`, { at: momentIn(manila), runs })
 }
+/** What the program's clock says now. */
+export const programTime = async (): Promise<string> => (await (await ask(`${app}/api/venue`)).json()).now
 export const momentIn = (manila: string) => new Date(`${manila.replace(' ', 'T')}+08:00`).toISOString()
 
 /** The same moment for the browser, so that countdowns on the page agree with the program. Before `goto`. */
@@ -41,3 +45,20 @@ export const signals = async (): Promise<Signal[]> => (await ask(`${standIns}/si
 
 /** Forgets emails and signals and takes emails again. The database stays as it is. */
 export const forget = () => ask(`${standIns}/reset`, {})
+
+/** Stops the program the way the host does and starts it again on the same database. The runner is Linux, so /proc knows
+ *  how it was started. Afterwards its clock is the one of the computer: set it again. */
+export async function restart() {
+  const logs = new URL('../../results/app/', import.meta.url)
+  const pid = Number(readFileSync(new URL('app.pid', logs), 'utf8'))
+  const program = readlinkSync(`/proc/${pid}/exe`)
+  const lines = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').filter(Boolean)
+  const env = Object.fromEntries(lines.map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
+  process.kill(pid)
+  await expect.poll(() => existsSync(`/proc/${pid}`), 'the program stops').toBe(false)
+  const log = openSync(new URL('app.log', logs), 'a')
+  const next = spawn(program, ['serve'], { env, detached: true, stdio: ['ignore', log, log] })
+  next.unref()
+  writeFileSync(new URL('app.pid', logs), String(next.pid))
+  await expect.poll(() => fetch(`${app}/healthz`).then((answer) => answer.ok, () => false), 'the program answers again').toBe(true)
+}

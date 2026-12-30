@@ -155,7 +155,7 @@ jobs:
         with: { name: app, path: program }
       - run: bash ops/test/start-app.sh program/pickleball-booking results/app
         working-directory: .
-        env: { VENUE_SQL: crates/server/src/testkit.sql }
+        env: { VENUE_SQL: web/live/venue.sql }
       - run: npx playwright test --config live --shard ${{ matrix.part }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
