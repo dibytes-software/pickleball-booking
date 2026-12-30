@@ -94,9 +94,11 @@ export async function sendProof(page: Page) {
   await expect(h1(page)).toHaveText("We're checking your payment")
 }
 
+/** The code on the page of a confirmed booking. */
+export const bookingCode = async (page: Page) => (await page.getByText(/^[A-Z0-9]{3}-[A-Z0-9]{3}$/).textContent())!
 export const subjects = async (to: string) => (await outbox(to)).map((mail) => mail.subject)
 /** The private link behind "Open your booking". */
-export const linkIn = (mail: Mail) => mail.html!.match(/href="([^"]+\/booking#[\w-]+)"/)![1]
+export const linkIn = (mail: Mail) => mail.html!.match(/href="([^"]+\/booking#[^"]+)"/)![1]
 
 /** What a scanner reads in a picture of a QR code. */
 export async function readQr(page: Page, picture: Buffer) {

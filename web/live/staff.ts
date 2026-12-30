@@ -33,6 +33,14 @@ export async function receipt(page: Page, reference: string) {
   return picture
 }
 
+/** Adds what the wallet shows and its number, and presses "Send proof". */
+export async function sendsReceipt(page: Page, reference: string, buffer?: Buffer) {
+  const screenshot = { name: 'screenshot.png', mimeType: 'image/png', buffer: buffer ?? (await receipt(page, reference)) }
+  await page.getByLabel('Add your screenshot').setInputFiles(screenshot)
+  await page.getByLabel('Reference number').fill(reference)
+  await proofButton(page).click()
+}
+
 type Proof = { court: number; hours?: number; reference?: string; picture?: Buffer }
 
 /** Somebody books on the first page's way and sends proof. Gives the page of the booking. Each test gives its people
@@ -41,10 +49,7 @@ export async function paysOnline(visit: Visit, name: string, from: string, { cou
   const person = { ...someone(name.split(' ')[0]), name }
   const page = await visit(bookAddress(from, court, hours))
   await hold(page, person)
-  const buffer = picture ?? (await receipt(page, reference))
-  await page.getByLabel('Add your screenshot').setInputFiles({ name: 'screenshot.png', mimeType: 'image/png', buffer })
-  await page.getByLabel('Reference number').fill(reference)
-  await proofButton(page).click()
+  await sendsReceipt(page, reference, picture)
   await expect(h1(page)).toHaveText("We're checking your payment")
   return { page, person, reference }
 }

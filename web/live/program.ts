@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHmac, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, readlinkSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 
@@ -42,6 +43,17 @@ export const outbox = async (to = ''): Promise<Mail[]> => (await ask(`${standIns
 
 /** From now on Resend refuses every email, or takes them again. */
 export const switchMail = (on: boolean) => ask(`${standIns}/${on ? 'up' : 'down'}`, {})
+
+/** What Resend tells the program about an email later, with its signature. The key is the one in ops/test/settings.sh. */
+export async function report(mail: Mail, type: 'email.delivered' | 'email.bounced') {
+  const id = randomUUID()
+  const at = String(Math.floor(Date.parse(await programTime()) / 1000))
+  const body = JSON.stringify({ type, data: { email_id: mail.id } })
+  const signature = createHmac('sha256', Buffer.from('bWFkZS11cC1mb3ItdGVzdHM=', 'base64')).update(`${id}.${at}.${body}`).digest('base64')
+  const headers = { 'content-type': 'application/json', 'svix-id': id, 'svix-timestamp': at, 'svix-signature': `v1,${signature}` }
+  const answer = await fetch(`${app}/hooks/resend`, { method: 'POST', headers, body })
+  if (!answer.ok) throw new Error(`the report was refused: ${answer.status}`)
+}
 
 /** What the program told the watcher, oldest first. */
 export const signals = async (): Promise<Signal[]> => (await ask(`${standIns}/signals`)).json()

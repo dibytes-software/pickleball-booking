@@ -1,23 +1,14 @@
 import type { Page } from '@playwright/test'
 import { reach } from '../tests/reach'
-import { bookAddress, chooseHours, chosenHours, expect, h1, hold, holdButton, hour, proofButton, readQr, someone, subjects, test, typeDetails } from './players'
+import { bookAddress, bookingCode, chooseHours, chosenHours, expect, h1, hold, holdButton, hour, readQr, someone, subjects, test, typeDetails } from './players'
 import { outbox, setClock } from './program'
-import { approve, atDesk, PASSWORD, receipt } from './staff'
+import { approve, atDesk, inQueue, PASSWORD, receipt, sendsReceipt } from './staff'
 
 // 21 to 28 April 2027 belong to this file. The rows of a scenario prove its details; here it is walked from end to end.
 
 const timer = (page: Page) => page.getByRole('timer')
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
 const NO_REFUND = 'No refund or change if you cannot come. If we close the court, pick a new time or get your money back.'
-
-/** She has paid in her wallet and sends what it shows. */
-async function sendsReceipt(page: Page, reference: string) {
-  const screenshot = { name: 'screenshot.png', mimeType: 'image/png', buffer: await receipt(page, reference) }
-  await page.getByLabel('Add your screenshot').setInputFiles(screenshot)
-  await page.getByLabel('Reference number').fill(reference)
-  await proofButton(page).click()
-  await expect(h1(page)).toHaveText("We're checking your payment")
-}
 
 test("[SC-1] [FR-56] Ana books tonight's court and Ben approves: exactly two emails, the second with a payment receipt until the BIR permit is there", async ({ visit }) => {
   await setClock('2027-04-21 17:00') // a Wednesday
@@ -59,6 +50,7 @@ test("[SC-1] [FR-56] Ana books tonight's court and Ben approves: exactly two ema
 
   // 4. she has paid
   await sendsReceipt(ana, '7001 442 118350')
+  await expect(h1(ana)).toHaveText("We're checking your payment")
   await expect(timer(ana)).toHaveCount(0)
   await expect.poll(() => subjects(person.email)).toEqual(['We are checking your payment'])
 
@@ -69,6 +61,13 @@ test("[SC-1] [FR-56] Ana books tonight's court and Ben approves: exactly two ema
   await expect(h1(ana)).toHaveText('Court 2 is yours')
   await expect(ana.getByText('Your payment receipt is in your email. The paper invoice waits for you at the counter.')).toBeVisible()
   await expect.poll(() => subjects(person.email)).toHaveLength(2)
+
+  // saved: the booking, the payment, who approved it and when
+  await ben.goto(`/staff/bookings/${await bookingCode(ana)}`)
+  await expect(ben.getByRole('heading', { name: person.name })).toBeVisible()
+  await expect(ben.getByRole('main')).toContainText(/Court 2, Wed 21 Apr, 7 to 8 PM, ₱400\.00/)
+  await expect(ben.getByRole('main')).toContainText(/Amount due₱400\.00Arrived₱400\.00Reference number7001 442 118350/)
+  await expect(ben.getByRole('main')).toContainText(/Approved by Ben, 5:0\d PM\./)
 
   // told twice, and never again: the next morning's list has left the program, and nothing for her
   await setClock('2027-04-22 05:00')
@@ -121,11 +120,13 @@ test('[NFR-13] keyboard only: SC-1', async ({ visit }) => {
   // Ben has no mouse either
   const ben = await visit('/staff')
   await ben.setViewportSize({ width: 1280, height: 800 })
+  await ben.getByLabel('Email').waitFor()
   await reach(ben, 'Email')
   await ben.keyboard.type('ben@example.com')
   await reach(ben, 'Password')
   await ben.keyboard.type(PASSWORD)
   await ben.keyboard.press('Enter')
+  await inQueue(ben, person.name).waitFor()
   await reach(ben, /^Ana Domingo/)
   await ben.keyboard.press('Enter')
   await expect(ben.getByRole('heading', { name: person.name })).toBeFocused()
@@ -157,9 +158,10 @@ test('[SC-13] a senior books: ₱400.00 drops to ₱285.71 before he pays; at th
     await hold(ramon, person)
     await expect(ramon.getByText('₱285.71', { exact: true })).toBeVisible()
     await sendsReceipt(ramon, reference)
+    await expect(h1(ramon)).toHaveText("We're checking your payment")
     await approve(ben, name, '285.71')
     await expect(h1(ramon)).toHaveText(`Court ${court} is yours`)
-    codes.push((await ramon.getByText(/^[A-Z0-9]{3}-[A-Z0-9]{3}$/).textContent())!)
+    codes.push(await bookingCode(ramon))
     await expect.poll(async () => (await outbox(person.email)).at(-1)?.text).toContain('Please bring the card for your discount (Senior citizen). Without it, you pay ₱114.29 more at the door.')
   }
 
@@ -185,4 +187,72 @@ test('[SC-13] a senior books: ₱400.00 drops to ₱285.71 before he pays; at th
   await ben.getByRole('button', { name: '₱114.29 is paid, check in' }).click()
   await expect(ben.getByRole('heading', { name: 'Checked in' })).toBeVisible()
   await expect(ben.getByText('Court 4, 6 to 7 PM, Ramon Santos, paid')).toBeVisible()
+})
+
+test('[SC-2] nothing paid: free after 15 minutes; paid at minute 14 and sent at minute 17: hers if it is free, otherwise Ben sends the money back or gives a new time', async ({ visit }) => {
+  const nine = '2027-04-26 21:00'
+  await setClock('2027-04-26 19:00')
+  const [ana, leo, mia] = [{ ...someone('Ana'), name: 'Ana Rivera' }, { ...someone('Leo'), name: 'Leo Rivera' }, { ...someone('Mia'), name: 'Mia Rivera' }]
+  const pages = []
+  for (const [court, person] of [[1, ana], [2, leo], [3, mia]] as const) {
+    const page = await visit(bookAddress(nine, court))
+    await hold(page, person)
+    pages.push(page)
+  }
+  const [anas, leos, mias] = pages
+  await expect(hour(await visit(), '9 PM')).toContainText('2 free')
+
+  // 1. nobody did anything for 15 minutes
+  await setClock('2027-04-26 19:16')
+  await expect(h1(anas)).toHaveText('Your 15 minutes are over', { timeout: 15_000 })
+  await expect(anas.getByText('Court 1, tonight, 9 to 10 PM, is free for everyone again.')).toBeVisible()
+  const others = await visit()
+  await expect(hour(others, '9 PM')).toContainText('5 free')
+  for (const court of [2, 3]) await hold(await visit(bookAddress(nine, court)))
+
+  // 2. all three had paid at minute 14 and send their proof at minute 17
+  await setClock('2027-04-26 19:17')
+  await sendsReceipt(anas, '7001 442 118354')
+  await expect(h1(anas)).toHaveText("We're checking your payment")
+  for (const [page, reference] of [[leos, '7001 442 118355'], [mias, '7001 442 118356']] as const) {
+    await expect(h1(page)).toHaveText('Your 15 minutes are over', { timeout: 15_000 })
+    await sendsReceipt(page, reference)
+    await expect(h1(page)).toHaveText('We could not keep the court for you')
+  }
+
+  // Ana's court was free, so she stands in Ben's queue
+  const ben = await atDesk(visit)
+  await expect(inQueue(ben, leo.name)).toHaveCount(0)
+  await approve(ben, ana.name)
+  await expect(h1(anas)).toHaveText('Court 1 is yours')
+
+  // the other two paid for hours that are gone
+  await ben.getByRole('link', { name: 'To settle', exact: true }).click()
+  const entry = (name: string) => ben.getByRole('listitem').filter({ hasText: name })
+  for (const [court, person] of [[2, leo], [3, mia]] as const) {
+    await expect(entry(person.name)).toContainText('₱400.00')
+    await expect(entry(person.name)).toContainText(`The proof came late, and the hours were gone. It was Court ${court}, Mon 26 Apr, 9 to 10 PM.`)
+  }
+  await entry(leo.name).getByRole('button', { name: 'Refund' }).click()
+  await expect(ben.getByLabel('Amount sent back')).toHaveValue('400.00')
+  await ben.getByLabel('Reference number').fill('8002 117 004411')
+  await ben.getByLabel('Reason').fill('Somebody else had the court')
+  await ben.getByRole('button', { name: 'The money is sent, record it' }).click()
+  await expect(ben.getByText('The refund of ₱400.00 to Leo Rivera is recorded.')).toBeVisible()
+  await expect(entry(leo.name)).toHaveCount(0)
+  await expect(h1(leos)).toHaveText('We sent your money back')
+  await expect.poll(() => subjects(leo.email)).toEqual(['We are checking your payment', 'We sent your money back'])
+  expect((await outbox(leo.email))[1].text).toMatch(/₱400\.00[\s\S]*8002 117 004411/)
+
+  await entry(mia.name).getByRole('button', { name: 'New time' }).click()
+  await hour(ben, '10 PM').click()
+  await ben.getByRole('button', { name: 'Move to Court 1, 10 to 11 PM' }).click()
+  await expect(ben.getByText('Mia Rivera plays on Court 1, 10 to 11 PM now.')).toBeVisible()
+  await expect(entry(mia.name)).toHaveCount(0)
+  // nobody has looked at her money yet
+  await expect(h1(mias)).toHaveText("We're checking your payment")
+  await ben.goto('/staff')
+  await approve(ben, mia.name)
+  await expect(h1(mias)).toHaveText('Court 1 is yours')
+  await expect(mias.getByRole('main')).toContainText('Tonight, 10 to 11 PM')
 })
