@@ -18,7 +18,7 @@ use crate::once::Once;
 use crate::{App, Problem};
 
 /// Stands where a name was, so that no list shows an empty line.
-pub(super) const NO_NAME: &str = "Name deleted";
+pub const NO_NAME: &str = "Name deleted";
 
 /// `PersonRequest` in web/src/lib/api.ts.
 #[derive(Debug, Deserialize, Serialize)]
@@ -187,14 +187,15 @@ pub(super) async fn clear_contact(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::
     })
 }
 
-/// Names, companies and card numbers of those bookings among these where nothing was sold and nothing waits. The kind
-/// of a discount stays only where the table allows it without the number.
+/// Names, companies and card numbers of those bookings among these where nothing was sold and no money waits on To
+/// settle. The kind of a discount stays only where the table allows it without the number.
 pub(super) async fn clear_names(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<()> {
     sqlx::query!(
         "update booking b set name = $2, company_name = null, company_address = null, company_tin = null,
            discount_id_number = null, discount_kind = case when state in ('rejected', 'ran_out') then discount_kind end
          where id = any($1) and state in ('held', 'ran_out', 'rejected', 'refunded')
-           and not exists (select from sales_document d where d.booking_id = b.id)",
+           and not exists (select from sales_document d where d.booking_id = b.id)
+           and not exists (select from to_settle t where t.booking_id = b.id and t.closed_at is null)",
         ids,
         NO_NAME
     )
@@ -203,8 +204,17 @@ pub(super) async fn clear_names(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::Re
     Ok(())
 }
 
-/// Emails that went to this address before it was corrected on a booking.
+/// Emails that went to this address before it was corrected on a booking. One that still waits is for whoever has the
+/// booking now, and mail/send.rs would send it to the address there. So it only gets that address.
 async fn clear_other_emails(db: &mut PgConnection, email: Option<String>) -> sqlx::Result<u64> {
+    let corrected = sqlx::query!(
+        "update email e set to_address = b.email from booking b
+         where b.id = e.booking_id and b.email is not null and e.state = 'waiting' and e.staff_id is null
+           and lower(e.to_address) = $1",
+        email
+    )
+    .execute(&mut *db)
+    .await?;
     let emails = sqlx::query!(
         "update email set to_address = null, data = '{}', next_try_at = null,
            state = case state when 'waiting' then 'not_sent' else state end
@@ -213,7 +223,7 @@ async fn clear_other_emails(db: &mut PgConnection, email: Option<String>) -> sql
     )
     .execute(db)
     .await?;
-    Ok(emails.rows_affected())
+    Ok(corrected.rows_affected() + emails.rows_affected())
 }
 
 /// The saved answers to requests of the last 24 hours show whole bookings. Their keys stay, so that a form that is
@@ -237,7 +247,8 @@ async fn stays(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<Vec<String>>
     let kept = sqlx::query!(
         r#"select count(d.last) as "sold!", max(d.last) as last_sale,
              count(b.discount_id_number) filter (where d.last is not null) as "cards!",
-             count(*) filter (where d.last is null and b.state in ('to_check', 'confirmed', 'no_court')) as "waiting!",
+             count(*) filter (where d.last is null and (b.state in ('to_check', 'confirmed', 'no_court')
+               or exists (select from to_settle t where t.booking_id = b.id and t.closed_at is null))) as "waiting!",
              (select count(*) from payment p where p.booking_id = any($1)) as "payments!"
            from booking b
              left join lateral (select max(issued_on) as last from sales_document where booking_id = b.id) d on true
@@ -274,7 +285,9 @@ async fn stays(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<Vec<String>>
         ));
     }
     stays.push(
-        "The activity log for 10 years, with email addresses and mobile numbers shortened.".into(),
+        "The activity log for 10 years. Email addresses and mobile numbers are shortened in it. A name that was \
+         corrected stands there as it was and as it is."
+            .into(),
     );
     Ok(stays)
 }

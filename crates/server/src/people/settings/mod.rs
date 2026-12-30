@@ -30,6 +30,7 @@ mod venue;
 mod tests;
 
 pub use cleanup::clean_up;
+pub use privacy::NO_NAME;
 pub use setup::{SetupStep, setup_missing};
 
 pub fn routes(routes: Routes) -> Routes {
@@ -205,7 +206,7 @@ pub async fn all(db: &mut PgConnection, now: Timestamp) -> Result<Settings, Prob
         marked_dates: marked_dates(db, rules::day_of(now)).await?,
         accounts: accounts(db).await?,
         staff: staff(db).await?,
-        setup_missing: setup_missing(db).await?,
+        setup_missing: setup_missing(db, now).await?,
         open: setup::is_open(db).await?,
     })
 }

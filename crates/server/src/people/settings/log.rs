@@ -37,8 +37,12 @@ pub async fn list(
 ) -> Result<Json<Page<LogLine>>, Problem> {
     let mut wrong = BTreeMap::new();
     let mut day = |field, value: &Option<String>| {
-        let day = filled(value).map(str::parse::<Date>).transpose();
-        check(&mut wrong, field, day.map_err(|_| "Choose a day")).flatten()
+        // The database knows no days as old as `Date` does.
+        let day = filled(value).map(|typed| {
+            let day = typed.parse::<Date>().ok().filter(|day| day.year() > 2000);
+            day.ok_or("Choose a day")
+        });
+        check(&mut wrong, field, day.transpose()).flatten()
     };
     let from = day("from", &filter.from);
     let to = day("to", &filter.to);

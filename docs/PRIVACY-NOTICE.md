@@ -47,7 +47,7 @@ The page loads no scripts from other companies.
 | Your name, if we could not accept the payment | 6 months after that decision |
 | Invoices and payments with name, amount and reference number, and the ID number of a legal discount | 10 years after the year of the sale, for the tax rules |
 | Reference numbers and fingerprints of screenshots | 10 years, to notice when a proof is used twice |
-| The list of what staff did, with email addresses and mobile numbers shortened | 10 years |
+| The list of what staff did, with email addresses and mobile numbers shortened. If we corrected your name, the old and the new one stand in it. | 10 years |
 | Safety copies | 2 days for the hourly ones, 14 nights for the nightly ones. A monthly copy of the tax records without email addresses and mobile numbers stays for 10 years. |
 
 The app deletes these by itself, every night.

@@ -29,6 +29,8 @@ const RUN_LASTS: SignedDuration = SignedDuration::from_mins(10);
 /// that also deletes what earlier nights would have deleted.
 pub async fn clean_up(app: &App) -> Result<(), Problem> {
     let now = app.clock.now();
+    // Each time, not only at night: a saved answer can hold what a booking holds, so it goes after 24 hours.
+    all_of(|| old_answers(app, now - DAY)).await?;
     let day = rules::day_of(now - HOUR_OF_NIGHT);
     let begun = sqlx::query!(
         "insert into job_run as j (name, period, started_at) values ($1, $2, $3)
@@ -158,6 +160,7 @@ async fn rejected_names(app: &App, before: Timestamp) -> Result<u64, Problem> {
         "select b.id from booking b join payment p on p.booking_id = b.id and p.purpose = 'booking'
          where p.decision = 'rejected' and p.decided_at < $1 and b.state in ('rejected', 'refunded') and b.name <> $2
            and not exists (select from sales_document d where d.booking_id = b.id)
+           and not exists (select from to_settle t where t.booking_id = b.id and t.closed_at is null)
          order by b.id limit $3 for update of b skip locked",
         before.to_sqlx(),
         privacy::NO_NAME,
@@ -248,7 +251,8 @@ async fn old_bookings(app: &App, since: Date) -> Result<u64, Problem> {
     let mut tx = app.db.begin().await?;
     let ids = sqlx::query_scalar!(
         "select b.id from booking b
-         where b.made_at < $1 and exists (select from payment p where p.booking_id = b.id)
+         where b.made_at < $1 and (b.paper_date is null or b.paper_date < $2)
+           and exists (select from payment p where p.booking_id = b.id)
            and not exists (select from sales_document d where d.booking_id = b.id)
            and not exists (select from payment p left join refund r on r.payment_id = p.id where p.booking_id = b.id
              and (p.sent_at >= $1 or p.decided_at >= $1 or r.refunded_on >= $2))
@@ -293,8 +297,6 @@ async fn delete_bookings(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<()
 async fn leftovers(app: &App, now: Timestamp, day: Date) -> Result<u64, Problem> {
     let month_ago = at_hour(kept_since(Kept::ErrorLog, day), 0).to_sqlx();
     let half_year_ago = at_hour(kept_since(Kept::PrivateDetails, day), 0).to_sqlx();
-    // Saved answers can hold what a booking holds, so they are gone after 24 hours.
-    let answers = all_of(|| old_answers(app, now - DAY)).await?;
     let links = sqlx::query!(
         "delete from staff_link where used_at is not null or ends_at <= $1",
         now.to_sqlx()
@@ -316,7 +318,7 @@ async fn leftovers(app: &App, now: Timestamp, day: Date) -> Result<u64, Problem>
     let reports = reports.execute(&app.db).await?.rows_affected();
     let runs = sqlx::query!("delete from job_run where started_at < $1", half_year_ago);
     let runs = runs.execute(&app.db).await?.rows_affected();
-    Ok(answers + links + letters + sessions + reports + runs)
+    Ok(links + letters + sessions + reports + runs)
 }
 
 async fn old_answers(app: &App, before: Timestamp) -> Result<u64, Problem> {

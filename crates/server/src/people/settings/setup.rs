@@ -51,14 +51,14 @@ pub async fn is_open(db: &mut PgConnection) -> sqlx::Result<bool> {
 }
 
 /// Steps of the first day that are missing. Empty once booking is open.
-pub async fn setup_missing(db: &mut PgConnection) -> sqlx::Result<Vec<SetupStep>> {
+pub async fn setup_missing(db: &mut PgConnection, now: Timestamp) -> sqlx::Result<Vec<SetupStep>> {
     if is_open(db).await? {
         return Ok(Vec::new());
     }
-    missing(db, None).await
+    missing(db, rules::day_of(now)).await
 }
 
-async fn missing(db: &mut PgConnection, from: Option<Date>) -> sqlx::Result<Vec<SetupStep>> {
+async fn missing(db: &mut PgConnection, today: Date) -> sqlx::Result<Vec<SetupStep>> {
     let have = sqlx::query!(
         r#"select exists (select from venue) as "venue!",
              exists (select from venue where certificate_picture_id is not null) as "certificate!",
@@ -70,7 +70,7 @@ async fn missing(db: &mut PgConnection, from: Option<Date>) -> sqlx::Result<Vec<
     )
     .fetch_one(&mut *db)
     .await?;
-    let all_priced = unpriced(db, from).await?.is_empty();
+    let all_priced = unpriced(db, today).await?.is_empty();
     let steps = [
         (have.venue, SetupStep::Venue),
         (have.certificate, SetupStep::Certificate),
@@ -85,8 +85,8 @@ async fn missing(db: &mut PgConnection, from: Option<Date>) -> sqlx::Result<Vec<
 }
 
 /// Open hours without a price, such as "weekday 7 PM". Weekdays need a weekday price, Saturday and Sunday a weekend
-/// price, and a marked date a weekend price for the hours of its weekday. Marked dates before `from` no longer count.
-async fn unpriced(db: &mut PgConnection, from: Option<Date>) -> sqlx::Result<Vec<String>> {
+/// price, and a marked date a weekend price for the hours of its weekday. Marked dates that are over no longer count.
+async fn unpriced(db: &mut PgConnection, today: Date) -> sqlx::Result<Vec<String>> {
     let rows = sqlx::query!(
         r#"select need.day_type as "day_type!", need.hour as "hour!" from (
              select case when o.weekday > 5 then 'weekend' else 'weekday' end as day_type, h as hour
@@ -95,11 +95,11 @@ async fn unpriced(db: &mut PgConnection, from: Option<Date>) -> sqlx::Result<Vec
              select 'weekend', h
              from marked_date m join opening_hours o on o.weekday = extract(isodow from m.day),
                generate_series(o.opens::int, o.closes - 1) h
-             where $1::date is null or m.day >= $1
+             where m.day >= $1
            ) need
            where not exists (select from price p where p.day_type = need.day_type and p.hour = need.hour)
            order by 1, 2"#,
-        from.map(|day| day.to_sqlx()) as _
+        today.to_sqlx()
     )
     .fetch_all(db)
     .await?;
@@ -120,7 +120,7 @@ pub async fn finish(State(app): State<App>, Extension(me): Extension<Me>, once: 
     if let Some(answer) = done {
         return Ok(Json(answer));
     }
-    let missing = setup_missing(&mut change.tx).await?;
+    let missing = setup_missing(&mut change.tx, change.now).await?;
     if !missing.is_empty() {
         let names: Vec<_> = missing.iter().map(|step| step.name()).collect();
         let message = format!("Booking stays closed. Still missing: {}.", names.join(", "));
@@ -145,7 +145,7 @@ pub(super) async fn stay_complete(db: &mut PgConnection, now: Timestamp) -> Resu
     if !is_open(db).await? {
         return Ok(());
     }
-    let today = Some(rules::day_of(now));
+    let today = rules::day_of(now);
     let mut missing = missing(db, today).await?;
     missing.retain(|step| *step != SetupStep::Staff);
     let sentence = match missing.first() {

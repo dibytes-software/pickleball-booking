@@ -99,6 +99,44 @@ async fn gv_57_an_invoice_stays_to_the_end_of_the_tenth_year(db: PgPool) {
     assert_eq!(last, date(2037, 12, 31));
 }
 
+/// Ten years count from the last thing that happened to the money. Older years than in the other tests, because the
+/// database refuses a day that has not come yet.
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_booking_with_money_goes_ten_years_after_the_last_thing(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2013-03-02 10:00");
+    for court in 1..=5 {
+        booked(&kit, "Ana", court, "2013-03-03 19:00", "rejected").await;
+    }
+    booked(&kit, "Ana", 1, "2013-03-03 20:00", "rejected").await;
+    run(
+        &kit,
+        "update booking set paper_number = case when starts_at = '2013-03-03T20:00:00+08' then 'paper'
+           else (array['nothing', 'refund', 'decision', 'settled', 'open'])[court_id] end;
+         update booking set paper_date = '2014-01-02' where paper_number = 'paper';
+         update payment set amount_arrived = 300;
+         update payment p set decided_at = '2014-01-02T10:00:00+08'
+           from booking b where b.id = p.booking_id and b.paper_number = 'decision';
+         insert into refund (id, payment_id, amount, method, refunded_on, reason, made_at, made_by)
+           select gen_random_uuid(), p.id, 300, 'cash', '2014-01-02', 'Too little arrived', '2014-01-02T10:00:00+08', 1
+           from payment p join booking b on b.id = p.booking_id where b.paper_number = 'refund';
+         insert into to_settle (id, booking_id, payment_id, why, amount, created_at, closed_at, closed_how)
+           select gen_random_uuid(), b.id, p.id, 'wrong_amount', 300, p.sent_at,
+             case b.paper_number when 'settled' then '2014-01-02T10:00:00+08'::timestamptz end,
+             case b.paper_number when 'settled' then 'refund' end
+           from payment p join booking b on b.id = p.booking_id where b.paper_number in ('settled', 'open');",
+    )
+    .await;
+    let left = "select paper_number from booking order by 1";
+    night(&kit, "2023-12-31").await;
+    assert_eq!(texts(&kit, left).await.len(), 6);
+    night(&kit, "2024-01-01").await;
+    let later = ["decision", "open", "paper", "refund", "settled"];
+    assert_eq!(texts(&kit, left).await, later);
+    night(&kit, "2025-01-01").await;
+    assert_eq!(texts(&kit, left).await, ["open"]);
+}
+
 /// Every other row of "How long things are kept" in one night, 15 December: what belongs to Ana or Mia is on its last
 /// day, what belongs to Leo or Ben is one day past it.
 #[sqlx::test(migrations = "../../migrations")]
@@ -250,13 +288,18 @@ async fn fr_61_the_clean_up_runs_once_a_night_and_catches_up(db: PgPool) {
     clean_up(&kit.app).await.expect("clean-up");
     assert_eq!(kit.count("select count(*) from booking").await, 0);
 
-    let report = "insert into mail_report (id, at) values ('old', '2027-01-01T00:00:00Z')";
+    let report = "insert into mail_report (id, at) values ('old', '2027-01-01T00:00:00Z');
+        insert into request (key, what, created_at)
+          values ('00000000-0000-7000-8000-00000000000a', '\\x00', '2027-04-04T14:00:30+08')";
     let reports = "select count(*) from mail_report";
     run(&kit, report).await;
     for moment in ["2027-04-05 14:01", "2027-04-06 02:59"] {
         kit.at(moment);
         clean_up(&kit.app).await.expect("clean-up");
         assert_eq!(kit.count(reports).await, 1, "{moment}");
+        // A saved answer does not wait for the night.
+        let answers = "select count(*) from request";
+        assert_eq!(kit.count(answers).await, 0, "{moment}");
     }
     night(&kit, "2027-04-06").await;
     assert_eq!(kit.count(reports).await, 0);

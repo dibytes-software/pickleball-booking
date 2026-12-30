@@ -73,8 +73,18 @@ pub async fn put_details(
     )
     .execute(db)
     .await?;
-    let old = old.map(|old| in_words(&old)).unwrap_or_default();
-    change.finish("venue.changed", old, in_words(&new)).await
+    let old = old.as_ref().map(details_in_words).unwrap_or_default();
+    change
+        .finish("venue.changed", old, details_in_words(&new))
+        .await
+}
+
+/// The log shortens what is called "email", because that belongs to a person. This one is the venue's own and public.
+fn details_in_words(details: &VenueDetails) -> Words {
+    let mut words = in_words(details);
+    let email = words.remove("email").unwrap_or_default();
+    words.insert("public_email".to_owned(), email);
+    words
 }
 
 fn checked_details(form: &VenueDetails) -> Result<VenueDetails, Problem> {
@@ -198,17 +208,17 @@ pub async fn put_court(
     Sent(form): Sent<CourtForm>,
 ) -> Answer {
     let name = form.name()?;
+    if !form.active {
+        // Holds that are over do not count. On its own, before the lock on the court: a new hold locks the court first
+        // and then such an old one.
+        bookings::sweep(&app).await?;
+    }
     let (mut change, done) = Change::begin(&app, &me, once, &form).await?;
     if let Some(answer) = done {
         return Ok(Json(answer));
     }
     let now = change.now;
     let db: &mut PgConnection = &mut change.tx;
-    if !form.active {
-        // Holds that are over do not count. This comes before the lock on the court, because someone who holds such a
-        // booking may be waiting for the court.
-        bookings::free_ran_out(db, now, None).await?;
-    }
     // Waits for everyone who is taking an hour on this court right now.
     // ponytail: someone who read the list of courts a moment before can still get an hour. Read it again after
     // taking the hours, in bookings::take_hours, if that ever happens.
