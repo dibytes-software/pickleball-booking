@@ -20,9 +20,9 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'pages', testIgnore: /speed/ },
+    { name: 'pages', testIgnore: /speed\.spec/ },
     // measured alone, after everything else
-    { name: 'speed', testMatch: /speed/, dependencies: ['pages'], workers: 1, fullyParallel: false },
+    { name: 'speed', testMatch: /speed\.spec/, dependencies: ['pages'], workers: 1, fullyParallel: false },
   ],
   webServer: { command: `node tests/serve.ts ${port}`, port, reuseExistingServer: !process.env.CI },
 })
