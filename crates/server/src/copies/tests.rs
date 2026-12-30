@@ -10,8 +10,9 @@ use uuid::Uuid;
 
 use super::check::{What, compare};
 use super::make;
+use crate::mail::{self, Letter};
 use crate::observe::tests::watcher_for;
-use crate::testkit::{As, Kit};
+use crate::testkit::{As, Kit, manila};
 
 /// The test venue with a folder of its own as the storage outside, and the owner's key.
 struct Outside {
@@ -96,15 +97,26 @@ async fn sale(kit: &Kit, day: &str) {
            '00000000-0000-7000-8000-0000000000a1', '{day} 09:10+08', '{day}', '=1+1', 400, 357.14, 0, 42.86, 400,
            357.14, 0, '{{}}');
          insert into document_file (document_id, pdf, sha256, made_at)
-         values ('00000000-0000-7000-8000-0000000000d1', 'the paper', sha256('the paper'), '{day} 09:11+08');
-         insert into email (id, kind, to_address, booking_id, state, created_at)
-         values ('00000000-0000-7000-8000-0000000000e1', 'yours', 'ana@example.com',
-           '00000000-0000-7000-8000-0000000000b1', 'sent', '{day} 09:11+08')"
+         values ('00000000-0000-7000-8000-0000000000d1', 'the paper', sha256('the paper'), '{day} 09:11+08')"
     );
     sqlx::raw_sql(sqlx::AssertSqlSafe(sql))
         .execute(&kit.admin)
         .await
         .expect("sale");
+    let yours = Letter {
+        kind: "yours",
+        to: "ana@example.com",
+        booking: "00000000-0000-7000-8000-0000000000b1".parse().ok(),
+        ..Default::default()
+    };
+    let mut db = kit.app.db.acquire().await.expect("db");
+    mail::queue(&mut db, manila(&format!("{day} 09:11")), yours)
+        .await
+        .expect("queued");
+    sqlx::raw_sql("update email set state = 'sent'")
+        .execute(&kit.admin)
+        .await
+        .expect("sent");
 }
 
 #[sqlx::test(migrations = "../../migrations")]

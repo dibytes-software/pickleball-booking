@@ -5,9 +5,8 @@
 use std::time::Duration;
 
 use jiff::SignedDuration;
-use jiff_sqlx::ToSqlx;
 
-use crate::{App, Problem};
+use crate::{App, Problem, mail};
 
 /// Longer than this and an email counts as stuck.
 const EMAIL_MAY_WAIT: SignedDuration = SignedDuration::from_mins(30);
@@ -27,12 +26,8 @@ pub async fn tell(app: &App, address: &str, all_right: bool) {
 
 /// Every two minutes: is an email stuck?
 pub async fn emails(app: &App) -> Result<(), Problem> {
-    let stuck = sqlx::query_scalar!(
-        r#"select exists (select from email where state = 'waiting' and created_at < $1) as "stuck!""#,
-        (app.clock.now() - EMAIL_MAY_WAIT).to_sqlx()
-    )
-    .fetch_one(&app.db)
-    .await?;
+    let oldest = mail::oldest_waiting(&app.db, app.clock.now()).await?;
+    let stuck = oldest.is_some_and(|waited| waited > EMAIL_MAY_WAIT);
     tell(app, &app.settings.watch_emails_url, !stuck).await;
     Ok(())
 }

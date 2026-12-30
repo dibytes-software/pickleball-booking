@@ -125,6 +125,8 @@ async fn fr_32_the_same_number_of_hours(db: PgPool) {
     let ana = booked(&kit, "confirmed", "Ana", 2, &[seven, eight], None).await;
     let leo = booked(&kit, "to_check", "Leo", 3, &[seven], None).await;
     let ben = kit.sign_in("Ben").await;
+    assert_eq!(look(&kit, &ben, &ana).await["hours_to_move"], 2);
+    assert_eq!(look(&kit, &ben, &leo).await["hours_to_move"], Value::Null);
     let (status, answer) = move_to(&kit, &ben, &ana, 2, &[nine]).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(
@@ -185,6 +187,11 @@ async fn a_booking_that_lost_a_part_moves_as_a_whole(db: PgPool) {
     rain(&kit, &ben, &[2], "2027-03-03 16:00", "2027-03-03 23:00").await;
     let r = look(&kit, &ben, &ana).await;
     assert_eq!(r["to_settle"][0]["amount"], "400.00");
+    assert_eq!(
+        r["booking"]["slot"]["hours"].as_array().map(Vec::len),
+        Some(1)
+    );
+    assert_eq!(r["hours_to_move"], 2);
     let (status, _) = move_to(&kit, &ben, &ana, 1, &[SATURDAY]).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "one hour for two");
     let both = [SATURDAY, "2027-03-06 20:00"];

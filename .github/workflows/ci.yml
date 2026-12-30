@@ -43,7 +43,7 @@ jobs:
       - run: bash ops/test/postgres-tools.sh
       - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with: { tool: cargo-nextest@0.9.155 }
-      - run: cargo nextest run --profile ci --workspace --all-features --locked --no-tests=pass
+      - run: cargo nextest run --profile ci --workspace --all-features --locked
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: tests-rust, path: target/nextest/ci/junit.xml, retention-days: 30 }

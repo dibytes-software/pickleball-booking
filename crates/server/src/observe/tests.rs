@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 use super::watcher;
 use crate::copies::check;
+use crate::mail::{self, Letter};
 use crate::testkit::{As, Kit, manila};
 
 /// A watcher on this computer that writes down what it is told.
@@ -33,13 +34,15 @@ fn heard(told: &Mutex<Vec<String>>) -> Vec<String> {
 async fn watch_4_an_email_that_waits_more_than_30_minutes_is_reported(db: PgPool) {
     let mut kit = Kit::venue(db).await;
     let told = watcher_for(&mut kit).await;
-    sqlx::raw_sql(
-        "insert into email (id, kind, to_address, created_at, next_try_at)
-         values (gen_random_uuid(), 'trouble', 'carla@example.com', '2027-03-03 19:00+08', '2027-03-03 19:40+08')",
-    )
-    .execute(&kit.admin)
-    .await
-    .expect("email");
+    let letter = Letter {
+        kind: "trouble",
+        to: "carla@example.com",
+        ..Default::default()
+    };
+    let mut db = kit.app.db.acquire().await.expect("db");
+    mail::queue(&mut db, manila("2027-03-03 19:00"), letter)
+        .await
+        .expect("queued");
     kit.at("2027-03-03 19:30:00");
     watcher::emails(&kit.app).await.expect("looked");
     kit.at("2027-03-03 19:30:01");
