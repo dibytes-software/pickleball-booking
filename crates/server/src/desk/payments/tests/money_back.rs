@@ -11,7 +11,7 @@ use super::{
     Proof, Waiting, approve, close_court, emails, entry, pay_difference, proof, record, reject,
     state, to_settle,
 };
-use crate::testkit::{As, Kit};
+use crate::testkit::{As, Kit, manila};
 
 /// What a clerk types after sending money by GCash.
 fn by_gcash(amount: &str) -> Value {
@@ -30,6 +30,26 @@ async fn reverse(kit: &Kit, who: &As, w: &Waiting) -> (StatusCode, Value) {
     let path = format!("/api/staff/bookings/{}/reverse", w.code);
     kit.post(&path, who, json!({"reason": "wrong payment"}))
         .await
+}
+
+/// The code in the QR picture of the player's email.
+async fn door_code(kit: &Kit, w: &Waiting) -> String {
+    sqlx::query_scalar!(
+        "select token from door_code where booking_id = $1 and replaced_at is null",
+        w.booking
+    )
+    .fetch_one(&kit.admin)
+    .await
+    .expect("a code")
+}
+
+/// What the check-in screen answers to this code.
+async fn scan(kit: &Kit, who: &As, code: &str) -> Value {
+    let (status, door) = kit
+        .post("/api/staff/check-in", who, json!({"code": code}))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{door}");
+    door["answer"].clone()
 }
 
 /// The credit memos so far as (listed before VAT, VAT, total), each citing its invoice.
@@ -176,9 +196,11 @@ async fn gv_50_settled_by_a_refund(db: PgPool) {
 async fn gv_38_reverse_an_approval(db: PgPool) {
     let kit = Kit::venue(db).await;
     kit.permit(41).await;
+    kit.at("2027-03-03 18:30:00");
     let (ben, carla) = (kit.sign_in("Ben").await, kit.sign_in("Carla").await);
     let ana = proof(&kit, Proof::default()).await;
     approve(&kit, &ben, &ana, "500.00").await;
+    let first = door_code(&kit, &ana).await;
     let (status, answer) = reverse(&kit, &ben, &ana).await;
     assert_eq!(
         (status, &answer["code"]),
@@ -188,10 +210,8 @@ async fn gv_38_reverse_an_approval(db: PgPool) {
 
     let (status, answer) = reverse(&kit, &carla, &ana).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
-    assert_eq!(
-        answer["booking"]["state"], "to_check",
-        "so the door says Not approved"
-    );
+    assert_eq!(answer["booking"]["state"], "to_check");
+    assert_eq!(scan(&kit, &ben, &first).await, "not_approved");
     assert_eq!(kit.count("select count(*) from court_hour").await, 1);
     assert_eq!(
         credit_memos(&kit).await,
@@ -209,8 +229,9 @@ async fn gv_38_reverse_an_approval(db: PgPool) {
 
     // Approved again: a new code for the door, a new invoice with its own number.
     assert_eq!(approve(&kit, &ben, &ana, "400.00").await.0, StatusCode::OK);
-    let codes = "select count(*) from door_code where replaced_at is null";
-    assert_eq!(kit.count(codes).await, 1);
+    assert_eq!(scan(&kit, &ben, &first).await, "replaced");
+    let second = door_code(&kit, &ana).await;
+    assert_eq!(scan(&kit, &ben, &second).await, "in");
     let invoices =
         "select count(*) from sales_document where kind = 'invoice' and number in (42, 43)";
     assert_eq!(kit.count(invoices).await, 2);
@@ -220,16 +241,26 @@ async fn gv_38_reverse_an_approval(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn gv_38_a_walk_in_goes_the_same_way(db: PgPool) {
     let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:30:00");
     let (ben, carla) = (kit.sign_in("Ben").await, kit.sign_in("Carla").await);
-    let walk_in = proof(&kit, Proof::default()).await;
-    approve(&kit, &ben, &walk_in, "400.00").await;
-    sqlx::query!(
-        "update booking set channel = 'counter', proof_at = null, email = null, email_key = null where id = $1",
-        walk_in.booking
-    )
-    .execute(&kit.admin)
-    .await
-    .expect("a walk-in");
+    let form = json!({
+        "court_id": 2, "hours": [manila("2027-03-03 19:00")], "name": "Leo", "email": null, "mobile": null,
+        "method": "cash", "reference_number": null, "discount": null, "company": null, "paper": null,
+    });
+    let (status, sold) = kit.post("/api/staff/walk-ins", &ben, form).await;
+    assert_eq!(status, StatusCode::OK, "{sold}");
+    let (line, paid) = (&sold["booking"]["booking"], &sold["booking"]["payments"][0]);
+    let id = |of: &Value| {
+        of["id"]
+            .as_str()
+            .and_then(|id| id.parse().ok())
+            .expect("id")
+    };
+    let walk_in = Waiting {
+        booking: id(line),
+        payment: id(paid),
+        code: line["code"].as_str().expect("code").to_owned(),
+    };
     let missing = "select count(*) from booking where paper_needed and paper_number is null";
     assert_eq!(kit.count(missing).await, 1);
     let (status, answer) = reverse(&kit, &carla, &walk_in).await;

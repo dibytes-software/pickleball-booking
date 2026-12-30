@@ -1,11 +1,12 @@
 //! The counter page: the queue, the counts and the day.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use axum::http::StatusCode;
+use futures_util::future::join_all;
 use serde_json::Value;
 use sqlx::PgPool;
+use tracing::field::{Field, Visit};
 use tracing_subscriber::Layer;
 use tracing_subscriber::layer::{Context, SubscriberExt};
 use tracing_subscriber::util::SubscriberInitExt;
@@ -108,29 +109,49 @@ async fn fr_15_the_desk_in_one_look(db: PgPool) {
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
-/// Counts what sqlx reports for every question to the database.
-struct Questions(Arc<AtomicUsize>);
+/// The first words of every question to the database, as sqlx reports them.
+#[derive(Clone, Default)]
+struct Questions(Arc<Mutex<Vec<String>>>);
+
+impl Questions {
+    /// Those since the last time.
+    fn take(&self) -> Vec<String> {
+        std::mem::take(&mut *self.0.lock().expect("questions"))
+    }
+}
+
+impl Visit for Questions {
+    fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+        if field.name() == "summary" {
+            self.0.lock().expect("questions").push(format!("{value:?}"));
+        }
+    }
+}
 
 impl<S: tracing::Subscriber> Layer<S> for Questions {
     fn on_event(&self, event: &tracing::Event<'_>, _: Context<'_, S>) {
         if event.metadata().target() == "sqlx::query" {
-            self.0.fetch_add(1, Ordering::Relaxed);
+            event.record(&mut self.clone());
         }
     }
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn the_desk_asks_as_often_for_one_row_as_for_many(db: PgPool) {
+async fn the_desk_asks_the_same_questions_for_one_row_and_for_many(db: PgPool) {
     let kit = Kit::venue(db).await;
     kit.at("2027-03-02 17:30:00");
     let ben = kit.sign_in("Ben").await;
-    let count = Arc::new(AtomicUsize::new(0));
+    // A connection that opens later would add its own first question, "set role".
+    let pool = &kit.app.db;
+    let every = (0..pool.options().get_max_connections()).map(|_| pool.acquire());
+    drop(join_all(every).await);
+    let questions = Questions::default();
     // Only this thread, and the test runs on this thread alone.
     let _listening = tracing_subscriber::registry()
-        .with(Questions(count.clone()))
+        .with(questions.clone())
         .set_default();
     let mut asked = Vec::new();
-    for places in [0..1, 1..60] {
+    for (places, shown) in [(0..1, 1), (1..60, 50)] {
         for place in places {
             let (court, hour) = (1 + place % 5, 6 + place / 5);
             let sent = Proof {
@@ -141,13 +162,15 @@ async fn the_desk_asks_as_often_for_one_row_as_for_many(db: PgPool) {
             };
             proof(&kit, sent).await;
         }
-        // The first look of a connection also asks for types; what counts is a look like any other.
-        desk(&kit, &ben).await;
-        count.store(0, Ordering::Relaxed);
-        let seen = desk(&kit, &ben).await;
-        asked.push((names(&seen).len(), count.load(Ordering::Relaxed)));
+        for _ in 0..10 {
+            questions.take();
+            let seen = desk(&kit, &ben).await;
+            assert_eq!(names(&seen).len(), shown, "at most 50 lines");
+            asked.push(questions.take());
+        }
     }
-    assert_eq!((asked[0].0, asked[1].0), (1, 50), "at most 50 lines");
-    assert!(asked[0].1 > 3, "the questions are counted");
-    assert_eq!(asked[0].1, asked[1].1);
+    assert!(asked[0].len() > 3, "the questions are seen: {:?}", asked[0]);
+    for look in &asked {
+        assert_eq!(look, &asked[0]);
+    }
 }
