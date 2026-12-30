@@ -122,7 +122,7 @@ async fn gv_34_reused_reference_number(db: PgPool) {
 }
 
 /// A made-up receipt: the same wallet and layout each time, only the bars for the digits differ.
-fn receipt(number: &str) -> RgbImage {
+pub(super) fn receipt(number: &str) -> RgbImage {
     let mut sheet = RgbImage::from_fn(1170, 2532, |_, y| {
         Rgb(if y < 400 { [20, 90, 220] } else { [255; 3] })
     });
@@ -137,7 +137,7 @@ fn receipt(number: &str) -> RgbImage {
     sheet
 }
 
-fn file(sheet: &RgbImage, format: ImageFormat) -> Vec<u8> {
+pub(super) fn file(sheet: &RgbImage, format: ImageFormat) -> Vec<u8> {
     let mut bytes = Cursor::new(Vec::new());
     sheet.write_to(&mut bytes, format).expect("picture");
     bytes.into_inner()
@@ -283,7 +283,8 @@ async fn gv_37_reject_and_take_it_back(db: PgPool) {
     assert_eq!(list, [entry(&ana, "slot_gone", "400.00")]);
     let mails = ["not_accepted", "checking", "not_accepted", "checking"];
     assert_eq!(emails(&kit, &ana).await, mails);
-    let words = "select count(*) from email where kind = 'checking' and data->>'why' in ('taken_back', 'slot_gone')";
+    let words =
+        "select count(*) from email where kind = 'checking' and data->>'why' = 'taken_back'";
     assert_eq!(kit.count(words).await, 2);
 }
 

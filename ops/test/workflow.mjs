@@ -5,7 +5,9 @@ const text = readFileSync('.github/workflows/ci.yml', 'utf8');
 const jobs = [...text.slice(text.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):\s*$/gm)].map((m) => m[1]);
 const last = text.slice(text.indexOf('\n  test-copy:'));
 const needs = /^ {4}needs: \[([^\]]*)\]/m.exec(last)?.[1].split(',').map((s) => s.trim()) ?? [];
-const forgotten = jobs.filter((job) => job !== 'test-copy' && !needs.includes(job));
+// A job that starts after it, such as cleaning up, is not a check.
+const after = (job) => text.includes(`\n  ${job}:\n    needs: test-copy\n`);
+const forgotten = jobs.filter((job) => job !== 'test-copy' && !needs.includes(job) && !after(job));
 if (!needs.length || forgotten.length) {
   console.error(`test-copy does not wait for: ${forgotten.join(', ') || 'anything'}. Add it to "needs".`);
   process.exitCode = 1;
