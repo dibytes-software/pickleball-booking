@@ -1,0 +1,91 @@
+import type { CheckInRequest, NoCardRequest } from '../src/lib/api'
+import { noCamera, showToCamera } from './camera'
+import { bookingLine, counter, door, record, senior } from './desk.fixtures'
+import { me, venue } from './fixtures'
+import { expect, noConnection, test, type Api } from './harness'
+
+const CHECK_IN = 'POST /api/staff/check-in'
+const DOOR_CODE = 'V9kT-made-up-door-code-of-ana-0001'
+const staff = (api: Api) => api.on('GET /api/venue', venue()).on('GET /api/staff/me', me())
+const asked = (api: Api) => api.called(CHECK_IN).map((request) => request.postDataJSON() as CheckInRequest)
+const yes = () => door('in', 'Court 2, 7 to 8 PM, Ana Reyes, paid', bookingLine({ checked_in_at: '2027-03-03T10:52:00Z' }))
+
+test('[screen-check-in] the camera reads a QR code by itself, and sends the same code only once', async ({ page, api }) => {
+  staff(api).on(CHECK_IN, yes())
+  await showToCamera(page, DOOR_CODE)
+  await page.goto('/staff/check-in')
+  await expect(page.getByRole('heading', { name: 'Checked in', exact: true })).toBeVisible({ timeout: 10_000 })
+  await expect(page.getByText('Court 2, 7 to 8 PM, Ana Reyes, paid')).toBeVisible()
+  await page.clock.runFor(2000)
+  expect(asked(api)).toEqual([{ code: DOOR_CODE }])
+})
+
+test('[screen-check-in] without a camera the field takes over, ready to type', async ({ page, api }) => {
+  staff(api).on(CHECK_IN, door('not_found', 'Not found', null))
+  await noCamera(page, 'NotAllowedError')
+  await page.goto('/staff/check-in')
+  await expect(page.getByLabel('Booking code')).toBeFocused()
+  await expect(page.getByText('The browser may not use the camera.')).toBeVisible()
+  await page.keyboard.type('kt7 42q')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Not checked in' })).toBeVisible()
+  await expect(page.getByText('Not found', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Booking code')).toHaveValue('')
+  expect(asked(api)).toEqual([{ code: 'kt7 42q' }])
+})
+
+test('[screen-check-in] a legal discount: the right card first, then the same code with that word', async ({ page, api }) => {
+  staff(api).on(CHECK_IN, (request) => ((request.postDataJSON() as CheckInRequest).card_seen ? yes() : senior()))
+  await showToCamera(page, DOOR_CODE)
+  await page.goto('/staff/check-in')
+  await expect(page.getByRole('heading', { name: 'Look at the card first' })).toBeFocused({ timeout: 10_000 })
+  await expect(page.getByRole('status').filter({ hasText: 'Senior citizen' })).toContainText('Ana Reyes')
+  await page.getByRole('button', { name: 'The card is right, check in' }).click()
+  await expect(page.getByRole('heading', { name: 'Checked in', exact: true })).toBeVisible()
+  expect(asked(api)).toEqual([{ code: DOOR_CODE }, { code: DOOR_CODE, card_seen: true }])
+})
+
+test('[screen-check-in] no card: the difference is paid, and the player is in', async ({ page, api }) => {
+  const NO_CARD = 'POST /api/staff/bookings/KT7-42Q/no-card'
+  staff(api).on(CHECK_IN, senior()).on(NO_CARD, record({ booking: yes().booking! }))
+  await noCamera(page, 'NotFoundError')
+  await page.goto('/staff/check-in')
+  await page.getByLabel('Booking code').fill('KT7-42Q')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'No card, ₱114.29 to pay' }).click()
+  await page.getByRole('button', { name: 'GCash' }).click()
+  await page.getByRole('button', { name: '₱114.29 is paid, check in' }).click()
+  await expect(page.getByLabel('Reference number')).toBeFocused()
+  expect(api.called(NO_CARD)).toEqual([])
+  await page.getByLabel('Reference number').fill('5021 334 771 209')
+  await page.getByRole('button', { name: '₱114.29 is paid, check in' }).click()
+  await expect(page.getByText('Court 2, 7 to 8 PM, Ana Reyes, paid')).toBeVisible()
+  expect(api.called(NO_CARD).map((request) => request.postDataJSON() as NoCardRequest)).toEqual([{ method: 'gcash', reference_number: '5021 334 771 209' }])
+})
+
+test('[screen-check-in] a mistaken check-in is undone where it happened', async ({ page, api }) => {
+  staff(api).on(CHECK_IN, yes()).on('POST /api/staff/bookings/KT7-42Q/undo-check-in', record())
+  await noCamera(page, 'NotFoundError')
+  await page.goto('/staff/check-in')
+  await page.getByLabel('Booking code').fill('KT7-42Q')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Undo the check-in' }).click()
+  await expect(page.getByRole('heading', { name: 'Checked in', exact: true })).toHaveCount(0)
+  await expect(page.getByLabel('Booking code')).toBeFocused()
+})
+
+test('[screen-check-in] a code from the desk is looked up at once, and the lost connection gives a second chance with the same key', async ({ page, api }) => {
+  counter(api).on(CHECK_IN, noConnection)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/staff')
+  await page.getByLabel('Scan a QR code or type a booking code').fill('KT7-42Q')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('No connection. Check it and try again.')).toBeVisible()
+  api.on(CHECK_IN, yes())
+  await page.getByRole('button', { name: 'Try the same code again' }).click()
+  await expect(page.getByRole('heading', { name: 'Checked in', exact: true })).toBeVisible()
+  const keys = api.called(CHECK_IN).map((request) => request.headers()['idempotency-key'])
+  expect(keys).toHaveLength(2)
+  expect(keys[0]).toBe(keys[1])
+  expect(page.url()).not.toContain('KT7')
+})
