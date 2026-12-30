@@ -57,7 +57,7 @@ export default function CheckIn() {
         <div role="status" className="answer">
           {send.isPending && <Card on="navy">Looking for the booking</Card>}
           {said && <Answer said={said} code={code} onDone={setSaid} onSeen={() => ask({ code, card_seen: true })} onClose={close} />}
-          {!said && !send.isPending && !send.error && <p>Hold the QR code in front of the camera, or type the booking code.</p>}
+          {!said && !send.isPending && !send.error && !WHY[camera] && <p>Hold the QR code in front of the camera, or type the booking code.</p>}
         </div>
         {send.error && (
           <Card on="navy">
