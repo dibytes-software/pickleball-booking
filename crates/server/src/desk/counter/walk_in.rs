@@ -39,9 +39,9 @@ pub struct WalkInRequest {
 }
 
 #[derive(Deserialize, Serialize)]
-struct Paper {
-    number: String,
-    date: Date,
+pub(super) struct Paper {
+    pub number: String,
+    pub date: Date,
 }
 
 /// `WalkInAnswer` in web/src/lib/api.ts.
@@ -243,7 +243,11 @@ pub async fn enter(
 }
 
 /// The invoice that follows cites this number and its day (GV-43).
-async fn cite(db: &mut PgConnection, booking: Uuid, paper: &Paper) -> Result<(), Problem> {
+pub(super) async fn cite(
+    db: &mut PgConnection,
+    booking: Uuid,
+    paper: &Paper,
+) -> Result<(), Problem> {
     let written = sqlx::query!(
         "update booking set paper_number = $2, paper_date = $3 where id = $1",
         booking,

@@ -9,7 +9,7 @@ use jiff_sqlx::ToSqlx;
 use rules::{ApprovalProblem, Money, RejectReason, words};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sqlx::{PgConnection, Postgres, Transaction};
+use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::record::{record, used_before};
@@ -170,9 +170,10 @@ pub async fn approve(
     )
     .execute(&mut *tx)
     .await?;
-    if let Some(number) = &paper {
-        note_paper_number(&mut tx, now, p.booking, number).await?;
-    }
+    let before = match &paper {
+        Some(number) => note_paper_number(&mut tx, now, p.booking, number).await?,
+        None => None,
+    };
     let document = bookings::confirm(&mut tx, now, p.booking).await?;
     if extra > Money::ZERO {
         settle::add(&mut tx, now, p.booking, id, "extra_amount", extra).await?;
@@ -181,7 +182,7 @@ pub async fn approve(
         by: By::Staff(&me),
         action: "payment.approved",
         booking: Some(p.booking),
-        old: None,
+        old: before.map(|number| json!({"paper_number": number})),
         new: Some(json!({
             "amount_due": p.due, "amount_arrived": arrived, "reference_number": p.reference_number,
             "used_before": reused, "invoice": document.number, "paper_number": paper,
@@ -199,13 +200,13 @@ fn not_approved(why: ApprovalProblem) -> Problem {
     Problem::refused(code, why.to_string())
 }
 
-/// Before the BIR permit the clerk may already have written the paper invoice.
+/// Before the BIR permit the clerk may already have written the paper invoice. Gives the number that stood there.
 async fn note_paper_number(
     db: &mut PgConnection,
     now: Timestamp,
     booking: Uuid,
     number: &str,
-) -> Result<(), Problem> {
+) -> Result<Option<String>, Problem> {
     let since = sqlx::query_scalar!("select invoices_since from venue")
         .fetch_optional(&mut *db)
         .await?
@@ -214,20 +215,20 @@ async fn note_paper_number(
         let fix = "Invoices go out by email now. Leave this empty".to_owned();
         return Err(Problem::fields([("paper_number", fix)].into()));
     }
-    let noted = sqlx::query!(
-        "update booking set paper_number = $2, paper_date = $3 where id = $1",
+    let noted = sqlx::query_scalar!(
+        "update booking set paper_number = $2, paper_date = $3 where id = $1 returning old.paper_number",
         booking,
         number,
         rules::day_of(now).to_sqlx()
     )
-    .execute(db)
+    .fetch_one(db)
     .await;
     match noted {
         Err(e) if broke_rule(&e, "booking_paper_number") => Err(Problem::conflict(
             "number_used",
             format!("Paper invoice {number} already belongs to another booking."),
         )),
-        other => Ok(other.map(|_| ())?),
+        before => Ok(before?),
     }
 }
 
@@ -290,8 +291,9 @@ pub async fn reject(
     )
     .execute(&mut *tx)
     .await?;
+    // It is no paid booking any more, so it needs no paper invoice.
     sqlx::query!(
-        "update booking set state = 'rejected' where id = $1",
+        "update booking set state = 'rejected', paper_needed = false where id = $1",
         p.booking
     )
     .execute(&mut *tx)
@@ -356,7 +358,7 @@ pub async fn take_back(
             "The personal data of this booking was deleted, so its payment cannot be checked again.",
         ));
     }
-    let has_court = put_back(&mut tx, now, &me, &p).await?;
+    let (has_court, lost_number) = put_back(&mut tx, now, &me, &p).await?;
     // The words of this email also say whether the court is still there.
     let why = json!({"why": "taken_back"});
     tell(&mut tx, now, &p, "checking", None, why).await?;
@@ -364,7 +366,7 @@ pub async fn take_back(
         by: By::Staff(&me),
         action: "payment.taken_back",
         booking: Some(p.booking),
-        old: Some(json!({"state": "rejected"})),
+        old: Some(json!({"state": "rejected", "paper_number": lost_number})),
         new: Some(json!({"state": if has_court { "to_check" } else { "no_court" }})),
         reason: None,
     };
@@ -372,13 +374,13 @@ pub async fn take_back(
 }
 
 /// Claims the hours again. Free: to check, as it was before the rejection. Taken, or play has started: To settle.
-/// Gives whether it has its court again.
+/// Gives whether it has its court again, and the number on paper that it lost.
 async fn put_back(
     db: &mut PgConnection,
     now: Timestamp,
     me: &Me,
     p: &Standing,
-) -> Result<bool, Problem> {
+) -> Result<(bool, Option<String>), Problem> {
     let hours: Vec<Timestamp> = sqlx::query_scalar!(
         "select starts_at from booking_line where booking_id = $1 and lost_at is null order by 1",
         p.booking
@@ -414,15 +416,42 @@ async fn put_back(
     .execute(&mut *db)
     .await?;
     let state = if has_court { "to_check" } else { "no_court" };
-    sqlx::query!(
-        "update booking set state = $2 where id = $1",
-        p.booking,
-        state
-    )
-    .execute(&mut *db)
-    .await?;
+    let lost_number = no_longer_rejected(db, p.booking, state).await?;
     if !has_court {
         settle::add_all(db, now, p.booking, "slot_gone").await?;
     }
-    Ok(has_court)
+    Ok((has_court, lost_number))
+}
+
+/// The number on paper that is noted there counts again, unless another booking has used it since. Then it goes, and
+/// this gives it.
+async fn no_longer_rejected(
+    db: &mut PgConnection,
+    booking: Uuid,
+    state: &str,
+) -> sqlx::Result<Option<String>> {
+    let mut with_number = db.begin().await?;
+    let done = sqlx::query!(
+        "update booking set state = $2 where id = $1",
+        booking,
+        state
+    )
+    .execute(&mut *with_number)
+    .await;
+    match done {
+        Err(e) if broke_rule(&e, "booking_paper_number") => with_number.rollback().await?,
+        done => {
+            done?;
+            with_number.commit().await?;
+            return Ok(None);
+        }
+    }
+    sqlx::query_scalar!(
+        "update booking set state = $2, paper_number = null, paper_date = null where id = $1
+         returning old.paper_number",
+        booking,
+        state
+    )
+    .fetch_one(db)
+    .await
 }
