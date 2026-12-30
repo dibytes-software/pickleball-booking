@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { bookAddress, expect, h1, hold, test } from './players'
 import { momentIn, moveClock, newSystem, outbox, setClock, sql } from './program'
-import { approve, asOwner, atDesk, connectApp, emailedLink, ownerLink, PASSWORD, payment, paysOnline, pressWithCode, signIn } from './staff'
+import { approve, asOwner, atDesk, connectApp, emailedLink, ownerLink, PASSWORD, payment, paysOnline, pressWithCode, signIn, signInWithCode } from './staff'
 
 // 5 to 9 July 2027, each test on a new system with the test venue.
 
@@ -47,9 +47,7 @@ test('[FR-53] Ben signs in with email and password, Carla also with a code or a 
   const againWithBackupCode = async () => {
     await carla.getByRole('button', { name: 'Sign out' }).click()
     await isOut(carla)
-    await signIn(carla, 'Carla')
-    await code(carla).fill(backupCodes[0])
-    await carla.getByRole('button', { name: 'Sign in' }).click()
+    await signInWithCode(carla, backupCodes[0])
   }
   await againWithBackupCode()
   await isIn(carla, 'Carla')
@@ -63,27 +61,29 @@ test('[FR-53] Ben signs in with email and password, Carla also with a code or a 
   await first.goto('/staff/bookings')
   await isOut(first)
 
-  // Looking at the desk, which asks for news every 5 seconds, is no use of it.
+  // The desk lies open and asks for news every 5 seconds, which is no use of it.
   await ben.goto('/staff')
   await isIn(ben, 'Ben')
   await setClock('2027-07-05 09:59:59', false)
   await ben.goto('/staff')
   await isIn(ben, 'Ben')
-  await setClock('2027-07-05 10:59:59', false)
+  await setClock('2027-07-05 10:00', false)
   await ben.goto('/staff')
   await isOut(ben)
 
   await setClock('2027-07-06 08:00', false)
   await signIn(ben, 'Ben')
   await isIn(ben, 'Ben')
+  const works = async () => {
+    await ben.goto('/staff/bookings')
+    await expect(ben.getByRole('heading', { name: 'No bookings here' })).toBeVisible()
+  }
   for (let minutes = 50; minutes < 12 * 60; minutes += 50) {
     await moveClock(new Date(Date.parse(momentIn('2027-07-06 08:00')) + minutes * 60_000).toISOString(), false)
-    await ben.goto('/staff/bookings')
-    await expect(h1(ben)).toHaveText('Bookings')
+    await works()
   }
   await setClock('2027-07-06 19:59:59', false)
-  await ben.goto('/staff/bookings')
-  await expect(h1(ben)).toHaveText('Bookings')
+  await works()
   await setClock('2027-07-06 20:00', false)
   await ben.goto('/staff/bookings')
   await isOut(ben)

@@ -86,6 +86,13 @@ export async function connectApp(page: Page) {
   return { code, backupCodes }
 }
 
+/** On the sign-in page: email and password, and the code that the page then asks for. */
+export async function signInWithCode(page: Page, code: string, password = PASSWORD) {
+  await signIn(page, 'Carla', password)
+  await page.getByLabel('Code', { exact: true }).fill(code)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+}
+
 /** Carla at the computer, signed in with a code from her authenticator app. Both are new each time, because a code
  *  counts only once and the clocks of the tests go back and forth. */
 export async function asOwner(visit: Visit, address = '/staff'): Promise<Owner> {
@@ -93,9 +100,7 @@ export async function asOwner(visit: Visit, address = '/staff'): Promise<Owner> 
   const page = await visit(await ownerLink())
   await page.setViewportSize({ width: 1280, height: 800 })
   const { code } = await connectApp(page)
-  await signIn(page, 'Carla')
-  await page.getByLabel('Code', { exact: true }).fill(await code())
-  await page.getByRole('button', { name: 'Sign in' }).click()
+  await signInWithCode(page, await code())
   await expect(page.getByRole('navigation', { name: 'Main' })).toContainText('Carla')
   if (address !== '/staff') await page.goto(address)
   return { page, code }

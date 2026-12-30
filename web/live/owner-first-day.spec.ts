@@ -1,6 +1,6 @@
 import { bookAddress, expect, h1, hold, hour, test } from './players'
 import { newSystem, outbox, rowsOf, sql } from './program'
-import { connectApp, download, ownerLink, signIn } from './staff'
+import { connectApp, download, ownerLink, signInWithCode } from './staff'
 
 // Thursday 1 July 2027 on a new system: an empty database, as on the day when the program is put in place.
 
@@ -10,8 +10,8 @@ type Visit = Parameters<Parameters<typeof test>[2]>[0]['visit']
 async function firstSignIn(visit: Visit) {
   const page = await visit(await ownerLink())
   await page.setViewportSize({ width: 1280, height: 800 })
-  await connectApp(page)
-  await signIn(page, 'Carla')
+  const { code } = await connectApp(page)
+  await signInWithCode(page, await code())
   await expect(h1(page)).toHaveText('First-day setup')
   await expect(page).toHaveURL(/\/staff\/setup$/)
   return page
@@ -27,8 +27,8 @@ const filled = () =>
 
 test('[fresh-empty, FR-59] a new system holds no court, price, player, booking or sample: every list is empty, "/" says that booking is not open yet, and the first sign-in of the owner leads to the setup', async ({ visit }) => {
   await newSystem('2027-07-01 08:00', { venue: false })
-  // where the numbers of the invoices and the log begin, which tables exist, and what the program did by itself
-  const own = new Set(['_sqlx_migrations', 'activity_log_start', 'job_run', 'number_series'])
+  // which tables exist, where the log and the numbers of the invoices begin, when the program did its own work and copies
+  const own = new Set(['_sqlx_migrations', 'activity_log_start', 'copy_made', 'job_run', 'number_series'])
   expect(filled().filter((table) => !own.has(table))).toEqual([])
   expect(sql('select max(last_number) from number_series')).toBe('0')
   await expect(h1(await visit())).toHaveText(CLOSED)
