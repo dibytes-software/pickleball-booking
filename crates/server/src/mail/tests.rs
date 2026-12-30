@@ -147,28 +147,6 @@ async fn fr_34_a_paper_arrives_although_the_court_was_closed(db: PgPool) {
     assert!(part(&sent[1], "text").contains(words));
 }
 
-/// What the owner does to a wrong approval (FR-31).
-async fn reverse(kit: &Kit, booking: Uuid) {
-    for sql in [
-        "update payment set decision = null, decided_at = null, amount_arrived = null where booking_id = $1",
-        "update booking set state = 'to_check' where id = $1",
-    ] {
-        let done = sqlx::query(sql).bind(booking).execute(&kit.admin).await;
-        done.expect("reversed");
-    }
-    let mut db = kit.app.db.acquire().await.expect("db");
-    let all = rules::amounts(rules::Money::from(400), None);
-    crate::sales::credit_memo(&mut db, kit.app.clock.now(), booking, &all, "Wrong payment")
-        .await
-        .expect("memo");
-    let data = json!({"why": "reversed"});
-    let told = Letter {
-        data,
-        ..letter("checking", booking)
-    };
-    queued(kit, told).await;
-}
-
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_34_both_invoices_arrive_after_a_reversal(db: PgPool) {
     let mut kit = Kit::venue(db).await;
@@ -178,12 +156,16 @@ async fn fr_34_both_invoices_arrive_after_a_reversal(db: PgPool) {
     kit.permit(41).await;
     let ana = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
     approve(&kit, ana).await;
+    let code = code_of(&kit, "Ana Cruz").await;
     kit.at("2027-03-02 17:20");
-    reverse(&kit, ana).await;
+    let carla = kit.sign_in("Carla").await;
+    let reverse = format!("/api/staff/bookings/{code}/reverse");
+    let why = json!({"reason": "Wrong payment"});
+    let (status, answer) = kit.post(&reverse, &carla, why).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
     kit.at("2027-03-02 17:30");
     approve(&kit, ana).await;
     // Ben sends the last one again. Nothing has changed since, so both of these are complete.
-    let code = code_of(&kit, "Ana Cruz").await;
     let ben = kit.sign_in("Ben").await;
     let again = format!("/api/staff/bookings/{code}/send-again");
     let (status, answer) = kit.post(&again, &ben, Value::Null).await;
