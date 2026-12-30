@@ -1,0 +1,17 @@
+/
+/book
+/booking
+/about
+/staff/sign-in
+/staff/password
+/staff
+/staff/check-in
+/staff/bookings
+/staff/bookings/:code
+/staff/to-settle
+/staff/money
+/staff/settings
+/staff/setup
+/staff/bir
+/staff/log
+/staff/privacy
