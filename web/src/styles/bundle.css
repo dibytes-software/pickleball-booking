@@ -1,0 +1,113 @@
+/* Baize. Load tokens.css, then this. Five surfaces, and the pieces that are cut from them.
+   A surface sets the ink for whatever lies on it: --ink, --ink-soft, and --edge for lines and borders. */
+
+* { box-sizing: border-box }
+body { margin: 0; font: 400 16px/1.55 var(--font-sans); -webkit-font-smoothing: antialiased }
+:where(h1, h2, h3, p, figure, dl, dd) { margin: 0 }
+:where(h1, h2, h3) { text-wrap: balance }
+:where(p) { max-width: 65ch; text-wrap: pretty }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px }
+::selection { background: var(--ink); color: var(--under) }
+
+/* ---- the five surfaces ----
+   Each has the grain of its own swatch (--tile), its own cut edge (--cut), and words set into it in its own way (--press). */
+.bz-felt, .bz-green, .bz-navy, .bz-gold, .bz-cream { color: var(--ink); text-shadow: var(--press); background-color: var(--under); background-image: var(--tile); background-size: var(--grain-size); background-position: var(--lay, 0 0); background-blend-mode: overlay }
+.bz-felt, .bz-green, .bz-navy { --ink: var(--foil); --ink-soft: var(--foil-dim); --edge: var(--gold); --cut: var(--bevel); --press: 0 -1px 0 #0006 }
+.bz-green { --under: var(--green); --over: var(--green-lit); --tile: var(--grain-green) }
+.bz-navy { --under: var(--navy); --over: var(--navy-lit); --tile: var(--grain-navy) }
+.bz-cream { --under: var(--cream); --over: var(--cream-lit); --tile: var(--grain-cream); --cut: var(--bevel-paper); --press: 0 1px 0 #fffaf0b3;
+  --ink: var(--green); --ink-soft: var(--green-lit); --edge: var(--green); font-weight: 450 } /* ink on paper needs a little more body */
+/* gilt takes the light at its head, loses it at its foot, and darkens where it turns over the edge */
+.bz-gold { --under: var(--gold); --over: var(--gold-lit); --tile: var(--grain-gold); --cut: var(--bevel-gilt); --press: 0 1px 0 #ffe7a666;
+  --ink: var(--shade); --ink-soft: var(--shade); --edge: var(--shade);
+  background-image: var(--tile), linear-gradient(175deg, color-mix(in srgb, var(--gold), var(--gold-lit) 35%), var(--gold) 45%, color-mix(in srgb, var(--gold), var(--gold-deep) 25%));
+  background-size: var(--grain-size), auto; background-position: var(--lay, 0 0), 0 0; background-blend-mode: overlay, normal }
+/* the lamp hangs over the head of the page */
+.bz-felt { --under: var(--felt-deep); --over: var(--felt-lit); --tile: var(--grain-felt); --press: none;
+  background-image: var(--tile), radial-gradient(max(70vw, 640px) 620px at 50% 60px, var(--felt-lit), #0000), linear-gradient(var(--felt), var(--felt-deep));
+  background-size: var(--felt-size), auto, auto; background-position: 0 0; background-repeat: repeat, no-repeat, no-repeat; background-blend-mode: overlay, normal, normal }
+body.bz-felt { min-height: 100dvh; align-content: start }
+/* no two pieces side by side are cut from the same place in the sheet */
+:is(.bz-card, .bz-btn):nth-child(2n) { --lay: 97px 61px }
+:is(.bz-card, .bz-btn):nth-child(3n) { --lay: 41px 143px }
+
+/* ---- lettering: tokens.css has the faces and sizes ---- */
+.title, .label, .imprint { text-transform: uppercase }
+.wordmark { font-variant-caps: small-caps }
+.imprint { text-indent: .3em } /* the space after the last letter, given back in front, keeps it centred */
+.label, .small { color: var(--ink-soft) }
+@media (max-width: 600px) { .title, .wordmark { font-size: 36px } }
+/* stamped in foil: the light changes inside a letter, and the grain comes through. Only on felt, green or navy, from 24px up */
+.bz-foil { color: #0000; background: var(--grain-gold) 0 0 / var(--grain-size), repeating-linear-gradient(112deg, #ccb07a 0, #ecdcbb 9px, #f3e6c6 15px, #dcc595 24px, #ccb07a 31px); background-blend-mode: soft-light, normal; text-shadow: none; filter: drop-shadow(0 1px .5px #0d131399); -webkit-background-clip: text; background-clip: text }
+/* a hairline that thins out at its ends, as a pen leaves it */
+.bz-rule { height: 1px; border: 0; margin: 0; background: linear-gradient(90deg, #0000, var(--edge) 14%, var(--edge) 86%, #0000) }
+.bz-link { color: inherit; text-decoration-color: var(--edge); text-underline-offset: 4px; text-decoration-thickness: 1px }
+.bz-link:hover { text-decoration-thickness: 2px }
+
+/* ---- card: a piece of stock lying on the felt. class="bz-card bz-green" ---- */
+.bz-card { border-radius: var(--radius-stock); box-shadow: var(--cut), var(--shadow-stock); padding: var(--space-4) }
+@media (max-width: 600px) { .bz-card { padding: var(--space-3) } }
+
+/* ---- ledger: figures, each led to by a line of dots. <dl class="bz-ledger"> with a <div> round each pair ---- */
+.bz-ledger { display: grid; gap: 14px; width: 100% }
+.bz-ledger > div { display: flex; align-items: baseline; gap: 10px }
+.bz-ledger dt { flex: 1; display: flex; align-items: baseline; gap: 10px }
+.bz-ledger dt::after { content: ""; flex: 1; min-width: 16px; height: 2px; background: radial-gradient(circle at 1px 1px, var(--edge) .9px, #0000 1.1px) right / 7px 2px repeat-x }
+.bz-ledger dd { font: 500 24px/1 var(--font-serif); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap }
+
+/* ---- letter: paper in a moulded gilt frame. class="bz-letter bz-gold", with one .bz-cream in it ---- */
+.bz-letter { --under: color-mix(in srgb, var(--gold), var(--gold-deep) 45%); position: relative; border-radius: var(--radius-stock); padding: 26px var(--space-frame) var(--space-frame); box-shadow: var(--cut), var(--shadow-stock);
+  background-image: var(--tile), linear-gradient(100deg, #a5742c, #bb8b3a 70%, #ab7d30) }
+/* the glint along its head, white where the lamp is and gold where it leaves */
+.bz-letter::before { content: ""; position: absolute; top: 1px; left: 26px; right: 26px; height: 12px; border-radius: 0 0 var(--radius-inset) var(--radius-inset);
+  background: var(--grain-gold) 0 0 / var(--grain-size), linear-gradient(90deg, #fdf6d4, #fdf9d8 40%, #fce6a1 80%, #edbf66); background-blend-mode: soft-light, normal; box-shadow: 0 1px 1px #7a571a80 }
+/* the paper is heavier than a card, sits in a groove, and falls away from the lamp */
+.bz-letter > .bz-cream { border-radius: var(--radius-inset); padding: var(--space-4); box-shadow: 0 0 0 1px #7a571a99, 0 0 5px 1px #5a3a0a8c, inset 0 1px 1px #fffaf0;
+  background-image: var(--tile), var(--tile), linear-gradient(165deg, #f0e5ce, var(--cream) 45%, #e6d8bd); background-size: var(--grain-size), var(--grain-size), auto; background-position: 0 0; background-blend-mode: soft-light, overlay, normal }
+@media (max-width: 600px) { .bz-letter > .bz-cream { padding: var(--space-3) } }
+
+/* ---- envelope: navy leather in the shade, with a lit lip and two folds. class="bz-envelope bz-navy" ---- */
+.bz-envelope { --under: color-mix(in srgb, var(--navy) 60%, var(--shade)); border-radius: var(--radius-stock); padding: var(--space-4); box-shadow: inset 0 2px 0 #6c756e, inset 0 3px 2px #0d131366, inset 0 -2px 1px #00000059, var(--shadow-stock);
+  --fold: #0000 calc(50% - 1.5px), #0d1313b3 calc(50% - .5px), #46596699 calc(50% + 1px), #0000 calc(50% + 2.5px);
+  background-image: var(--tile), var(--tile), linear-gradient(to bottom right, var(--fold)), linear-gradient(to bottom left, var(--fold)), linear-gradient(#26353b, #151d21);
+  background-size: var(--grain-size), var(--grain-size), min(22%, 130px) 100%, min(22%, 130px) 100%, auto; background-position: 0 0, 0 0, left, right, 0 0; background-repeat: repeat, repeat, no-repeat, no-repeat, no-repeat; background-blend-mode: soft-light, overlay, normal, normal, normal }
+
+/* ---- button: a small piece of stock, finished by hand in its own way ---- */
+.bz-btn { position: relative; font: 600 16px/1.2 var(--font-sans); min-height: 48px; padding: 0 var(--space-3); display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  border: 1px solid var(--edge); border-radius: var(--radius-stock); color: var(--ink); text-shadow: var(--press); background-color: #0000; text-decoration: none; cursor: pointer; touch-action: manipulation; transition: transform .08s, box-shadow .08s }
+/* the tooled line inside the edge */
+.bz-btn::after { content: ""; position: absolute; inset: 4px; border: 1px solid var(--tool, #0000); border-radius: 1px; pointer-events: none }
+.bz-btn:is(.bz-green, .bz-navy, .bz-gold, .bz-cream) { border: 0; background-color: var(--under); box-shadow: var(--cut), var(--shadow-low) }
+.bz-btn.bz-gold { --tool: #7a571a8c }                                        /* gilt: the line is cut in */
+.bz-btn:is(.bz-green, .bz-navy) { --tool: color-mix(in srgb, var(--gold) 60%, #0000) } /* cloth: the line is stamped in gold */
+.bz-btn.bz-cream { --tool: #0000; box-shadow: inset 0 -3px 0 var(--gold), var(--cut), var(--shadow-low) } /* paper: a gilt foot, no line */
+.bz-btn:not(:disabled):hover { --tool: var(--edge) }
+.bz-btn.bz-gold:not(:disabled):hover { --tool: #5a3a0acc }
+.bz-btn:is(.bz-green, .bz-navy, .bz-gold, .bz-cream):not(:disabled):hover { box-shadow: var(--cut), var(--shadow-low), inset 0 0 0 99px color-mix(in srgb, var(--over) 45%, #0000) }
+.bz-btn.bz-cream:not(:disabled):hover { --tool: #0000; box-shadow: inset 0 -5px 0 var(--gold), var(--cut), var(--shadow-low) }
+.bz-btn:not(:disabled):active { transform: translateY(1px); box-shadow: var(--well) !important }
+/* not cut yet: only the marks for the knife, in the ink of what it lies on */
+.bz-btn:disabled { color: inherit; background: none; border: 1px dashed currentColor; box-shadow: none; text-shadow: none; --tool: #0000; opacity: .72; cursor: not-allowed }
+/* the ring is outside the button, on what the button lies on */
+.bz-felt .bz-btn:focus-visible, .bz-green .bz-btn:focus-visible, .bz-navy .bz-btn:focus-visible { outline-color: var(--foil) }
+.bz-cream .bz-btn:focus-visible { outline-color: var(--green) }
+
+/* ---- field: pressed into whatever it lies on ---- */
+.bz-field { display: grid; gap: var(--space-2); justify-items: start }
+.bz-field :is(input, select, textarea) { width: 100%; min-height: 48px; padding: 11px 14px; font: 400 16px/24px var(--font-sans); color: var(--green); caret-color: var(--green); background-color: var(--cream-lit); border: 1px solid var(--edge); border-radius: var(--radius-stock); box-shadow: var(--well) }
+.bz-field ::placeholder { color: var(--green-lit); opacity: .85 }
+.bz-field [aria-invalid="true"] { border-width: 3px; padding: 9px 12px }
+/* a drawer: the arrow stands apart behind a line */
+.bz-field select { appearance: none; padding-right: 62px; cursor: pointer; background-repeat: no-repeat; background-position: right 17px center, right 47px center; background-size: 14px 9px, 1px 26px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 9' fill='none' stroke='%231f3633' stroke-width='2'%3E%3Cpath d='m1 1 6 6 6-6'/%3E%3C/svg%3E"), linear-gradient(var(--gold), var(--gold)) }
+/* ruled paper: the lines go along with what is written */
+.bz-field textarea { min-height: 118px; resize: vertical; display: block; background-image: linear-gradient(#0000 23px, #c9b68f 23px), none; background-size: 100% 24px; background-origin: content-box; background-clip: content-box, border-box; background-attachment: local }
+/* a tick is a chip of gilt laid in a square hole */
+.bz-check { display: flex; align-items: center; gap: 14px; min-height: 44px; cursor: pointer }
+.bz-check input { appearance: none; flex: none; width: 26px; height: 26px; margin: 0; cursor: inherit; border: 1px solid var(--edge); border-radius: 2px; background: var(--cream-lit); box-shadow: var(--well) }
+.bz-check input:checked { background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d1313' stroke-width='3'%3E%3Cpath d='m5 12.5 5 5 9.5-11'/%3E%3C/svg%3E") center / 18px no-repeat, linear-gradient(175deg, var(--gold-lit), var(--gold)); box-shadow: var(--bevel-gilt) }
+
+@media (min-resolution: 1.5dppx) { :root { --grain-size: 192px; --felt-size: 512px } }
+@media (prefers-reduced-motion: reduce) { .bz-btn { transition: none } }
+@media (forced-colors: active) { .bz-foil { color: CanvasText; background: none } .bz-btn { border: 1px solid } .bz-field select, .bz-check input { appearance: auto } }
+
