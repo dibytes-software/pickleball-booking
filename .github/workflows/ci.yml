@@ -40,6 +40,9 @@ jobs:
         with: { shared-key: test, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - run: bash ops/ci-schema.sh
       - run: cargo test --workspace --all-features --locked --no-fail-fast
+      - uses: actions/upload-artifact@v7 # every kind of invoice as PDF and PNG, to look at
+        if: ${{ !cancelled() }}
+        with: { name: papers, path: target/papers, if-no-files-found: ignore, retention-days: 3 }
 
   web:
     runs-on: ubuntu-latest
