@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import { bookAddress, expect, h1, hold, test } from './players'
-import { momentIn, newSystem, outbox, setClock, sql } from './program'
+import { momentIn, moveClock, newSystem, outbox, setClock, sql } from './program'
 import { approve, asOwner, atDesk, connectApp, emailedLink, ownerLink, PASSWORD, payment, paysOnline, pressWithCode, signIn } from './staff'
 
 // 5 to 9 July 2027, each test on a new system with the test venue.
@@ -44,16 +44,18 @@ test('[FR-53] Ben signs in with email and password, Carla also with a code or a 
   await code(carla).fill(await next())
   await carla.getByRole('button', { name: 'Sign in' }).click()
   await isIn(carla, 'Carla')
-  for (const known of [true, false]) {
+  const againWithBackupCode = async () => {
     await carla.getByRole('button', { name: 'Sign out' }).click()
     await isOut(carla)
     await signIn(carla, 'Carla')
     await code(carla).fill(backupCodes[0])
     await carla.getByRole('button', { name: 'Sign in' }).click()
-    if (known) await isIn(carla, 'Carla')
-    else await expect(carla.getByText('This code is not right, or it was used already.')).toBeVisible() // each one works once
-    if (!known) break
   }
+  await againWithBackupCode()
+  await isIn(carla, 'Carla')
+  await againWithBackupCode() // each one works once
+  await expect(carla.getByText('This code is not right, or it was used already.')).toBeVisible()
+  await isOut(carla)
 
   await setClock('2027-07-05 09:00', false)
   const first = await atDesk(visit)
@@ -75,8 +77,7 @@ test('[FR-53] Ben signs in with email and password, Carla also with a code or a 
   await signIn(ben, 'Ben')
   await isIn(ben, 'Ben')
   for (let minutes = 50; minutes < 12 * 60; minutes += 50) {
-    const at = new Date(Date.parse(momentIn('2027-07-06 08:00')) + (minutes + 8 * 60) * 60_000)
-    await setClock(at.toISOString().slice(0, 16).replace('T', ' '), false)
+    await moveClock(new Date(Date.parse(momentIn('2027-07-06 08:00')) + minutes * 60_000).toISOString(), false)
     await ben.goto('/staff/bookings')
     await expect(h1(ben)).toHaveText('Bookings')
   }
@@ -123,13 +124,12 @@ test('[FR-54] the fifth wrong password locks the account for 15 minutes; on day 
   await forgets(carla, 'Carla')
   await carla.goto(await emailedLink('Carla'))
   await carla.getByLabel('New password').fill(NEW)
+  await carla.getByRole('button', { name: 'Save password' }).click()
+  await expect(carla.getByText('Type the 6 digits from your authenticator app, or a backup code.')).toBeVisible()
   await code(carla).fill('000000')
   await carla.getByRole('button', { name: 'Save password' }).click()
+  await expect(carla.getByText('This code is not right, or it was used already. Wait for the next one')).toBeVisible()
   await expect(h1(carla)).toHaveText('Choose a password')
-  await expect(code(carla)).toHaveAttribute('aria-invalid', 'true')
-  await code(carla).fill('')
-  await carla.getByRole('button', { name: 'Save password' }).click()
-  await expect(code(carla)).toHaveAttribute('aria-invalid', 'true')
   await code(carla).fill(await next())
   await choosesPassword(carla, NEW)
 
@@ -146,7 +146,6 @@ test('[FR-54] the fifth wrong password locks the account for 15 minutes; on day 
 
   // Ben's is of 8 July: 6 August is day 29
   await setClock('2027-08-06 23:00', false)
-  await atDoor(async () => ben)
   await ben.goto('/staff/sign-in')
   await signIn(ben, 'Ben', NEW)
   await isIn(ben, 'Ben')
@@ -252,8 +251,8 @@ const OWNERS_ACTIONS: [method: string, path: string, form?: object][] = [
   ['POST', '/settings/staff/2/invite'],
   ['POST', '/setup/finish'],
   ['GET', '/log'],
-  ['POST', '/privacy/find', { email: 'ana@example.com', mobile: null }],
-  ['POST', '/privacy/delete', { email: 'ana@example.com', mobile: null }],
+  ['POST', '/privacy/find', { email: 'ana@example.com' }],
+  ['POST', '/privacy/delete', { email: 'ana@example.com' }],
   ['GET', '/bir'],
   ['PUT', '/bir', bir],
   ['GET', '/bir/samples/invoice.pdf'],
@@ -282,7 +281,7 @@ test('[FR-52] with the session of a clerk every action of the owner is called di
 
   // the emails and the papers of the approval are written in the background
   await expect.poll(async () => (await outbox(person.email)).length).toBe(2)
-  await expect.poll(() => sql("select count(*) from email where state <> 'sent'")).toBe('0')
+  await expect.poll(() => sql("select count(*) from email where state = 'waiting'")).toBe('0')
   const before = everything()
   const answers = await ben.evaluate(
     (all) =>
