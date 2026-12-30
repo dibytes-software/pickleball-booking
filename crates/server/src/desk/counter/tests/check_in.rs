@@ -200,7 +200,7 @@ async fn fr_26_the_card_is_seen_once(db: PgPool) {
     let ben = kit.sign_in("Ben").await;
     assert_eq!(
         sentence(&kit, &ben, &code).await,
-        "Look at the card first: Senior citizen card"
+        "Look at the card first: Senior citizen"
     );
     let seen = json!({"code": code, "card_seen": true});
     let (_, answer) = kit.post("/api/staff/check-in", &ben, seen).await;
