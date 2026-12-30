@@ -110,7 +110,7 @@ screens([
     prepare: (api) =>
       record(
         api,
-        after('Refund recorded: amount ₱400.00, credit memo 7, method gcash, reference number 9001223344, refunded on 3 March 2027', {
+        after('Refund recorded: amount ₱400.00, credit memo 7, method GCash, reference number 9001223344, refunded on 3 March 2027', {
           booking: bookingLine({ state: 'refunded' }),
           payments: [paid({ refunded_total: '400.00' })],
           documents: [INVOICE, { id: 'd2', kind: 'credit_memo', number: 7, issued_at: '2027-03-03T09:14:00Z', total: '400.00', corrects: 118 }],
