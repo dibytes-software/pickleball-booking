@@ -12,8 +12,6 @@ use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Redirect, Response};
 use tower_http::catch_panic::CatchPanicLayer;
 use tower_http::compression::CompressionLayer;
-use tracing::Instrument;
-use uuid::Uuid;
 
 use super::limits::client_address;
 use crate::{App, Problem};
@@ -59,23 +57,16 @@ fn panicked(_: Box<dyn Any + Send>) -> Response {
     Problem::broken("panic").into_response()
 }
 
-async fn outside(State(app): State<App>, mut request: Request, next: Next) -> Response {
-    let id = Uuid::now_v7().to_string();
-    let span = tracing::info_span!("request", id);
-    let id = HeaderValue::try_from(id).expect("a UUID fits");
-    request.headers_mut().insert("x-request-id", id.clone());
+async fn outside(State(app): State<App>, request: Request, next: Next) -> Response {
     let for_program = request.uri().path().starts_with("/api/");
     let time = time_limit(request.uri().path());
     let admitted = admit(&app, &request);
-    let answer = async {
-        match admitted {
-            Ok(()) => tokio::time::timeout(time, next.run(request))
-                .await
-                .unwrap_or_else(|_| Problem::broken("time limit").into_response()),
-            Err(refused) => *refused,
-        }
+    let mut response = match admitted {
+        Ok(()) => tokio::time::timeout(time, next.run(request))
+            .await
+            .unwrap_or_else(|_| Problem::broken("time limit").into_response()),
+        Err(refused) => *refused,
     };
-    let mut response = answer.instrument(span).await;
     if for_program {
         in_our_form(&mut response);
     }
@@ -90,7 +81,6 @@ async fn outside(State(app): State<App>, mut request: Request, next: Next) -> Re
             HeaderValue::from_static(value),
         );
     }
-    headers.insert("x-request-id", id);
     response
 }
 

@@ -123,7 +123,7 @@ Pages are not copies either. The desk asks again every 5 seconds and shows the t
 
 - The key `(starts_at, court_id)` makes a double booking impossible, for every screen, script and person with database access. Database rule and app rule are the same thing here.
 - Hours are always inserted in order of time. Two people who want overlapping hours wait for each other instead of blocking each other for good.
-- A hold that ran out is freed by the next person who wants the hour, in the same transaction. A sweep every minute cleans up the rest. Whether a hold is over is decided by the server's clock at the time of the request, never by whether the sweep has run.
+- A hold that ran out is freed by the next person who wants the hour. A new hold and a walk-in do that in their own transaction, because nobody knows their booking yet. A proof, a move, a block and a rejection that is taken back do it just before, in a short transaction of its own: whoever has locked a booking never waits for somebody else's hold, so nobody waits in a circle. A sweep every minute cleans up the rest. Whether a hold is over is decided by the server's clock at the time of the request, never by whether the sweep has run.
 - Late proof locks the booking first, then claims the hours again. The key decides, as for everybody else.
 - A number on paper is used once. The unique key on the booking refuses it while a booking has it, and `cancelled_paper_number` after its invoice was cancelled. A number that was only mistyped is free again.
 - The number series is one row per document kind. It is updated in the same transaction as the document, so a failed approval gives its number back. Two approvals wait for each other for a few milliseconds.

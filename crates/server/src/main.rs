@@ -1,9 +1,11 @@
 use std::error::Error;
+use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 use server::config::Settings;
+use server::copies::check;
 use server::people::access;
-use server::{App, website, worker};
+use server::{App, observe, website, worker};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::sync::watch;
 
@@ -37,6 +39,16 @@ enum What {
         #[arg(long, env, hide_env_values = true)]
         database_url: String,
     },
+    /// Compares what the app makes with the database: the copies outside, the emails, the invoice files.
+    /// Ends with an error when something is missing, extra, different or late.
+    Check {
+        what: check::What,
+        /// Writes both sides as tables into this folder: source.tsv and copy.tsv.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[command(flatten)]
+        settings: Box<Settings>,
+    },
 }
 
 #[tokio::main]
@@ -52,11 +64,44 @@ async fn main() -> Result<(), Box<dyn Error>> {
             database_owner_url,
             database_url,
         } => migrate(&database_owner_url, &database_url).await,
+        What::Check {
+            what,
+            out,
+            settings,
+        } => compare(what, out, *settings).await,
     }
 }
 
+async fn compare(
+    what: check::What,
+    out: Option<PathBuf>,
+    settings: Settings,
+) -> Result<(), Box<dyn Error>> {
+    let app = app(settings).await?;
+    let compared = check::compare(&app, what).await.map_err(|p| p.message)?;
+    if let Some(folder) = out {
+        compared.write_to(&folder)?;
+    }
+    let (wrong, late) = (compared.wrong(), if compared.late { ", late" } else { "" });
+    println!(
+        "{}: {} compared, {} wrong{late}",
+        check::name(what),
+        compared.here.len(),
+        wrong.len()
+    );
+    for name in &wrong {
+        println!("  {name}");
+    }
+    if compared.is_right() {
+        Ok(())
+    } else {
+        Err("not the same".into())
+    }
+}
+
+/// The app with its connections, ready to work.
 async fn app(settings: Settings) -> Result<App, Box<dyn Error>> {
-    tracing_subscriber::fmt().json().init();
+    observe::logs::start();
     // PostgreSQL plans for a disk with a moving arm unless it is told otherwise, and then reads whole tables where an
     // index is faster.
     let login: PgConnectOptions = settings.database_url.parse()?;
@@ -114,7 +159,9 @@ async fn asked_to_stop() {
 
 async fn migrate(owner_url: &str, app_url: &str) -> Result<(), Box<dyn Error>> {
     let mut db = <sqlx::PgConnection as sqlx::Connection>::connect(owner_url).await?;
-    sqlx::migrate!("../../migrations").run(&mut db).await?;
+    let mut changes = sqlx::migrate!("../../migrations");
+    // An update is undone by starting the version before. That one must accept a table change it does not know yet.
+    changes.set_ignore_missing(true).run(&mut db).await?;
     let url = reqwest::Url::parse(app_url)?;
     let password = url
         .password()

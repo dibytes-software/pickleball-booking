@@ -30,6 +30,9 @@ fn jobs() -> Vec<(&'static str, Duration, Run)> {
         job!(1, crate::mail::send_due),
         job!(5, crate::mail::waited_long),
         job!(5, crate::mail::todays_bookings),
+        job!(60, crate::copies::make),
+        job!(120, crate::observe::watcher::emails),
+        job!(60, crate::observe::compare_clocks),
     ]
 }
 

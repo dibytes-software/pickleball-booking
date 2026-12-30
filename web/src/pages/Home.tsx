@@ -147,6 +147,7 @@ function Slots({ view, hours, waiting, off }: { view: DayView; hours: Hour[]; wa
                 hour={hour}
                 waiting={waiting}
                 chosen={chosen.includes(hour.starts_at)}
+                started={Date.parse(hour.starts_at) <= Date.parse(view.now)}
                 onClick={() => setPicked(tap(view, chosen, hour.starts_at))}
               />
             ))}
