@@ -68,7 +68,12 @@ pub async fn picture(
     .fetch_optional(&app.db)
     .await?
     .ok_or_else(Problem::not_found)?;
-    Ok(([(header::CONTENT_TYPE, picture.mime)], picture.bytes))
+    let headers = [
+        (header::CONTENT_TYPE, picture.mime),
+        // It came from outside, so the browser may take it for this kind of picture and nothing else.
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
+    ];
+    Ok((headers, picture.bytes))
 }
 
 pub async fn record(
