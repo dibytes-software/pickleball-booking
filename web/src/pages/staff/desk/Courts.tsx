@@ -90,7 +90,7 @@ function Lanes({ day, hours, now, lines }: { day: DeskDay; hours: number[]; now:
   }, [start])
   const pieces = laid(day)
   return (
-    <div className="table">
+    <div className="board">
       <div className="names" aria-hidden="true">
         {day.courts.map((court) => (
           <b key={court.id}>{court.name}</b>

@@ -164,9 +164,11 @@ function Screenshot({ id, name }: { id: Id; name: string }) {
   }
   return (
     <figure className="shot">
-      <button type="button" aria-label={`Enlarge the screenshot from ${name}`} onClick={() => setLarge(true)}>
-        <img src={path} alt="" onError={() => setLost(true)} />
-      </button>
+      <div className="frame">
+        <button type="button" aria-label={`Enlarge the screenshot from ${name}`} onClick={() => setLarge(true)}>
+          <img src={path} alt="" onError={() => setLost(true)} />
+        </button>
+      </div>
       <figcaption className="small">Press it to see it large.</figcaption>
       {large && (
         <Dialog title={`Screenshot from ${name}`} onClose={() => setLarge(false)} onSubmit={() => setLarge(false)}>

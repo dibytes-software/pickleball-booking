@@ -41,7 +41,7 @@ const Off = () => <p className="small">These buttons are off until the connectio
 const approval = (reused: boolean) =>
   z.object({
     amount_arrived: fields.amount,
-    reuse_reason: reused ? fields.reason : z.undefined(),
+    reuse_reason: reused ? fields.reason : fields.reason.optional(),
     paper_number: z.string().trim().transform((typed) => typed || undefined).optional(),
   })
 

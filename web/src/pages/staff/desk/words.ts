@@ -9,11 +9,12 @@ const span = (minutes: number) => {
   return `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`
 }
 
-/** How long a payment has waited: "6 min", "1 h 5 min", "3 days". */
+/** How long a payment has waited: "6 min", "1 h 5 min", "25 h", "3 days". */
 export const waited = (since: Moment, now: number) => {
   const minutes = Math.floor((now - Date.parse(since)) / MINUTE)
   if (minutes < 1) return 'just now'
-  return minutes < 2880 ? span(minutes) : `${Math.floor(minutes / 1440)} days`
+  if (minutes >= 2880) return `${Math.floor(minutes / 1440)} days`
+  return span(minutes < 600 ? minutes : minutes - (minutes % 60)) // after 10 hours the minutes say nothing
 }
 
 /** "6 to 7 PM" today, "Sun 7 Mar, 1 to 3 PM" on any other day. */

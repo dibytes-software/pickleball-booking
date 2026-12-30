@@ -18,8 +18,8 @@ const hour = (court_id: number, at: number, changes: Partial<DeskHour> = {}): De
 const day = (taken: DeskHour[], changes: Partial<DeskDay> = {}): DeskDay => ({ day: DAY, opens: 6, closes: 23, courts: [], taken, prices: [], ...changes })
 
 test('waiting time in words', () => {
-  expect([0, 6, 60, 65, 47 * 60, 3 * 1440].map((minutes) => waited(before(minutes), NOW))).toEqual([
-    'just now', '6 min', '1 h', '1 h 5 min', '47 h', '3 days',
+  expect([0, 6, 60, 65, 25 * 60 + 59, 3 * 1440].map((minutes) => waited(before(minutes), NOW))).toEqual([
+    'just now', '6 min', '1 h', '1 h 5 min', '25 h', '3 days',
   ])
 })
 

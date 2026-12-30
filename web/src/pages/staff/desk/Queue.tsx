@@ -37,12 +37,16 @@ export function Queue({ desk, open, now, heading }: { desk: Desk; open: Id | und
               aria-current={line.id === open || undefined}
               className={cn('waiting', line.id === open && 'bz-cream')}
             >
-              <b>{line.name}</b>
-              <span className="figure">{peso(line.amount_due)}</span>
-              <span>
-                {line.slot.court}, {slotTime(line.slot, now)}
+              <span className="line-up">
+                <b>{line.name}</b>
+                <span className="figure">{peso(line.amount_due)}</span>
               </span>
-              {line.urgent ? <Mark>Urgent, {waited(line.sent_at, now)}</Mark> : <span>{waited(line.sent_at, now)}</span>}
+              <span className="line-up">
+                <span>
+                  {line.slot.court}, {slotTime(line.slot, now)}
+                </span>
+                {line.urgent ? <Mark>Urgent, {waited(line.sent_at, now)}</Mark> : <span>{waited(line.sent_at, now)}</span>}
+              </span>
             </Link>
           </li>
         ))}
