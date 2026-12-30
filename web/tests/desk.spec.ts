@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { ApproveRequest, BlockRequest, RejectRequest, WalkInRequest } from '../src/lib/api'
 import { momentOf } from '../src/lib/format'
-import { ANA, block, counter, decided, desk, deskDay, hits, LEO, line, MIA, payment, RAMON, reused, walkedIn } from './desk.fixtures'
+import { ANA, block, counter, decided, desk, deskDay, door, hits, LEO, line, MIA, payment, RAMON, reused, walkedIn } from './desk.fixtures'
 import { problem, TODAY } from './fixtures'
 import { expect, noConnection, refuse, test } from './harness'
 
@@ -169,11 +169,13 @@ test('[screen-desk] at 768 the open payment covers the list and has a way back',
 })
 
 test('[screen-desk] the scan field takes a code to the door page, and never through the address', async ({ page, api }) => {
-  counter(api)
+  counter(api).on('POST /api/staff/check-in', door('in', 'Court 2, 7 to 8 PM, Ana Reyes, paid'))
   await page.goto('/staff')
   await page.getByLabel('Scan a QR code or type a booking code').fill('kt7 42q')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL('/staff/check-in')
+  await expect(page.getByText('Court 2, 7 to 8 PM, Ana Reyes, paid')).toBeVisible()
+  expect(api.called('POST /api/staff/check-in').map((request) => request.postDataJSON())).toEqual([{ code: 'kt7 42q' }])
 })
 
 test('[screen-offline-desk] without a connection the courts stay, the time is told, and nothing can be changed until it is back', async ({ page, api }) => {

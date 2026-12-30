@@ -12,13 +12,8 @@ const RECEIPT = readFileSync(new URL('./receipt.svg', import.meta.url), 'utf8')
 const open = `/staff?payment=${LEO.id}`
 
 /** A real screenshot is a tall picture, not a QR code. */
-const shots = (page: Page) =>
+const receipt = (page: Page) =>
   page.route('**/api/staff/payments/*/picture', (route) => route.fulfill({ body: RECEIPT, contentType: 'image/svg+xml' }))
-/** The pictures are asked for as soon as the payment opens, so the answer has to be there before: load the page once more. */
-const withReceipt = async (page: Page) => {
-  await shots(page)
-  await page.reload()
-}
 const approve = (page: Page) => page.getByRole('button', { name: 'Money arrived, approve' }).click()
 const reject = async (page: Page, reason?: string) => {
   await page.getByRole('button', { name: 'Reject with a reason' }).click()
@@ -41,13 +36,13 @@ const many: PaymentLine[] = Array.from({ length: 50 }, (_, count) =>
 )
 
 screens([
-  { name: 'desk', path: '/staff', prepare: counter, open: withReceipt, says: '4 to check' },
-  { name: 'desk-open-payment', path: open, prepare: counter, open: withReceipt, says: 'Money arrived, approve' },
+  { name: 'desk', path: '/staff', prepare: counter, before: receipt, says: '4 to check' },
+  { name: 'desk-open-payment', path: open, prepare: counter, before: receipt, says: 'Money arrived, approve' },
   {
     name: 'desk-owner-test-copy',
     path: open,
     prepare: (api) => counter(api).on('GET /api/staff/me', me({ name: 'Carla', role: 'owner', test_copy: true })),
-    open: withReceipt,
+    before: receipt,
     says: 'Settings',
   },
   {
@@ -80,22 +75,22 @@ screens([
             ],
           }),
         ),
-    open: withReceipt,
+    before: receipt,
     says: 'This reference number and this picture were used on 3 Dec.',
   },
   {
     name: 'desk-used-before',
     path: open,
     prepare: (api) => counter(api).on('GET /api/staff/payments/p1', reused()),
-    open: withReceipt,
+    before: receipt,
     says: 'This reference number was used on 3 Dec.',
   },
   {
     name: 'desk-used-before-without-reason',
     path: open,
     prepare: (api) => counter(api).on('GET /api/staff/payments/p1', reused()),
+    before: receipt,
     open: async (page) => {
-      await withReceipt(page)
       await approve(page)
     },
     says: 'Write the reason, 5 to 300 characters.',
@@ -107,8 +102,8 @@ screens([
       counter(api).on('POST /api/staff/payments/p1/approve', () =>
         refuse(400, problem('too_little', 'Less than the amount due arrived. Reject it, and the money goes on the To settle list.')),
       ),
+    before: receipt,
     open: async (page) => {
-      await withReceipt(page)
       await page.getByLabel('What arrived').fill('350')
       await approve(page)
     },
@@ -118,8 +113,8 @@ screens([
     name: 'desk-correct-reference',
     path: open,
     prepare: counter,
+    before: receipt,
     open: async (page) => {
-      await withReceipt(page)
       await page.getByRole('button', { name: 'Correct' }).click()
     },
     says: 'Reference number on the screenshot',
@@ -128,8 +123,8 @@ screens([
     name: 'desk-reject',
     path: open,
     prepare: counter,
+    before: receipt,
     open: async (page) => {
-      await withReceipt(page)
       await reject(page, 'wrong_amount')
     },
     says: 'A wrong amount arrived',
@@ -138,8 +133,8 @@ screens([
     name: 'desk-reject-other',
     path: open,
     prepare: counter,
+    before: receipt,
     open: async (page) => {
-      await withReceipt(page)
       await reject(page, 'other')
       await page.getByRole('button', { name: 'Reject and tell the player' }).click()
     },
@@ -153,8 +148,8 @@ screens([
         api.on(DESK, desk([MIA, ANA, RAMON]))
         return decided(LEO, 'approved')
       }),
+    before: receipt,
     open: async (page) => {
-      await withReceipt(page)
       await approve(page)
     },
     says: 'Approved: Leo Santos',
@@ -167,8 +162,8 @@ screens([
         api.on(DESK, desk([MIA, ANA, RAMON]))
         return decided(LEO, 'rejected')
       }),
+    before: receipt,
     open: async (page) => {
-      await withReceipt(page)
       await reject(page, 'no_money')
       await page.getByRole('button', { name: 'Reject and tell the player' }).click()
     },
@@ -182,8 +177,8 @@ screens([
         api.on(DESK, desk([MIA, ANA, RAMON]))
         return refuse(409, problem('decided', 'Already approved by Mia, 5:12 PM', { data: decided(LEO, 'approved', 'Mia', '2027-03-03T09:12:00Z') }))
       }),
+    before: receipt,
     open: async (page) => {
-      await withReceipt(page)
       await approve(page)
     },
     says: 'Already approved by Mia, 5:12 PM.',
@@ -195,7 +190,7 @@ screens([
       counter(api)
         .on(DESK, desk([MIA, ANA, RAMON]))
         .on('GET /api/staff/payments/p1', decided(LEO, 'approved', 'Mia', '2027-03-03T09:12:00Z')),
-    open: withReceipt,
+    before: receipt,
     says: 'Show the next one',
   },
   {
@@ -208,8 +203,8 @@ screens([
           api.on(DESK, desk([]))
           return decided(LEO, 'approved')
         }),
+    before: receipt,
     open: async (page) => {
-      await withReceipt(page)
       await approve(page)
     },
     says: 'Approved: Leo Santos',
@@ -224,8 +219,8 @@ screens([
     name: 'desk-screenshot-large',
     path: open,
     prepare: counter,
+    before: receipt,
     open: async (page) => {
-      await withReceipt(page)
       await page.getByRole('button', { name: 'Enlarge the screenshot from Leo Santos' }).click()
     },
     says: 'Screenshot from Leo Santos',
@@ -245,7 +240,7 @@ screens([
           ? desk(undefined, { day: deskDay({ day: '2027-03-06', taken: [{ ...deskDay().taken[4], starts_at: momentOf('2027-03-06', 7) }] }) })
           : desk(),
       ),
-    open: withReceipt,
+    before: receipt,
     says: 'Back to today',
   },
   {
@@ -255,15 +250,15 @@ screens([
       counter(api).on(DESK, (request) =>
         request.url().includes('day=') ? desk(undefined, { day: deskDay({ day: '2027-03-25', opens: null, closes: null, taken: [], prices: [] }) }) : desk(),
       ),
-    open: withReceipt,
+    before: receipt,
     says: 'The venue is closed on this day, and nothing is booked.',
   },
   {
     name: 'desk-no-connection',
     path: open,
     prepare: counter,
+    before: receipt,
     open: async (page) => {
-      await withReceipt(page)
       await page.getByText('Money arrived, approve').waitFor()
       await page.route('**/api/**', (route) => route.abort('connectionfailed'))
       await page.clock.runFor(6000)

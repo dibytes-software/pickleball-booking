@@ -36,6 +36,12 @@ test('a day is called by the word people use', () => {
   expect(f.dayWord('2027-03-06T01:00:00Z', now)).toBe('Sat 6 Mar')
 })
 
+test('the last word of a court or of the hours never stands alone on the next line', () => {
+  expect(f.tied('Center Court 2')).toBe('Center Court\u00a02')
+  expect(f.tied('7 to 8 PM')).toBe('7 to 8\u00a0PM')
+  expect(f.tied('Annex')).toBe('Annex')
+})
+
 test('the countdown shows whole seconds and never less than nothing', () => {
   expect(f.minutesLeft(15 * 60_000)).toBe('15:00')
   expect(f.minutesLeft(872_000)).toBe('14:32')

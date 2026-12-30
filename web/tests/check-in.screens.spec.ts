@@ -17,11 +17,8 @@ const answered = (name: string, answer: DoorAnswer, says: string): State => ({
   name,
   path: '/staff/check-in',
   prepare: (api) => staff(api).on(CHECK_IN, answer),
-  open: async (page) => {
-    await noCamera(page, 'NotFoundError')
-    await page.reload()
-    await type(page)
-  },
+  before: (page) => noCamera(page, 'NotFoundError'),
+  open: type,
   says,
 })
 
@@ -30,9 +27,8 @@ screens([
     name: 'check-in',
     path: '/staff/check-in',
     prepare: staff,
+    before: (page) => showToCamera(page, ''),
     open: async (page) => {
-      await showToCamera(page, '')
-      await page.reload()
       await page.waitForFunction(() => (document.querySelector('video')?.videoWidth ?? 0) > 0)
     },
     says: 'Hold the QR code in front of the camera, or type the booking code.',
@@ -41,19 +37,15 @@ screens([
     name: 'check-in-camera-refused',
     path: '/staff/check-in',
     prepare: staff,
-    open: async (page) => {
-      await noCamera(page, 'NotAllowedError')
-      await page.reload()
-    },
+    before: (page) => noCamera(page, 'NotAllowedError'),
     says: 'The browser may not use the camera.',
   },
   answered('check-in-yes', door('in', 'Court 2, 7 to 8 PM, Ana Reyes, paid', bookingLine({ checked_in_at: '2027-03-03T10:52:00Z' })), 'Checked in'),
   answered('check-in-card', senior(), 'Look at the card first'),
   {
     ...answered('check-in-no-card', senior(), 'Without the card: ₱114.29 to pay'),
+    before: (page) => noCamera(page, 'NotFoundError'),
     open: async (page) => {
-      await noCamera(page, 'NotFoundError')
-      await page.reload()
       await type(page)
       await page.getByRole('button', { name: 'No card, ₱114.29 to pay' }).click()
       await page.getByRole('button', { name: 'Maya' }).click()
@@ -69,22 +61,16 @@ screens([
     name: 'check-in-waiting',
     path: '/staff/check-in',
     prepare: (api) => staff(api).on(CHECK_IN, never),
-    open: async (page) => {
-      await noCamera(page, 'NotFoundError')
-      await page.reload()
-      await type(page)
-    },
+    before: (page) => noCamera(page, 'NotFoundError'),
+    open: type,
     says: 'Looking for the booking',
   },
   {
     name: 'check-in-no-connection',
     path: '/staff/check-in',
     prepare: (api) => staff(api).on(CHECK_IN, noConnection),
-    open: async (page) => {
-      await noCamera(page, 'NotFoundError')
-      await page.reload()
-      await type(page)
-    },
+    before: (page) => noCamera(page, 'NotFoundError'),
+    open: type,
     says: 'No connection. Check it and try again.',
   },
 ])

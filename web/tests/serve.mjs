@@ -11,21 +11,30 @@ const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.woff2': 'font/woff2', '.webp': 'image/webp', '.txt': 'text/plain',
 }
-const policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'"
+// as CONTENT_POLICY in crates/server/src/people/access/outside.rs
+const policy =
+  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; " +
+  "manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+
+const small = (name) => ['.html', '.js', '.css'].includes(extname(name))
+const kept = new Map() // compressing takes a second and stops everything else, so each file is compressed once
+const load = (name) => {
+  if (!kept.has(name)) kept.set(name, readFile(join(dist, name)).then((content) => (small(name) ? brotliCompressSync(content) : content)))
+  return kept.get(name)
+}
 
 createServer(async (request, response) => {
   const path = normalize(new URL(request.url, 'http://localhost').pathname)
   const name = extname(path) ? path : 'index.html'
   try {
-    const content = await readFile(join(dist, name))
-    const small = ['.html', '.js', '.css'].includes(extname(name))
+    const content = await load(name)
     response.writeHead(200, {
       'Content-Type': types[extname(name)] ?? 'application/octet-stream',
       'Content-Security-Policy': policy,
       'Cache-Control': 'no-cache',
-      ...(small && { 'Content-Encoding': 'br' }),
+      ...(small(name) && { 'Content-Encoding': 'br' }),
     })
-    response.end(small ? brotliCompressSync(content) : content)
+    response.end(content)
   } catch {
     response.writeHead(404).end()
   }
