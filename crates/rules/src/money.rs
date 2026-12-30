@@ -13,8 +13,8 @@ use crate::{day_of, word_enum};
 /// Pesos, always with two places, so that JSON says `"400.00"`.
 pub type Money = Decimal;
 
-/// Half a centavo goes up.
-pub(crate) fn two_places(amount: Decimal) -> Money {
+/// Half a centavo goes up. Also for a zero from the database, which arrives without places.
+pub fn two_places(amount: Decimal) -> Money {
     let mut money = amount.round_dp_with_strategy(2, RoundingStrategy::MidpointAwayFromZero);
     money.rescale(2);
     money
