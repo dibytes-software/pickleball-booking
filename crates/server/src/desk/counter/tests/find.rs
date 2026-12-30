@@ -135,7 +135,7 @@ async fn fr_28_a_mistyped_address_and_the_email_again(db: PgPool) {
     );
     // The keys went along.
     let (found, _) = find(&kit, &ben, "q=09171234568").await;
-    assert_eq!(found, [code.clone()]);
+    assert_eq!((found.len(), &found[0]), (1, &code));
 
     let (status, r) = act(&kit, &ben, &code, "send-again", Value::Null).await;
     assert_eq!(status, StatusCode::OK, "{r}");
