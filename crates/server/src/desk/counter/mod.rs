@@ -16,8 +16,12 @@ use crate::once::Once;
 use crate::routes::{Routes, Who};
 use crate::{App, Problem};
 
+mod blocks;
+mod contact;
 mod day;
 mod door;
+mod find;
+mod moves;
 mod record;
 #[cfg(test)]
 mod tests;
@@ -33,7 +37,36 @@ pub fn routes(routes: Routes) -> Routes {
     const GET: Method = Method::GET;
     const POST: Method = Method::POST;
     routes
+        .on(Staff, GET, "/api/staff/bookings", find::find)
         .on(Staff, GET, "/api/staff/bookings/{code}", open)
+        .on(Staff, POST, "/api/staff/blocks/look", blocks::look)
+        .on(Staff, GET, "/api/staff/blocks", blocks::list)
+        .on(Staff, POST, "/api/staff/blocks", blocks::make)
+        .on(Staff, Method::PUT, "/api/staff/blocks/{id}", blocks::change)
+        .on(
+            Staff,
+            Method::DELETE,
+            "/api/staff/blocks/{id}",
+            blocks::remove,
+        )
+        .on(
+            Staff,
+            POST,
+            "/api/staff/bookings/{code}/move",
+            moves::move_to,
+        )
+        .on(
+            Staff,
+            POST,
+            "/api/staff/bookings/{code}/contact",
+            contact::correct,
+        )
+        .on(
+            Staff,
+            POST,
+            "/api/staff/bookings/{code}/send-again",
+            contact::send_again,
+        )
         .on(Staff, POST, "/api/staff/quote", walk_in::quote)
         .on(Staff, POST, "/api/staff/walk-ins", walk_in::enter)
         .on(Staff, POST, "/api/staff/check-in", door::check_in)
