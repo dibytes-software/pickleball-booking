@@ -17,6 +17,7 @@ use crate::activity::{self, By, Entry};
 use crate::auth::Me;
 use crate::error::broke_rule;
 use crate::once::Once;
+use crate::people::settings;
 use crate::{App, Problem};
 
 #[derive(Deserialize, Serialize)]
@@ -132,7 +133,7 @@ pub async fn change(
     let is = json!({"name": name, "email": email.value, "role": form.role, "active": form.active});
     let (before, after) = differences(was, is);
     if after.is_empty() {
-        let answer = settings(&mut tx).await?;
+        let answer = settings::all(&mut tx, now).await?;
         let answer = once.after(&mut tx, &answer).await?;
         tx.commit().await?;
         return Ok(Json(answer));
@@ -256,7 +257,7 @@ async fn finish(
     once: &Once,
     (action, old, new): (&'static str, Option<Value>, Option<Value>),
 ) -> Result<Value, Problem> {
-    let answer = settings(db).await?;
+    let answer = settings::all(db, now).await?;
     let entry = Entry {
         by: By::Staff(me),
         action,
@@ -267,22 +268,6 @@ async fn finish(
     };
     activity::write(db, now, entry).await?;
     once.after(db, &answer).await
-}
-
-// TODO(settings): `people::settings::all`, once it is on main.
-async fn settings(db: &mut PgConnection) -> Result<Value, Problem> {
-    let staff = sqlx::query!(
-        "select p.id, p.name, p.email, p.role, p.switched_off_at is null as \"active!\",
-           p.password_hash is null as \"invited!\", s.last_used_at as \"seen?\"
-         from staff p left join session s on s.staff_id = p.id order by p.id"
-    )
-    .fetch_all(db)
-    .await?;
-    let line = staff.into_iter().map(|p| {
-        json!({"id": p.id, "name": p.name, "email": p.email, "role": p.role, "active": p.active,
-            "invited": p.invited, "last_seen_at": p.seen.map(|t| t.to_jiff())})
-    });
-    Ok(json!({"staff": line.collect::<Vec<_>>()}))
 }
 
 /// The first owner of an empty system. Answers the invitation link, which is shown once and never saved. Run again

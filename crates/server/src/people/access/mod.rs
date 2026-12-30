@@ -59,7 +59,8 @@ pub fn routes(routes: Routes) -> Routes {
             "/api/staff/password/forgot",
             links::forgot,
         )
-        .on(Who::Checked, get, "/api/staff/link", links::look)
+        .on(Who::Checked, get.clone(), "/api/staff/link", links::look)
+        .on(Who::Checked, get, "/api/staff/link/qr.png", links::qr)
         .on(
             Who::Checked,
             post.clone(),

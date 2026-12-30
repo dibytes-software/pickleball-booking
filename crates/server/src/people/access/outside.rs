@@ -20,7 +20,7 @@ use crate::{App, Problem};
 
 /// The only request that changes something and does not come from our pages: Resend reports what became of an email.
 /// It is signed, and the handler checks that.
-const DELIVERY_REPORTS: &str = "/api/mail/reports";
+const DELIVERY_REPORTS: &str = "/hooks/resend";
 
 /// Scripts, styles, fonts and connections only from our own address, nothing written into the page itself. Pictures
 /// also from memory: the player's own screenshot before it is sent, and files that a page fetched with its link.

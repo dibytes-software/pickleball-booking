@@ -2,7 +2,7 @@
 
 use axum::Json;
 use axum::extract::State;
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderName, StatusCode, header};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use rules::{INVITATION_LASTS, RESET_LINK_LASTS, input};
@@ -176,25 +176,47 @@ async fn open_link(
     .ok_or_else(no_link)
 }
 
+/// What an invited owner's authenticator app has to know: the address to scan, and the key to type.
+async fn new_authenticator(
+    app: &App,
+    db: &mut PgConnection,
+    link: &Open,
+) -> Result<Option<(String, String)>, Problem> {
+    let Some(sealed) = &link.new_totp_secret else {
+        return Ok(None);
+    };
+    let venue = sqlx::query_scalar!("select trade_name from venue")
+        .fetch_optional(db)
+        .await?;
+    let venue = venue.as_deref().unwrap_or("Court booking");
+    let totp = codes::authenticator(app, link.staff, sealed, Some((venue, &link.email)))?;
+    let uri = totp.to_url();
+    let uri = uri.map_err(|_| Problem::broken("authenticator address"))?;
+    Ok(Some((uri, totp.secret().to_base32())))
+}
+
+/// GET /api/staff/link/qr.png: the address to scan, as a picture.
+pub async fn qr(
+    State(app): State<App>,
+    headers: HeaderMap,
+) -> Result<([(HeaderName, &'static str); 2], Vec<u8>), Problem> {
+    let mut db = app.db.acquire().await?;
+    let link = open_link(&mut db, &headers, app.clock.now()).await?;
+    let authenticator = new_authenticator(&app, &mut db, &link).await?;
+    let (uri, _) = authenticator.ok_or_else(no_link)?;
+    let kind = [
+        (header::CONTENT_TYPE, "image/png"),
+        (header::CACHE_CONTROL, "no-store"),
+    ];
+    Ok((kind, papers::qr_png(&uri)))
+}
+
 /// GET /api/staff/link
 pub async fn look(State(app): State<App>, headers: HeaderMap) -> Result<Json<Value>, Problem> {
     let mut db = app.db.acquire().await?;
     let link = open_link(&mut db, &headers, app.clock.now()).await?;
-    let venue = sqlx::query_scalar!("select trade_name from venue")
-        .fetch_optional(&mut *db)
-        .await?;
-    let venue = venue.as_deref().unwrap_or("Court booking");
-    let authenticator = match &link.new_totp_secret {
-        Some(sealed) => {
-            let label = Some((venue, link.email.as_str()));
-            let app = codes::authenticator(&app, link.staff, sealed, label)?;
-            let uri = app
-                .to_url()
-                .map_err(|_| Problem::broken("authenticator address"))?;
-            Some(json!({"uri": uri, "key": app.secret().to_base32()}))
-        }
-        None => None,
-    };
+    let authenticator = new_authenticator(&app, &mut db, &link).await?;
+    let authenticator = authenticator.map(|(uri, key)| json!({"uri": uri, "key": key}));
     Ok(Json(json!({
         "purpose": link.purpose,
         "name": link.name,

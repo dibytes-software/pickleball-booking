@@ -16,6 +16,7 @@ use super::{codes, passwords};
 use crate::activity::{self, By, Entry};
 use crate::auth::{self, COOKIE, Me};
 use crate::once::Once;
+use crate::people::settings::{SetupStep, setup_missing};
 use crate::{App, Problem};
 
 #[derive(Deserialize)]
@@ -34,7 +35,7 @@ pub struct MeAnswer {
     role: String,
     password_due: bool,
     signed_in_until: Timestamp,
-    setup_missing: Vec<String>,
+    setup_missing: Vec<SetupStep>,
     test_copy: bool,
 }
 
@@ -196,20 +197,7 @@ fn cookie(token: &str, seconds: i64) -> String {
 }
 
 async fn view(app: &App, me: Me) -> Result<MeAnswer, Problem> {
-    // TODO(settings): take this from `settings::all` once it is on main.
-    let setup_missing = sqlx::query_scalar!(
-        "select step as \"step!\" from (values
-           ('venue', exists (select from venue)),
-           ('certificate', exists (select from venue where certificate_picture_id is not null)),
-           ('courts', exists (select from court where active)),
-           ('opening_hours', exists (select from opening_hours)),
-           ('prices', exists (select from price)),
-           ('accounts', exists (select from payment_account where active)),
-           ('staff', exists (select from staff where role = 'clerk' and switched_off_at is null))) s (step, done)
-         where not done and not exists (select from venue where opened_at is not null)"
-    )
-    .fetch_all(&app.db)
-    .await?;
+    let mut db = app.db.acquire().await?;
     Ok(MeAnswer {
         now: app.clock.now(),
         id: me.id,
@@ -217,7 +205,7 @@ async fn view(app: &App, me: Me) -> Result<MeAnswer, Problem> {
         role: me.role,
         password_due: me.password_due,
         signed_in_until: me.signed_in_until,
-        setup_missing,
+        setup_missing: setup_missing(&mut db).await?,
         test_copy: app.settings.test_copy,
     })
 }
