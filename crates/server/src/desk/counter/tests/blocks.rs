@@ -1,0 +1,322 @@
+//! Rain and repairs: what a block takes, and who gets what for it.
+
+use axum::http::Method;
+use futures_util::future::{join_all, join3};
+
+use super::*;
+
+fn area(courts: &[i32], from: &str, to: &str) -> Value {
+    json!({"court_ids": courts, "starts_at": manila(from), "ends_at": manila(to)})
+}
+
+async fn look_at(kit: &Kit, who: &As, area: &Value) -> Value {
+    let (status, hits) = kit.post("/api/staff/blocks/look", who, area.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{hits}");
+    hits
+}
+
+async fn save(kit: &Kit, who: &As, area: &Value, seen: &Value) -> (StatusCode, Value) {
+    let mut form = area.clone();
+    form["reason"] = json!("rain");
+    form["seen"] = seen.clone();
+    kit.post("/api/staff/blocks", who, form).await
+}
+
+/// Looks, and then blocks what it saw.
+async fn block(kit: &Kit, who: &As, area: &Value) -> Value {
+    let seen = look_at(kit, who, area).await["seen"].clone();
+    let (status, block) = save(kit, who, area, &seen).await;
+    assert_eq!(status, StatusCode::OK, "{block}");
+    block
+}
+
+/// State, starts of the hours it has, and amounts that wait on To settle.
+async fn standing(kit: &Kit, who: &As, code: &str) -> (String, usize, Vec<String>) {
+    let r = look(kit, who, code).await;
+    let text = |v: &Value| v.as_str().expect("text").to_owned();
+    let entries = r["to_settle"].as_array().expect("entries").iter();
+    let open = entries.filter(|e| e["closed"].is_null() && e["why"] == "closed_court");
+    let hours = r["booking"]["slot"]["hours"].as_array().expect("hours");
+    let amounts = open.map(|e| text(&e["amount"])).collect();
+    (text(&r["booking"]["state"]), hours.len(), amounts)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_28_blocked_court(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 17:00:00");
+    let ben = kit.sign_in("Ben").await;
+    let rain = area(&[1, 2, 3, 4], "2027-03-03 18:00", "2027-03-03 23:00");
+    let made = block(&kit, &ben, &rain).await;
+    assert_eq!(
+        (&made["reason"], &made["by"]),
+        (&json!("rain"), &json!("Ben"))
+    );
+    assert!(!hold(&kit, 1, "2027-03-03 19:00").await, "Court 1");
+    assert!(hold(&kit, 5, "2027-03-03 19:00").await, "Court 5");
+    assert!(hold(&kit, 1, "2027-03-03 17:00").await, "before the rain");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_30_a_block_over_existing_bookings(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 17:00:00");
+    let seven_to_nine = ["2027-03-03 19:00", "2027-03-03 20:00"];
+    let (nine, ten) = (["2027-03-03 21:00"], ["2027-03-03 22:00"]);
+    let ana = booked(&kit, "confirmed", "Ana", 2, &seven_to_nine, None).await;
+    let leo = booked(&kit, "confirmed", "Leo", 2, &nine, None).await;
+    let mia = booked(&kit, "to_check", "Mia", 2, &ten, None).await;
+    let ramon = booked(&kit, "held", "Ramon", 3, &nine, None).await;
+    let ben = kit.sign_in("Ben").await;
+
+    let from_eight = area(&[3, 2], "2027-03-03 20:00", "2027-03-03 23:00");
+    let shown = look_at(&kit, &ben, &from_eight).await;
+    let hits = shown["hits"].as_array().expect("hits");
+    let hits: Vec<_> = hits
+        .iter()
+        .map(|h| (&h["booking"]["name"], &h["hours_lost"], &h["to_settle"]))
+        .collect();
+    let (one, all, nothing) = (json!(1), json!("400.00"), json!("0.00"));
+    assert_eq!(
+        hits,
+        [
+            (&json!("Ana"), &one, &all),
+            (&json!("Leo"), &one, &all),
+            (&json!("Ramon"), &one, &nothing),
+            (&json!("Mia"), &one, &all),
+        ]
+    );
+    assert_eq!(shown["total"], "1200.00");
+    let blocked = "select count(*) from court_hour where block_id is not null";
+    assert_eq!(kit.count(blocked).await, 0, "a look changes nothing");
+
+    block(&kit, &ben, &from_eight).await;
+    assert_eq!(kit.count(blocked).await, 6);
+    let left = "select count(*) from court_hour where booking_id is not null";
+    assert_eq!(kit.count(left).await, 1);
+    let on_the_list = || vec!["400.00".to_owned()];
+    let expected = ("confirmed".to_owned(), 1, on_the_list());
+    assert_eq!(standing(&kit, &ben, &ana).await, expected);
+    for code in [&leo, &mia] {
+        let expected = ("no_court".to_owned(), 1, on_the_list());
+        assert_eq!(standing(&kit, &ben, code).await, expected);
+    }
+    let expected = ("ran_out".to_owned(), 1, vec![]);
+    assert_eq!(standing(&kit, &ben, &ramon).await, expected);
+    // Pages say from this that the venue closed the court.
+    let closed =
+        "select count(*) from booking where closed_by_venue and name in ('Leo', 'Mia', 'Ramon')";
+    assert_eq!(kit.count(closed).await, 3);
+    let told =
+        "select count(*) from email where kind = 'closed_court' and data->>'reason' = 'rain'";
+    assert_eq!(kit.count(told).await, 3);
+
+    // The QR code stays good for the hour that is left.
+    kit.at("2027-03-03 18:52:00");
+    let ben = kit.sign_in("Ben").await;
+    let scan = json!({"code": ana});
+    let (_, door) = kit.post("/api/staff/check-in", &ben, scan).await;
+    assert_eq!(door["sentence"], "Court 2, 7 to 8 PM, Ana, paid");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_24_look_first_then_smaller_or_gone(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 17:00:00");
+    let ben = kit.sign_in("Ben").await;
+    let rain = area(&[1, 2], "2027-03-03 18:00", "2027-03-03 23:00");
+    let seen = look_at(&kit, &ben, &rain).await["seen"].clone();
+    let leo = booked(&kit, "confirmed", "Leo", 2, &["2027-03-03 21:00"], None).await;
+    let (status, answer) = save(&kit, &ben, &rain, &seen).await;
+    assert_eq!(
+        (status, &answer["code"]),
+        (StatusCode::CONFLICT, &json!("hits_changed"))
+    );
+    assert_eq!(answer["data"]["hits"][0]["booking"]["name"], "Leo");
+    assert_eq!(kit.count("select count(*) from block").await, 0);
+    let (status, made) = save(&kit, &ben, &rain, &answer["data"]["seen"]).await;
+    assert_eq!(status, StatusCode::OK, "{made}");
+    let told = look(&kit, &ben, &leo).await["history"][0].clone();
+    assert_eq!(
+        told["sentence"],
+        "Court closed: hours Wed 3 Mar, 9 to 10 PM, state from confirmed to no court, to settle ₱400.00"
+    );
+    assert_eq!(told["reason"], "rain");
+
+    let path = format!("/api/staff/blocks/{}", made["id"].as_str().expect("id"));
+    let change = |area: Value| {
+        let (kit, ben, path) = (&kit, &ben, &path);
+        async move { kit.send(Method::PUT, path, ben, Uuid::now_v7(), area).await }
+    };
+    let (status, answer) = change(area(&[1, 2, 3], "2027-03-03 18:00", "2027-03-03 23:00")).await;
+    assert_eq!(
+        (status, &answer["code"]),
+        (StatusCode::BAD_REQUEST, &json!("bigger"))
+    );
+    let (status, answer) = change(area(&[1], "2027-03-03 18:00", "2027-03-03 20:00")).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let (_, list) = kit.get("/api/staff/blocks", &ben).await;
+    assert_eq!(list, json!({"rows": [answer], "next": null}));
+    assert_eq!(kit.count("select count(*) from court_hour").await, 2);
+    assert!(
+        hold(&kit, 2, "2027-03-03 18:00").await,
+        "a court that is out of it"
+    );
+    assert!(!hold(&kit, 1, "2027-03-03 19:00").await, "still blocked");
+
+    let remove = || kit.send(Method::DELETE, &path, &ben, Uuid::now_v7(), Value::Null);
+    assert_eq!(remove().await.0, StatusCode::NO_CONTENT);
+    assert_eq!(remove().await.0, StatusCode::CONFLICT);
+    assert!(hold(&kit, 1, "2027-03-03 19:00").await, "free again");
+    let (_, list) = kit.get("/api/staff/blocks", &ben).await;
+    assert_eq!(list["rows"], json!([]));
+    assert_eq!(
+        standing(&kit, &ben, &leo).await.0,
+        "no_court",
+        "it does not come back"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_block_that_makes_no_sense_is_refused(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:30:00");
+    let ben = kit.sign_in("Ben").await;
+    let (six, seven) = ("2027-03-03 18:00", "2027-03-03 19:00");
+    for (area, field) in [
+        (area(&[], six, seven), "court_ids"),
+        (area(&[9], six, seven), "court_ids"),
+        (area(&[1], six, six), "ends_at"),
+        (area(&[1], six, "2027-03-03 18:30"), "ends_at"),
+        (area(&[1], six, "2029-03-03 18:00"), "ends_at"),
+        (area(&[1], "2027-03-03 18:15", seven), "starts_at"),
+        (area(&[1], "2027-03-03 17:00", seven), "starts_at"),
+    ] {
+        let (status, answer) = kit.post("/api/staff/blocks/look", &ben, area).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(answer["fields"][field].is_string(), "{field}: {answer}");
+    }
+    // The hour that is running can be closed.
+    look_at(&kit, &ben, &area(&[1], six, seven)).await;
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn two_blocks_over_one_hour_free_it_together(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 17:00:00");
+    let ben = kit.sign_in("Ben").await;
+    let first = area(&[1], "2027-03-03 18:00", "2027-03-03 20:00");
+    let second = area(&[1], "2027-03-03 19:00", "2027-03-03 21:00");
+    let (first, second) = (
+        block(&kit, &ben, &first).await,
+        block(&kit, &ben, &second).await,
+    );
+    let remove = |block: Value| {
+        let (kit, ben) = (&kit, &ben);
+        async move {
+            let path = format!("/api/staff/blocks/{}", block["id"].as_str().expect("id"));
+            kit.send(Method::DELETE, &path, ben, Uuid::now_v7(), Value::Null)
+                .await
+        }
+    };
+    assert_eq!(remove(first).await.0, StatusCode::NO_CONTENT);
+    assert!(hold(&kit, 1, "2027-03-03 18:00").await);
+    assert!(
+        !hold(&kit, 1, "2027-03-03 19:00").await,
+        "the second block has it"
+    );
+    assert_eq!(remove(second).await.0, StatusCode::NO_CONTENT);
+    assert!(hold(&kit, 1, "2027-03-03 19:00").await);
+}
+
+/// A payment to check that loses only a part waits on with the hours that are left. Rain can also stop play that is
+/// running, and then the money of both payments goes on the list.
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_rest_stays_and_every_payment_is_settled(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 17:00:00");
+    let hours = ["2027-03-03 19:00", "2027-03-03 20:00"];
+    let senior = Some(DiscountKind::Senior);
+    let mia = booked(&kit, "to_check", "Mia", 2, &hours, senior).await;
+    let ramon = booked(&kit, "confirmed", "Ramon", 3, &hours[..1], senior).await;
+    kit.at("2027-03-03 18:55:00");
+    let ben = kit.sign_in("Ben").await;
+    let cash = json!({"method": "cash"});
+    let (status, _) = act(&kit, &ben, &ramon, "no-card", cash).await;
+    assert_eq!(status, StatusCode::OK);
+
+    kit.at("2027-03-03 19:10:00");
+    let rain = area(&[2, 3], "2027-03-03 19:00", "2027-03-03 20:00");
+    block(&kit, &ben, &rain).await;
+    // Two hours were 571.43 with the discount, one is 285.71.
+    let expected = ("to_check".to_owned(), 1, vec!["285.72".to_owned()]);
+    assert_eq!(standing(&kit, &ben, &mia).await, expected);
+    let both = vec!["285.71".to_owned(), "114.29".to_owned()];
+    let (state, _, mut amounts) = standing(&kit, &ben, &ramon).await;
+    amounts.sort_by(|a, b| b.cmp(a));
+    assert_eq!((state, amounts), ("no_court".to_owned(), both));
+
+    // The other hour goes too: now all of it is on the list, and there is no court.
+    kit.at("2027-03-03 19:40:00");
+    let rain = area(&[2], "2027-03-03 20:00", "2027-03-03 21:00");
+    block(&kit, &ben, &rain).await;
+    let (state, _, amounts) = standing(&kit, &ben, &mia).await;
+    assert_eq!(
+        (state.as_str(), amounts),
+        ("no_court", vec!["285.72".into(), "285.71".into()])
+    );
+}
+
+/// A hold, a walk-in and a block want the same hour at the same moment. One of them gets it, and the others are told.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_race_for_court(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 05:10:00");
+    let ben = kit.sign_in("Ben").await;
+    let (mut held, mut sold, mut closed) = (0, 0, 0);
+    for round in 0..51 {
+        let (court, hour) = (round / 17 + 1, 6 + round % 17);
+        let from = format!("2027-03-03 {hour:02}:00");
+        let to = format!("2027-03-03 {hour:02}:59:59");
+        let to = manila(&to) + jiff::SignedDuration::from_secs(1);
+        let area = json!({"court_ids": [court], "starts_at": manila(&from), "ends_at": to});
+        let seen = look_at(&kit, &ben, &area).await["seen"].clone();
+        let form = json!({
+            "court_id": court, "hours": [manila(&from)], "name": "Leo", "method": "cash",
+        });
+        let walk_in = || kit.post("/api/staff/walk-ins", &ben, form.clone());
+        let (holds, sales, (status, answer)) = join3(
+            join_all((0..4).map(|_| hold(&kit, court, &from))),
+            join_all((0..4).map(|_| walk_in())),
+            save(&kit, &ben, &area, &seen),
+        )
+        .await;
+        let got = holds.iter().filter(|got| **got).count();
+        let paid = sales.iter().filter(|(s, _)| *s == StatusCode::OK).count();
+        let blocked = usize::from(status == StatusCode::OK);
+        assert_eq!(
+            got + paid + blocked,
+            1,
+            "round {round}: {holds:?} {sales:?} {answer}"
+        );
+        for (status, answer) in sales.iter().filter(|(s, _)| *s != StatusCode::OK) {
+            assert_eq!(
+                (status, &answer["code"]),
+                (&StatusCode::CONFLICT, &json!("taken"))
+            );
+        }
+        if blocked == 0 {
+            assert_eq!(
+                (status, &answer["code"]),
+                (StatusCode::CONFLICT, &json!("hits_changed"))
+            );
+        }
+        (held, sold, closed) = (held + got, sold + paid, closed + blocked);
+    }
+    assert_eq!(held + sold + closed, 51);
+    assert_eq!(kit.count("select count(*) from court_hour").await, 51);
+    assert_eq!(
+        kit.count("select count(*) from booking").await,
+        (held + sold) as i64
+    );
+}
