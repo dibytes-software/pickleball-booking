@@ -325,7 +325,7 @@ async fn no_card_waits_for_the_owner_when_money_went_back(db: PgPool) {
         });
         let (status, r) = act(&kit, &ben, code, "refund", back).await;
         assert_eq!(status, StatusCode::OK, "{r}");
-        let everything = "select (select count(*) from sales_document) + (select sum(last_number) from number_series)
+        let everything = "select (select count(*) from sales_document) + (select sum(last_number) from number_series)::bigint
             + (select count(*) from payment) + (select count(*) from email) + (select count(*) from activity_log)";
         let before = (look(&kit, &ben, code).await, kit.count(everything).await);
         let (status, answer) = act(&kit, &ben, code, "no-card", json!({"method": "cash"})).await;
