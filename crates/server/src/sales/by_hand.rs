@@ -1,0 +1,248 @@
+//! Invoices written by hand: which paid bookings still wait for one, and typing its number.
+
+use std::collections::BTreeMap;
+
+use axum::extract::State;
+use axum::{Extension, Json};
+use jiff::civil::Date;
+use jiff_sqlx::ToSqlx;
+use rules::input;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use crate::activity::{By, Entry};
+use crate::auth::Me;
+use crate::bookings::{self, BookingLine, PAGE, Page};
+use crate::desk::counter::Change;
+use crate::error::{Asked, At, Sent, broke_rule, check};
+use crate::once::Once;
+use crate::{App, Problem};
+
+#[derive(Deserialize)]
+pub(super) struct After {
+    after: Option<Uuid>,
+}
+
+/// GET /api/staff/paper-missing?after=. Paid bookings with neither an emailed invoice nor a paper number.
+pub(super) async fn missing(
+    State(app): State<App>,
+    Asked(asked): Asked<After>,
+) -> Result<Json<Page<BookingLine>>, Problem> {
+    let mut ids = sqlx::query_scalar!(
+        "select b.id from booking b
+         where b.paper_needed and b.paper_number is null
+           and exists (select from payment p where p.booking_id = b.id and p.decision = 'approved')
+           and ($1::uuid is null
+             or (b.play_day, b.id) > (select a.play_day, a.id from booking a where a.id = $1))
+         order by b.play_day, b.id limit $2",
+        asked.after,
+        PAGE as i64 + 1
+    )
+    .fetch_all(&app.db)
+    .await?;
+    let more = ids.len() > PAGE;
+    ids.truncate(PAGE);
+    Ok(Json(Page {
+        rows: bookings::lines_of(&app.db, &ids).await?,
+        next: ids.last().filter(|_| more).map(Uuid::to_string),
+    }))
+}
+
+#[derive(Deserialize, Serialize)]
+pub(super) struct PaperNumber {
+    number: String,
+    date: Date,
+}
+
+/// POST /api/staff/bookings/{code}/paper-number. A number that was typed wrong can be typed again.
+pub(super) async fn number(
+    State(app): State<App>,
+    Extension(me): Extension<Me>,
+    At(code): At<String>,
+    once: Once,
+    Sent(sent): Sent<PaperNumber>,
+) -> Result<Json<Value>, Problem> {
+    let mut wrong = BTreeMap::new();
+    let number = check(&mut wrong, "number", input::paper_number(&sent.number));
+    if sent.date > rules::day_of(app.clock.now()) {
+        wrong.insert("date", "This day has not come yet".to_owned());
+    }
+    let (Some(number), true) = (number, wrong.is_empty()) else {
+        return Err(Problem::fields(wrong));
+    };
+    let mut change = match Change::begin(&app, once, &code, &sent).await? {
+        Ok(change) => change,
+        Err(answer) => return Ok(answer),
+    };
+    let booking = change.line.id;
+    let old = sqlx::query!(
+        "select paper_needed, paper_number, paper_date from booking where id = $1",
+        booking
+    )
+    .fetch_one(&mut *change.tx)
+    .await?;
+    if !old.paper_needed {
+        let message = "This booking needs no paper invoice.";
+        return Err(Problem::conflict("not_possible", message));
+    }
+    sqlx::query!(
+        "update booking set paper_number = $2, paper_date = $3 where id = $1",
+        booking,
+        number,
+        sent.date.to_sqlx()
+    )
+    .execute(&mut *change.tx)
+    .await
+    .map_err(|e| {
+        if broke_rule(&e, "booking_paper_number") {
+            let message = format!("Paper invoice {number} already belongs to another booking.");
+            return Problem::conflict("number_used", message);
+        }
+        e.into()
+    })?;
+    let entry = Entry {
+        by: By::Staff(&me),
+        action: "booking.paper_number",
+        booking: Some(booking),
+        old: Some(json!({
+            "paper_number": old.paper_number, "paper_date": old.paper_date.map(|d| d.to_jiff()),
+        })),
+        new: Some(json!({"paper_number": number, "paper_date": sent.date})),
+        reason: None,
+    };
+    change.finish(&me, entry).await
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::StatusCode;
+    use serde_json::{Value, json};
+    use sqlx::PgPool;
+
+    use crate::sales::tests::{Sale, ana, approve, code_of};
+    use crate::testkit::{As, Kit};
+
+    async fn type_number(kit: &Kit, who: &As, code: &str, body: Value) -> (u16, Value) {
+        let path = format!("/api/staff/bookings/{code}/paper-number");
+        let (status, answer) = kit.post(&path, who, body).await;
+        (status.as_u16(), answer)
+    }
+
+    async fn missing(kit: &Kit, who: &As) -> Vec<Value> {
+        let (status, page) = kit.get("/api/staff/paper-missing", who).await;
+        assert_eq!(status, StatusCode::OK, "{page}");
+        assert_eq!(page["next"], Value::Null);
+        let rows = page["rows"].as_array().expect("rows").iter();
+        rows.map(|r| r["code"].clone()).collect()
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn gv_41_before_the_permit(db: PgPool) {
+        let kit = Kit::venue(db).await;
+        let ben = kit.sign_in("Ben").await;
+        let mut codes = Vec::new();
+        for (name, court) in [("Ana Cruz", 1), ("Leo", 2), ("Ramon", 3)] {
+            let (booking, receipt) = ana().of(name, court).sold(&kit).await;
+            assert_eq!(receipt.number, None);
+            codes.push(code_of(&kit, booking).await);
+        }
+        // Not paid yet, so nothing is missing.
+        ana().of("Leo", 4).to_check(&kit).await;
+        let mut listed = missing(&kit, &ben).await;
+        listed.sort_by_key(Value::to_string);
+        let mut expected: Vec<_> = codes.iter().map(|c| json!(c)).collect();
+        expected.sort_by_key(Value::to_string);
+        assert_eq!(listed, expected);
+
+        let first = json!({"number": " 000123 ", "date": "2027-03-01"});
+        let (status, record) = type_number(&kit, &ben, &codes[0], first.clone()).await;
+        assert_eq!(status, 200, "{record}");
+        assert_eq!(record["paper_number"], "000123");
+        assert_eq!(record["paper_date"], "2027-03-01");
+        assert_eq!(record["history"][0]["action"], "booking.paper_number");
+        assert_eq!(missing(&kit, &ben).await.len(), 2);
+
+        let (status, answer) = type_number(&kit, &ben, &codes[1], first).await;
+        assert_eq!((status, &answer["code"]), (409, &json!("number_used")));
+        assert_eq!(missing(&kit, &ben).await.len(), 2);
+        let used = "select last_number::bigint from number_series where kind = 'invoice'";
+        assert_eq!(kit.count(used).await, 0);
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_40_two_numbers_typed_and_one_missing(db: PgPool) {
+        let kit = Kit::venue(db).await;
+        let ben = kit.sign_in("Ben").await;
+        let mut codes = Vec::new();
+        for court in 1..=3 {
+            let booking = ana().of("Ana Cruz", court).sold(&kit).await.0;
+            codes.push(code_of(&kit, booking).await);
+        }
+        for (code, number) in codes.iter().zip(["000123", "000124"]) {
+            let body = json!({"number": number, "date": "2027-03-01"});
+            assert_eq!(type_number(&kit, &ben, code, body).await.0, 200);
+        }
+        assert_eq!(missing(&kit, &ben).await, [json!(codes[2])]);
+
+        // Typed wrong, typed again: the log has both.
+        let again = json!({"number": "000125", "date": "2027-03-01"});
+        let (_, record) = type_number(&kit, &ben, &codes[0], again).await;
+        let entry = &record["history"][0];
+        assert_eq!(entry["old_value"]["paper_number"], "000123");
+        assert_eq!(entry["new_value"]["paper_number"], "000125");
+
+        for body in [
+            json!({"number": "", "date": "2027-03-01"}),
+            json!({"number": "00 12", "date": "2027-03-01"}),
+            json!({"number": "000126", "date": "2027-03-02"}),
+        ] {
+            let (status, answer) = type_number(&kit, &ben, &codes[2], body).await;
+            assert_eq!((status, &answer["code"]), (400, &json!("check_fields")));
+        }
+        // An emailed invoice needs no number on paper.
+        kit.permit(0).await;
+        let invoiced = ana().of("Leo", 4).sold(&kit).await.0;
+        let body = json!({"number": "000127", "date": "2027-03-01"});
+        let code = code_of(&kit, invoiced).await;
+        assert_eq!(type_number(&kit, &ben, &code, body).await.0, 409);
+        assert_eq!(missing(&kit, &ben).await, [json!(codes[2])]);
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn the_list_of_missing_numbers_has_pages_of_50(db: PgPool) {
+        let kit = Kit::venue(db).await;
+        for day in ["2027-03-03", "2027-03-02", "2027-03-04", "2027-03-05"] {
+            for hour in ["18", "19", "20"] {
+                for court in 1..=5 {
+                    let at: &'static str = format!("{day} {hour}:00").leak();
+                    let sale = Sale {
+                        hours: vec![at],
+                        ..ana().of("Leo", court)
+                    };
+                    let booking = sale.to_check(&kit).await;
+                    approve(&kit, booking).await;
+                }
+            }
+        }
+        let ben = kit.sign_in("Ben").await;
+        let (_, first) = kit.get("/api/staff/paper-missing", &ben).await;
+        let rows = |page: &Value| page["rows"].as_array().expect("rows").clone();
+        assert_eq!(rows(&first).len(), 50);
+        assert_eq!(rows(&first)[0]["slot"]["day"], "2027-03-02");
+        let next = first["next"].as_str().expect("a second page");
+        let path = format!("/api/staff/paper-missing?after={next}");
+        let (_, second) = kit.get(&path, &ben).await;
+        assert_eq!((rows(&second).len(), &second["next"]), (10, &Value::Null));
+        let mut codes: Vec<_> = [rows(&first), rows(&second)]
+            .concat()
+            .iter()
+            .map(|r| r["code"].to_string())
+            .collect();
+        codes.sort();
+        codes.dedup();
+        assert_eq!(codes.len(), 60);
+        let stranger = kit.get("/api/staff/paper-missing", &As::Player).await;
+        assert_eq!(stranger.0, StatusCode::UNAUTHORIZED);
+    }
+}

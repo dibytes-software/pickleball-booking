@@ -174,6 +174,33 @@ async fn give_back(kit: &Kit, booking: Uuid, back: &Amounts) -> Result<Option<Is
     memo
 }
 
+pub(super) async fn code_of(kit: &Kit, booking: Uuid) -> String {
+    sqlx::query_scalar("select code from booking where id = $1")
+        .bind(booking)
+        .fetch_one(&kit.admin)
+        .await
+        .expect("code")
+}
+
+/// Money that Ben sent back.
+pub(super) async fn refund(kit: &Kit, booking: Uuid, amount: &str, method: &str, day: &str) {
+    sqlx::query(
+        "with paid as (update payment set refunded_total = refunded_total + $2::numeric
+                       where booking_id = $1 and purpose = 'booking' returning id)
+         insert into refund (id, payment_id, amount, method, reference_number, refunded_on, reason, made_at, made_by)
+         select gen_random_uuid(), paid.id, $2::numeric, $3, case $3 when 'cash' then null else '9876 543' end,
+           $4::date, 'Rain closed the court', $5, s.id from paid, staff s where s.name = 'Ben'",
+    )
+    .bind(booking)
+    .bind(amount)
+    .bind(method)
+    .bind(day)
+    .bind(kit.app.clock.now().to_sqlx())
+    .execute(&kit.admin)
+    .await
+    .expect("refund");
+}
+
 /// The page as it is kept.
 pub(super) async fn paper(kit: &Kit, document: Uuid) -> Paper {
     let sql = "select content from sales_document where id = $1";
