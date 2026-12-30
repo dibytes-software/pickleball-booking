@@ -19,13 +19,29 @@ use crate::mail::{self, Letter};
 use crate::routes::{Routes, Who};
 
 mod decide;
+mod queue;
 mod record;
+mod refund;
+mod reverse;
 pub mod settle;
 #[cfg(test)]
 mod tests;
 
 pub fn routes(routes: Routes) -> Routes {
     routes
+        .on(Who::Staff, Method::GET, "/api/staff/desk", queue::desk)
+        .on(
+            Who::Owner,
+            Method::POST,
+            "/api/staff/bookings/{code}/reverse",
+            reverse::reverse,
+        )
+        .on(
+            Who::Staff,
+            Method::POST,
+            "/api/staff/bookings/{code}/refund",
+            refund::refund,
+        )
         .on(
             Who::Staff,
             Method::GET,
@@ -106,6 +122,18 @@ async fn lock(db: &mut PgConnection, payment: Uuid) -> Result<Standing, Problem>
     Ok(standing(db, payment).await?)
 }
 
+/// The payment that a locked booking was made with. A difference paid at the door is another one.
+async fn standing_of(db: &mut PgConnection, booking: Uuid) -> Result<Standing, Problem> {
+    let payment = sqlx::query_scalar!(
+        "select id from payment where booking_id = $1 and purpose = 'booking'",
+        booking
+    )
+    .fetch_optional(&mut *db)
+    .await?
+    .ok_or_else(|| not_possible("Nothing was paid for this booking."))?;
+    Ok(standing(db, payment).await?)
+}
+
 /// The caller has locked the booking.
 async fn standing(db: &mut PgConnection, payment: Uuid) -> sqlx::Result<Standing> {
     sqlx::query_as!(
@@ -144,6 +172,11 @@ async fn tell(
         ..Default::default()
     };
     mail::queue(db, now, letter).await
+}
+
+/// The cleaned value of the only field of a form.
+fn needed<T>(field: &'static str, cleaned: Checked<T>) -> Result<T, Problem> {
+    cleaned.map_err(|fix| Problem::fields([(field, fix.to_owned())].into()))
 }
 
 /// The cleaned value of a field that may stay empty.
