@@ -17,7 +17,8 @@ import { deskQuery, paymentQuery, without } from './desk/queries'
 import { Queue } from './desk/Queue'
 import { WalkIn } from './desk/WalkIn'
 import { slotTime } from './desk/words'
-import { StaffPage } from './Layout'
+import { StaffPage, useMe } from './Layout'
+import { keepLast } from './offline'
 
 export default function Desk() {
   const desk = useQuery(deskQuery())
@@ -57,6 +58,7 @@ type Last = { record: PaymentRecord; said: Said | { what: 'back' } }
 function Counter({ query, answer }: { query: UseQueryResult<DeskAnswer>; answer: DeskAnswer }) {
   const now = useNow(10_000)
   const client = useQueryClient()
+  const me = useMe()
   const { asked, go } = useAddress()
   const heading = useRef<HTMLHeadingElement>(null)
   const [last, setLast] = useState<Last>()
@@ -71,6 +73,8 @@ function Counter({ query, answer }: { query: UseQueryResult<DeskAnswer>; answer:
 
   const day = asked.day ?? dayOf(now)
   const other = useQuery({ ...deskQuery(asked.day), enabled: asked.day !== undefined })
+
+  useEffect(() => keepLast({ me, desk: answer, at: query.dataUpdatedAt }), [me, answer, query.dataUpdatedAt])
 
   const wasAsked = useRef(asked.payment)
   useEffect(() => {
