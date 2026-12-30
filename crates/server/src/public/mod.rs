@@ -18,8 +18,8 @@ mod proof;
 #[cfg(test)]
 mod tests;
 
-/// Screenshots that are opened and made anew at the same moment. Each one needs a lot of memory for a short time.
-const PICTURES_AT_ONCE: usize = 2;
+/// Screenshots that are opened and made anew at the same moment. The largest one needs 320 MB or more while it is open.
+const PICTURES_AT_ONCE: usize = 1;
 
 /// What the requests of all players have in common. It lives in memory only.
 #[derive(Clone)]

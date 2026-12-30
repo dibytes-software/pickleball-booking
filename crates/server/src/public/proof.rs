@@ -1,6 +1,7 @@
 //! Proof arrives: "When proof arrives" in requirements.md.
 
 use std::collections::BTreeMap;
+use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::extract::multipart::{MultipartError, MultipartRejection};
@@ -26,6 +27,9 @@ use crate::{App, Problem, bookings};
 
 /// The largest picture and a little for the other fields.
 pub const MAX_BODY: usize = pictures::MAX_BYTES + 64 * 1024;
+
+/// How long a proof waits for its turn to have the picture opened.
+const LONGEST_WAIT: Duration = Duration::from_secs(5);
 
 /// The form as it was sent.
 #[derive(Default)]
@@ -185,9 +189,16 @@ async fn checked(app: &App, form: Form) -> Result<Proof, Problem> {
     }
 }
 
-/// Opens the picture and saves it as a new one, away from the threads that answer requests and only a few at a time.
+/// Opens the picture and saves it as a new one, away from the threads that answer requests and one at a time. Who waits
+/// too long is asked to send it again. Nothing is written until then, so the same Idempotency-Key still works.
 async fn made_anew(app: &App, bytes: Bytes) -> Result<Result<Picture, PictureError>, Problem> {
-    let turn = app.players.pictures.clone().acquire_owned().await;
+    let turn = app.players.pictures.clone().acquire_owned();
+    let turn = tokio::time::timeout(LONGEST_WAIT, turn).await;
+    let turn = turn.map_err(|_| {
+        let message =
+            "Many players are sending proof right now. Please send yours again in a moment.";
+        Problem::new(StatusCode::SERVICE_UNAVAILABLE, "busy", message)
+    })?;
     let turn = turn.map_err(|_| Problem::broken("pictures"))?;
     let work = tokio::task::spawn_blocking(move || {
         let picture = pictures::take(&bytes);

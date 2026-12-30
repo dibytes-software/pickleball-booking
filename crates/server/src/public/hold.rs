@@ -26,7 +26,10 @@ use crate::{App, Problem, auth, venue};
 /// ponytail: in the memory of this one program, so a restart forgets them and a second copy counts for itself.
 /// A table that is emptied every hour, when the app ever runs in several copies.
 #[derive(Clone, Default)]
-pub struct ByConnection(Arc<Mutex<HashMap<String, Vec<(Uuid, Timestamp)>>>>);
+pub struct ByConnection(Arc<Mutex<HashMap<String, Vec<Hold>>>>);
+
+/// The booking, and when its 15 minutes are over.
+type Hold = (Uuid, Timestamp);
 
 impl ByConnection {
     fn of(&self, connection: &str, now: Timestamp) -> Vec<Uuid> {

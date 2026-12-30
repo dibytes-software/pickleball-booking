@@ -224,6 +224,25 @@ async fn fr_10_exactly_one_proof_is_stored(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn a_proof_does_not_wait_forever_for_its_turn(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let ana = link(&held(&kit, 1, 2, NINE).await);
+    let body = form("gcash", REFERENCE, &screenshot(ImageFormat::Png));
+    let once = Uuid::now_v7();
+    // Somebody else's picture is open, and there is only one place.
+    let place = kit.app.players.pictures.clone().try_acquire_owned();
+    let place = place.expect("the only place");
+    assert!(kit.app.players.pictures.try_acquire().is_err());
+    let busy = send(&kit, &ana, once, body.clone()).await;
+    assert_eq!(refusal(&busy), (503, "busy"));
+    assert_eq!(kit.count("select count(*) from payment").await, 0);
+    drop(place);
+    let (status, booking) = send(&kit, &ana, once, body).await;
+    assert_eq!(status, StatusCode::OK, "{booking}");
+    assert_eq!(booking["state"], "to_check");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn every_wrong_field_of_a_proof_is_named(db: PgPool) {
     let kit = Kit::venue(db).await;
     let ana = link(&held(&kit, 1, 2, NINE).await);
