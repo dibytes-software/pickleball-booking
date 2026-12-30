@@ -5,10 +5,24 @@ use serde::Serialize;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
+use crate::Problem;
+
 #[derive(Debug, Clone, Serialize)]
 pub struct CourtName {
     pub id: i32,
     pub name: String,
+}
+
+/// Nothing can be booked until the owner has finished the setup.
+pub async fn must_be_open(db: &mut PgConnection) -> Result<(), Problem> {
+    let opened = sqlx::query_scalar!("select opened_at from venue")
+        .fetch_optional(db)
+        .await?
+        .flatten();
+    match opened {
+        Some(_) => Ok(()),
+        None => Err(Problem::conflict("not_open", "Booking is not open yet.")),
+    }
 }
 
 /// `PaymentAccount` in web/src/lib/api.ts.
