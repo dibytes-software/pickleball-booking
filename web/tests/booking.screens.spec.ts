@@ -37,7 +37,7 @@ screens([
     prepare: shows(toCheck({ state: 'rejected', reject_reason: 'We did not find the reference number in our account.' })),
     says: 'We could not accept your payment',
   },
-  { name: 'booking-no-court', path, prepare: shows(toCheck({ state: 'no_court', to_settle: '400.00' })), says: 'Someone else has this court now' },
+  { name: 'booking-no-court', path, prepare: shows(toCheck({ state: 'no_court', to_settle: '400.00' })), says: 'We could not keep the court for you' },
   { name: 'booking-closed', path, prepare: shows(toCheck({ state: 'no_court', to_settle: '400.00', closed_by_venue: true })), says: 'We closed this court' },
   {
     name: 'booking-refunded',
