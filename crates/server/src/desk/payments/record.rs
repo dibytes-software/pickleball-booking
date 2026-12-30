@@ -171,25 +171,35 @@ pub async fn used_before(app: &App, db: &mut PgConnection, id: Uuid) -> sqlx::Re
     };
     // ponytail: compares with every earlier picture of the same method and amount, about 1 KB each; when opening a
     // payment gets slow after years, keep a coarse key of the picture in an index.
-    let mut others = sqlx::query!(
-        r#"select b.code, o.arrived_on, o.picture_print as "print!"
-           from payment o join booking b on b.id = o.booking_id
-           where o.method = $2 and o.amount_due = $3 and o.id <> $1 and o.picture_print is not null
-             and o.file_hash is distinct from $4 order by o.sent_at"#,
-        id,
-        p.method,
-        p.amount_due,
-        p.file_hash
-    )
-    .fetch(db);
-    while let Some(other) = others.try_next().await? {
-        if pictures::difference(&print, &other.print) < app.settings.same_picture_limit {
-            used.push(Used {
-                what: "picture",
-                code: other.code,
-                day: other.arrived_on.to_jiff(),
-            });
+    let mut same = Vec::new();
+    {
+        let mut others = sqlx::query!(
+            r#"select o.id, o.picture_print as "print!" from payment o
+               where o.method = $2 and o.amount_due = $3 and o.id <> $1 and o.picture_print is not null
+                 and o.file_hash is distinct from $4"#,
+            id,
+            p.method,
+            p.amount_due,
+            p.file_hash
+        )
+        .fetch(&mut *db);
+        while let Some(other) = others.try_next().await? {
+            if pictures::difference(&print, &other.print) < app.settings.same_picture_limit {
+                same.push(other.id);
+            }
         }
     }
+    let same = sqlx::query!(
+        "select b.code, o.arrived_on from payment o join booking b on b.id = o.booking_id
+         where o.id = any($1) order by o.sent_at",
+        &same
+    )
+    .fetch_all(db)
+    .await?;
+    used.extend(same.into_iter().map(|other| Used {
+        what: "picture",
+        code: other.code,
+        day: other.arrived_on.to_jiff(),
+    }));
     Ok(used)
 }
