@@ -1,0 +1,9 @@
+# What counts as a secret in this repository: the usual list, and the keys this app uses.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "resend-key"
+description = "Key of the mail service"
+regex = '''\bre_[A-Za-z0-9]{8}_[A-Za-z0-9]{20,}'''
+keywords = ["re_"]
