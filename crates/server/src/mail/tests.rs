@@ -497,6 +497,7 @@ async fn to_players(kit: &Kit) -> Vec<Named> {
         ("checking", "sent", "to_check"),
         ("checking-slot-gone", "slot_gone", "no_court"),
         ("checking-taken-back", "taken_back", "to_check"),
+        ("checking-taken-back-no-court", "taken_back", "no_court"),
         ("checking-reversed", "reversed", "to_check"),
     ] {
         let booking = booked(kit, state, "Ana Cruz", 2, &[&hour()]).await;

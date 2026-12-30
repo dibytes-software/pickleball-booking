@@ -338,7 +338,7 @@ impl Writer<'_> {
                 "We rejected your payment by mistake and took that back. The court is yours again while we check. Your QR code comes with the next email.",
             ],
             "taken_back" if no_court => vec![
-                "We rejected your payment by mistake and took that back. Someone else has the court by now, and we are sorry about that.",
+                "We rejected your payment by mistake and took that back. The court is no longer free for your time, and we are sorry about that.",
                 "We check that the money is there. Then you choose: a new time, or your money back.",
             ],
             "reversed" if court_is_theirs => vec![
