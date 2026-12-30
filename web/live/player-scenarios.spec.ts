@@ -1,18 +1,21 @@
 import type { Page } from '@playwright/test'
 import { reach } from '../tests/reach'
 import { bookAddress, bookingCode, chooseHours, chosenHours, expect, h1, hold, holdButton, hour, readQr, someone, subjects, test, typeDetails } from './players'
-import { outbox, setClock } from './program'
-import { approve, atDesk, inQueue, PASSWORD, receipt, sendsReceipt } from './staff'
+import { outbox, setClock, textOf } from './program'
+import { approve, asOwner, atDesk, CERTIFICATE, download, inQueue, PASSWORD, PERMIT, receipt, sendsReceipt, startInvoices } from './staff'
 
-// 21 to 28 April 2027 belong to this file. The rows of a scenario prove its details; here it is walked from end to end.
+// 21 to 29 April 2027 belong to this file. The rows of a scenario prove its details; here it is walked from end to end.
+// The last test starts emailed invoices, and there is no way back.
 
 const timer = (page: Page) => page.getByRole('timer')
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
 const NO_REFUND = 'No refund or change if you cannot come. If we close the court, pick a new time or get your money back.'
 
-test("[SC-1] [FR-56] Ana books tonight's court and Ben approves: exactly two emails, the second with a payment receipt until the BIR permit is there", async ({ visit }) => {
-  await setClock('2027-04-21 17:00') // a Wednesday
-  const person = { ...someone('Ana'), name: 'Ana Castro' }
+/** SC-1, every step of it, on a Wednesday in April 2027. `paper` is what her page says about the paper in the end. Gives
+ *  her page, and the paper from the second of exactly two emails with the words of that email. */
+async function anasEvening(visit: (address?: string) => Promise<Page>, date: number, name: string, reference: string, paper: string) {
+  await setClock(`2027-04-${date} 17:00`)
+  const person = { ...someone('Ana'), name }
 
   // 1. tonight, the next free hour and a free court; another day, hour or court, and the next hour too
   const ana = await visit()
@@ -49,7 +52,7 @@ test("[SC-1] [FR-56] Ana books tonight's court and Ben approves: exactly two ema
   expect((await code).suggestedFilename()).toBe('GCash-qr.jpg')
 
   // 4. she has paid
-  await sendsReceipt(ana, '7001 442 118350')
+  await sendsReceipt(ana, reference)
   await expect(h1(ana)).toHaveText("We're checking your payment")
   await expect(timer(ana)).toHaveCount(0)
   await expect.poll(() => subjects(person.email)).toEqual(['We are checking your payment'])
@@ -57,30 +60,38 @@ test("[SC-1] [FR-56] Ana books tonight's court and Ben approves: exactly two ema
   // 5. Ben sees the money and approves
   const ben = await atDesk(visit)
   await approve(ben, person.name)
-  await expect(ben.getByText('Approved: Ana Castro, Court 2, 7 to 8 PM. The email goes out now.')).toBeVisible()
+  await expect(ben.getByText(`Approved: ${name}, Court 2, 7 to 8 PM. The email goes out now.`)).toBeVisible()
   await expect(h1(ana)).toHaveText('Court 2 is yours')
-  await expect(ana.getByText('Your payment receipt is in your email. The paper invoice waits for you at the counter.')).toBeVisible()
+  await expect(ana.getByText(paper, { exact: true })).toBeVisible()
   await expect.poll(() => subjects(person.email)).toHaveLength(2)
 
   // saved: the booking, the payment, who approved it and when
   await ben.goto(`/staff/bookings/${await bookingCode(ana)}`)
   await expect(ben.getByRole('heading', { name: person.name })).toBeVisible()
-  await expect(ben.getByRole('main')).toContainText(/Court 2, Wed 21 Apr, 7 to 8 PM, ₱400\.00/)
-  await expect(ben.getByRole('main')).toContainText(/Amount due₱400\.00Arrived₱400\.00Reference number7001 442 118350/)
+  await expect(ben.getByRole('main')).toContainText(`Court 2, Wed ${date} Apr, 7 to 8 PM, ₱400.00`)
+  await expect(ben.getByRole('main')).toContainText(`Amount due₱400.00Arrived₱400.00Reference number${reference}`)
   await expect(ben.getByRole('main')).toContainText(/Approved by Ben, 5:0\d PM\./)
 
   // told twice, and never again: the next morning's list has left the program, and nothing for her
-  await setClock('2027-04-22 05:00')
-  await expect.poll(async () => (await subjects('ben@example.com')).join()).toMatch(/Today's bookings, [^,]*22 Apr/)
+  await setClock(`2027-04-${date + 1} 05:00`)
+  await expect.poll(async () => (await subjects('ben@example.com')).join())
+    .toMatch(new RegExp(`Today's bookings, [^,]*${date + 1} Apr`))
   const mails = await outbox(person.email)
   expect(mails.map((mail) => mail.subject)).toEqual(['We are checking your payment', 'Court 2 is yours'])
   expect(mails.map((mail) => mail.reply_to)).toEqual(['desk@example.com', 'desk@example.com'])
-  const [door, paper, ...more] = mails[1].attachments!
+  const [door, pdf, ...more] = mails[1].attachments!
   expect(more).toEqual([])
-  expect(paper.filename).toBe('payment-receipt.pdf')
-  expect(Buffer.from(paper.content, 'base64').subarray(0, 5).toString()).toBe('%PDF-')
-  expect(mails[1].text).toContain('It is not a tax invoice. Your paper invoice waits for you at the counter.')
   expect(await readQr(ana, Buffer.from(door.content, 'base64'))).toMatch(/^\S{20,}$/)
+  return { ana, email: mails[1].text, file: pdf.filename, words: textOf(Buffer.from(pdf.content, 'base64')) }
+}
+
+test("[SC-1] [FR-56] Ana books tonight's court and Ben approves: exactly two emails, the second with a payment receipt until the BIR permit is there", async ({ visit }) => {
+  const says = 'Your payment receipt is in your email. The paper invoice waits for you at the counter.'
+  const { email, file, words } = await anasEvening(visit, 21, 'Ana Castro', '7001 442 118350', says)
+  expect(email).toContain('It is not a tax invoice. Your paper invoice waits for you at the counter.')
+  expect(file).toBe('payment-receipt.pdf')
+  expect(words).toContain('THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX')
+  expect(words).toContain('Ana Castro')
 })
 
 test('[NFR-13] keyboard only: SC-1', async ({ visit }) => {
@@ -136,10 +147,10 @@ test('[NFR-13] keyboard only: SC-1', async ({ visit }) => {
 
   await expect(h1(ana)).toHaveText('Court 2 is yours')
   await expect(h1(ana)).toBeFocused()
-  const download = ana.waitForEvent('download')
+  const saved = ana.waitForEvent('download')
   await reach(ana, 'Save to photos')
   await ana.keyboard.press('Enter')
-  expect((await download).suggestedFilename()).toMatch(/^[A-Z0-9]{3}-[A-Z0-9]{3}\.png$/)
+  expect((await saved).suggestedFilename()).toMatch(/^[A-Z0-9]{3}-[A-Z0-9]{3}\.png$/)
   await expect.poll(() => subjects(person.email)).toEqual(['We are checking your payment', 'Court 2 is yours'])
 })
 
@@ -255,4 +266,15 @@ test('[SC-2] nothing paid: free after 15 minutes; paid at minute 14 and sent at 
   await approve(ben, mia.name)
   await expect(h1(mias)).toHaveText('Court 1 is yours')
   await expect(mias.getByRole('main')).toContainText('Tonight, 10 to 11 PM')
+})
+
+test("[SC-1] Ana books tonight's court with the permit there: exactly two emails, the second with the BIR invoice", async ({ visit }) => {
+  await setClock('2027-04-28 16:30')
+  await startInvoices(await asOwner(visit))
+  const { ana, email, file, words } = await anasEvening(visit, 28, 'Ana Ocampo', '7001 442 118357', 'Your invoice is in your email')
+  expect(email).toContain('Your invoice is attached.')
+  expect(file).toBe('invoice-000001.pdf')
+  for (const item of ['No. 000001', CERTIFICATE, PERMIT, 'Ana Ocampo', 'Court 2', '7001 442 118357', '357.14', '42.86', '400.00']) expect(words).toContain(item)
+  // the same invoice on her page
+  expect(textOf((await download(ana, 'Save invoice 1')).bytes)).toBe(words)
 })

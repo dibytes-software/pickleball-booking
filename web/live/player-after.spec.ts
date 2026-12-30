@@ -1,20 +1,11 @@
-import { readFileSync } from 'node:fs'
-import type { Page } from '@playwright/test'
 import { bookAddress, bookingCode, expect, h1, hold, hour, linkIn, readQr, someone, subjects, test } from './players'
 import { outbox, report, setClock, switchMail } from './program'
-import { approve, atDesk, inQueue, paysOnline, sendsReceipt } from './staff'
+import { approve, atDesk, download, inQueue, paysOnline, sendsReceipt } from './staff'
 
 // 8 to 19 March 2027 belong to this file.
 
 // also after a test that stopped halfway
 test.afterEach(() => switchMail(true))
-
-async function saves(page: Page, button: string) {
-  const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: button }).click()
-  const file = await download
-  return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) }
-}
 
 test('[FR-12] a link that cannot be guessed opens one booking; within 10 seconds of the approval it says "Court 2 is yours" without a reload', async ({ visit }) => {
   await setClock('2027-03-08 17:00')
@@ -44,12 +35,12 @@ test('[FR-12] a link that cannot be guessed opens one booking; within 10 seconds
   const code = await bookingCode(ana)
   await expect(ana.getByRole('main')).toContainText('Tonight, 7 to 8 PM')
   await expect(ana.getByRole('img', { name: `QR code for the door, booking code ${code}` })).toBeVisible()
-  const receipt = await saves(ana, 'Save payment receipt')
+  const receipt = await download(ana, 'Save payment receipt')
   expect(receipt.name).toBe('payment-receipt.pdf')
   expect(receipt.bytes.subarray(0, 5).toString()).toBe('%PDF-')
 
   // the QR code opens the door: Ben's scanner types what is in it and presses Enter
-  const picture = await saves(ana, 'Save to photos')
+  const picture = await download(ana, 'Save to photos')
   expect(picture.name).toBe(`${code}.png`)
   const scan = ben.getByLabel('Scan a QR code or type a booking code')
   await scan.fill(await readQr(ana, picture.bytes))
