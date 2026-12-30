@@ -8,21 +8,108 @@ use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
 use rules::Money;
 use serde::{Deserialize, Serialize};
-use sqlx::PgConnection;
+use serde_json::{Map, Value, json};
+use sqlx::{PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
+use crate::activity::{self, By, Entry};
+use crate::auth::Me;
+use crate::once::Once;
 use crate::routes::{Routes, Who};
 use crate::{App, Problem};
 
+mod accounts;
+mod cleanup;
+mod log;
+mod pictures;
+mod privacy;
 mod setup;
+mod venue;
 
 #[cfg(test)]
 mod tests;
 
+pub use cleanup::clean_up;
+pub use privacy::NO_NAME;
 pub use setup::{SetupStep, setup_missing};
 
 pub fn routes(routes: Routes) -> Routes {
-    routes.on(Who::Owner, Method::GET, "/api/staff/settings", get)
+    use Who::{Owner, OwnerWithCode};
+    routes
+        .on(Owner, Method::GET, "/api/staff/settings", get)
+        .on(
+            OwnerWithCode,
+            Method::PUT,
+            "/api/staff/settings/venue",
+            venue::put_details,
+        )
+        .on(
+            Owner,
+            Method::POST,
+            "/api/staff/settings/pictures",
+            pictures::add,
+        )
+        .on(
+            Owner,
+            Method::POST,
+            "/api/staff/settings/courts",
+            venue::add_court,
+        )
+        .on(
+            Owner,
+            Method::PUT,
+            "/api/staff/settings/courts/{id}",
+            venue::put_court,
+        )
+        .on(
+            Owner,
+            Method::PUT,
+            "/api/staff/settings/opening-hours",
+            venue::put_opening_hours,
+        )
+        .on(
+            Owner,
+            Method::PUT,
+            "/api/staff/settings/prices",
+            venue::put_prices,
+        )
+        .on(
+            Owner,
+            Method::PUT,
+            "/api/staff/settings/marked-dates",
+            venue::put_marked_dates,
+        )
+        .on(
+            OwnerWithCode,
+            Method::POST,
+            "/api/staff/settings/accounts",
+            accounts::add,
+        )
+        .on(
+            OwnerWithCode,
+            Method::PUT,
+            "/api/staff/settings/accounts/{id}",
+            accounts::put,
+        )
+        .on(
+            Owner,
+            Method::POST,
+            "/api/staff/setup/finish",
+            setup::finish,
+        )
+        .on(Owner, Method::GET, "/api/staff/log", log::list)
+        .on(
+            Owner,
+            Method::POST,
+            "/api/staff/privacy/find",
+            privacy::find,
+        )
+        .on(
+            OwnerWithCode,
+            Method::POST,
+            "/api/staff/privacy/delete",
+            privacy::delete,
+        )
 }
 
 /// `Settings` in web/src/lib/api.ts.
@@ -111,19 +198,15 @@ async fn get(State(app): State<App>) -> Result<Json<Settings>, Problem> {
 
 /// Everything on the settings page. Every change of a setting answers with it, from inside its transaction.
 pub async fn all(db: &mut PgConnection, now: Timestamp) -> Result<Settings, Problem> {
-    let prices = crate::venue::prices(db).await?;
     Ok(Settings {
         venue: venue_details(db).await?,
         courts: courts(db).await?,
         opening_hours: opening_hours(db).await?,
-        prices: Prices {
-            weekday: prices.weekday,
-            weekend: prices.weekend,
-        },
+        prices: prices(db).await?,
         marked_dates: marked_dates(db, rules::day_of(now)).await?,
         accounts: accounts(db).await?,
         staff: staff(db).await?,
-        setup_missing: setup_missing(db).await?,
+        setup_missing: setup_missing(db, now).await?,
         open: setup::is_open(db).await?,
     })
 }
@@ -156,6 +239,14 @@ async fn opening_hours(db: &mut PgConnection) -> sqlx::Result<Vec<OpeningDay>> {
     .await
 }
 
+async fn prices(db: &mut PgConnection) -> sqlx::Result<Prices> {
+    let list = crate::venue::prices(db).await?;
+    Ok(Prices {
+        weekday: list.weekday,
+        weekend: list.weekend,
+    })
+}
+
 /// Those that still matter: from today on.
 async fn marked_dates(db: &mut PgConnection, today: Date) -> sqlx::Result<Vec<MarkedDate>> {
     let rows = sqlx::query!(
@@ -184,7 +275,7 @@ async fn accounts(db: &mut PgConnection) -> sqlx::Result<Vec<Account>> {
 /// People who work here first, then those whose account is switched off.
 async fn staff(db: &mut PgConnection) -> sqlx::Result<Vec<StaffLine>> {
     let rows = sqlx::query!(
-        r#"select p.id, p.name, p.email, p.role, p.switched_off_at is null as "active!",
+        r#"select p.id as "id!", p.name as "name!", p.email, p.role as "role!", p.switched_off_at is null as "active!",
              p.switched_off_at is null and p.password_set_at is null as "invited!", s.last_used_at as "last_seen_at?"
            from staff p left join session s on s.staff_id = p.id
            order by p.switched_off_at is not null, p.id"#
@@ -201,4 +292,92 @@ async fn staff(db: &mut PgConnection) -> sqlx::Result<Vec<StaffLine>> {
         last_seen_at: r.last_seen_at.map(|t| t.to_jiff()),
     });
     Ok(line.collect())
+}
+
+// ---------------------------------------------------------------- what every change does
+
+type Answer = Result<Json<Value>, Problem>;
+
+/// Values with readable names, as the log shows them.
+type Words = Map<String, Value>;
+
+fn in_words(value: &impl Serialize) -> Words {
+    match json!(value) {
+        Value::Object(map) => map,
+        _ => Words::new(),
+    }
+}
+
+/// One change of a setting, from the first question to the database to the commit.
+struct Change<'a> {
+    tx: Transaction<'static, Postgres>,
+    now: Timestamp,
+    me: &'a Me,
+    once: Once,
+    /// Names the court or account, where a list of them exists. For the log.
+    which: Option<(&'static str, String)>,
+}
+
+impl<'a> Change<'a> {
+    /// The second value is the answer, if this very form was sent and done before. Changes wait for each other, so two
+    /// owners cannot switch off one account each and leave none.
+    async fn begin(
+        app: &App,
+        me: &'a Me,
+        once: Once,
+        form: &impl Serialize,
+    ) -> Result<(Self, Option<Value>), Problem> {
+        let now = app.clock.now();
+        let mut tx = app.db.begin().await?;
+        let done = once.before(&mut tx, now, form).await?;
+        sqlx::query!("select pg_advisory_xact_lock(hashtext('settings'))")
+            .execute(&mut *tx)
+            .await?;
+        let change = Self {
+            tx,
+            now,
+            me,
+            once,
+            which: None,
+        };
+        Ok((change, done))
+    }
+
+    /// Checks that an open venue stays complete, writes what is different now to the log, and answers with all settings.
+    async fn finish(mut self, action: &'static str, old: Words, new: Words) -> Answer {
+        setup::stay_complete(&mut self.tx, self.now).await?;
+        let answer = all(&mut self.tx, self.now).await?;
+        let (before, mut after) = (without(&old, &new), without(&new, &old));
+        if !before.is_empty() || !after.is_empty() {
+            after.extend(
+                self.which
+                    .take()
+                    .map(|(name, value)| (name.to_owned(), json!(value))),
+            );
+            let entry = Entry {
+                by: By::Staff(self.me),
+                action,
+                booking: None,
+                old: (!old.is_empty()).then_some(Value::Object(before)),
+                new: Some(Value::Object(after)),
+                reason: None,
+            };
+            activity::write(&mut self.tx, self.now, entry).await?;
+        }
+        self.answer(&answer).await
+    }
+
+    async fn answer(mut self, answer: &impl Serialize) -> Answer {
+        let answer = self.once.after(&mut self.tx, answer).await?;
+        self.tx.commit().await?;
+        Ok(Json(answer))
+    }
+}
+
+/// What stands in `these` and not in `others` with the same value.
+fn without(these: &Words, others: &Words) -> Words {
+    let different = these
+        .iter()
+        .filter(|(name, value)| others.get(*name) != Some(*value));
+    different.map(|(n, v)| (n.clone(), v.clone())).collect()
 }
