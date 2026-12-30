@@ -19,22 +19,37 @@ const files = (dir) =>
 const plain = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').replace(/_0+(?=\d)/g, '_')
 const text = (s) => s.replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
 
+// What a kind of test can prove. Pages opened with typed-in answers show how a page looks, not that a feature works.
+//   pure: a crate without a database   server: requests against a real database   script: checks of parts and files
+//   live: a browser against the running app   screens: a browser with typed-in answers   unit: a function of the pages
+const PROVES = {
+  logic: ['pure', 'server', 'live'],
+  functional: ['live'],
+  ux: ['live', 'screens'],
+  other: ['pure', 'server', 'script', 'live'],
+}
+
+function levelOf(from, suite) {
+  if (/^tests-[^/]*live/.test(from)) return 'live'
+  if (/^tests-screens/.test(from)) return 'screens'
+  if (/^tests-rust/.test(from)) return /^(rules|papers|pictures)\b/.test(suite) ? 'pure' : 'server'
+  return /\.txt$/.test(from) ? 'script' : 'unit'
+}
+
 /** Every test that ran: { level, name, ok, from }. Skipped tests do not count as run. */
 function tests(dir) {
   const found = []
   for (const file of files(dir)) {
     const from = path.relative(dir, file).replaceAll('\\', '/')
     if (/\.xml$/.test(file)) {
-      const level = /browser|e2e|playwright/.test(from) ? 'browser' : 'test'
       for (const [, attributes, , body = ''] of fs.readFileSync(file, 'utf8').matchAll(/<testcase\b([^>]*?)(\/>|>([\s\S]*?)<\/testcase>)/g)) {
         if (/<skipped/.test(body)) continue
         const get = (k) => text(attributes.match(new RegExp(`\\b${k}="([^"]*)"`))?.[1] ?? '')
-        const suite = get('classname')
-        found.push({ level: level === 'browser' ? level : /^(rules|papers|pictures)\b/.test(suite) ? 'pure' : 'server', name: get('name'), ok: !/<(failure|error)\b/.test(body), from })
+        found.push({ level: levelOf(from, get('classname')), name: get('name'), ok: !/<(failure|error)\b/.test(body), from })
       }
     } else if (/^tests-.*\.txt$/.test(from)) {
       for (const [, name, end] of fs.readFileSync(file, 'utf8').matchAll(/^test (\S+) \.\.\. (\w+)/gm))
-        found.push({ level: 'script', name, ok: end === 'ok', from })
+        found.push({ level: levelOf(from), name, ok: end === 'ok', from })
     }
   }
   return found
@@ -50,13 +65,13 @@ function belongs(test, id) {
 
 function judge(check, all, plan) {
   const mine = all.filter((t) => belongs(t, check.id))
-  const levels = new Set(mine.map((t) => t.level))
+  const has = (levels) => mine.some((t) => levels.includes(t.level))
   const wrong = mine.filter((t) => !t.ok)
-  const need = [
-    ...(['functional', 'ux'].includes(check.dimension) ? ['browser'] : []),
-    ...(plan.serverToo.includes(check.id) ? ['server'] : []),
+  const proves = PROVES[check.dimension] ?? PROVES.other
+  const missing = [
+    ...(has(proves) ? [] : [proves.join(' or ')]),
+    ...(plan.serverToo.includes(check.id) && !has(['server', 'live']) ? ['server or live'] : []),
   ]
-  const missing = mine.length ? need.filter((l) => !levels.has(l) && !(l === 'server' && levels.has('browser'))) : ['any test']
   const waiting = plan.waiting[check.id]
   const status = wrong.length ? 'fail' : missing.length ? 'fail' : waiting ? 'blocked' : 'pass'
   return { id: check.id, dimension: check.dimension, status, missing, waiting, tests: mine }
@@ -71,7 +86,7 @@ function collect(run, results, note = '') {
   const lines = checks.map((c) => {
     const row = judge(c, all, plan)
     fs.writeFileSync(path.join(out, `${c.id}.json`), JSON.stringify({ note, ...row }, null, 1) + '\n')
-    const why = row.waiting && row.status === 'blocked' ? ` waits: ${row.waiting}` : row.missing.length ? ` no ${row.missing.join(', ')}` : ''
+    const why = row.waiting && row.status === 'blocked' ? ` waits: ${row.waiting}` : row.missing.length ? ` no test of the kind: ${row.missing.join(', ')}` : ''
     return [SPEC, c.dimension, c.id, c.weight, row.status, `evidence:evidence/rows/${c.id}.json${why}`, plan.traces[c.id]].join('\t')
   })
   fs.writeFileSync(path.join(run, 'build-results.tsv'), lines.join('\n') + '\n')
@@ -89,10 +104,32 @@ function row(run, id) {
   process.exitCode = r.status === 'pass' ? 0 : 1
 }
 
+/** node ops/proof.cjs check: the few things that would make this list lie. */
+function check() {
+  const assert = require('node:assert')
+  const plan = { serverToo: ['GV-13'], waiting: { 'NFR-28': 'the owner' } }
+  const t = (level, name, ok = true) => ({ level, name, ok })
+  const status = (id, dimension, ...all) => judge({ id, dimension }, all, plan).status
+  assert.equal(status('GV-1', 'logic', t('pure', 'gv_10_other')), 'fail', 'GV-1 is not GV-10')
+  assert.equal(status('GV-1', 'logic', t('pure', 'golden::gv_01_two_prices')), 'pass')
+  assert.equal(status('GV-13', 'logic', t('pure', 'gv_13_hold')), 'fail', 'needs the server too')
+  assert.equal(status('GV-13', 'logic', t('pure', 'gv_13_hold'), t('server', 'gv_13_hold')), 'pass')
+  assert.equal(status('FR-9', 'functional', t('screens', '[FR-9] copies')), 'fail', 'typed-in answers prove no feature')
+  assert.equal(status('FR-9', 'functional', t('live', '[FR-9] copies')), 'pass')
+  assert.equal(status('FR-9', 'functional', t('live', '[FR-9] copies'), t('server', 'fr_9_x', false)), 'fail', 'one red test is enough')
+  assert.equal(status('NFR-12', 'ux', t('screens', '[NFR-12, NFR-13] fits')), 'pass')
+  assert.equal(status('NFR-21', 'hardening', t('unit', '[NFR-21] x')), 'fail')
+  assert.equal(status('NFR-28', 'devops', t('script', 'nfr_28_x')), 'blocked', 'waiting is never passed')
+  assert.equal(levelOf('tests-live-1/results.xml', ''), 'live')
+  assert.equal(levelOf('tests-pages/unit.xml', ''), 'unit')
+  console.log('ok')
+}
+
 const [action, ...args] = process.argv.slice(2)
 if (action === 'collect' && args.length >= 2) collect(...args)
 else if (action === 'row' && args.length === 2) row(...args)
+else if (action === 'check') check()
 else {
-  console.error('collect <run-dir> <results-dir> [note] | row <run-dir> <id>')
+  console.error('collect <run-dir> <results-dir> [note] | row <run-dir> <id> | check')
   process.exitCode = 2
 }
