@@ -18,7 +18,7 @@ use jiff::Timestamp;
 use rules::{LOCKED_FOR, LoginState, WRONG_PASSWORDS};
 
 use crate::clock::Clock;
-use crate::config::Settings;
+
 use crate::{App, Problem};
 
 /// The app's clock for governor, so that tests can let time pass. It never goes back, because governor would refuse
@@ -38,7 +38,7 @@ impl governor::clock::Clock for Ticks {
 }
 
 /// None: the host did not say where the request came from. All of those share one limit.
-type Source = Option<IpAddr>;
+pub type Source = Option<IpAddr>;
 type Limiter = RateLimiter<Source, DashMapStateStore<Source>, Ticks, NoOpMiddleware<Duration>>;
 
 pub struct Limits {
@@ -146,25 +146,15 @@ impl Limits {
     }
 }
 
-/// The load test may raise the limits on the test copy, and browser tests may in the program that is built for them.
-/// Never the live site.
-pub fn times(settings: &Settings, test_program: bool) -> u32 {
-    if settings.test_copy || test_program {
-        settings.limit_factor.max(1)
-    } else {
-        1
-    }
-}
-
 /// Addresses that asked for nothing lately leave the memory.
 pub async fn forget_addresses(app: &App) -> Result<(), Problem> {
     app.limits.forget_old();
     Ok(())
 }
 
-/// Where a request comes from, only by the header that the host sets. An IPv6 connection has a whole /64 network
-/// for itself, so that counts as one address.
-pub fn client_address(app: &App, headers: &HeaderMap) -> Option<IpAddr> {
+/// Where a request comes from, only by the header that the host sets: if a visitor sent the same one, the host's
+/// stands behind it. An IPv6 connection has a whole /64 network for itself, so that counts as one address.
+pub fn client_address(app: &App, headers: &HeaderMap) -> Source {
     let all = headers.get_all(&app.settings.client_address_header);
     let address = all.iter().next_back()?.to_str().ok()?.trim();
     Some(match address.parse().ok()? {

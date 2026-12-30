@@ -93,8 +93,8 @@ pub async fn move_to(
 
 /// The hours that are paid for and not settled: those the booking has, and those a block took while the money for them
 /// still waits on To settle.
-struct Paid {
-    hours: Vec<Timestamp>,
+pub(super) struct Paid {
+    pub hours: Vec<Timestamp>,
     /// They stay with the booking, whatever the new hours cost.
     prices: Vec<Money>,
     /// A late proof without a court was never decided about.
@@ -103,7 +103,7 @@ struct Paid {
 }
 
 impl Paid {
-    async fn of(db: &mut PgConnection, booking: Uuid) -> sqlx::Result<Self> {
+    pub async fn of(db: &mut PgConnection, booking: Uuid) -> sqlx::Result<Self> {
         let rows = sqlx::query!(
             "select l.starts_at, l.price from booking_line l
              where l.booking_id = $1 and (l.lost_at is null or exists (
@@ -131,7 +131,7 @@ impl Paid {
         })
     }
 
-    fn may_move(&self, b: &BookingLine) -> Result<(), Problem> {
+    pub fn may_move(&self, b: &BookingLine) -> Result<(), Problem> {
         match b.state.as_str() {
             "no_court" if self.waits => Ok(()),
             "confirmed" if b.checked_in_at.is_some() => {
