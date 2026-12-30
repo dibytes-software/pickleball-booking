@@ -7,7 +7,7 @@ import * as fields from '@/lib/fields'
 import { useSend } from '@/lib/send'
 import { Button } from '@/ui/Button'
 import { Field, useForm } from '@/ui/Field'
-import { Warning } from '@/ui/states'
+import { Off, Warning } from '@/ui/states'
 import { paymentQuery } from './queries'
 import { REJECT, reuse } from './words'
 
@@ -35,8 +35,6 @@ function useDecision({ onDecided, record }: Props, mark: (wrong: Record<string, 
     },
   })
 }
-
-const Off = () => <p className="small">These buttons are off until the connection is back.</p>
 
 const approval = (reused: boolean) =>
   z.object({

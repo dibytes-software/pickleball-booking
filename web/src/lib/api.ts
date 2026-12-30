@@ -350,10 +350,12 @@ export type DoorAnswer = {
   /** "Court 2, 7 to 8 PM, Ana, paid" and so on. */
   sentence: string
   booking: BookingLine | null
-  card: { kind: DiscountKind; id_number: string; name: string; to_pay_without: Money } | null
+  /** paper_number: the paper invoice noted on the booking, which no-card cancels. */
+  card: { kind: DiscountKind; id_number: string; name: string; to_pay_without: Money; paper_number: string | null } | null
 }
-/** POST /api/staff/bookings/:code/no-card — the player pays the difference. Answers BookingRecord. */
-export type NoCardRequest = { method: Method; reference_number: string | null }
+/** POST /api/staff/bookings/:code/no-card — the player pays the difference. Answers BookingRecord. With a paper_number
+ *  noted, the number read on the paper has to come along: 400 with fields.paper_number without it. */
+export type NoCardRequest = { method: Method; reference_number: string | null; paper_number?: string }
 /** POST /api/staff/bookings/:code/undo-check-in, /missed, /undo-missed answer BookingRecord. */
 
 // ---------------------------------------------------------------- bookings
@@ -420,6 +422,7 @@ export type EmailKind =
  *  POST /api/staff/bookings/:code/contact */
 export type ContactRequest = { name: string; email: string | null; mobile: string | null }
 /** POST /api/staff/bookings/:code/send-again — the last email once more; a paper in it says REPRINT.
+ *  Without any email so far, the invoice goes out.
  *  POST /api/staff/bookings/:code/move — also gives a booking on To settle its new time. 409 "taken", data = DeskDay. */
 export type MoveRequest = { court_id: number; hours: Moment[] }
 /** POST /api/staff/bookings/:code/refund. 400 "too_much". */

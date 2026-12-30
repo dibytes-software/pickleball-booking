@@ -5,6 +5,9 @@ import { time } from '@/lib/format'
 import { Button } from './Button'
 import { Card } from './pieces'
 
+/** Next to buttons that change something, while `query.isRefetchError`. */
+export const Off = () => <p className="small">These buttons are off until the connection is back.</p>
+
 /** The card lies there blank, in its colour, until its content is here. */
 export const Loading = ({ on }: { on?: 'green' | 'navy' | 'cream' }) => (
   <Card on={on} className="blank" aria-busy="true">

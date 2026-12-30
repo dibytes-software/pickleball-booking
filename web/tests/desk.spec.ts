@@ -47,6 +47,9 @@ test('[screen-desk] oldest first, and an urgent payment is marked where it stand
   await expect(lines(page)).toHaveText(['Leo Santos', 'Ramon Lim', 'Mia Cruz', 'Ana Reyes'])
   await expect(page.locator('.queue li').nth(2)).toContainText('Urgent, 11 min')
   await expect(page.locator('.queue li').nth(1)).not.toContainText('Urgent')
+  // a screen reader reads a line in one go: who, how much, how, where and when, and how long it waits
+  await expect(page.locator('.queue li a').first()).toHaveAccessibleName('Leo Santos ₱400.00 GCash, Court 4, 6 to 7 PM Urgent, 14 min')
+  await expect(page.locator('.queue li a').last()).toHaveAccessibleName('Ana Reyes ₱400.00 GCash, Court 2, 7 to 8 PM waits 6 min')
 })
 
 test('[screen-desk] a new proof appears by itself and moves nothing that the clerk is reading', async ({ page, api }) => {
