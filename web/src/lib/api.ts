@@ -409,6 +409,8 @@ export type BookingRecord = {
   history: LogLine[]
   /** What this person may do with this booking right now, so that pages show no dead buttons. */
   may: ('move' | 'refund' | 'reverse' | 'missed' | 'undo_missed' | 'undo_check_in' | 'send_again' | 'paper_number' | 'correct_invoice')[]
+  /** How many hours a new time has to have. null when it cannot be moved. */
+  hours_to_move: number | null
 }
 export type EmailKind =
   | 'checking' | 'yours' | 'not_accepted' | 'closed_court' | 'new_time' | 'money_back'

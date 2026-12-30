@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2340" viewBox="0 0 1080 2340" font-family="Arial, sans-serif" fill="#26303a">
+  <rect width="1080" height="2340" fill="#fff"/>
+  <text x="70" y="90" font-size="42">4:58</text>
+  <text x="540" y="420" font-size="54" text-anchor="middle">Sent</text>
+  <text x="540" y="560" font-size="110" font-weight="700" text-anchor="middle">PHP 400.00</text>
+  <path d="M80 660h920" stroke="#d8dde2" stroke-width="4"/>
+  <text x="80" y="800" font-size="46" fill="#5b6670">To</text>
+  <text x="80" y="870" font-size="54">Sample Venue</text>
+  <text x="80" y="940" font-size="54">0917 000 0000</text>
+  <text x="80" y="1080" font-size="46" fill="#5b6670">Date</text>
+  <text x="80" y="1150" font-size="54">3 Mar 2027, 4:58 PM</text>
+  <text x="80" y="1290" font-size="46" fill="#5b6670">Ref. no.</text>
+  <text x="80" y="1360" font-size="54">5021 334 771209</text>
+  <path d="M80 1460h920" stroke="#d8dde2" stroke-width="4"/>
+  <text x="540" y="2200" font-size="42" text-anchor="middle">Invented for tests</text>
+</svg>
