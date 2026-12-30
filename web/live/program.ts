@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, openSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 
@@ -26,9 +26,9 @@ async function ask(url: string, body?: object) {
 }
 
 /** Sets the program's clock to a moment in Manila, "2027-03-03 19:00". It goes on from there, or stands still. */
-export async function setClock(manila: string, runs = true) {
-  await ask(`${app}/test/clock`, { at: momentIn(manila), runs })
-}
+export const setClock = (manila: string, runs = true) => moveClock(momentIn(manila), runs)
+/** The same with a moment as the program writes it. */
+export const moveClock = (at: string, runs = true) => ask(`${app}/test/clock`, { at, runs })
 /** What the program's clock says now. */
 export const programTime = async (): Promise<string> => (await (await ask(`${app}/api/venue`)).json()).now
 export const momentIn = (manila: string) => new Date(`${manila.replace(' ', 'T')}+08:00`).toISOString()
@@ -48,19 +48,39 @@ export const signals = async (): Promise<Signal[]> => (await ask(`${standIns}/si
 /** Forgets emails and signals and takes emails again. The database stays as it is. */
 export const forget = () => ask(`${standIns}/reset`, {})
 
-/** Stops the program the way the host does and starts it again on the same database. The runner is Linux, so /proc knows
- *  how it was started. Afterwards its clock is the one of the computer: set it again. */
-export async function restart() {
-  const logs = new URL('../../results/app/', import.meta.url)
+const logs = new URL('../../results/app/', import.meta.url)
+
+/** The program and its settings. The runner is Linux, so /proc knows how it was started. */
+function running() {
   const pid = Number(readFileSync(new URL('app.pid', logs), 'utf8'))
-  const program = readlinkSync(`/proc/${pid}/exe`)
   const lines = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').filter(Boolean)
   const env = Object.fromEntries(lines.map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
+  return { pid, program: readlinkSync(`/proc/${pid}/exe`), env }
+}
+
+/** Runs another command of the program beside it, at the same time of day, and gives what it prints:
+ *  `command('owner', '--name', 'Carla', '--email', 'carla@example.com')`. */
+export async function command(...words: string[]) {
+  const { program, env } = running()
+  return execFileSync(program, words, { env: { ...env, TEST_CLOCK: await programTime() }, encoding: 'utf8' })
+}
+
+/** Stops the program the way the host does and starts it again on the same database. Its clock goes on. */
+export async function restart() {
+  const { pid, program, env } = running()
+  const at = await programTime()
   process.kill(pid)
   await expect.poll(() => existsSync(`/proc/${pid}`), 'the program stops').toBe(false)
   const log = openSync(new URL('app.log', logs), 'a')
-  const next = spawn(program, ['serve'], { env, detached: true, stdio: ['ignore', log, log] })
+  const next = spawn(program, ['serve'], { env: { ...env, TEST_CLOCK: at }, detached: true, stdio: ['ignore', log, log] })
   next.unref()
   writeFileSync(new URL('app.pid', logs), String(next.pid))
   await expect.poll(() => fetch(`${app}/healthz`).then((answer) => answer.ok, () => false), 'the program answers again').toBe(true)
 }
+
+/** Runs SQL as the owner of the tables, for what no page can do, and gives what psql prints: values apart by |. */
+export const sql = (text: string) =>
+  execFileSync('psql', [process.env.DATABASE_OWNER_URL ?? 'postgres://postgres:ci-only@localhost:5432/booking', '-qAt', '-v', 'ON_ERROR_STOP=1', '-c', text], { encoding: 'utf8' }).trim()
+
+/** The words of a PDF, such as an attachment: `textOf(Buffer.from(file.content, 'base64'))`. */
+export const textOf = (pdf: Buffer) => execFileSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' })
