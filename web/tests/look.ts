@@ -123,6 +123,8 @@ export type State = {
   path: string
   /** Fills in what the server says. */
   prepare: (api: Api) => unknown
+  /** What has to be in place before the page opens, such as a camera or a picture. */
+  before?: (page: Page) => Promise<unknown>
   /** Presses that lead to the state. */
   open?: (page: Page) => Promise<unknown>
   /** Words that must be on the page, so that no picture shows the wrong state. */
@@ -134,10 +136,11 @@ export function screens(states: State[]) {
   for (const state of states) for (const size of WIDTHS) screen(state, size)
 }
 
-function screen({ name, path, prepare, open, says }: State, size: (typeof WIDTHS)[number]) {
+function screen({ name, path, prepare, before, open, says }: State, size: (typeof WIDTHS)[number]) {
   const picture = `${name}-${size.width}`
   test(`[design-conformance] [design-floor] [NFR-12] [NFR-13] [NFR-15] ${picture}`, async ({ page, api }) => {
     await prepare(api)
+    await before?.(page)
     await page.goto(path)
     await open?.(page) // on a phone, whatever width follows
     await expect(page.getByText(says).filter({ visible: true }).first()).toBeVisible()
