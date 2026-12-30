@@ -21,6 +21,7 @@ mod door;
 mod record;
 #[cfg(test)]
 mod tests;
+mod walk_in;
 
 pub use day::{DeskDay, DeskHour, HourPrice, day};
 pub use record::{
@@ -28,17 +29,35 @@ pub use record::{
 };
 
 pub fn routes(routes: Routes) -> Routes {
+    use Who::Staff;
+    const GET: Method = Method::GET;
+    const POST: Method = Method::POST;
     routes
-        .on(Who::Staff, Method::GET, "/api/staff/bookings/{code}", open)
+        .on(Staff, GET, "/api/staff/bookings/{code}", open)
+        .on(Staff, POST, "/api/staff/quote", walk_in::quote)
+        .on(Staff, POST, "/api/staff/walk-ins", walk_in::enter)
+        .on(Staff, POST, "/api/staff/check-in", door::check_in)
         .on(
-            Who::Staff,
-            Method::POST,
+            Staff,
+            POST,
+            "/api/staff/bookings/{code}/no-card",
+            door::no_card,
+        )
+        .on(
+            Staff,
+            POST,
+            "/api/staff/bookings/{code}/undo-check-in",
+            door::undo_check_in,
+        )
+        .on(
+            Staff,
+            POST,
             "/api/staff/bookings/{code}/missed",
             door::missed,
         )
         .on(
-            Who::Staff,
-            Method::POST,
+            Staff,
+            POST,
             "/api/staff/bookings/{code}/undo-missed",
             door::undo_missed,
         )

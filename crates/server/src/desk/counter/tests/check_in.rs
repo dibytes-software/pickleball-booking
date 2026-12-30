@@ -1,0 +1,281 @@
+//! At the door: scans, typed codes, and a legal discount without its card.
+
+use super::*;
+
+const SEVEN: &[&str] = &["2027-03-03 19:00"];
+
+async fn scan(kit: &Kit, who: &As, code: &str) -> Value {
+    let (status, answer) = kit
+        .post("/api/staff/check-in", who, json!({"code": code}))
+        .await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    answer
+}
+
+async fn sentence(kit: &Kit, who: &As, code: &str) -> String {
+    let answer = scan(kit, who, code).await;
+    answer["sentence"].as_str().expect("sentence").to_owned()
+}
+
+/// What the player's QR code says.
+async fn qr(kit: &Kit, code: &str) -> String {
+    sqlx::query_scalar(
+        "select d.token from door_code d join booking b on b.id = d.booking_id
+         where b.code = $1 and d.replaced_at is null",
+    )
+    .bind(code)
+    .fetch_one(&kit.admin)
+    .await
+    .expect("door code")
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_46_counts_once(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-02 17:12:00");
+    let ana = booked(&kit, "confirmed", "Ana", 2, SEVEN, None).await;
+    let leo = booked(&kit, "confirmed", "Leo", 3, SEVEN, None).await;
+    let mia = booked(&kit, "confirmed", "Mia", 4, SEVEN, None).await;
+    let token = qr(&kit, &ana).await;
+
+    kit.at("2027-03-03 18:52:00");
+    let ben = kit.sign_in("Ben").await;
+    let first = scan(&kit, &ben, &token).await;
+    assert_eq!(first["answer"], "in");
+    assert_eq!(first["sentence"], "Court 2, 7 to 8 PM, Ana, paid");
+    assert_eq!(first["booking"]["checked_in_at"], "2027-03-03T10:52:00Z");
+    kit.at("2027-03-03 18:55:00");
+    let again = scan(&kit, &ben, &token).await;
+    assert_eq!(again["answer"], "already_in");
+    assert_eq!(again["sentence"], "Already checked in at 6:52 PM by Ben");
+    let (status, r) = act(&kit, &ben, &ana, "undo-check-in", Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    assert_eq!(r["booking"]["checked_in_at"], Value::Null);
+    assert_eq!(scan(&kit, &ben, &token).await["answer"], "in");
+
+    kit.at("2027-03-03 19:59:59");
+    let ben = kit.sign_in("Ben").await;
+    assert_eq!(scan(&kit, &ben, &leo).await["answer"], "in");
+    kit.at("2027-03-03 20:00:00");
+    let ended = "This booking ended at 8 PM";
+    assert_eq!(sentence(&kit, &ben, &mia).await, ended);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_47_not_valid(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-02 17:12:00");
+    let ana = booked(&kit, "confirmed", "Ana", 2, SEVEN, None).await;
+    let leo = booked(&kit, "to_check", "Leo", 3, SEVEN, None).await;
+    let ben = kit.sign_in("Ben").await;
+    let old = qr(&kit, &ana).await;
+    let wrong_day = "This is for Wed 3 Mar, 7 PM";
+    assert_eq!(sentence(&kit, &ben, &old).await, wrong_day);
+
+    // A move, or an approval after a reversal, gives a new code.
+    let now = kit.app.clock.now();
+    let id = sqlx::query_scalar("select id from booking where code = $1").bind(&ana);
+    let id: Uuid = id.fetch_one(&kit.admin).await.expect("booking");
+    let mut tx = kit.app.db.begin().await.expect("begin");
+    let new = bookings::new_door_code(&mut tx, now, id).await;
+    new.expect("a new code");
+    tx.commit().await.expect("commit");
+
+    kit.at("2027-03-03 18:52:00");
+    let ben = kit.sign_in("Ben").await;
+    let replaced = "This code was replaced";
+    assert_eq!(sentence(&kit, &ben, &old).await, replaced);
+    assert_eq!(sentence(&kit, &ben, &leo).await, "Not approved");
+    for unknown in ["KT7-42Q", "not a code", ""] {
+        let answer = scan(&kit, &ben, unknown).await;
+        let nothing_else =
+            json!({"answer": "not_found", "sentence": "Not found", "booking": null, "card": null});
+        assert_eq!(answer, nothing_else);
+    }
+    let checked_in = "select count(*) from booking where checked_in_at is not null";
+    assert_eq!(kit.count(checked_in).await, 0);
+    assert_eq!(
+        scan(&kit, &ben, &qr(&kit, &ana).await).await["answer"],
+        "in"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_25_a_typed_code_and_a_player_who_came_late(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 17:00:00");
+    let code = booked(&kit, "confirmed", "Ana", 2, SEVEN, None).await;
+    kit.at("2027-03-03 19:20:00");
+    let ben = kit.sign_in("Ben").await;
+    let (status, _) = act(&kit, &ben, &code, "missed", Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    let typed = code.to_lowercase().replace('-', " ");
+    let answer = scan(&kit, &ben, &typed).await;
+    assert_eq!(answer["answer"], "in");
+    assert_eq!(answer["booking"]["missed_at"], Value::Null);
+
+    let r = look(&kit, &ben, &code).await;
+    assert_eq!(r["booking"]["missed_at"], Value::Null);
+    let said = &r["history"][0]["sentence"];
+    assert_eq!(said, "Checked in: did not come from yes to no");
+    let (status, _) = act(&kit, &ben, &code, "missed", Value::Null).await;
+    assert_eq!(status, StatusCode::CONFLICT, "checked in and missed");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_no_lost_update_two_scans_at_once(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:52:00");
+    let code = booked(&kit, "confirmed", "Ana", 2, SEVEN, None).await;
+    let (ben, mia) = (kit.sign_in("Ben").await, kit.sign_in("Mia").await);
+    for _ in 0..10 {
+        let scans = (0..8).map(|n| scan(&kit, if n % 2 == 0 { &ben } else { &mia }, &code));
+        let answers = futures_util::future::join_all(scans).await;
+        let counted = answers.iter().filter(|a| a["answer"] == "in").count();
+        let refused = answers.iter().filter(|a| a["answer"] == "already_in");
+        assert_eq!((counted, refused.count()), (1, 7));
+        let (status, _) = act(&kit, &ben, &code, "undo-check-in", Value::Null).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+    let entries = "select count(*) from activity_log where action = 'check_in.done'";
+    assert_eq!(kit.count(entries).await, 10);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_11_no_card_at_the_door(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    kit.at("2027-03-03 17:00:00");
+    let senior = Some(DiscountKind::Senior);
+    let senior = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
+    let athlete = Some(DiscountKind::Athlete);
+    let athlete = booked(&kit, "confirmed", "Mia", 4, SEVEN, athlete).await;
+    kit.at("2027-03-03 18:52:00");
+    let ben = kit.sign_in("Ben").await;
+
+    for (code, paid, more, invoice, memo) in [
+        (&senior, "285.71", "114.29", 44, 1),
+        (&athlete, "320.00", "80.00", 45, 2),
+    ] {
+        let answer = scan(&kit, &ben, code).await;
+        assert_eq!(answer["answer"], "card");
+        assert_eq!(answer["card"]["to_pay_without"], more);
+        assert_eq!(answer["card"]["id_number"], "SC-12345");
+        assert_eq!(answer["booking"]["checked_in_at"], Value::Null);
+
+        let cash = json!({"method": "cash", "reference_number": null});
+        let (status, r) = act(&kit, &ben, code, "no-card", cash).await;
+        assert_eq!(status, StatusCode::OK, "{r}");
+        let difference = &r["payments"][1];
+        assert_eq!(difference["purpose"], "difference");
+        assert_eq!(difference["amount_arrived"], more);
+        assert_eq!(difference["decision"]["by"], "Ben");
+        let papers = r["documents"].as_array().expect("documents");
+        let papers: Vec<_> = papers
+            .iter()
+            .map(|d| {
+                (
+                    d["kind"].as_str(),
+                    d["number"].as_i64(),
+                    d["total"].as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(papers[1], (Some("credit_memo"), Some(memo), Some(paid)));
+        assert_eq!(papers[2], (Some("invoice"), Some(invoice), Some("400.00")));
+        assert_eq!(r["amounts"]["before_vat"], "357.14");
+        assert_eq!(r["amounts"]["vat"], "42.86");
+        assert_eq!(r["amounts"]["total"], "400.00");
+        assert_eq!(r["discount"], Value::Null);
+        assert_eq!(r["booking"]["checked_in_at"], "2027-03-03T10:52:00Z");
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_26_the_card_is_seen_once(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:52:00");
+    let senior = Some(DiscountKind::Senior);
+    let code = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
+    let ben = kit.sign_in("Ben").await;
+    assert_eq!(
+        sentence(&kit, &ben, &code).await,
+        "Look at the card first: Senior citizen card"
+    );
+    let seen = json!({"code": code, "card_seen": true});
+    let (_, answer) = kit.post("/api/staff/check-in", &ben, seen).await;
+    assert_eq!(answer["answer"], "in");
+    // After an undo nobody has to look again, and there is no difference to pay any more.
+    act(&kit, &ben, &code, "undo-check-in", Value::Null).await;
+    let cash = json!({"method": "cash"});
+    let (status, _) = act(&kit, &ben, &code, "no-card", cash).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    assert_eq!(scan(&kit, &ben, &code).await["answer"], "in");
+}
+
+/// Before the permit the paper invoice over the discounted price does not count any more.
+#[sqlx::test(migrations = "../../migrations")]
+async fn without_a_permit_the_booking_waits_for_a_new_paper_number(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:52:00");
+    let senior = Some(DiscountKind::Senior);
+    let code = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
+    sqlx::query("update booking set paper_number = '000124', paper_date = '2027-03-03'")
+        .execute(&kit.admin)
+        .await
+        .expect("paper");
+    let ben = kit.sign_in("Ben").await;
+    let wallet = json!({"method": "gcash", "reference_number": ""});
+    let (status, answer) = act(&kit, &ben, &code, "no-card", wallet).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(answer["fields"]["reference_number"].is_string());
+    let wallet = json!({"method": "gcash", "reference_number": "9012 345 678901"});
+    let (status, r) = act(&kit, &ben, &code, "no-card", wallet).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    assert_eq!(
+        (&r["paper_needed"], &r["paper_number"]),
+        (&json!(true), &Value::Null)
+    );
+    assert_eq!(r["payments"][1]["reference_number"], "9012 345 678901");
+}
+
+/// The sales list and the discount list add up these documents. Their pages have tests of their own.
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_56_ramon_without_his_card(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    kit.at("2027-03-02 17:12:00");
+    booked(&kit, "confirmed", "Ana", 2, SEVEN, None).await;
+    let senior = Some(DiscountKind::Senior);
+    let code = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
+    kit.at("2027-03-03 18:55:00");
+    let ben = kit.sign_in("Ben").await;
+    let first = look(&kit, &ben, &code).await;
+    assert_eq!(first["documents"][0]["number"], 43);
+    assert_eq!(first["amounts"]["discount"], "71.43");
+    assert_eq!(first["amounts"]["vatable_sales"], "0.00");
+    let cash = json!({"method": "cash", "reference_number": null});
+    let (status, r) = act(&kit, &ben, &code, "no-card", cash).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    let papers = &r["documents"];
+    assert_eq!(
+        (&papers[1]["number"], &papers[1]["corrects"]),
+        (&json!(1), &json!(43))
+    );
+    assert_eq!(
+        (&papers[2]["number"], &papers[2]["total"]),
+        (&json!(44), &json!("400.00"))
+    );
+    let (total, discount): (rules::Money, rules::Money) = sqlx::query_as(
+        "select sum(case when kind = 'invoice' then d.total else -d.total end),
+           sum(case when kind = 'invoice' then d.discount else -d.discount end)
+         from sales_document d join booking b on b.id = d.booking_id where b.name = 'Ramon'",
+    )
+    .fetch_one(&kit.admin)
+    .await
+    .expect("sums");
+    assert_eq!(
+        (total.to_string(), discount.to_string()),
+        ("400.00".into(), "0.00".into())
+    );
+}
