@@ -1,16 +1,344 @@
-//! At the door: who came, and who did not.
+//! At the door: who came, who did not, and the card behind a legal discount.
+
+use std::collections::BTreeMap;
 
 use axum::extract::State;
 use axum::{Extension, Json};
+use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
-use serde_json::Value;
+use rules::{Amounts, AtTheDoor, DiscountKind, DoorAnswer, Money, PaymentMethod};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use sqlx::PgConnection;
+use uuid::Uuid;
 
+use super::walk_in::{Received, receive, reference};
 use super::{Change, not_possible};
-use crate::activity::{By, Entry};
+use crate::activity::{self, By, Entry};
 use crate::auth::Me;
-use crate::error::At;
+use crate::bookings::{self, BookingLine};
+use crate::error::{At, Sent};
 use crate::once::Once;
-use crate::{App, Problem};
+use crate::{App, Problem, sales};
+
+/// `CheckInRequest` in web/src/lib/api.ts.
+#[derive(Deserialize, Serialize)]
+pub struct CheckInRequest {
+    code: String,
+    #[serde(default)]
+    card_seen: bool,
+}
+
+/// `DoorAnswer` in web/src/lib/api.ts.
+#[derive(Serialize)]
+struct Answer {
+    answer: &'static str,
+    sentence: String,
+    booking: Option<BookingLine>,
+    card: Option<Card>,
+}
+
+#[derive(Serialize)]
+struct Card {
+    kind: DiscountKind,
+    id_number: String,
+    name: String,
+    to_pay_without: Money,
+}
+
+/// POST /api/staff/check-in. The scan itself counts.
+pub async fn check_in(
+    State(app): State<App>,
+    Extension(me): Extension<Me>,
+    once: Once,
+    Sent(form): Sent<CheckInRequest>,
+) -> Result<Json<Value>, Problem> {
+    let mut tx = app.db.begin().await?;
+    if let Some(answer) = once.before(&mut tx, app.clock.now(), &form).await? {
+        return Ok(Json(answer));
+    }
+    let scanned = form.code.trim();
+    let typed = rules::parse_booking_code(scanned);
+    // Two scans at once: the second waits here and then finds the first one done.
+    let booking = sqlx::query_scalar!(
+        "select id from booking where id = coalesce((select booking_id from door_code where token = $1),
+           (select id from booking where code = $2)) for update",
+        scanned,
+        typed.as_deref()
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
+    let now = app.clock.now();
+    let answer = match booking {
+        Some(id) => scan(&mut tx, now, &me, id, &form).await?,
+        None => {
+            let unknown = rules::at_the_door(now, None);
+            Answer {
+                answer: unknown.as_str(),
+                sentence: unknown.sentence(),
+                booking: None,
+                card: None,
+            }
+        }
+    };
+    let answer = once.after(&mut tx, &answer).await?;
+    tx.commit().await?;
+    Ok(Json(answer))
+}
+
+async fn scan(
+    db: &mut PgConnection,
+    now: Timestamp,
+    me: &Me,
+    booking: Uuid,
+    form: &CheckInRequest,
+) -> Result<Answer, Problem> {
+    let line = bookings::lines(db, &[booking]).await?.pop();
+    let line = line.ok_or_else(Problem::not_found)?;
+    let door = Door::of(db, booking, form.code.trim()).await?;
+    let says = door.says(now, &line, form.card_seen);
+    let card = match says {
+        DoorAnswer::Card { kind } => Some(Card {
+            kind,
+            id_number: door.id_number.clone().unwrap_or_default(),
+            name: line.name.clone(),
+            to_pay_without: rules::to_pay_without_card(&door.paid),
+        }),
+        _ => None,
+    };
+    let line = match says {
+        DoorAnswer::In { .. } => let_in(db, now, me, line, door.card_to_see().is_some()).await?,
+        _ => line,
+    };
+    Ok(Answer {
+        answer: says.as_str(),
+        sentence: says.sentence(),
+        booking: Some(line),
+        card,
+    })
+}
+
+/// What the door needs to know beyond the line of the booking.
+struct Door {
+    discount: Option<DiscountKind>,
+    id_number: Option<String>,
+    card_seen: bool,
+    checked_in_by: Option<String>,
+    code_replaced: bool,
+    paper_number: Option<String>,
+    /// A block took hours, and nobody has settled their money yet.
+    to_settle: bool,
+    /// What the invoice still stands for: all hours but those that were paid back.
+    paid: Amounts,
+}
+
+impl Door {
+    async fn of(db: &mut PgConnection, booking: Uuid, scanned: &str) -> sqlx::Result<Self> {
+        let b = sqlx::query!(
+            r#"select b.discount_kind, b.discount_id_number, b.card_seen_at is not null as "card_seen!",
+                 (select s.name from staff s where s.id = b.checked_in_by) as checked_in_by, b.paper_number,
+                 exists (select from door_code d where d.token = $2 and d.replaced_at is not null) as "replaced!",
+                 exists (select from to_settle t where t.booking_id = b.id and t.closed_at is null
+                           and t.why = 'closed_court') as "to_settle!",
+                 (select coalesce(sum(l.price), 0) from booking_line l where l.booking_id = b.id and (l.lost_at is null
+                    or exists (select from to_settle t where t.booking_id = b.id and t.created_at = l.lost_at
+                                 and t.closed_how = 'other'))) as "listed!"
+               from booking b where b.id = $1"#,
+            booking,
+            scanned
+        )
+        .fetch_one(db)
+        .await?;
+        let discount = b.discount_kind.and_then(|kind| kind.parse().ok());
+        Ok(Self {
+            discount,
+            id_number: b.discount_id_number,
+            card_seen: b.card_seen,
+            checked_in_by: b.checked_in_by,
+            code_replaced: b.replaced,
+            paper_number: b.paper_number,
+            to_settle: b.to_settle,
+            paid: rules::amounts(b.listed, discount),
+        })
+    }
+
+    fn card_to_see(&self) -> Option<DiscountKind> {
+        self.discount.filter(|_| !self.card_seen)
+    }
+
+    /// `seen`: the person at the door has just looked at the card.
+    fn says(&self, now: Timestamp, line: &BookingLine, seen: bool) -> DoorAnswer {
+        let booking = AtTheDoor {
+            court: &line.slot.court,
+            name: &line.name,
+            hours: &line.slot.hours,
+            approved: line.state == "confirmed",
+            code_replaced: self.code_replaced,
+            checked_in: line.checked_in_at.zip(self.checked_in_by.as_deref()),
+            card_to_see: self.card_to_see().filter(|_| !seen),
+        };
+        rules::at_the_door(now, Some(&booking))
+    }
+}
+
+/// Counts the booking in, once. Whoever was marked "Did not come" has come after all.
+async fn let_in(
+    db: &mut PgConnection,
+    now: Timestamp,
+    me: &Me,
+    line: BookingLine,
+    card: bool,
+) -> Result<BookingLine, Problem> {
+    let counted = sqlx::query!(
+        "update booking set checked_in_at = $2, checked_in_by = $3, missed_at = null, missed_by = null,
+           card_seen_at = case when $4 then $2 else card_seen_at end
+         where id = $1 and checked_in_at is null",
+        line.id,
+        now.to_sqlx(),
+        me.id,
+        card
+    )
+    .execute(&mut *db)
+    .await?;
+    if counted.rows_affected() != 1 {
+        return Err(Problem::broken("a check-in of a locked booking"));
+    }
+    let missed = line.missed_at.is_some();
+    let entry = Entry {
+        by: By::Staff(me),
+        action: "check_in.done",
+        booking: Some(line.id),
+        old: missed.then(|| json!({"did_not_come": true})),
+        new: Some(json!({
+            "card_seen": card.then_some(true), "did_not_come": missed.then_some(false),
+        })),
+        reason: None,
+    };
+    activity::write(db, now, entry).await?;
+    Ok(BookingLine {
+        checked_in_at: Some(now),
+        missed_at: None,
+        ..line
+    })
+}
+
+/// `NoCardRequest` in web/src/lib/api.ts.
+#[derive(Deserialize, Serialize)]
+pub struct NoCardRequest {
+    method: PaymentMethod,
+    reference_number: Option<String>,
+}
+
+/// POST /api/staff/bookings/{code}/no-card. The player pays the difference, a credit memo cancels the discounted
+/// invoice, a new one follows at the full price, and the player is checked in (GV-11).
+pub async fn no_card(
+    State(app): State<App>,
+    Extension(me): Extension<Me>,
+    At(code): At<String>,
+    once: Once,
+    Sent(form): Sent<NoCardRequest>,
+) -> Result<Json<Value>, Problem> {
+    let mut wrong = BTreeMap::new();
+    let number = reference(&mut wrong, form.method, &form.reference_number);
+    if !wrong.is_empty() {
+        return Err(Problem::fields(wrong));
+    }
+    let mut change = match Change::begin(&app, once, &code, &form).await? {
+        Ok(change) => change,
+        Err(answer) => return Ok(answer),
+    };
+    let (now, id) = (change.now, change.line.id);
+    let door = Door::of(&mut change.tx, id, "").await?;
+    let kind = match door.says(now, &change.line, false) {
+        DoorAnswer::Card { kind } => kind,
+        DoorAnswer::In { .. } => return Err(not_possible("This booking needs no card.")),
+        other => return Err(not_possible(&other.sentence())),
+    };
+    // Otherwise one invoice would stand for hours at the full price and for others with the discount.
+    if door.to_settle {
+        return Err(not_possible(
+            "Settle the closed hours of this booking first, with a new time or the money back.",
+        ));
+    }
+    let due = rules::to_pay_without_card(&door.paid);
+    let money = Received {
+        method: form.method,
+        number,
+        on: rules::day_of(now),
+    };
+    receive(&mut change.tx, now, &me, id, "difference", due, &money).await?;
+    // While the discount still stands on the booking, because the credit memo names it.
+    let reason = "No card at the door";
+    let memo = sales::credit_memo(&mut change.tx, now, id, &door.paid, reason).await?;
+    let full = rules::amounts(door.paid.listed, None);
+    without_discount(&mut change.tx, now, &me, id, &full).await?;
+    let paper = sales::paper_for_sale(&mut change.tx, now, id).await?;
+    let entry = Entry {
+        by: By::Staff(&me),
+        action: "check_in.no_card",
+        booking: Some(id),
+        old: Some(json!({
+            "discount": kind, "total": door.paid.total, "paper_number": door.paper_number,
+        })),
+        new: Some(json!({
+            "discount": null, "total": full.total, "paid_now": due, "method": form.method,
+            "credit_memo": memo.and_then(|memo| memo.number), "invoice": paper.number, "paper_number": null,
+        })),
+        reason: None,
+    };
+    change.finish(&me, entry).await
+}
+
+/// The full price, and checked in. A paper invoice over the discounted price does not count any more, so before the
+/// permit the booking waits for a new number.
+async fn without_discount(
+    db: &mut PgConnection,
+    now: Timestamp,
+    me: &Me,
+    booking: Uuid,
+    full: &Amounts,
+) -> sqlx::Result<()> {
+    sqlx::query!(
+        "update booking set discount_kind = null, discount_id_number = null, listed = $2, before_vat = $3,
+           discount = $4, vat = $5, total = $6, paper_needed = false, paper_number = null, paper_date = null,
+           checked_in_at = $7, checked_in_by = $8, missed_at = null, missed_by = null
+         where id = $1",
+        booking,
+        full.listed,
+        full.before_vat,
+        full.discount,
+        full.vat,
+        full.total,
+        now.to_sqlx(),
+        me.id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// POST /api/staff/bookings/{code}/undo-check-in
+pub async fn undo_check_in(
+    State(app): State<App>,
+    Extension(me): Extension<Me>,
+    At(code): At<String>,
+    once: Once,
+) -> Result<Json<Value>, Problem> {
+    let mut change = match Change::begin(&app, once, &code, &()).await? {
+        Ok(change) => change,
+        Err(answer) => return Ok(answer),
+    };
+    if change.line.checked_in_at.is_none() {
+        return Err(not_possible("This booking is not checked in."));
+    }
+    sqlx::query!(
+        "update booking set checked_in_at = null, checked_in_by = null where id = $1",
+        change.line.id
+    )
+    .execute(&mut *change.tx)
+    .await?;
+    finish(change, &me, "check_in.undone").await
+}
 
 /// POST /api/staff/bookings/{code}/missed
 pub async fn missed(

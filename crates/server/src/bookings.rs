@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use rules::input::{self, Keyed};
-use rules::{Channel, DiscountKind, Money, SelectionProblem};
+use rules::{Amounts, Channel, DiscountKind, Money, SelectionProblem};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
@@ -209,6 +209,55 @@ pub async fn make(
 /// Why these hours cannot be booked, as an answer.
 pub fn not_for_sale(why: SelectionProblem) -> Problem {
     Problem::refused("hours", why.to_string())
+}
+
+/// `QuoteRequest` in web/src/lib/api.ts.
+#[derive(Debug, Deserialize)]
+pub struct QuoteRequest {
+    pub hours: Vec<Timestamp>,
+    pub discount: Option<DiscountKind>,
+}
+
+/// `Quote` in web/src/lib/api.ts.
+#[derive(Debug, Serialize)]
+pub struct Quote {
+    pub amounts: Amounts,
+    pub lines: Vec<PricedHour>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PricedHour {
+    pub starts_at: Timestamp,
+    pub price: Money,
+}
+
+/// The price before anything is taken, for players and at the counter.
+pub async fn quote(
+    db: &mut PgConnection,
+    now: Timestamp,
+    wish: QuoteRequest,
+    channel: Channel,
+) -> Result<Quote, Problem> {
+    let mut hours = wish.hours;
+    hours.sort_unstable();
+    let opening = venue::opening(db).await?;
+    rules::check_selection(now, &opening, &hours, channel).map_err(not_for_sale)?;
+    let prices = venue::prices(db).await?;
+    let line = |starts_at: &Timestamp| {
+        Some(PricedHour {
+            starts_at: *starts_at,
+            price: prices.price(*starts_at)?,
+        })
+    };
+    let lines: Option<Vec<_>> = hours.iter().map(line).collect();
+    // An hour without a price is not for sale.
+    let (Some(lines), Some(listed)) = (lines, prices.total(&hours)) else {
+        return Err(not_for_sale(SelectionProblem::Closed));
+    };
+    Ok(Quote {
+        amounts: rules::amounts(listed, wish.discount),
+        lines,
+    })
 }
 
 /// The hours of a booking one by one, each with the price that stays.
