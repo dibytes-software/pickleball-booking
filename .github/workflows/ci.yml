@@ -149,7 +149,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
-    strategy: { fail-fast: false, matrix: { part: [player] } }
+    strategy: { fail-fast: false, matrix: { part: [player, clerk] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -178,6 +178,29 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: "live-${{ matrix.part }}-failures", path: web/test-results, retention-days: 3 }
+
+  # Five years of made-up data: the plan of every question, the number of questions of each list, the race for one hour.
+  # The ten minutes of load are in load.yml.
+  load:
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services: *db
+    env: { DATABASE_OWNER_URL: "postgres://postgres:ci-only@localhost:5432/booking" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: app, path: program }
+      - run: node ops/load/race.mjs https://example.com 2>&1 | grep refused # no load on somebody else's address
+      - id: start
+        run: bash ops/load/start.sh program/pickleball-booking
+      - run: node ops/load/race.mjs http://localhost:8080
+        env: { ROUNDS: 20 }
+      - run: node ops/load/plans.mjs ${{ job.services.postgres.id }}
+        if: ${{ !cancelled() && steps.start.outcome == 'success' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: tests-load-short, path: results/, retention-days: 30 }
 
   # What happens when something breaks. drills.sh: the copies outside, and the way back from them. outages.sh: emails, the
   # database or the program stop, every secret is replaced, an update is undone.
@@ -250,7 +273,7 @@ jobs:
 
   # Railway builds the test copy from the branch "test-copy". It moves only when every job above is green.
   test-copy:
-    needs: [lint, test, web, screens, parts, app, live, drills, changes, image]
+    needs: [lint, test, web, screens, parts, app, live, load, drills, changes, image]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
