@@ -201,6 +201,7 @@ export type LinkInfo = {
   /** Owner's reset: a code or a backup code has to go with the new password. */
   needs_code: boolean
 }
+/** GET /api/staff/link/qr.png, with the same link: `authenticator.uri` as a QR code. 404 without an authenticator. */
 /** POST /api/staff/link. The answer holds the owner's backup codes, shown once. */
 export type UseLinkRequest = { password: string; code?: string }
 export type UseLinkAnswer = { backup_codes: string[] }
