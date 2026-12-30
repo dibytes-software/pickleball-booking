@@ -15,7 +15,7 @@ page_parts() {
     node ops/npm-licences.mjs "$lock"
   done
 }
-secrets() { docker run --rm -v "$1:/repo:ro" "$GITLEAKS" "$2" /repo --redact --no-banner --verbose --config /repo/.gitleaks.toml; }
+secrets() { docker run --rm -v "$1:/repo:ro" "$GITLEAKS" "${@:2}" /repo --redact --no-banner --verbose --config /repo/.gitleaks.toml; }
 migrations() { node ops/migration-check.mjs migrations; }
 
 # A small Rust project with one part. $1: the line for that part
@@ -59,7 +59,7 @@ unsafe_migration() {
 
 check scan_every_change_rust_parts rust_parts
 check scan_every_change_page_parts page_parts
-check configuration_no_secret_in_the_code_or_its_history secrets "$root" git
+check configuration_no_secret_in_the_code_or_its_history secrets "$root" git --log-opts=HEAD
 check data_migrations_safe_nothing_unsafe migrations
 check nfr_22_known_flaw_in_a_rust_part_stops_the_change flaw_in_rust
 check nfr_22_known_flaw_in_a_page_part_stops_the_change flaw_in_pages

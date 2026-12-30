@@ -13,3 +13,7 @@ keywords = ["re_"]
 condition = "AND"
 paths = ['''^forge/.*/acceptance-plan\.json$''']
 regexes = ['''^[0-9a-f]{64}$''']
+
+# Values for tests say that they are made up, in plain text or in base64.
+[[allowlists]]
+stopwords = ["made-up", "bWFkZS11cC"]
