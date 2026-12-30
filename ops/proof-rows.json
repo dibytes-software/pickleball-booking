@@ -47,6 +47,10 @@
   "rollback-keeps-data": "the test copy at Railway, which only the owner can start"
  },
  "claims": {
+  "SC-1": [
+   "until the BIR permit is there",
+   "with the BIR invoice"
+  ],
   "FR-6": [
    "two browsers press",
    "fr_6_the_database_refuses_double_bookings"

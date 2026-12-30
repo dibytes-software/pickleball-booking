@@ -11,6 +11,7 @@ export type Mail = {
   at: string
   to: string[]
   subject: string
+  reply_to?: string
   html?: string
   text?: string
   attachments?: { filename: string; content: string }[]

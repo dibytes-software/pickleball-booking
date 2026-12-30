@@ -1,13 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { connect, createServer, type AddressInfo } from 'node:net'
 import type { Page } from '@playwright/test'
-import { bookAddress, expect, fillProof, h1, hold, holdButton, hour, proofButton, sendProof, someone, test, typeDetails } from './players'
-import { momentIn, outbox, programTime, restart, setClock } from './program'
+import { bookAddress, expect, fillProof, h1, hold, holdButton, hour, proofButton, sendProof, someone, subjects, test, typeDetails } from './players'
+import { momentIn, programTime, restart, setClock } from './program'
 
 // 15 to 20 April 2027 belong to this file.
 
 const timer = (page: Page) => page.getByRole('timer')
-const subjects = async (to: string) => (await outbox(to)).map((mail) => mail.subject)
 
 test('[FR-7] at 15:00 her page says without a reload that the hold ran out, and a second browser holds the hour at once', async ({ visit }) => {
   await setClock('2027-04-15 19:00')
