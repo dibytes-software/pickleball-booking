@@ -31,7 +31,7 @@ const WEEKDAYS: [&str; 7] = [
 ];
 
 /// One sentence for one field.
-fn wrong(field: &'static str, fix: impl Into<String>) -> Problem {
+pub(super) fn wrong(field: &'static str, fix: impl Into<String>) -> Problem {
     Problem::fields(BTreeMap::from([(field, fix.into())]))
 }
 

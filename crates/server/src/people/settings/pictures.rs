@@ -1,8 +1,6 @@
 //! The venue photo, the BIR certificate and the QR pictures of payment accounts. A picture is seen by nobody until a
 //! setting names it.
 
-use std::collections::BTreeMap;
-
 use axum::body::Bytes;
 use axum::extract::multipart::{MultipartError, MultipartRejection};
 use axum::extract::{Multipart, State};
@@ -14,10 +12,11 @@ use sha2::{Digest, Sha256};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
+use super::venue::wrong;
 use super::{Answer, Change};
 use crate::auth::Me;
-use crate::error::check;
 use crate::once::Once;
+use crate::public::made_anew;
 use crate::{App, Problem};
 
 /// How large each kind may be after it was made anew. The photo is on the first page, which has to load fast.
@@ -35,18 +34,13 @@ pub async fn add(
     form: Result<Multipart, MultipartRejection>,
 ) -> Answer {
     let (picture_use, bytes) = read(form.map_err(|_| unreadable())?).await?;
-    let mut wrong = BTreeMap::new();
     let largest = USES.iter().find(|(name, _)| *name == picture_use);
-    let largest = largest.ok_or("Choose photo, certificate or account");
-    let largest = check(&mut wrong, "use", largest.map(|(_, bytes)| *bytes));
+    let (_, largest) =
+        *largest.ok_or_else(|| wrong("use", "Choose photo, certificate or account"))?;
     let same = json!({"use": picture_use, "picture": Sha256::digest(&bytes).to_vec()});
-    let new = tokio::task::spawn_blocking(move || {
-        pictures::take_photo(&bytes, largest.unwrap_or(100 * 1024))
-    });
-    let new = new.await.map_err(|_| Problem::broken("picture"))?;
-    let Some(new) = check(&mut wrong, "picture", new).filter(|_| largest.is_some()) else {
-        return Err(Problem::fields(wrong));
-    };
+    let take = move |bytes: &[u8]| pictures::take_photo(bytes, largest);
+    let new = made_anew(&app, bytes, take).await?;
+    let new = new.map_err(|fix| wrong("picture", fix.to_string()))?;
 
     let (mut change, done) = Change::begin(&app, &me, once, &same).await?;
     if let Some(answer) = done {
@@ -86,8 +80,7 @@ async fn read(mut form: Multipart) -> Result<(String, Bytes), Problem> {
 
 fn broken_off(e: MultipartError) -> Problem {
     if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
-        let sentence = pictures::PictureError::TooManyBytes.to_string();
-        return Problem::fields(BTreeMap::from([("picture", sentence)]));
+        return wrong("picture", pictures::PictureError::TooManyBytes.to_string());
     }
     unreadable()
 }
@@ -111,9 +104,9 @@ pub(super) async fn must_exist(
         .await?;
     match found {
         Some(_) => Ok(()),
-        None => {
-            let sentence = "This picture is not there. Please upload it again".to_owned();
-            Err(Problem::fields(BTreeMap::from([(field, sentence)])))
-        }
+        None => Err(wrong(
+            field,
+            "This picture is not there. Please upload it again",
+        )),
     }
 }

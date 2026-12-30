@@ -454,6 +454,13 @@ async fn pictures_are_made_anew_and_fit_their_use(db: PgPool) {
         refused["fields"],
         json!({"use": "Choose photo, certificate or account"})
     );
+    // Only one picture is open at a time in the whole program, a player's proof or one of these.
+    let place = kit.app.players.pictures.clone().try_acquire_owned();
+    let place = place.expect("the only place");
+    let (status, refused) = add_picture(&kit, &carla, "photo", &big).await;
+    assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(refused["code"], "busy");
+    drop(place);
     let (status, _) = add_picture(&kit, &ben, "photo", &big).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(kit.count("select count(*) from picture").await, 4);
