@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Moves the branch "live", from which Railway builds the live site, to a version, or back to the one before.
+# Only .github/workflows/live.yml runs it, and only the owner starts that. GitHub sets GITHUB_REPOSITORY and GH_TOKEN.
+# usage: ops/put-live.sh <version, such as v1.4.0, or test-copy for what runs there now>
+set -euo pipefail
+stop() { echo "::error::$*"; exit 1; }
+version=$1 repo=repos/$GITHUB_REPOSITORY
+
+sha=$(gh api "$repo/commits/$version" --jq .sha) || stop "There is no version $version"
+[ "$(gh api "$repo/compare/$sha...test-copy" --jq .behind_by)" = 0 ] || stop "$version was never on the test copy"
+runs=$(gh api "$repo/actions/workflows/ci.yml/runs?head_sha=$sha&branch=main&status=success" --jq .total_count)
+[ "$runs" -gt 0 ] || stop "$version has no green run of the checks"
+
+if before=$(gh api "$repo/git/ref/heads/live" --jq .object.sha 2> /dev/null); then
+  gh api -X PATCH "$repo/git/refs/heads/live" -f sha="$sha" -F force=true --silent
+else
+  before="nothing yet"
+  gh api "$repo/git/refs" -f ref=refs/heads/live -f sha="$sha" --silent
+fi
+echo "Live is now \`$sha\`. Before: \`$before\`. To go back, run this again with the version before." >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"

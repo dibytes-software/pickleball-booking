@@ -83,5 +83,6 @@ check scan_every_change_wrong_licence_in_a_page_part_stops_the_change licence_in
 check configuration_secret_in_the_code_stops_the_change secret_in_code
 check data_migrations_safe_unsafe_change_is_stopped unsafe_migration
 check nfr_29_nothing_reaches_the_test_copy_unless_every_job_passed node ops/test/workflow.mjs
+check nfr_23_every_button_that_the_steps_name_is_in_the_app node ops/test/words.mjs
 check proof_list_does_not_lie node ops/proof.cjs check
 exit $failed
