@@ -507,6 +507,25 @@ async fn gv_12_a_credit_memo_over_the_lost_hour_then_over_the_rest(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn a_paper_that_cannot_be_printed_is_never_saved(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    let booking = ana().to_check(&kit).await;
+    // A discount without its kind: the sum is right, but the page could not say what was taken off.
+    sqlx::query("update booking set before_vat = before_vat + 100, discount = 100")
+        .execute(&kit.admin)
+        .await
+        .expect("a broken booking");
+    let mut tx = kit.app.db.begin().await.expect("begin");
+    let refused = bookings::confirm(&mut tx, kit.app.clock.now(), booking).await;
+    assert_eq!(refused.expect_err("refused").code, "wrong");
+    drop(tx);
+    let left = ana().of("Leo", 3).sold(&kit).await.1;
+    assert_eq!(left.number, Some(42));
+    assert_eq!(kit.count("select count(*) from sales_document").await, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn fr_36_nobody_changes_or_deletes_an_issued_invoice(db: PgPool) {
     let kit = Kit::venue(db).await;
     kit.permit(41).await;

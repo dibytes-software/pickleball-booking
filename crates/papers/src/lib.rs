@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 mod pdf;
 mod qr;
 
-pub use pdf::pdf;
+pub use pdf::{check, pdf};
 pub use qr::qr_png;
 pub use rust_decimal::Decimal as Money;
 
