@@ -59,6 +59,7 @@ export function useSlot({ start, paper = false, count }: { start: Day; paper?: b
       {query.isPending && <Loading on="cream" />}
       {!view && query.isError && <Problem query={query} />}
       {view && hours.length === 0 && <p>The venue is closed on this day, or its hours are over.</p>}
+      {count && <p>{count === 1 ? 'Choose 1 hour.' : `Choose ${count} hours in a row: press the first one.`}</p>}
       {hours.length > 0 && (
         <div role="group" aria-label="Hours" className="hours">
           {hours.map((hour) => (
@@ -67,7 +68,7 @@ export function useSlot({ start, paper = false, count }: { start: Day; paper?: b
         </div>
       )}
       <p className="small" role="status">
-        {note ?? (count ? `This booking has ${count === 1 ? '1 hour' : `${count} hours`}. Choose where it starts.` : 'Press the next hour too for a longer game.')}
+        {note ?? (!count && 'Press the next hour too for a longer game.')}
       </p>
       {courts.length > 0 && (
         <Choice name="court" label="Court" value={court.id} onChange={setWanted} options={courts.map(({ id, name }) => ({ value: id, text: name }))} />

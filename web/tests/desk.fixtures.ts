@@ -103,6 +103,7 @@ export const record = (changes: Partial<BookingRecord> = {}): BookingRecord => (
   emails: [],
   history: [],
   may: [],
+  hours_to_move: null,
   ...changes,
 })
 export const walkedIn = (changes: Partial<BookingRecord> = {}): WalkInAnswer => ({
