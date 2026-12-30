@@ -53,6 +53,26 @@ Reading a package's source is free: `~/.cargo/registry/src/*/<name>-<version>/`.
 - Text for people uses the glossary in `requirements.md`: Hold, Proof, Payment to check, Approve, Reject, Booking, Walk-in, Block, Check-in, To settle, Invoice, Credit memo. No emoji, no exclamation marks.
 - Logs never hold names, emails, mobile numbers, reference numbers, links, codes or keys.
 
+## The server
+
+| File in `crates/server/src` | What it gives everyone |
+|---|---|
+| `routes.rs` | `routes.on(Who::Staff, Method::POST, "/api/…", handler)`. Every address goes through it, so the guard and the walk through all rights cover it. Add yours in the `routes` function of your folder |
+| `auth.rs` | `Me` and `Linked`, which handlers take as `Extension`; private links; tokens |
+| `once.rs` | `Once`, an argument of every handler that changes something: `before` first in the transaction, `after` last |
+| `bookings.rs`, `venue.rs` | Taking and freeing hours, `confirm`, `Slot` and `BookingLine`, prices and opening hours |
+| `activity.rs` | `write`: one entry for each change, the last thing before `once.after` and the commit |
+| `mail/mod.rs` | `queue` inside the transaction. The mail worker writes the words and sends |
+| `sales/mod.rs` | `paper_for_sale` and `credit_memo` inside the transaction |
+| `error.rs` | `Problem`: code for the page, sentence for the person, fields, data |
+| `worker.rs` | The list of jobs. A job looks in the database for what is due and may run at any time |
+| `testkit.rs` | `Kit::venue(db)`: the test venue, a clock that stands still, `kit.sign_in("Ben")`, requests |
+
+- Locks are taken in this order, always: booking and its payment, `court_hour`, `number_series`, `activity_log`.
+- Tests stand in `#[cfg(test)] mod tests` inside the server crate, not in `tests/`, so that there is one program to link.
+- A request that a page repeats by itself carries `Background: 1` and does not keep anyone signed in.
+- A change to a table is a new file in `migrations/`, numbered on. Files that are on `main` stay as they are. Creating an index on a filled table needs `concurrently` and `-- no-transaction` as the first line.
+
 ## Tests
 
 - Each row of the spec needs a test that carries its name: `gv_13_hold_ends_at_15_minutes` in Rust, `[FR-9] copies the amount` in a browser. A script builds the proof list from these names, so a row without a named test counts as not done.

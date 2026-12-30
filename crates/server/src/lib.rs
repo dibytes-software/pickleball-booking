@@ -6,6 +6,7 @@
 
 pub mod activity;
 pub mod auth;
+pub mod bookings;
 pub mod clock;
 pub mod config;
 pub mod copies;
@@ -19,6 +20,7 @@ pub mod people;
 pub mod public;
 pub mod routes;
 pub mod sales;
+pub mod venue;
 pub mod worker;
 
 #[cfg(test)]

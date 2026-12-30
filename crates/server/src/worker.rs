@@ -24,7 +24,7 @@ macro_rules! job {
 
 fn jobs() -> Vec<(&'static str, Duration, Run)> {
     vec![
-        job!(60, crate::public::free_ran_out),
+        job!(60, crate::bookings::sweep),
         job!(2, crate::sales::make_files),
     ]
 }
