@@ -129,13 +129,16 @@ function LookAtTheCard({ booking, card, onSeen, onDone, onClose }: {
           <PaidWith method={method} onMethod={setMethod} error={form.errors.reference_number} />
         </>
       ) : (
-        <Ledger
-          lines={[
-            ['Card', DISCOUNTS[card.kind]],
-            ['Name on it', card.name],
-            ['ID number', card.id_number],
-          ]}
-        />
+        <>
+          <Ledger
+            lines={[
+              ['Card', DISCOUNTS[card.kind]],
+              ['Name on it', card.name],
+              ['ID number', card.id_number],
+            ]}
+          />
+          {card.kind === 'senior' && <p>Only the senior citizen card counts, no other ID.</p>}
+        </>
       )}
       {pay.error && !pay.error.fields.reference_number && <Warning>{pay.error.message}</Warning>}
       <Button type="submit" look="main-on-paper" wide busy={pay.isPending && 'Checking in'}>

@@ -1,4 +1,4 @@
-import { buysOnline, scanned, subjects, toSettle, walkIn } from './desk'
+import { buysOnline, rain, scanned, subjects, toSettle, walkIn } from './desk'
 import { bookAddress, chooseHours, expect, h1, hold, holdButton, hour, someone, test, typeDetails } from './players'
 import { outbox, setClock } from './program'
 import { atDesk } from './staff'
@@ -105,12 +105,7 @@ test("[FR-24, FR-22] rain from 6 PM on Courts 1 to 4: every booking it hits is l
   const leo = await buysOnline(visit, ben, 'Leo Regen', '2027-05-14 18:00', { court: 4 })
   await buysOnline(visit, ben, 'Mia Regen', '2027-05-14 19:00', { court: 5 })
 
-  await ben.getByRole('button', { name: 'Block courts' }).click()
-  const block = ben.getByRole('dialog', { name: 'Block courts' })
-  for (const court of [1, 2, 3, 4]) await block.getByRole('button', { name: `Court ${court}` }).click()
-  await block.getByRole('group', { name: 'From' }).getByLabel('Hour').selectOption('6 PM')
-  await block.getByLabel('Reason').fill('rain')
-  await block.getByRole('button', { name: 'Show what it hits' }).click()
+  const block = await rain(ben)
   await expect(block.locator('.hit')).toHaveText(['Leo RegenCourt 4, 6 to 7 PM₱400.00', 'Ana RegenCourt 1, 7 to 8 PM₱400.00'])
   // nothing is saved yet
   await expect(hour(await visit(), '7 PM')).toContainText('3 free')

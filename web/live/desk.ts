@@ -100,6 +100,19 @@ export async function sells(page: Page, sale: WalkIn) {
   return booking!.split('/').at(-1)!
 }
 
+// ---- closed courts
+
+/** Fills in the panel for rain on Courts 1 to 4 from 6 PM and asks what it hits. Nothing is saved yet. */
+export async function rain(page: Page) {
+  await page.getByRole('button', { name: 'Block courts' }).click()
+  const panel = page.getByRole('dialog', { name: 'Block courts' })
+  for (const court of [1, 2, 3, 4]) await panel.getByRole('button', { name: `Court ${court}` }).click()
+  await panel.getByRole('group', { name: 'From' }).getByLabel('Hour').selectOption('6 PM')
+  await panel.getByLabel('Reason').fill('rain')
+  await panel.getByRole('button', { name: 'Show what it hits' }).click()
+  return panel
+}
+
 // ---- the page of a booking, and To settle
 
 /** A card of a page by its heading, such as "Money", "Papers" or "History". */
