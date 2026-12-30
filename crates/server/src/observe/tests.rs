@@ -9,7 +9,7 @@ use crate::copies::check;
 use crate::testkit::{As, Kit, manila};
 
 /// A watcher on this computer that writes down what it is told.
-async fn watcher_for(kit: &mut Kit) -> Arc<Mutex<Vec<String>>> {
+pub async fn watcher_for(kit: &mut Kit) -> Arc<Mutex<Vec<String>>> {
     let told = Arc::new(Mutex::new(Vec::new()));
     let book = told.clone();
     let take = async move |uri: Uri| book.lock().expect("book").push(uri.path().to_owned());
@@ -19,6 +19,7 @@ async fn watcher_for(kit: &mut Kit) -> Arc<Mutex<Vec<String>>> {
     let at = format!("http://{}", listener.local_addr().expect("address"));
     tokio::spawn(async move { axum::serve(listener, axum::Router::new().fallback(take)).await });
     let settings = Arc::make_mut(&mut kit.app.settings);
+    settings.watch_hourly_copy_url = format!("{at}/hourly-copy");
     settings.watch_emails_url = format!("{at}/emails");
     settings.watch_nightly_check_url = format!("{at}/nightly-check");
     told
@@ -70,7 +71,11 @@ async fn watch_5_the_nightly_check_reports_a_changed_log_entry(db: PgPool) {
     kit.at("2027-03-03 04:00");
     crate::copies::make(&kit.app).await.expect("copies");
     crate::copies::make(&kit.app).await.expect("copies");
-    assert_eq!(heard(&told), ["/nightly-check"], "once a night");
+    assert_eq!(
+        heard(&told),
+        ["/hourly-copy", "/nightly-check"],
+        "each once"
+    );
 
     sqlx::raw_sql(
         "alter table activity_log disable trigger user; update activity_log set who = 'x'",

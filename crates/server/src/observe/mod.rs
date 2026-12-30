@@ -3,7 +3,7 @@
 mod counters;
 pub mod logs;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub mod watcher;
 
 use std::time::Duration;

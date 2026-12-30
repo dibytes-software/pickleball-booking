@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use super::check::{What, compare};
 use super::make;
+use crate::observe::tests::watcher_for;
 use crate::testkit::{As, Kit};
 
 /// The test venue with a folder of its own as the storage outside, and the owner's key.
@@ -22,6 +23,7 @@ struct Outside {
 impl Outside {
     async fn new(db: PgPool) -> Self {
         let mut kit = Kit::venue(db).await;
+        watcher_for(&mut kit).await; // one that answers, or each copy tries again for 6 seconds
         let folder = tempfile::tempdir().expect("folder");
         let key = age::pq::Identity::generate();
         let settings = Arc::make_mut(&mut kit.app.settings);
