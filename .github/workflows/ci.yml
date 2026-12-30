@@ -27,18 +27,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cargo fmt --all --check
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { shared-key: lint, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { shared-key: lint, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - run: bash ops/ci-schema.sh
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30 # 15 is too short for the first run, before anything is in the cache
     services: *db
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { shared-key: test, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { shared-key: test, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - run: bash ops/ci-schema.sh
       - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with: { tool: cargo-nextest@0.9.155 }
