@@ -29,8 +29,9 @@
 
   /* ---- forms ---- */
   .halves { display: grid; gap: var(--space-3) var(--space-4) }
-  .fill, .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-frame); align-items: start }
+  .fill, .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-frame); align-items: start }
   .two { grid-template-columns: repeat(auto-fit, minmax(max(160px, 40%), 1fr)) } /* side by side, never three */
+  .two-or-four { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)) } /* the four fields of a filter: on a tablet two by two */
   .fill > :is(legend, p, .bz-btn, .whole) { grid-column: 1 / -1 }
   .fill > .bz-btn { justify-self: start }
   .fill > legend { margin-bottom: var(--space-2) }
