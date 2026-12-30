@@ -15,7 +15,7 @@ page_parts() {
     node ops/npm-licences.mjs "$lock"
   done
 }
-secrets() { docker run --rm -v "$1:/repo:ro" "$GITLEAKS" "$2" /repo --redact --no-banner --config /repo/.gitleaks.toml; }
+secrets() { docker run --rm -v "$1:/repo:ro" "$GITLEAKS" "$2" /repo --redact --no-banner --verbose --config /repo/.gitleaks.toml; }
 migrations() { node ops/migration-check.mjs migrations; }
 
 # A small Rust project with one part. $1: the line for that part
