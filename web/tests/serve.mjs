@@ -11,7 +11,10 @@ const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.woff2': 'font/woff2', '.webp': 'image/webp', '.txt': 'text/plain',
 }
-const policy = "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'"
+// as CONTENT_POLICY in crates/server/src/people/access/outside.rs
+const policy =
+  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; " +
+  "manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 
 const small = (name) => ['.html', '.js', '.css'].includes(extname(name))
 const kept = new Map() // compressing takes a second and stops everything else, so each file is compressed once
