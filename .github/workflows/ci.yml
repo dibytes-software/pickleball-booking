@@ -117,14 +117,12 @@ jobs:
 
   # The finished program for browser tests and drills: release build, with a clock that tests can set.
   # ops/test/start-app.sh starts it together with stand-ins for Resend and the watcher.
-  # Unlike the image it is built without LTO, which saves minutes here. Answer times measured with it are a little
-  # slower than live, never faster.
+  # Built with the same settings as the image, so apart from that clock it is the program that Railway builds.
   app:
     needs: web
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services: *db
-    env: { CARGO_PROFILE_RELEASE_LTO: "off" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
