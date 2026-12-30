@@ -157,7 +157,7 @@ fn gv_11_no_card_at_the_door() {
     ] {
         let discounted = amounts(peso("400.00"), Some(kind));
         assert_eq!(discounted.total, peso(paid));
-        assert_eq!(full.total - discounted.total, peso(more));
+        assert_eq!(to_pay_without_card(&discounted), peso(more));
     }
 }
 
@@ -416,7 +416,7 @@ const ANA: AtTheDoor = AtTheDoor {
     approved: true,
     code_replaced: false,
     checked_in: None,
-    discount: None,
+    card_to_see: None,
 };
 
 #[test]
@@ -490,21 +490,15 @@ fn gv_49_move() {
 
 #[test]
 fn gv_51_lock() {
-    let last = Some(at("2027-03-03T10:00:00"));
-    let after = |wrong, now| login_state(wrong, last, at(now));
-    assert_eq!(
-        after(4, "2027-03-03T10:00:01"),
-        LoginState::Open { wrong_before: 4 }
-    );
+    let now = at("2027-03-03T10:00:00");
+    assert_eq!(after_wrong_password(3, now), (4, None));
+    assert_eq!(login_state(None, now), LoginState::Open);
+
     let until = at("2027-03-03T10:15:00");
-    assert_eq!(
-        after(5, "2027-03-03T10:14:59"),
-        LoginState::Locked { until }
-    );
-    assert_eq!(
-        after(5, "2027-03-03T10:15:00"),
-        LoginState::Open { wrong_before: 0 }
-    );
+    assert_eq!(after_wrong_password(4, now), (0, Some(until)));
+    let after = |now| login_state(Some(until), at(now));
+    assert_eq!(after("2027-03-03T10:14:59"), LoginState::Locked { until });
+    assert_eq!(after("2027-03-03T10:15:00"), LoginState::Open);
 }
 
 #[test]
@@ -521,6 +515,14 @@ fn gv_52_age_and_time_limits() {
     assert!(over("2027-03-03T19:59:59", "2027-03-03T20:00:00"));
 }
 
+/// Value and whether the goal is reached, by the name of the number.
+fn success(name: &str, counted: Counted) -> (String, Option<bool>) {
+    let numbers = success_numbers(&counted);
+    let number = numbers.into_iter().find(|number| number.name == name);
+    let number = number.expect("a success number");
+    (number.value, number.reached)
+}
+
 #[test]
 fn gv_53_success_numbers() {
     let waited = |decided_at| {
@@ -530,62 +532,67 @@ fn gv_53_success_numbers() {
     assert!(waited("2027-03-03T17:10:00"));
     assert!(!waited("2027-03-03T17:10:01"));
 
-    let number = |value, reached| SuccessNumber {
-        value: Some(value),
-        reached,
-    };
-    let decided = |in_time| {
+    let decided = |decided_in_time| {
         let counted = Counted {
             decided: 10,
-            decided_in_time: in_time,
+            decided_in_time,
             ..Counted::default()
         };
-        success_numbers(&counted).decided_in_time
+        success("decided_in_time", counted)
     };
-    assert_eq!(decided(9), number(90, true));
-    assert_eq!(decided(8), number(80, false));
-    let online = |online| {
+    assert_eq!(decided(9), ("90%".to_owned(), Some(true)));
+    assert_eq!(decided(8), ("80%".to_owned(), Some(false)));
+
+    let online = |bookings_online| {
         let counted = Counted {
             bookings: 10,
-            bookings_online: online,
+            bookings_online,
             ..Counted::default()
         };
-        success_numbers(&counted).bookings_online
+        success("booked_online", counted)
     };
-    assert_eq!(online(5), number(50, false));
-    assert_eq!(online(6), number(60, true));
+    assert_eq!(online(5), ("50%".to_owned(), Some(false)));
+    assert_eq!(online(6), ("60%".to_owned(), Some(true)));
+
     let one_missing = Counted {
         without_number: 1,
         ..Counted::default()
     };
-    assert_eq!(
-        success_numbers(&one_missing).without_number,
-        number(1, false)
-    );
-    assert_eq!(success_numbers(&one_missing).sold_twice, number(0, true));
+    let missing = success("without_number", one_missing);
+    assert_eq!(missing, ("1".to_owned(), Some(false)));
+    let twice = success("no_double_booking", one_missing);
+    assert_eq!(twice, ("0".to_owned(), Some(true)));
 }
 
 #[test]
 fn gv_54_closing_totals() {
-    let flow = |received, refunded| MoneyFlow {
-        received: peso(received),
-        refunded: peso(refunded),
+    use PaymentMethod::{Bank, Cash, Gcash, Maya};
+    let row = |method, came_in, went_out| MethodTotal {
+        method,
+        came_in: peso(came_in),
+        went_out: peso(went_out),
     };
     let totals = closing_totals(&[
-        (PaymentMethod::Cash, flow("400.00", "0.00")),
-        (PaymentMethod::Gcash, flow("400.00", "0.00")),
-        (PaymentMethod::Cash, flow("400.00", "0.00")),
-        (PaymentMethod::Maya, flow("320.00", "0.00")),
-        (PaymentMethod::Gcash, flow("285.71", "0.00")),
-        (PaymentMethod::Cash, flow("700.00", "0.00")),
-        (PaymentMethod::Gcash, flow("0.00", "400.00")),
+        row(Cash, "400.00", "0.00"),
+        row(Gcash, "400.00", "0.00"),
+        row(Cash, "400.00", "0.00"),
+        row(Maya, "320.00", "0.00"),
+        row(Gcash, "285.71", "0.00"),
+        row(Cash, "700.00", "0.00"),
+        row(Gcash, "0.00", "400.00"),
     ]);
-    assert_eq!(totals.cash, flow("1500.00", "0.00"));
-    assert_eq!(totals.gcash, flow("685.71", "400.00"));
-    assert_eq!(totals.maya, flow("320.00", "0.00"));
-    assert_eq!(totals.bank, flow("0.00", "0.00"));
-    assert_eq!(totals.all, flow("2505.71", "400.00"));
-    assert_eq!(totals.net, peso("2105.71"));
+    let expected = ClosingTotals {
+        methods: vec![
+            row(Cash, "1500.00", "0.00"),
+            row(Gcash, "685.71", "400.00"),
+            row(Maya, "320.00", "0.00"),
+            row(Bank, "0.00", "0.00"),
+        ],
+        came_in: peso("2505.71"),
+        went_out: peso("400.00"),
+        net: peso("2105.71"),
+    };
+    assert_eq!(totals, expected);
 }
 
 #[test]

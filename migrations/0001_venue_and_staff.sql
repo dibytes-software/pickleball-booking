@@ -89,7 +89,7 @@ create table staff (
   totp_secret bytea,
   totp_last_step bigint not null default 0,
   wrong_tries smallint not null default 0,
-  locked_until timestamptz,
+  last_wrong_at timestamptz,
   created_at timestamptz not null,
   switched_off_at timestamptz
 );

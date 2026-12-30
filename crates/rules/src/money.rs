@@ -110,6 +110,11 @@ pub fn part_lost(paid: &Amounts, kept_listed: Money, kind: Option<DiscountKind>)
     }
 }
 
+/// What a player with a legal discount still pays when the card is missing at the door (GV-11).
+pub fn to_pay_without_card(paid: &Amounts) -> Money {
+    amounts(paid.listed, None).total - paid.total
+}
+
 /// The price of each hour of the day, 0 to 23. Every court costs the same.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PriceList {

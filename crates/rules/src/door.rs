@@ -1,7 +1,6 @@
 //! The answer at the door (GV-46, GV-47).
 
 use jiff::Timestamp;
-use serde::Serialize;
 
 use crate::day::HOUR;
 use crate::{DiscountKind, day_of, words};
@@ -20,22 +19,24 @@ pub struct AtTheDoor<'a> {
     pub code_replaced: bool,
     /// When, and by whom.
     pub checked_in: Option<(Timestamp, &'a str)>,
-    pub discount: Option<DiscountKind>,
+    /// The legal discount, as long as nobody has looked at the card.
+    pub card_to_see: Option<DiscountKind>,
 }
 
-/// Only `Welcome` lets someone in and may be saved as a check-in.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(tag = "answer", rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DoorAnswer {
-    Welcome {
+    /// The only answer that counts as a check-in.
+    In {
         court: String,
         /// "7 to 8 PM"
         hours: String,
         name: String,
-        /// Look at this card first. Without it the player pays the difference (GV-11).
-        check_card: Option<DiscountKind>,
     },
-    AlreadyCheckedIn {
+    /// Everything fits, but look at this card first. Without it the player pays the difference.
+    Card {
+        kind: DiscountKind,
+    },
+    AlreadyIn {
         at: Timestamp,
         by: String,
     },
@@ -71,28 +72,43 @@ pub fn at_the_door(now: Timestamp, booking: Option<&AtTheDoor>) -> DoorAnswer {
     }
     if let Some((at, by)) = booking.checked_in {
         let by = by.to_owned();
-        return DoorAnswer::AlreadyCheckedIn { at, by };
+        return DoorAnswer::AlreadyIn { at, by };
     }
     let ends_at = last + HOUR;
     if now >= ends_at {
         return DoorAnswer::Ended { ends_at };
     }
-    DoorAnswer::Welcome {
+    if let Some(kind) = booking.card_to_see {
+        return DoorAnswer::Card { kind };
+    }
+    DoorAnswer::In {
         court: booking.court.to_owned(),
         hours: words::hours(booking.hours),
         name: booking.name.to_owned(),
-        check_card: booking.discount,
     }
 }
 
 impl DoorAnswer {
+    /// `answer` in the contract with the pages.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::In { .. } => "in",
+            Self::Card { .. } => "card",
+            Self::AlreadyIn { .. } => "already_in",
+            Self::WrongDay { .. } => "wrong_day",
+            Self::Ended { .. } => "ended",
+            Self::Replaced => "replaced",
+            Self::NotApproved => "not_approved",
+            Self::NotFound => "not_found",
+        }
+    }
+
     /// The exact words on the screen.
     pub fn sentence(&self) -> String {
         match self {
-            Self::Welcome {
-                court, hours, name, ..
-            } => format!("{court}, {hours}, {name}, paid"),
-            Self::AlreadyCheckedIn { at, by } => {
+            Self::In { court, hours, name } => format!("{court}, {hours}, {name}, paid"),
+            Self::Card { kind } => format!("Look at the card first: {}", kind.label()),
+            Self::AlreadyIn { at, by } => {
                 format!("Already checked in at {} by {by}", words::time(*at))
             }
             Self::WrongDay { starts_at } => format!("This is for {}", words::day_hour(*starts_at)),
