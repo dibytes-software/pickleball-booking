@@ -4,13 +4,12 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Method, StatusCode, header};
 use image::ImageFormat;
 use sqlx::PgPool;
-use tower::ServiceExt;
 use uuid::Uuid;
 
 use super::decide::{file, receipt};
 use super::{Proof, Waiting, proof};
+use crate::auth;
 use crate::testkit::{As, Kit};
-use crate::{auth, website};
 
 type Answer = (StatusCode, HeaderMap, Vec<u8>);
 
@@ -18,8 +17,7 @@ async fn open(kit: &Kit, who: &As, id: Uuid) -> Answer {
     let path = format!("/api/staff/payments/{id}/picture");
     let request = kit.request(Method::GET, &path, who, Uuid::now_v7());
     let request = request.body(Body::empty()).expect("request");
-    let answer = website(kit.app.clone()).oneshot(request).await;
-    let (parts, body) = answer.expect("answer").into_parts();
+    let (parts, body) = kit.answer(request).await.into_parts();
     let body = axum::body::to_bytes(body, usize::MAX).await.expect("body");
     (parts.status, parts.headers, body.to_vec())
 }

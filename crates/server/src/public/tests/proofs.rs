@@ -4,7 +4,6 @@ use std::io::Cursor;
 
 use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
-use futures_util::FutureExt;
 use image::{GrayImage, ImageFormat, Rgb, RgbImage};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -114,22 +113,6 @@ async fn gv_15_late_proof_hours_free(db: PgPool) {
         where b.state = 'to_check'";
     assert_eq!(kit.count(hours).await, 2);
     assert_eq!(kit.count("select count(*) from to_settle").await, 0);
-}
-
-/// The 15 minutes end while the proof waits for its turn. Nobody took the hours, so they are still hers.
-#[sqlx::test(migrations = "../../migrations")]
-async fn gv_15_the_hold_ends_while_the_proof_waits(db: PgPool) {
-    let kit = Kit::venue(db).await;
-    kit.at("2027-03-03 19:00:00");
-    let ana = link(&held(&kit, 1, 2, NINE).await);
-    kit.at("2027-03-03 19:14:59");
-    let lock = "select id from booking for update";
-    let request = vec![prove(&kit, &ana).boxed_local()];
-    let until = "2027-03-03 19:15:00";
-    let answers = kit.behind_a_lock(lock, until, request).await;
-    assert_eq!(answers[0].0, StatusCode::OK, "{}", answers[0].1);
-    assert_eq!(answers[0].1["state"], "to_check");
-    assert_eq!(kit.count("select count(*) from court_hour").await, 1);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

@@ -200,12 +200,13 @@ pub async fn enter(
     once: Once,
     Sent(form): Sent<WalkInRequest>,
 ) -> Result<Json<Value>, Problem> {
-    let now = app.clock.now();
-    let (new, money, paper) = form.checked(&me, rules::day_of(now))?;
     let mut tx = app.db.begin().await?;
-    if let Some(answer) = once.before(&mut tx, now, &form).await? {
+    if let Some(answer) = once.before(&mut tx, app.clock.now(), &form).await? {
         return Ok(Json(answer));
     }
+    // The clock counts from here, because the same request may have had its turn until now.
+    let now = app.clock.now();
+    let (new, money, paper) = form.checked(&me, rules::day_of(now))?;
     let opening = venue::opening(&mut tx).await?;
     rules::check_selection(now, &opening, &new.hours, new.channel)
         .map_err(bookings::not_for_sale)?;

@@ -129,6 +129,8 @@ struct Door {
     /// A block took hours, and nobody has settled their money yet.
     to_settle: bool,
     paid: Amounts,
+    /// The money for it that the venue still has.
+    kept: Money,
 }
 
 impl Door {
@@ -138,7 +140,9 @@ impl Door {
                  (select s.name from staff s where s.id = b.checked_in_by) as checked_in_by, b.paper_number,
                  exists (select from door_code d where d.token = $2 and d.replaced_at is not null) as "replaced!",
                  exists (select from to_settle t where t.booking_id = b.id and t.closed_at is null
-                           and t.why = 'closed_court') as "to_settle!"
+                           and t.why = 'closed_court') as "to_settle!",
+                 (select coalesce(sum(least(p.amount_due, coalesce(p.amount_arrived, p.amount_due) - p.refunded_total)), 0)
+                  from payment p where p.booking_id = b.id and p.decision = 'approved') as "kept!"
                from booking b where b.id = $1"#,
             booking,
             scanned
@@ -154,6 +158,7 @@ impl Door {
             paper_number: b.paper_number,
             to_settle: b.to_settle,
             paid: bookings::paid_for(db, booking).await?,
+            kept: b.kept,
         })
     }
 
@@ -255,6 +260,12 @@ pub async fn no_card(
             "Settle the closed hours of this booking first, with a new time or the money back.",
         ));
     }
+    // Does the player pay the discount back, or up to the full price? The owner has not decided that yet.
+    if door.kept != door.paid.total {
+        return Err(not_possible(
+            "Part of this payment was sent back already. Ask the owner what the player has to pay now.",
+        ));
+    }
     let due = rules::to_pay_without_card(&door.paid);
     let money = Received {
         method: form.method,
@@ -268,6 +279,7 @@ pub async fn no_card(
     let full = rules::amounts(door.paid.listed, None);
     without_discount(&mut change.tx, now, &me, id, &full).await?;
     let paper = sales::paper_for_sale(&mut change.tx, now, id).await?;
+    bookings::mail_paper(&mut change.tx, now, id, paper.id).await?;
     let entry = Entry {
         by: By::Staff(&me),
         action: "check_in.no_card",
@@ -293,6 +305,13 @@ async fn without_discount(
     booking: Uuid,
     full: &Amounts,
 ) -> sqlx::Result<()> {
+    sqlx::query!(
+        "insert into cancelled_paper_number (number)
+         select paper_number from booking where id = $1 and paper_number is not null",
+        booking
+    )
+    .execute(&mut *db)
+    .await?;
     sqlx::query!(
         "update booking set discount_kind = null, discount_id_number = null, listed = $2, before_vat = $3,
            discount = $4, vat = $5, total = $6, paper_needed = false, paper_number = null, paper_date = null,
