@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use super::{Limits, check_settings, codes, first_owner, passwords};
 use crate::auth;
+use crate::config::Settings;
 use crate::testkit::{As, Kit};
 
 const OLD: &str = "seven wet paddles";
@@ -567,11 +568,13 @@ async fn configuration_no_secret_reaches_the_browser(db: PgPool) {
     const FOUND: &str = "made-up-secret-setting";
     let kit = kit.with(|app| {
         let mut settings = (*app.settings).clone();
-        for secret in [
-            &mut settings.database_url,
-            &mut settings.resend_api_key,
-            &mut settings.metrics_token,
-        ] {
+        let Settings {
+            database_url,
+            resend_api_key,
+            metrics_token,
+            ..
+        } = &mut settings;
+        for secret in [database_url, resend_api_key, metrics_token] {
             *secret = FOUND.to_owned();
         }
         app.settings = std::sync::Arc::new(settings);
@@ -1047,9 +1050,74 @@ async fn nfr_19_the_address_is_the_one_the_host_reports(db: PgPool) {
 
     let mut settings = (*kit.app.settings).clone();
     settings.limit_factor = 50;
-    assert_eq!(super::times(&settings, false), 1, "never on the live site");
+    assert_eq!(settings.times(false), 1, "never on the live site");
     settings.test_copy = true;
-    assert_eq!(super::times(&settings, false), 50);
+    assert_eq!(settings.times(false), 50);
+}
+
+/// The same request with every header that could name another address. The host's own one stands behind them.
+fn disguised(mut request: Request<Body>, n: u8) -> Request<Body> {
+    let headers = request.headers_mut();
+    let host = headers.remove("x-real-ip").expect("what the host says");
+    let made_up = format!("198.51.100.{n}");
+    for name in [
+        "x-forwarded-for",
+        "x-client-ip",
+        "true-client-ip",
+        "cf-connecting-ip",
+        "x-envoy-external-address",
+        "x-real-ip",
+    ] {
+        headers.insert(name, made_up.parse().expect("header"));
+    }
+    let forwarded = format!("for={made_up}").parse().expect("header");
+    headers.insert(header::FORWARDED, forwarded);
+    headers.append("x-real-ip", host);
+    request
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_19_a_header_of_a_visitor_never_changes_who_is_counted(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let kit = kit.with(|app| app.limits = std::sync::Arc::new(Limits::new(&app.clock, 1)));
+    for (path, limit) in [
+        ("/api/staff/sign-in", 20),
+        ("/api/bookings", 10),
+        ("/api/booking/proof", 10),
+    ] {
+        let send = |n| disguised(from(&kit, Method::POST, path, "203.0.113.7"), n);
+        for n in 0..limit {
+            let status = kit.answer(send(n)).await.status();
+            assert_ne!(status, StatusCode::TOO_MANY_REQUESTS, "{path} {n}");
+        }
+        let status = kit.answer(send(limit)).await.status();
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{path}");
+        // Naming somebody else's address uses up nothing of theirs.
+        let theirs = from(&kit, Method::POST, path, "198.51.100.1");
+        let status = kit.answer(theirs).await.status();
+        assert_ne!(status, StatusCode::TOO_MANY_REQUESTS, "{path}");
+    }
+}
+
+/// The count of unpaid holds goes by the same address: six for one connection.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_19_a_header_of_a_visitor_hides_no_unpaid_hold(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let mut answers = Vec::new();
+    for n in 0..7 {
+        let mut form = kit.ana(&[&format!("2027-03-03 {}:00", 10 + n)]);
+        form["email"] = json!(format!("p{n}@example.com"));
+        form["mobile"] = json!(format!("0918000000{n}"));
+        let request = kit
+            .request(Method::POST, "/api/bookings", &As::Player, Uuid::now_v7())
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(form.to_string()))
+            .expect("request");
+        answers.push(kit.answer(disguised(request, n)).await.status());
+    }
+    let mut expected = [OK; 7];
+    expected[6] = StatusCode::TOO_MANY_REQUESTS;
+    assert_eq!(answers, expected);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

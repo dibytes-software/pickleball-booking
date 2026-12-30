@@ -93,12 +93,6 @@ pub fn link_text(code: &str, secret: &[u8]) -> String {
     format!("{code}.{}", as_text(secret))
 }
 
-/// The internet connection a request comes from, as the host reports it. Empty when the host does not say.
-pub fn connection(app: &App, headers: &HeaderMap) -> String {
-    let address = crate::people::access::client_address(app, headers);
-    address.map(|a| a.to_string()).unwrap_or_default()
-}
-
 pub async fn linked_booking(app: &App, headers: &HeaderMap) -> Result<Linked, Problem> {
     let parts = authorization(headers, "Booking").and_then(|v| v.split_once('.'));
     let (code, secret) = parts.ok_or_else(Problem::not_found)?;

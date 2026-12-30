@@ -54,6 +54,14 @@ impl Settings {
     /// How many times higher the limits per connection are than the rules say: once, except on the test copy and in
     /// the program that is built for browser tests.
     pub fn limits_times(&self) -> u32 {
-        crate::people::access::times(self, cfg!(feature = "test-clock"))
+        self.times(cfg!(feature = "test-clock"))
+    }
+
+    pub(crate) fn times(&self, test_program: bool) -> u32 {
+        if self.test_copy || test_program {
+            self.limit_factor.max(1)
+        } else {
+            1
+        }
     }
 }
