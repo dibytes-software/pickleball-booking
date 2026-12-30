@@ -4,8 +4,9 @@ import { z } from 'zod'
 
 z.config({ jitless: true }) // zod would try to build code from text, which our content policy refuses
 
-const between = (least: number, most: number, say: string) => z.string().trim().min(least, say).max(most, say)
-const plain = (text: string) => text.replace(/[\s-]/g, '')
+export const between = (least: number, most: number, say: string) => z.string().trim().min(least, say).max(most, say)
+/** Without the spaces and dashes that people type into numbers. */
+export const plain = (text: string) => text.replace(/[\s-]/g, '')
 
 export const personName = between(2, 80, 'Type your name, 2 to 80 characters.')
 export const email = z

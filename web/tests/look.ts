@@ -38,7 +38,6 @@ function faults({ colors, avoid, touch }: { colors: string[]; avoid: string[]; t
   if ([...root.querySelectorAll('[data-primary]')].filter(shown).length > 1) say('more than one main button')
   const foil = [...document.querySelectorAll('.bz-foil')].filter(shown)
   if (foil.length > 1) say('foil more than once')
-  // a hidden card has no width at all, so everything in it would count as too wide
   for (const card of [...root.querySelectorAll('.bz-card:not(.sheet)')].filter(shown)) {
     const { paddingLeft, paddingRight } = getComputedStyle(card)
     const room = card.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)

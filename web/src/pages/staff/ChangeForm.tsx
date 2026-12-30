@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { z } from 'zod'
+import type { ApiError } from '@/lib/http'
 import { useSend, type Sending } from '@/lib/send'
 import { Button } from '@/ui/Button'
 import { Field, useForm } from '@/ui/Field'
@@ -8,7 +9,7 @@ import { useUnsaved } from './LeaveGuard'
 
 /** A form that changes one thing: it checks the fields, sends them, asks for the second step in place when the server
  *  wants it, keeps what was typed when something was wrong, and says that it is saved. */
-export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, onSaved, save = 'Save changes', busy = 'Saving', beside, className = 'grid gap-frame', wide, children }: {
+export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, onSaved, save = 'Save changes', busy = 'Saving', beside, className = 'grid gap-frame', wide, quiet, unchanged, renderMore, children }: {
   schema: Schema
   /** What to send for what was typed; null when nothing has to be sent. */
   request: (typed: z.output<Schema>) => Sending | null
@@ -21,6 +22,12 @@ export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, 
   className?: string
   /** The button fills the width, as on the pages with one small card. */
   wide?: boolean
+  /** The button is not the main one of its card. */
+  quiet?: boolean
+  /** Instead of sending, when nothing was typed. */
+  unchanged?: () => void
+  /** More about what the server refused, under its sentence. */
+  renderMore?: (error: ApiError) => ReactNode
   /** `touch` reports a change that no field makes, such as a row that was taken away. */
   children: (errors: Record<string, string>, touch: () => void) => ReactNode
 }) {
@@ -46,6 +53,7 @@ export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, 
   }, [asksCode, ref])
 
   const submit = () => {
+    if (unchanged && !dirty) return unchanged()
     const typed = read()
     if (!typed) return
     const code = String(new FormData(ref.current!).get('code') ?? '').replace(/[^a-z0-9]/gi, '')
@@ -78,8 +86,9 @@ export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, 
         />
       )}
       {wrong && <Warning>{wrong.message}</Warning>}
+      {wrong && renderMore?.(wrong)}
       <div className="flex flex-wrap items-center gap-frame">
-        <Button type="submit" look="main-on-paper" wide={wide} busy={send.isPending && busy}>
+        <Button type="submit" look={quiet ? 'quiet' : 'main-on-paper'} wide={wide} busy={send.isPending && busy}>
           {save}
         </Button>
         {beside}
