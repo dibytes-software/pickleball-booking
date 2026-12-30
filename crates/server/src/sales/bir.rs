@@ -290,7 +290,7 @@ pub(super) async fn sample(app: App, kind: PaperKind) -> Result<Response, Proble
 }
 
 fn sample_paper(kind: PaperKind, seller: Seller, now: Timestamp) -> Paper {
-    let price = Money::new(400_00, 2);
+    let price = Money::new(40_000, 2);
     let date = rules::words::long_date(rules::day_of(now));
     let buyer = Buyer {
         name: "Ana Sample".into(),

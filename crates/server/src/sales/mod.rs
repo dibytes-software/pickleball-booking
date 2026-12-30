@@ -1,13 +1,14 @@
 //! Invoices, credit memos, payment receipts, totals and lists.
 //!
 //! `issue` writes documents, `files` makes their PDFs, `correct` replaces an invoice with a wrong name. `by_hand`
-//! is about invoices on paper, `bir` about the two approvals. `totals` and `success` count.
+//! is about invoices on paper, `bir` about the two approvals. `totals` and `success` count, `lists` makes spreadsheets.
 
 use axum::extract::State;
 use axum::http::Method;
 use papers::PaperKind;
 
 use crate::App;
+use crate::error::Asked;
 use crate::routes::{Routes, Who};
 
 mod bir;
@@ -15,6 +16,7 @@ mod by_hand;
 mod correct;
 mod files;
 mod issue;
+mod lists;
 mod success;
 #[cfg(test)]
 mod tests;
@@ -22,6 +24,7 @@ mod totals;
 
 pub use files::{file_name, make_files, pdf, pdf_answer};
 pub use issue::{Issued, credit_memo, paper_for_sale};
+pub use lists::{List, write_list};
 
 pub fn routes(routes: Routes) -> Routes {
     let routes = routes
@@ -74,8 +77,20 @@ pub fn routes(routes: Routes) -> Routes {
             PaperKind::PaymentReceipt,
         ),
     ];
-    samples.into_iter().fold(routes, |routes, (path, kind)| {
+    let routes = samples.into_iter().fold(routes, |routes, (path, kind)| {
         let sample = move |State(app): State<App>| bir::sample(app, kind);
         routes.on(Who::Owner, Method::GET, path, sample)
+    });
+    let files = [
+        ("/api/staff/downloads/sales.csv", List::Sales),
+        ("/api/staff/downloads/discounts.csv", List::Discounts),
+        ("/api/staff/downloads/bookings.csv", List::Bookings),
+        ("/api/staff/downloads/payments.csv", List::Payments),
+        ("/api/staff/downloads/log.csv", List::Log),
+    ];
+    files.into_iter().fold(routes, |routes, (path, list)| {
+        let download =
+            move |app: State<App>, asked: Asked<lists::Period>| lists::download(list, app, asked);
+        routes.on(Who::Owner, Method::GET, path, download)
     })
 }

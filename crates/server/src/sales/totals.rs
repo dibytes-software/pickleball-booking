@@ -41,8 +41,8 @@ pub(super) async fn show(
             let method = r.method.parse();
             Ok(MethodTotal {
                 method: method.map_err(|_| Problem::broken("an unknown payment method"))?,
-                came_in: r.came_in,
-                went_out: r.went_out,
+                came_in: rules::two_places(r.came_in),
+                went_out: rules::two_places(r.went_out),
             })
         })
         .collect();
