@@ -18,7 +18,9 @@ export type Mail = {
 export type Signal = { name: string; ok: boolean; at: string }
 
 async function ask(url: string, body?: object) {
-  const answer = await fetch(url, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  // The program takes changes only from its own pages, and knows them by this address.
+  const headers = { 'content-type': 'application/json', origin: app }
+  const answer = await fetch(url, body && { method: 'POST', headers, body: JSON.stringify(body) })
   if (!answer.ok) throw new Error(`${url} answered ${answer.status}`)
   return answer
 }
