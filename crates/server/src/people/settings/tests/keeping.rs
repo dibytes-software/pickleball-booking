@@ -7,6 +7,7 @@ use sqlx::PgPool;
 
 use super::{booked, texts};
 use crate::activity::{self, By, Entry};
+use crate::mail::{self, Letter};
 use crate::people::settings::clean_up;
 use crate::testkit::Kit;
 
@@ -103,11 +104,21 @@ async fn gv_57_an_invoice_stays_to_the_end_of_the_tenth_year(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn data_retention_purge_takes_what_is_past_and_nothing_else(db: PgPool) {
     let kit = Kit::venue(db).await;
-    for (name, half_year, month) in [
-        ("Ana", "2027-06-15", "2027-11-15"),
-        ("Leo", "2027-06-14", "2027-11-14"),
+    for (name, half_year, month, clerk, to) in [
+        ("Ana", "2027-06-15", "2027-11-15", 2, "mia@example.com"),
+        ("Leo", "2027-06-14", "2027-11-14", 1, "ben@example.com"),
     ] {
         kit.at(&format!("{half_year} 10:00"));
+        let list = Letter {
+            kind: "todays_bookings",
+            to,
+            staff: Some(clerk),
+            ..Letter::default()
+        };
+        let mut db = kit.app.db.acquire().await.expect("connection");
+        mail::queue(&mut db, kit.app.clock.now(), list)
+            .await
+            .expect("queued");
         booked(&kit, name, 1, &format!("{half_year} 19:00"), "confirmed").await;
         booked(&kit, name, 2, &format!("{half_year} 20:00"), "rejected").await;
         kit.at(&format!("{month} 10:00"));
@@ -119,9 +130,6 @@ async fn data_retention_purge_takes_what_is_past_and_nothing_else(db: PgPool) {
          update staff set switched_off_at = '2027-06-14T10:00:00+08' where name = 'Ben';
          update staff set switched_off_at = '2027-06-15T10:00:00+08' where name = 'Mia';
          insert into backup_code (staff_id, code_hash) select id, '\\x01' from staff where name in ('Ben', 'Mia');
-         insert into email (id, kind, to_address, staff_id, state, created_at)
-           select gen_random_uuid(), 'todays_bookings', email, id, 'sent', switched_off_at
-           from staff where name in ('Ben', 'Mia');
          insert into staff_link (token_hash, staff_id, purpose, made_at, ends_at, used_at)
            select v.token, p.id, 'reset', '2027-12-15T02:30:00+08', v.ends_at, v.used_at from staff p, (values
              ('\\x01'::bytea, '2027-12-15T03:30:00+08'::timestamptz, null::timestamptz),
