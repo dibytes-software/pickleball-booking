@@ -195,15 +195,21 @@ pub async fn close(
 ) -> Result<StatusCode, Problem> {
     let note = needed("note", input::reason(&sent.note))?;
 
-    let now = app.clock.now();
     let mut tx = app.db.begin().await?;
-    if once.before(&mut tx, now, &sent).await?.is_some() {
+    if once
+        .before(&mut tx, app.clock.now(), &sent)
+        .await?
+        .is_some()
+    {
         return Ok(StatusCode::NO_CONTENT);
     }
     let entry = lock_entry(&mut tx, id).await?;
+    // Read after the wait for the lock.
+    let now = app.clock.now();
     let p = standing(&mut tx, entry.payment).await?;
-    if sent.how == How::NoMoney {
-        nothing_came(&mut tx, now, &me, &p, &entry, &note).await?;
+    match sent.how {
+        How::NoMoney => nothing_came(&mut tx, now, &me, &p, &entry, &note).await?,
+        How::Other => settled_by_words(&p, &entry)?,
     }
     sqlx::query!(
         "update to_settle set closed_at = $2, closed_by = $3, closed_how = $4, note = $5 where id = $1",
@@ -266,6 +272,21 @@ async fn lock_entry(db: &mut PgConnection, id: Uuid) -> Result<Open, Problem> {
     })
 }
 
+/// Other words settle an extra amount or a lost hour. A booking without a court would stay like that for good.
+fn settled_by_words(p: &Standing, entry: &Open) -> Result<(), Problem> {
+    if lost_court(p, entry) {
+        return Err(not_possible(
+            "This booking has no court. Give it a new time or record a refund, or choose \"No money had arrived\".",
+        ));
+    }
+    Ok(())
+}
+
+/// The money of a booking that has no court.
+fn lost_court(p: &Standing, entry: &Open) -> bool {
+    p.state == "no_court" && matches!(entry.why.as_str(), "slot_gone" | "closed_court")
+}
+
 /// The amount of this entry never arrived. For a booking without a court that is the whole payment, which turns into
 /// a rejected one (GV-50); otherwise the amount that arrived was typed too high.
 async fn nothing_came(
@@ -279,16 +300,19 @@ async fn nothing_came(
     if p.state == "to_check" {
         return Err(not_possible("Approve or reject the payment first."));
     }
-    let lost_court = matches!(entry.why.as_str(), "slot_gone" | "closed_court");
-    if p.state == "no_court" && lost_court && p.refunded.is_zero() {
+    // Without the money of a difference at the door it still is a paid booking.
+    let of_booking = p.purpose == "booking";
+    if of_booking && lost_court(p, entry) && p.own_refunded.is_zero() {
         return never_paid(db, now, me, p, note).await;
     }
     let left = p.arrived.unwrap_or(p.due) - entry.amount;
     let approved = p.decision.as_deref() == Some("approved");
-    if left < p.refunded || (approved && left < p.due) {
-        return Err(not_possible(
-            "This payment was approved with that money. If it never arrived, the owner reverses the approval.",
-        ));
+    if left < p.own_refunded || (approved && left < p.due) {
+        return Err(not_possible(if of_booking && p.state == "confirmed" {
+            "This payment was approved with that money. If it never arrived, the owner reverses the approval."
+        } else {
+            "Staff wrote down that this money arrived. Send it back and record the refund."
+        }));
     }
     sqlx::query!(
         "update payment set amount_arrived = $2 where id = $1",

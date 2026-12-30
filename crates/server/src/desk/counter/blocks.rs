@@ -257,13 +257,15 @@ pub async fn make(
     let mut wrong = BTreeMap::new();
     let reason = check(&mut wrong, "reason", input::block_reason(&form.reason));
     let reason = reason.ok_or_else(|| Problem::fields(wrong))?;
+    let area = form.area.checked()?;
     let mut tx = app.db.begin().await?;
-    let now = app.clock.now();
-    if let Some(answer) = once.before(&mut tx, now, &form).await? {
+    if let Some(answer) = once.before(&mut tx, app.clock.now(), &form).await? {
         return Ok(Json(answer));
     }
-    let area = form.area.for_a_new_block(&mut tx, now).await?;
-    let locked = lock_everything(&mut tx, now, &area).await?;
+    let locked = lock_everything(&mut tx, app.clock.now(), &area).await?;
+    // The clock counts from here, because another block may have had its turn until now.
+    let now = app.clock.now();
+    let area = area.for_a_new_block(&mut tx, now).await?;
     let hits = hits(&mut tx, now, &area).await?;
     let shown = BlockHits::of(&hits);
     let new = hits.iter().any(|hit| !locked.contains(&hit.booking.id));
