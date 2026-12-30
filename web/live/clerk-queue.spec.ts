@@ -96,7 +96,7 @@ test('[FR-17] a number used on 3 Dec and a picture used before: the warning name
   const first = await buysOnline(visit, friday, 'Mia Vorher', '2027-12-03 19:00', { court: 2, reference, picture })
 
   await setClock('2027-12-06 17:00')
-  await paysOnline(visit, 'Ana Danach', '2027-12-06 19:00', { court: 2, reference })
+  await paysOnline(visit, 'Ana Danach', '2027-12-06 19:00', { court: 2, reference, picture: await receipt(friday, '7188250946635') })
   await paysOnline(visit, 'Leo Danach', '2027-12-06 19:00', { court: 3, picture })
   const ben = await atDesk(visit)
   const open = payment(ben)
@@ -156,9 +156,9 @@ test('[SC-3] Ben clears the queue: oldest first with urgent ones marked, one app
   await approveButton(ben).click()
   await expect.poll(() => subjects(ana.email)).toEqual(['We are checking your payment', 'Court 2 is yours'])
 
-  // 4. the next one was used before, so it needs a reason
+  // 4. the next one is a proof that was used before, so it needs a reason
   await openPayment(ben, 'Leo Reihe')
-  await expect(open).toContainText('This reference number was used on 3 Dec.')
+  await expect(open).toContainText('This reference number and this picture were used on 3 Dec.')
   await approveButton(ben).click()
   await expect(open).toContainText('Write the reason, 5 to 300 characters.')
   await expect(inQueue(ben, 'Leo Reihe')).toBeVisible()
