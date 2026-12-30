@@ -1,9 +1,11 @@
 //! Work that happens by itself. Each job may run at any time and any number of times: it looks in the database for
 //! what is due, so a restart or a second copy of the app during an update does no harm.
 
+use std::panic::AssertUnwindSafe;
 use std::pin::Pin;
 use std::time::Duration;
 
+use futures_util::FutureExt;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
@@ -13,6 +15,10 @@ type Done = Pin<Box<dyn Future<Output = Result<(), Problem>> + Send>>;
 type Run = fn(App) -> Done;
 /// Its name, the pause between two rounds, and the work.
 type Job = (&'static str, Duration, Run);
+
+/// No round needs this long. A question to the database has no limit of its own, so a lost connection or a lock that
+/// nobody lets go would stop a job for good. The clean-up counts on it: a run that is older has died.
+const LONGEST_ROUND: Duration = Duration::from_secs(600);
 
 macro_rules! job {
     ($seconds:literal, $f:path) => {
@@ -50,15 +56,25 @@ pub fn start(app: &App, stop: &watch::Receiver<bool>) -> JoinSet<()> {
 
 async fn repeat(app: App, mut stop: watch::Receiver<bool>, (name, pause, run): Job) {
     while !*stop.borrow() {
-        // A job that fails has logged why; it simply runs again.
-        if run(app.clone()).await.is_err() {
-            tracing::warn!(job = name, "job failed, trying again");
-        }
+        round(name, run(app.clone()), LONGEST_ROUND).await;
         tokio::select! {
             _ = tokio::time::sleep(pause) => {}
             _ = stop.changed() => {}
         }
     }
+}
+
+/// One round. An error, a panic and a round without an end all count the same: the next one comes as usual. An error
+/// and a panic have logged what happened.
+async fn round(name: &str, work: Done, longest: Duration) {
+    let work = AssertUnwindSafe(work).catch_unwind();
+    let why = match tokio::time::timeout(longest, work).await {
+        Ok(Ok(Ok(()))) => return,
+        Ok(Ok(Err(_))) => "error",
+        Ok(Err(_)) => "panic",
+        Err(_) => "took too long",
+    };
+    tracing::warn!(job = name, why, "job failed, trying again");
 }
 
 #[cfg(test)]
@@ -92,5 +108,13 @@ mod tests {
         stop.send_replace(true);
         assert!(came.is_ok(), "there was no second round");
         job.await.expect("the job ends only when it is stopped");
+    }
+
+    #[tokio::test]
+    async fn a_round_without_an_end_is_given_up() {
+        let hangs = Box::pin(std::future::pending());
+        let round = round("hangs", hangs, Duration::from_millis(10));
+        let ended = tokio::time::timeout(Duration::from_secs(5), round).await;
+        assert!(ended.is_ok(), "the round still hangs");
     }
 }
