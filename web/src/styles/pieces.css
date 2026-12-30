@@ -84,6 +84,14 @@ dialog.panel { position: fixed; inset: 0 0 0 auto; margin: 0; border: 0; width: 
 .sheet td.num { font: 500 24px/1.1 var(--font-serif) }
 .sheet tr:last-child > td { border-bottom: 0 }
 
+/* ---- on paper: dark green on white, without felt, texture and buttons ---- */
+@media print {
+  .bz-felt, .bz-green, .bz-navy, .bz-cream { --ink: var(--green); --ink-soft: var(--green); --edge: var(--green); background: none; text-shadow: none }
+  .bz-card { box-shadow: none; padding: 0 }
+  .top, .bar, .bz-btn, .bz-check, .no-print { display: none }
+  tr { break-inside: avoid }
+}
+
 /* ---- the staff's bar ---- */
 .top { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); font-weight: 500 }
 .top .wordmark { font-size: 30px; margin-right: var(--space-2) }
