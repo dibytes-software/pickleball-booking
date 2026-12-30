@@ -244,7 +244,7 @@ function Faster({ view, hours, name, span, onTake, onClose }: {
   return (
     <Dialog title="Someone was faster" onClose={onClose}>
       <p>
-        {name} {at} is taken, {other ? `${other.name.replace(' ', '\u00a0')} is still free.` : 'and so is every other court.'}
+        {name} {at} is taken, {other ? `${tied(other.name)} is still free.` : 'and so is every other court.'}
         {!other && times && ` Still free that day: ${times}.`}
       </p>
       <div className="choice">

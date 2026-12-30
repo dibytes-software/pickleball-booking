@@ -16,7 +16,7 @@ const sendProof = async (page: Page) => {
 }
 
 screens([
-  { name: 'booking-pay', path, prepare: shows(held()), says: /^left to pay for Court 2, tonight, 7 to 8 PM$/ },
+  { name: 'booking-pay', path, prepare: shows(held()), says: 'left to pay for Court 2, tonight, 7 to 8 PM' },
   { name: 'booking-pay-bank', path, prepare: shows(held()), open: (page) => page.getByRole('button', { name: 'Sample Bank' }).click(), says: '0012 3456 7890' },
   { name: 'booking-pay-wrong', path, prepare: shows(held()), open: (page) => page.getByRole('button', { name: 'Send proof' }).click(), says: 'Add the screenshot of your payment.' },
   { name: 'booking-pay-sending', path, prepare: (api) => shows(held())(api).on(PROOF, never), open: sendProof, says: 'Sending your proof' },

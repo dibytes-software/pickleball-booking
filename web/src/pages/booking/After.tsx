@@ -44,7 +44,7 @@ export function Confirmed({ booking, as }: Props) {
       <Letter>
         <h1 className="title">{slot.court} is yours</h1>
         <p className="imprint">
-          {dayWord(slot.starts_at, now)}, {hoursLabel(slot.starts_at, slot.ends_at)}
+          {dayWord(slot.starts_at, now)}, {tied(hoursLabel(slot.starts_at, slot.ends_at))}
         </p>
         {has_qr && <DoorCode as={as} code={code} />}
         <p className="heading">{code}</p>
@@ -100,7 +100,7 @@ export const Rejected = ({ booking: { reject_reason, slot, to_settle } }: Props)
   <Message title="We could not accept your payment" first>
     {reject_reason && <p>{reject_reason}</p>}
     <p>
-      {slot.court} on {shortDay(slot.day)} is free for everyone again.
+      {tied(slot.court)} on {shortDay(slot.day)} is free for everyone again.
       {to_settle && ` We have ${peso(to_settle)} of yours and will settle it with you.`} If you think this is wrong, call us at <Phone />.
     </p>
     <NewTime day={slot.day} />
@@ -114,8 +114,8 @@ export const NoCourt = ({ booking: { slot, closed_by_venue, to_settle } }: Props
     <Message title={closed_by_venue ? 'We closed this court' : 'Someone else has this court now'} first>
       <p>
         {closed_by_venue
-          ? `We had to close ${slot.court} on ${shortDay(slot.day)}, ${hoursLabel(slot.starts_at, slot.ends_at)}.`
-          : `Your proof came after the 15 minutes, and ${slot.court} on ${shortDay(slot.day)}, ${hoursLabel(slot.starts_at, slot.ends_at)} was taken.`}
+          ? `We had to close ${tied(slot.court)} on ${shortDay(slot.day)}, ${tied(hoursLabel(slot.starts_at, slot.ends_at))}.`
+          : `Your proof came after the 15 minutes, and ${tied(slot.court)} on ${shortDay(slot.day)}, ${tied(hoursLabel(slot.starts_at, slot.ends_at))} was taken.`}
         {to_settle && ` We have ${peso(to_settle)} of yours.`}
       </p>
       <p>
@@ -133,7 +133,7 @@ export const NoCourt = ({ booking: { slot, closed_by_venue, to_settle } }: Props
 export const Refunded = ({ booking: { slot, documents }, as }: Props) => (
   <Message title="We sent your money back" first>
     <p>
-      For {slot.court} on {shortDay(slot.day)}, {hoursLabel(slot.starts_at, slot.ends_at)}. The amount and the reference number are in our email.
+      For {tied(slot.court)} on {shortDay(slot.day)}, {tied(hoursLabel(slot.starts_at, slot.ends_at))}. The amount and the reference number are in our email.
       Something is missing? Call us at <Phone />.
     </p>
     <Documents documents={documents} as={as} />
