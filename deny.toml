@@ -1,0 +1,42 @@
+# What a Rust part may bring along. Checked on every push and every week (job "parts").
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+unmaintained = "workspace" # a direct part without a maintainer stops us, one deep inside does not
+# Each line needs a reason why the flaw cannot be reached here. Look again at the yearly check.
+ignore = [
+  { id = "RUSTSEC-2026-0194", reason = "XML reader of typst for bibliographies. Our papers have none and the app reads no XML" },
+  { id = "RUSTSEC-2026-0195", reason = "the same" },
+]
+
+[licenses]
+version = 2
+# None of these ever forces the owner to publish code (A-80).
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CDLA-Permissive-2.0",
+  "ISC",
+  "MIT",
+  "Unicode-3.0",
+  "Zlib",
+]
+# MPL-2.0 asks only for changes to its own files, and we change none.
+exceptions = [{ crate = "option-ext", allow = ["MPL-2.0"] }]
+private = { ignore = true }
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

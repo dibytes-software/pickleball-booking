@@ -1,0 +1,7 @@
+[profile.ci]
+fail-fast = false
+failure-output = "final"
+
+# The proof list is built from the names in here.
+[profile.ci.junit]
+path = "junit.xml"

@@ -1,6 +1,7 @@
 name: CI
 on:
   push:
+  schedule: [{ cron: '0 21 * * 0' }] # Mondays 5 AM in Manila: new flaws in old parts
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,9 +24,9 @@ jobs:
         ports: ['5432:5432']
         options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cargo fmt --all --check
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { shared-key: lint, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - run: bash ops/ci-schema.sh
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
@@ -35,20 +36,25 @@ jobs:
     timeout-minutes: 30 # 15 is too short for the first run, before anything is in the cache
     services: *db
     steps:
-      - uses: actions/checkout@v7
-      - uses: Swatinem/rust-cache@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { shared-key: test, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - run: bash ops/ci-schema.sh
-      - run: cargo test --workspace --all-features --locked --no-fail-fast
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with: { tool: cargo-nextest@0.9.155 }
+      - run: cargo nextest run --profile ci --workspace --all-features --locked --no-tests=pass
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: tests-rust, path: target/nextest/ci/junit.xml, retention-days: 30 }
 
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: has
         run: test -f web/package-lock.json && echo yes=1 >> "$GITHUB_OUTPUT" || echo "no pages yet"
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.has.outputs.yes
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
       - if: steps.has.outputs.yes
@@ -59,6 +65,33 @@ jobs:
           npm run typecheck
           npm test
           npm run build
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.has.outputs.yes
         with: { name: web-dist, path: web/dist, retention-days: 3 }
+
+  # Everything we take from others: known flaws, licences, sources; secrets in the code or its history; unsafe database changes.
+  parts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with: { tool: cargo-deny@0.22.3 }
+      - run: bash ops/test/parts.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: tests-parts, path: results/, retention-days: 30 }
+
+  # Railway builds the test copy from the branch "test-copy". It moves only when every job above is green.
+  test-copy:
+    needs: [lint, test, web, parts]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", REFS: "repos/${{ github.repository }}/git/refs" }
+    steps:
+      - run: |
+          gh api -X PATCH "$REFS/heads/test-copy" -f sha="$GITHUB_SHA" -F force=true --silent ||
+            gh api "$REFS" -f ref=refs/heads/test-copy -f sha="$GITHUB_SHA" --silent
