@@ -29,7 +29,9 @@ export default function Booking() {
   }, [booking, unknown, secret])
   // another state is another page: its heading takes the focus, and a screen reader starts to read there
   const step = booking && stepOf(booking.state)
-  useEffect(() => scrollTo(0, 0), [step])
+  useEffect(() => {
+    scrollTo(0, 0) // in braces: new browsers return a promise here, which React would take for a clean-up
+  }, [step])
 
   if (!secret || unknown) return <NoLink wrong={unknown} />
   if (!booking) {

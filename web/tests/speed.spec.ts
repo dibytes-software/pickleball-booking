@@ -85,7 +85,7 @@ const PAGES = [
   { name: 'booking', path: `/booking#${SECRET}`, taps: [/^Copy the amount/, /^Maya/] },
 ]
 for (const { name, path, taps } of PAGES) {
-  test(`[tap-and-layout] [NFR-4] ${name}: nothing jumps, and a tap is answered within 200 ms`, async ({ browser, baseURL }) => {
+  test(`[tap-and-layout] [NFR-4] ${name}-nothing-jumps, and a tap is answered within 200 ms`, async ({ browser, baseURL }) => {
     const { page } = await slowPhone(browser, baseURL)
     await page.goto(path)
     await page.getByRole('button', { name: taps[0] }).waitFor()

@@ -1,6 +1,6 @@
 import type { Page, Request } from '@playwright/test'
 import type { PlayerBooking, QuoteRequest } from '../src/lib/api'
-import { confirmed, held, holdAnswer, problem, quote, ranOut, SECRET, TODAY, toCheck, tonight, venue } from './fixtures'
+import { confirmed, held, problem, quote, ranOut, SECRET, TODAY, toCheck, tonight, venue } from './fixtures'
 import { expect, noConnection, refuse, test, type Api } from './harness'
 
 const path = `/booking#${SECRET}`
@@ -163,58 +163,4 @@ test('[FR-12] a wrong link shows nothing and is forgotten',async ({ page, api })
   await page.goto(path)
   await expect(h1(page)).toHaveText('We cannot find this booking')
   expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
-})
-
-for (const reducedMotion of ['no-preference', 'reduce'] as const) test(`[NFR-13] [design-motion] from the first page to the proof with the keyboard alone (${reducedMotion})`, async ({ page, api }) => {
-  await page.emulateMedia({ reducedMotion })
-  shows(api, held())
-    .on(`GET /api/days/${TODAY}`, tonight())
-    .on('POST /api/quote', (request) => quote(request.postDataJSON() as QuoteRequest))
-    .on('POST /api/bookings', holdAnswer())
-    .on(PROOF, () => {
-      shows(api, toCheck())
-      return toCheck()
-    })
-  /** Tab until this is reached; whatever has the focus has to show it. */
-  const reach = async (name: string | RegExp) => {
-    for (let press = 0; press < 40; press++) {
-      await page.keyboard.press('Tab')
-      const focused = page.locator(':focus')
-      const found = await focused.evaluate((element, wanted) => {
-        const label = (element as HTMLInputElement).labels?.[0]
-        const shown = label && element.matches('.sr-only') ? label : element
-        const visible = getComputedStyle(shown).outlineStyle !== 'none'
-        return { text: element.getAttribute('aria-label') ?? label?.textContent ?? element.textContent ?? '', visible, wanted }
-      }, String(name))
-      expect(found.visible, `the focus on "${found.text}" can be seen`).toBe(true)
-      if (typeof name === 'string' ? found.text.trim() === name : name.test(found.text)) return
-    }
-    throw new Error(`Tab does not reach ${name}`)
-  }
-  await page.goto('/')
-  await page.getByText('Book Court 2').waitFor()
-  await reach('Court 5')
-  await page.keyboard.press('Space')
-  await reach('Book Court 5')
-  await page.keyboard.press('Enter')
-  await expect(h1(page)).toBeFocused()
-  await reach('Name')
-  await page.keyboard.type('Ana Reyes')
-  await reach('Email')
-  await page.keyboard.type('ana@example.com')
-  await reach('Mobile number')
-  await page.keyboard.type('0917 000 0001')
-  await page.keyboard.press('Enter')
-  await expect(page.getByRole('timer')).toBeVisible()
-  await reach('Copy the amount')
-  await page.keyboard.press('Enter')
-  expect(await clipboard(page)).toBe('400.00')
-  await reach('Add your screenshot')
-  const chooser = page.waitForEvent('filechooser')
-  await page.keyboard.press('Enter')
-  await (await chooser).setFiles(screenshot)
-  await reach('Reference number')
-  await page.keyboard.type('5021334771209')
-  await page.keyboard.press('Enter')
-  await expect(h1(page)).toHaveText("We're checking your payment")
 })

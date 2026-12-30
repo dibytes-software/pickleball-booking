@@ -9,14 +9,15 @@ import { Warning } from './states'
 export const fileQuery = (path: string, as?: string) =>
   queryOptions({ queryKey: ['file', path, as], queryFn: () => file(path, { as }), staleTime: Infinity })
 
-/** Puts a file on the device. It is loaded beforehand, because a phone opens its share sheet only right after a press. */
+/** Puts a file on the device. A picture is loaded beforehand, because a phone opens its share sheet only right after a
+ *  press. A PDF is a download and is fetched when it is asked for. */
 export function SaveButton({ path, as, name, children, ...button }: Omit<ButtonProps, 'name' | 'busy' | 'onClick'> & {
   path: string
   as?: string
   /** Name of the file on the device. */
   name: string
 }) {
-  const content = useQuery(fileQuery(path, as))
+  const content = useQuery({ ...fileQuery(path, as), enabled: !name.endsWith('.pdf') })
   const [pressed, setPressed] = useState(false)
   const press = async () => {
     setPressed(true)
