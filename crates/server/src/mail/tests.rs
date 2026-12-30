@@ -1,0 +1,569 @@
+//! The words, the look and the rules of the emails, as a person gets them.
+
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+use sqlx::PgPool;
+use uuid::Uuid;
+
+use super::look::escaped;
+use super::testing::{Fake, Sent, approve, booked, files, letter, queued};
+use super::{Letter, oldest_waiting, send_due};
+use crate::testkit::{Kit, manila};
+
+async fn sql(kit: &Kit, sql: &'static str) {
+    sqlx::raw_sql(sql).execute(&kit.admin).await.expect(sql);
+}
+
+/// Everything that is due, also when it is more than one round.
+async fn send_all(kit: &Kit) {
+    files(kit).await;
+    for _ in 0..5 {
+        send_due(&kit.app).await.expect("job");
+    }
+}
+
+fn part<'a>(mail: &'a Sent, name: &str) -> &'a str {
+    mail.body[name].as_str().expect("text")
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_56_exactly_two_emails_for_sc_1(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    kit.at("2027-03-02 17:06");
+    let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+    queued(&kit, letter("checking", booking)).await;
+    send_all(&kit).await;
+    kit.at("2027-03-02 17:12");
+    approve(&kit, booking).await;
+    for at in ["2027-03-02 17:12", "2027-03-02 17:30", "2027-03-03 21:00"] {
+        kit.at(at);
+        send_all(&kit).await;
+    }
+    let sent = fake.sent();
+    let subjects: Vec<_> = sent.iter().map(|m| part(m, "subject")).collect();
+    assert_eq!(
+        subjects,
+        ["We are checking your payment", "Court 2 is yours"]
+    );
+    for mail in &sent {
+        assert_eq!(mail.body["to"], json!(["ana@example.com"]));
+        assert_eq!(mail.body["from"], "Test Courts <courts@example.com>");
+        assert_eq!(mail.body["reply_to"], "desk@example.com");
+    }
+    let code: String = sqlx::query_scalar("select code from booking")
+        .fetch_one(&kit.admin)
+        .await
+        .expect("code");
+    let text = part(&sent[1], "text");
+    for words in [
+        "When: Wed 3 Mar, 7 to 8 PM",
+        "Paid: ₱400.00",
+        &format!("Booking code: {code}"),
+        &format!("https://courts.example/booking#{code}."),
+        "Your paper invoice waits for you at the counter.",
+        "Reply to this email or call 0917 000 0000.",
+    ] {
+        assert!(text.contains(words), "{words} in {text}");
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_text_as_code_in_emails(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    kit.at("2027-03-02 17:00");
+    sql(
+        &kit,
+        "update court set name = '<b>Court 2</b>' where id = 2",
+    )
+    .await;
+    let evil = "<script>alert('x')</script>";
+    let names = [evil, "'; drop table booking; --", "=1+1", "\"><img src=x>"];
+    for (hour, name) in (6..).zip(names) {
+        let hour = format!("2027-03-02 {:02}:00", hour + 12);
+        let booking = booked(&kit, "to_check", name, 2, &[&hour]).await;
+        let waits = Letter {
+            staff: Some(3),
+            ..letter("waited_long", booking)
+        };
+        queued(&kit, waits).await;
+        send_all(&kit).await;
+        approve(&kit, booking).await;
+        queued(&kit, letter("new_time", booking)).await;
+    }
+    let booking = booked(&kit, "rejected", "Ana", 3, &["2027-03-04 19:00"]).await;
+    let data = json!({"reason": "other", "note": evil});
+    queued(
+        &kit,
+        Letter {
+            data,
+            ..letter("not_accepted", booking)
+        },
+    )
+    .await;
+    let booking = booked(&kit, "no_court", "Ana", 4, &["2027-03-04 19:00"]).await;
+    let data = json!({"reason": evil});
+    queued(
+        &kit,
+        Letter {
+            data,
+            ..letter("closed_court", booking)
+        },
+    )
+    .await;
+    let list = Letter {
+        kind: "todays_bookings",
+        to: "ben@example.com",
+        staff: Some(1),
+        data: json!({"day": "2027-03-02"}),
+        ..Default::default()
+    };
+    queued(&kit, list).await;
+    send_all(&kit).await;
+
+    let sent = fake.sent();
+    assert_eq!(sent.len(), 4 * 3 + 3);
+    for mail in &sent {
+        let (html, subject) = (part(mail, "html"), part(mail, "subject"));
+        for code in ["<script", "<img src=x", "<b>", "onerror"] {
+            assert!(!html.contains(code), "{code} in {subject}");
+        }
+    }
+    let list = sent.last().expect("list");
+    for name in names {
+        assert!(part(list, "html").contains(&escaped(name)), "{name}");
+        assert!(part(list, "text").contains(name), "{name}");
+    }
+    let all: Vec<_> = sent.iter().map(|m| part(m, "html")).collect();
+    let holding = all.iter().filter(|html| html.contains(&escaped(evil)));
+    assert_eq!(holding.count(), 3 + 3, "shown as it was typed");
+}
+
+fn sources(folder: &Path, found: &mut Vec<(PathBuf, String)>) {
+    for entry in std::fs::read_dir(folder).expect("folder") {
+        let path = entry.expect("entry").path();
+        if path.is_dir() {
+            sources(&path, found);
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            let text = std::fs::read_to_string(&path).expect("source");
+            found.push((path, text));
+        }
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_derived_single_writer_emails(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    // A change only queues. The words do not exist before the worker writes them, and the table has no place for them.
+    let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+    queued(&kit, letter("checking", booking)).await;
+    approve(&kit, booking).await;
+    assert_eq!(fake.asked(), 0);
+    let places = "select count(*) from information_schema.columns where table_name = 'email'
+        and column_name in ('subject', 'body', 'html', 'text')";
+    assert_eq!(kit.count(places).await, 0);
+    send_all(&kit).await;
+    assert_eq!(fake.sent().len(), 2);
+
+    // Only one file knows the way to Resend, and only one puts an email into the table.
+    let mut all = Vec::new();
+    sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
+    let holding = |words: &str| -> Vec<String> {
+        let files = all.iter().filter(|(_, text)| text.contains(words));
+        let names = files.map(|(path, _)| path.file_name().expect("name").display().to_string());
+        let mut names: Vec<_> = names.collect();
+        names.sort();
+        names
+    };
+    let way = concat!("settings.resend", "_api_key");
+    assert_eq!(holding(way), Vec::<String>::new());
+    let way = concat!("s.resend", "_api_key");
+    assert_eq!(holding(way), ["send.rs"]);
+    assert_eq!(holding(concat!("insert into ", "email ")), ["mod.rs"]);
+}
+
+/// Kind, data, and the state the booking has by the time the email is due. Does it still go out?
+const RULES: [(&str, &str, &str, bool); 19] = [
+    ("checking", "sent", "to_check", true),
+    ("checking", "sent", "confirmed", true),
+    ("checking", "sent", "rejected", false),
+    ("checking", "sent", "no_court", false),
+    ("checking", "slot_gone", "no_court", true),
+    ("checking", "slot_gone", "confirmed", false),
+    ("checking", "slot_gone", "refunded", false),
+    ("checking", "taken_back", "to_check", true),
+    ("checking", "taken_back", "no_court", true),
+    ("checking", "taken_back", "rejected", false),
+    ("checking", "reversed", "to_check", true),
+    ("checking", "reversed", "rejected", true),
+    ("yours", "", "confirmed", true),
+    ("yours", "", "to_check", false),
+    ("not_accepted", "", "rejected", true),
+    ("not_accepted", "", "to_check", false),
+    ("new_time", "", "confirmed", true),
+    ("new_time", "", "refunded", false),
+    ("money_back", "", "refunded", true),
+];
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn what_is_no_longer_true_is_not_sent(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    kit.at("2027-03-02 17:00");
+    let mut expected = Vec::new();
+    for (place, (kind, why, state, goes)) in (0..).zip(RULES) {
+        let hour = format!("2027-03-06 {:02}:00", 6 + place / 5);
+        let booking = booked(&kit, state, "Ana Cruz", 1 + place % 5, &[&hour]).await;
+        let data = json!({"why": why});
+        let id = queued(
+            &kit,
+            Letter {
+                data,
+                ..letter(kind, booking)
+            },
+        )
+        .await;
+        expected.push((id, format!("{kind} {why} {state}"), goes));
+    }
+    // Two of a kind wait: only the newer one leaves.
+    let booking = booked(&kit, "confirmed", "Ana Cruz", 1, &["2027-03-07 08:00"]).await;
+    for goes in [false, true] {
+        let id = queued(&kit, letter("yours", booking)).await;
+        expected.push((id, "two of a kind".into(), goes));
+    }
+    // Leo's court was closed, and he has his money back.
+    let booking = booked(&kit, "refunded", "Leo", 1, &["2027-03-07 09:00"]).await;
+    let id = queued(&kit, letter("closed_court", booking)).await;
+    sqlx::query(
+        "insert into to_settle (id, booking_id, payment_id, why, amount, created_at, closed_at, closed_how)
+         select $1, booking_id, id, 'closed_court', 400, sent_at, sent_at, 'refund' from payment where booking_id = $2",
+    )
+    .bind(Uuid::now_v7())
+    .bind(booking)
+    .execute(&kit.admin)
+    .await
+    .expect("settled");
+    expected.push((id, "closed court, answered".into(), false));
+    for (person, goes) in [(1, false), (2, true)] {
+        let id = queued(&kit, password(person, "reset")).await;
+        expected.push((id, format!("password of {person}"), goes));
+    }
+    sql(
+        &kit,
+        "update staff set switched_off_at = created_at where id = 1",
+    )
+    .await;
+    send_all(&kit).await;
+    for (id, what, goes) in expected {
+        let state: String = sqlx::query_scalar("select state from email where id = $1")
+            .bind(id)
+            .fetch_one(&kit.admin)
+            .await
+            .expect("state");
+        assert_eq!(state, if goes { "sent" } else { "not_sent" }, "{what}");
+        let arrived = fake.sent().iter().any(|m| m.key == id.to_string());
+        assert_eq!(arrived, goes, "{what}");
+    }
+}
+
+fn password(person: i32, purpose: &str) -> Letter<'static> {
+    let link = "https://courts.example/staff/password#made-up";
+    Letter {
+        kind: "set_password",
+        to: "ben@example.com",
+        staff: Some(person),
+        data: json!({"purpose": purpose, "link": link}),
+        ..Default::default()
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_password_link_is_not_kept_and_not_sent_too_late(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    let links = "select count(*) from email where data ? 'link'";
+    kit.at("2027-03-02 09:00");
+    queued(&kit, password(1, "reset")).await;
+    assert_eq!(kit.count(links).await, 1);
+    send_all(&kit).await;
+    let text = fake.sent()[0].body["text"].to_string();
+    assert!(text.contains("once, until Tue 2 Mar, 10:00 AM"), "{text}");
+    assert_eq!(kit.count(links).await, 0);
+
+    queued(&kit, password(2, "reset")).await;
+    queued(&kit, password(3, "invite")).await;
+    kit.at("2027-03-02 10:00");
+    send_all(&kit).await;
+    assert_eq!(fake.sent().len(), 2, "the reset link is dead by now");
+    assert_eq!(kit.count(links).await, 0);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_watcher_sees_how_long_an_email_waits(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-02 17:00");
+    let now = || kit.app.clock.now();
+    assert_eq!(oldest_waiting(&kit.app.db, now()).await.expect("db"), None);
+    queued(&kit, password(1, "reset")).await;
+    kit.at("2027-03-02 17:31");
+    let age = oldest_waiting(&kit.app.db, now()).await.expect("db");
+    assert_eq!(age.expect("one waits").as_mins(), 31);
+}
+
+type Named = (&'static str, Uuid);
+
+async fn to_players(kit: &Kit) -> Vec<Named> {
+    let mut all = Vec::new();
+    let mut place = 0;
+    let mut hour = || {
+        place += 1;
+        format!("2027-03-06 {:02}:00", 6 + place)
+    };
+    for (name, why, state) in [
+        ("checking", "sent", "to_check"),
+        ("checking-slot-gone", "slot_gone", "no_court"),
+        ("checking-taken-back", "taken_back", "to_check"),
+        ("checking-reversed", "reversed", "to_check"),
+    ] {
+        let booking = booked(kit, state, "Ana Cruz", 2, &[&hour()]).await;
+        let data = json!({"why": why});
+        all.push((
+            name,
+            queued(
+                kit,
+                Letter {
+                    data,
+                    ..letter("checking", booking)
+                },
+            )
+            .await,
+        ));
+    }
+    let last = async |kit: &Kit| -> Uuid {
+        let id = "select id from email order by id desc limit 1";
+        sqlx::query_scalar(id)
+            .fetch_one(&kit.admin)
+            .await
+            .expect("id")
+    };
+    let booking = booked(kit, "to_check", "Ana Cruz", 2, &[&hour()]).await;
+    approve(kit, booking).await;
+    all.push(("yours-before-the-permit", last(kit).await));
+    kit.permit(41).await;
+    let booking = booked(kit, "to_check", "Ramon Diaz", 3, &[&hour()]).await;
+    sqlx::query(
+        "update booking set discount_kind = 'senior', discount_id_number = 'S-1', before_vat = 357.14, discount = 71.43,
+           vat = 0, total = 285.71 where id = $1",
+    )
+    .bind(booking)
+    .execute(&kit.admin)
+    .await
+    .expect("senior");
+    approve(kit, booking).await;
+    all.push(("yours-senior", last(kit).await));
+    queue_new_time(kit, &mut all, &hour()).await;
+
+    let booking = booked(kit, "rejected", "Ana Cruz", 2, &[&hour()]).await;
+    let data = json!({"reason": "no_money", "note": null});
+    all.push((
+        "not-accepted",
+        queued(
+            kit,
+            Letter {
+                data,
+                ..letter("not_accepted", booking)
+            },
+        )
+        .await,
+    ));
+
+    let booking = booked(kit, "no_court", "Leo Santos", 2, &[&hour()]).await;
+    let data = json!({"reason": "rain"});
+    all.push((
+        "closed-court",
+        queued(
+            kit,
+            Letter {
+                data,
+                ..letter("closed_court", booking)
+            },
+        )
+        .await,
+    ));
+    let (keeps, loses) = (hour(), hour());
+    let booking = booked(kit, "confirmed", "Mia Reyes", 2, &[&keeps, &loses]).await;
+    sqlx::query("update booking_line set lost_at = $2 where booking_id = $1 and starts_at = $2")
+        .bind(booking)
+        .bind(jiff_sqlx::ToSqlx::to_sqlx(manila(&loses)))
+        .execute(&kit.admin)
+        .await
+        .expect("lost");
+    let data = json!({"reason": "rain", "hours": [manila(&loses)]});
+    all.push((
+        "closed-court-in-part",
+        queued(
+            kit,
+            Letter {
+                data,
+                ..letter("closed_court", booking)
+            },
+        )
+        .await,
+    ));
+    all
+}
+
+async fn queue_new_time(kit: &Kit, all: &mut Vec<Named>, hour: &str) {
+    let booking = booked(kit, "confirmed", "Ana Cruz", 4, &[hour]).await;
+    let now = kit.app.clock.now();
+    let mut db = kit.app.db.acquire().await.expect("db");
+    crate::bookings::new_door_code(&mut db, now, booking)
+        .await
+        .expect("code");
+    crate::sales::paper_for_sale(&mut db, now, booking)
+        .await
+        .expect("invoice");
+    all.push(("new-time", queued(kit, letter("new_time", booking)).await));
+
+    let back = rules::amounts(rules::Money::from(400), None);
+    let memo = crate::sales::credit_memo(&mut db, now, booking, &back, "Rain").await;
+    let memo = memo.expect("memo").expect("there is an invoice");
+    let data =
+        json!({"amount": "400.00", "reference_number": "9876 543 210987", "method": "gcash"});
+    let money = Letter {
+        data,
+        document: Some(memo.id),
+        ..letter("money_back", booking)
+    };
+    all.push(("money-back", queued(kit, money).await));
+}
+
+async fn to_staff(kit: &Kit) -> Vec<Named> {
+    let mut all = Vec::new();
+    for (court, hour, name) in [
+        (1, 19, "Ana Cruz"),
+        (2, 19, "Leo Santos"),
+        (1, 20, "Ramon Diaz"),
+    ] {
+        booked(
+            kit,
+            "confirmed",
+            name,
+            court,
+            &[&format!("2027-03-02 {hour}:00")],
+        )
+        .await;
+    }
+    let booking = booked(kit, "to_check", "Mia Reyes", 3, &["2027-03-02 20:00"]).await;
+    let to_carla = |kind, data| Letter {
+        kind,
+        to: "carla@example.com",
+        staff: Some(3),
+        data,
+        ..Default::default()
+    };
+    let waits = Letter {
+        booking: Some(booking),
+        ..to_carla("waited_long", Value::Null)
+    };
+    let changed =
+        "Carla changed the GCash number from 0917 000 0001 to 0917 000 0003 on Tue 2 Mar, 5:12 PM.";
+    let trouble = "The nightly check found an entry of the activity log that was changed. Look at it before you do anything else.";
+    for (name, letter) in [
+        (
+            "todays-bookings",
+            to_carla("todays_bookings", json!({"day": "2027-03-02"})),
+        ),
+        ("waited-long", waits),
+        (
+            "account-changed",
+            to_carla("account_changed", json!({"what": changed})),
+        ),
+        ("trouble", to_carla("trouble", json!({"what": trouble}))),
+        ("set-password-invite", password(1, "invite")),
+        ("set-password-reset", password(2, "reset")),
+    ] {
+        all.push((name, queued(kit, letter).await));
+    }
+    all
+}
+
+/// Words that the glossary replaces, and signs that DESIGN.md does not want.
+const AVOID: &[&str] = &[
+    "!",
+    "reservation",
+    "slip",
+    "ticket",
+    "verif",
+    "decline",
+    "appointment",
+    "token",
+    "manual booking",
+    "maintenance",
+    "validat",
+    "pending",
+    "suspense",
+    "official receipt",
+    "void",
+    "license",
+    "admin",
+    "user",
+];
+
+fn check_words(name: &str, mail: &Sent) {
+    let (html, text) = (part(mail, "html"), part(mail, "text"));
+    let small = text.to_lowercase();
+    for word in AVOID {
+        assert!(!small.contains(word), "\"{word}\" in {name}: {text}");
+    }
+    for outside in ["src=\"http", "url(", "<link", "<script", "@import"] {
+        assert!(!html.contains(outside), "{outside} in {name}");
+    }
+    let shown = html.contains("cid:door-code");
+    let comes = mail.body["attachments"].to_string().contains("door-code");
+    assert_eq!(shown, comes, "the QR code of {name}");
+}
+
+/// The email as a page that a browser can show, with its picture inside.
+fn as_page(mail: &Sent) -> String {
+    let files = mail.body["attachments"].as_array().expect("files");
+    let picture = files.iter().find(|f| f["content_id"] == "door-code");
+    let picture = picture
+        .and_then(|f| f["content"].as_str())
+        .unwrap_or_default();
+    part(mail, "html").replace("cid:door-code", &format!("data:image/png;base64,{picture}"))
+}
+
+/// Each email once. The pages land in target/emails, where CI picks them up for people to look at.
+#[sqlx::test(migrations = "../../migrations")]
+async fn every_email_in_calm_words(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    kit.at("2027-03-02 17:12");
+    let mut all = to_players(&kit).await;
+    all.extend(to_staff(&kit).await);
+    send_all(&kit).await;
+    let sent = fake.sent();
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/emails");
+    std::fs::create_dir_all(&folder).expect("folder");
+    let mut page = String::from(
+        "<!DOCTYPE html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\">
+         <title>All emails</title><style>body{display:flex;flex-wrap:wrap;gap:24px;font:14px sans-serif}
+         iframe{display:block;width:600px;height:1080px;border:1px solid gray}</style>",
+    );
+    for (name, id) in all {
+        let mail = sent.iter().find(|m| m.key == id.to_string());
+        let mail = mail.unwrap_or_else(|| panic!("{name} was not sent"));
+        check_words(name, mail);
+        let html = as_page(mail);
+        std::fs::write(folder.join(format!("{name}.html")), &html).expect("page");
+        std::fs::write(folder.join(format!("{name}.txt")), part(mail, "text")).expect("text");
+        let (subject, html) = (escaped(part(mail, "subject")), escaped(&html));
+        page +=
+            &format!("<section>{name}: {subject}<iframe srcdoc=\"{html}\"></iframe></section>\n");
+    }
+    std::fs::write(folder.join("all.html"), page).expect("page");
+}

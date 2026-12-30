@@ -1,0 +1,273 @@
+//! Delivery reports from Resend: did an email arrive (FR-57)?
+//!
+//! Anybody can call this address, so a report counts only with a fresh signature. Resend signs each delivery of a
+//! report anew, with the scheme of Svix: HMAC-SHA256 over "id.timestamp.body".
+
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use hmac::{Hmac, KeyInit, Mac};
+use jiff::{SignedDuration, Timestamp};
+use jiff_sqlx::ToSqlx;
+use serde_json::Value;
+use sha2::Sha256;
+use uuid::Uuid;
+
+use crate::{App, Problem};
+
+/// Older or further ahead than this is refused. The same span that Svix uses in its own libraries.
+const FRESH: SignedDuration = SignedDuration::from_mins(5);
+
+/// POST /hooks/resend
+pub async fn take(
+    State(app): State<App>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<StatusCode, Problem> {
+    let now = app.clock.now();
+    let secret = &app.settings.resend_webhook_secret;
+    let id = signed_id(&headers, &body, secret, now)
+        .ok_or_else(|| Problem::refused("not_signed", "This report has no valid signature."))?;
+    let report: Value = serde_json::from_slice(&body)
+        .map_err(|_| Problem::refused("not_json", "This report cannot be read."))?;
+    let state = match report["type"].as_str().unwrap_or_default() {
+        "email.delivered" => "delivered",
+        "email.bounced" | "email.complained" | "email.failed" | "email.suppressed" => {
+            "did_not_arrive"
+        }
+        _ => return Ok(StatusCode::OK),
+    };
+    // Our own id comes back as a tag. It finds the email also when the answer to our request was lost.
+    let ours: Option<Uuid> = report["data"]["tags"]["email"]
+        .as_str()
+        .and_then(|id| id.parse().ok());
+    let theirs = report["data"]["email_id"].as_str();
+
+    let mut tx = app.db.begin().await?;
+    let new = sqlx::query!(
+        "insert into mail_report (id, at) values ($1, $2) on conflict (id) do nothing",
+        id,
+        now.to_sqlx()
+    )
+    .execute(&mut *tx)
+    .await?;
+    if new.rows_affected() == 1 {
+        // "Did not arrive" is the last word: reports can come in any order.
+        sqlx::query!(
+            "update email set state = $3, next_try_at = null, sent_at = coalesce(sent_at, $4),
+               provider_id = coalesce(provider_id, $1), data = data - 'link'
+             where (provider_id = $1 or id = $2) and state <> 'did_not_arrive'",
+            theirs,
+            ours,
+            state,
+            now.to_sqlx()
+        )
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(StatusCode::OK)
+}
+
+/// The id of the report, if signature and age are right.
+fn signed_id<'a>(
+    headers: &'a HeaderMap,
+    body: &[u8],
+    secret: &str,
+    now: Timestamp,
+) -> Option<&'a str> {
+    let header = |name: &str| headers.get(name)?.to_str().ok();
+    let (id, at, signatures) = (
+        header("svix-id")?,
+        header("svix-timestamp")?,
+        header("svix-signature")?,
+    );
+    let sent = Timestamp::from_second(at.parse().ok()?).ok()?;
+    if now.duration_since(sent).abs() > FRESH {
+        return None;
+    }
+    let key = secret.strip_prefix("whsec_").unwrap_or(secret);
+    let key = STANDARD.decode(key).ok()?;
+    let mut mac = Hmac::<Sha256>::new_from_slice(&key).ok()?;
+    for part in [id.as_bytes(), b".", at.as_bytes(), b".", body] {
+        mac.update(part);
+    }
+    // While the secret is being replaced there are two signatures. `verify_slice` takes the same time for all.
+    let right = signatures
+        .split(' ')
+        .filter_map(|s| STANDARD.decode(s.strip_prefix("v1,")?).ok())
+        .any(|signature| mac.clone().verify_slice(&signature).is_ok());
+    right.then_some(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::body::Body;
+    use axum::http::Request;
+    use serde_json::json;
+
+    use super::super::send::send_due;
+    use super::super::testing::{Fake, booked, letter, queued};
+    use super::*;
+    use crate::testkit::Kit;
+
+    struct Report {
+        id: &'static str,
+        at: Timestamp,
+        body: String,
+        signature: String,
+    }
+
+    fn report(kit: &Kit, id: &'static str, kind: &str, email_id: &str, tags: Value) -> Report {
+        let at = kit.app.clock.now();
+        let data = json!({"email_id": email_id, "to": ["ana@example.com"], "tags": tags});
+        let body = json!({"type": kind, "created_at": at, "data": data}).to_string();
+        let key = STANDARD
+            .decode("bWFkZS11cC1mb3ItdGVzdHM=")
+            .expect("secret of the test kit");
+        let mut mac = Hmac::<Sha256>::new_from_slice(&key).expect("key");
+        mac.update(format!("{id}.{}.{body}", at.as_second()).as_bytes());
+        let signature = format!("v1,{}", STANDARD.encode(mac.finalize().into_bytes()));
+        Report {
+            id,
+            at,
+            body,
+            signature,
+        }
+    }
+
+    async fn deliver(kit: &Kit, report: &Report) -> StatusCode {
+        let request = Request::post("/hooks/resend")
+            .header("svix-id", report.id)
+            .header("svix-timestamp", report.at.as_second())
+            .header("svix-signature", &report.signature)
+            .body(Body::from(report.body.clone()));
+        kit.raw(request.expect("request")).await.0
+    }
+
+    /// One email that went out, with its id and the name Resend gave it.
+    async fn sent(kit: &mut Kit) -> (Uuid, String) {
+        let fake = Fake::start(kit).await;
+        kit.at("2027-03-02 17:00");
+        let booking = booked(kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        let id = queued(kit, letter("checking", booking)).await;
+        send_due(&kit.app).await.expect("job");
+        (id, fake.sent()[0].id.clone())
+    }
+
+    async fn state(kit: &Kit) -> String {
+        sqlx::query_scalar("select state from email")
+            .fetch_one(&kit.admin)
+            .await
+            .expect("state")
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn threat_false_delivery_report_refused(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let (_, name) = sent(&mut kit).await;
+        let good = || report(&kit, "msg_1", "email.delivered", &name, json!({}));
+        let tampered = |change: fn(&mut Report)| {
+            let mut report = good();
+            change(&mut report);
+            report
+        };
+        let false_ones = [
+            ("unsigned", tampered(|r| r.signature = String::new())),
+            (
+                "other version",
+                tampered(|r| r.signature = r.signature.replace("v1,", "v2,")),
+            ),
+            ("half a signature", tampered(|r| r.signature.truncate(20))),
+            (
+                "changed text",
+                tampered(|r| r.body = r.body.replace("delivered", "bounced")),
+            ),
+            ("changed id", tampered(|r| r.id = "msg_2")),
+            (
+                "changed time",
+                tampered(|r| r.at += SignedDuration::from_secs(1)),
+            ),
+        ];
+        for (what, report) in &false_ones {
+            assert_eq!(
+                deliver(&kit, report).await,
+                StatusCode::BAD_REQUEST,
+                "{what}"
+            );
+        }
+        let bare = Request::post("/hooks/resend").body(Body::from(good().body));
+        let (status, _) = kit.raw(bare.expect("request")).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "no headers at all");
+
+        // Signed well, but 5 minutes and 1 second old, or from the future.
+        let old = good();
+        for moment in ["2027-03-02 17:05:01", "2027-03-02 16:54:59"] {
+            kit.at(moment);
+            assert_eq!(
+                deliver(&kit, &old).await,
+                StatusCode::BAD_REQUEST,
+                "{moment}"
+            );
+        }
+        assert_eq!(state(&kit).await, "sent");
+        assert_eq!(kit.count("select count(*) from mail_report").await, 0);
+        kit.at("2027-03-02 17:05:00");
+        assert_eq!(deliver(&kit, &old).await, StatusCode::OK);
+        assert_eq!(state(&kit).await, "delivered");
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn threat_false_delivery_report_repeated_has_one_effect(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let (_, name) = sent(&mut kit).await;
+        let delivered = report(&kit, "msg_1", "email.delivered", &name, json!({}));
+        assert_eq!(deliver(&kit, &delivered).await, StatusCode::OK);
+        // If the second one counted, it would bring the state back.
+        sqlx::query("update email set state = 'sent'")
+            .execute(&kit.admin)
+            .await
+            .expect("state");
+        assert_eq!(deliver(&kit, &delivered).await, StatusCode::OK);
+        assert_eq!(state(&kit).await, "sent");
+        assert_eq!(kit.count("select count(*) from mail_report").await, 1);
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_57_shows_what_became_of_an_email(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let (_, name) = sent(&mut kit).await;
+        for (id, kind, then) in [
+            ("msg_1", "email.opened", "sent"),
+            ("msg_2", "email.delivered", "delivered"),
+            ("msg_3", "email.complained", "did_not_arrive"),
+            ("msg_4", "email.delivered", "did_not_arrive"),
+        ] {
+            let report = report(&kit, id, kind, &name, json!({}));
+            assert_eq!(deliver(&kit, &report).await, StatusCode::OK);
+            assert_eq!(state(&kit).await, then, "after {kind}");
+        }
+        let unknown = report(&kit, "msg_5", "email.bounced", "nobody", json!([]));
+        assert_eq!(deliver(&kit, &unknown).await, StatusCode::OK);
+    }
+
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn a_report_can_be_faster_than_our_own_note(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let (id, name) = sent(&mut kit).await;
+        // As after a crash between sending and recording.
+        sqlx::query(
+            "update email set state = 'waiting', next_try_at = created_at, sent_at = null, provider_id = null",
+        )
+        .execute(&kit.admin)
+        .await
+        .expect("state");
+        let bounced = report(&kit, "msg_1", "email.bounced", &name, json!({"email": id}));
+        assert_eq!(deliver(&kit, &bounced).await, StatusCode::OK);
+        assert_eq!(state(&kit).await, "did_not_arrive");
+        send_due(&kit.app).await.expect("job");
+        assert_eq!(state(&kit).await, "did_not_arrive");
+    }
+}
