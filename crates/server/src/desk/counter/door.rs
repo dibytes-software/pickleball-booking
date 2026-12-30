@@ -128,7 +128,6 @@ struct Door {
     paper_number: Option<String>,
     /// A block took hours, and nobody has settled their money yet.
     to_settle: bool,
-    /// What the invoice still stands for: all hours but those that were paid back.
     paid: Amounts,
 }
 
@@ -139,26 +138,22 @@ impl Door {
                  (select s.name from staff s where s.id = b.checked_in_by) as checked_in_by, b.paper_number,
                  exists (select from door_code d where d.token = $2 and d.replaced_at is not null) as "replaced!",
                  exists (select from to_settle t where t.booking_id = b.id and t.closed_at is null
-                           and t.why = 'closed_court') as "to_settle!",
-                 (select coalesce(sum(l.price), 0) from booking_line l where l.booking_id = b.id and (l.lost_at is null
-                    or exists (select from to_settle t where t.booking_id = b.id and t.created_at = l.lost_at
-                                 and t.closed_how = 'other'))) as "listed!"
+                           and t.why = 'closed_court') as "to_settle!"
                from booking b where b.id = $1"#,
             booking,
             scanned
         )
-        .fetch_one(db)
+        .fetch_one(&mut *db)
         .await?;
-        let discount = b.discount_kind.and_then(|kind| kind.parse().ok());
         Ok(Self {
-            discount,
+            discount: b.discount_kind.and_then(|kind| kind.parse().ok()),
             id_number: b.discount_id_number,
             card_seen: b.card_seen,
             checked_in_by: b.checked_in_by,
             code_replaced: b.replaced,
             paper_number: b.paper_number,
             to_settle: b.to_settle,
-            paid: rules::amounts(b.listed, discount),
+            paid: bookings::paid_for(db, booking).await?,
         })
     }
 
