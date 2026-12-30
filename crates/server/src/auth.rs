@@ -114,11 +114,19 @@ pub async fn linked_booking(app: &App, headers: &HeaderMap) -> Result<Linked, Pr
     }
 }
 
+pub fn session_token(headers: &HeaderMap) -> Option<String> {
+    let jar = axum_extra::extract::CookieJar::from_headers(headers);
+    jar.get(COOKIE).map(|cookie| cookie.value().to_owned())
+}
+
 /// The session behind the cookie. Every request of a person counts as use; one that a page repeats by itself
 /// ("Background: 1") does not.
 pub async fn signed_in(app: &App, headers: &HeaderMap) -> Result<Me, Problem> {
-    let jar = axum_extra::extract::CookieJar::from_headers(headers);
-    let token = jar.get(COOKIE).ok_or_else(sign_in_first)?;
+    let token = session_token(headers).ok_or_else(sign_in_first)?;
+    session(app, &token, headers.contains_key("background")).await
+}
+
+pub async fn session(app: &App, token: &str, background: bool) -> Result<Me, Problem> {
     let now = app.clock.now();
     let row = sqlx::query!(
         "update session s set last_used_at = case when $4 then s.last_used_at else $2 end
@@ -126,10 +134,10 @@ pub async fn signed_in(app: &App, headers: &HeaderMap) -> Result<Me, Problem> {
          where s.token_hash = $1 and p.id = s.staff_id and p.switched_off_at is null
            and s.signed_in_at > $3 and s.last_used_at > $5
          returning p.id, p.name, p.role, p.password_set_at, s.signed_in_at, s.last_used_at",
-        hash(token.value()),
+        hash(token),
         now.to_sqlx(),
         (now - SESSION_LASTS).to_sqlx(),
-        headers.contains_key("background"),
+        background,
         (now - SESSION_IDLE).to_sqlx(),
     )
     .fetch_optional(&app.db)

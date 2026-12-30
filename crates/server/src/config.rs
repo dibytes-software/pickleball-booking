@@ -15,6 +15,9 @@ pub struct Settings {
     /// 32 random bytes in base64. Encrypts the authenticator secrets of the owners.
     #[arg(long, env, hide_env_values = true, value_parser = Filled::new())]
     pub secret_key: String,
+    /// Only while SECRET_KEY is being replaced: the key before. The app then seals everything anew at start.
+    #[arg(long, env, hide_env_values = true)]
+    pub secret_key_before: Option<String>,
     #[arg(long, env, hide_env_values = true, value_parser = Filled::new())]
     pub resend_api_key: String,
     /// Signs the delivery reports.

@@ -1,9 +1,9 @@
 use std::error::Error;
-use std::sync::Arc;
 
 use clap::{Parser, Subcommand};
 use server::config::Settings;
-use server::{App, clock, website, worker};
+use server::people::access;
+use server::{App, website, worker};
 use sqlx::postgres::PgPoolOptions;
 use tokio::sync::watch;
 
@@ -19,6 +19,15 @@ struct Cli {
 enum What {
     /// Runs the website and the work in the background.
     Serve(Box<Settings>),
+    /// Makes the first owner of an empty system and prints the invitation link, once.
+    Owner {
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        email: String,
+        #[command(flatten)]
+        settings: Box<Settings>,
+    },
     /// Brings the tables up to date and gives the app's own login its password. Runs before each new version starts.
     Migrate {
         /// The login that owns the tables. Only this command uses it.
@@ -34,6 +43,11 @@ enum What {
 async fn main() -> Result<(), Box<dyn Error>> {
     match Cli::parse().what {
         What::Serve(settings) => serve(*settings).await,
+        What::Owner {
+            name,
+            email,
+            settings,
+        } => owner(*settings, &name, &email).await,
         What::Migrate {
             database_owner_url,
             database_url,
@@ -41,7 +55,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     }
 }
 
-async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
+async fn app(settings: Settings) -> Result<App, Box<dyn Error>> {
     tracing_subscriber::fmt().json().init();
     let db = PgPoolOptions::new()
         .max_connections(20)
@@ -50,14 +64,25 @@ async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
     let http = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
         .build()?;
-    let port = settings.port;
-    let app = App {
-        db,
-        clock: clock::Clock::default(),
-        settings: Arc::new(settings),
-        http,
-    };
+    let app = App::new(db, settings, http);
+    access::check_settings(&app).await?;
+    Ok(app)
+}
 
+async fn owner(settings: Settings, name: &str, email: &str) -> Result<(), Box<dyn Error>> {
+    let app = app(settings).await?;
+    let link = access::first_owner(&app, name, email).await;
+    let link = link.map_err(|problem| {
+        let fields: Vec<String> = problem.fields.into_values().collect();
+        format!("{} {}", problem.message, fields.join(" "))
+    })?;
+    println!("Open this link within 3 days and set a password. It is shown only now:\n{link}");
+    Ok(())
+}
+
+async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
+    let app = app(settings).await?;
+    let port = app.settings.port;
     let (stop, stopped) = watch::channel(false);
     let jobs = worker::start(&app, &stopped);
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;

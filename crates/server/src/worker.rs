@@ -27,6 +27,7 @@ fn jobs() -> Vec<(&'static str, Duration, Run)> {
         job!(60, crate::bookings::sweep),
         job!(2, crate::sales::make_files),
         job!(60, crate::people::settings::clean_up),
+        job!(60, crate::people::access::forget_addresses),
     ]
 }
 
