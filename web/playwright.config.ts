@@ -19,10 +19,5 @@ export default defineConfig({
     permissions: ['clipboard-read', 'clipboard-write'],
     trace: 'retain-on-failure',
   },
-  projects: [
-    { name: 'pages', testIgnore: /speed/ },
-    // measured alone, after everything else
-    { name: 'speed', testMatch: /speed/, dependencies: ['pages'], workers: 1, fullyParallel: false },
-  ],
   webServer: { command: `node tests/serve.mjs ${port}`, port, reuseExistingServer: !process.env.CI },
 })
