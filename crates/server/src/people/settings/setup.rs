@@ -1,6 +1,6 @@
 //! The first day (SC-7, FR-43): what is still missing before booking opens.
 
-use jiff::civil::Date;
+use jiff::civil::{Date, date};
 use jiff_sqlx::ToSqlx;
 use serde::Serialize;
 use sqlx::PgConnection;
@@ -17,12 +17,6 @@ pub enum SetupStep {
     Accounts,
     /// One more person besides the owner who signed in first, clerk or owner. An invitation is enough.
     Staff,
-}
-
-/// An hour of the day that is open and has no price for "weekday" or "weekend".
-struct Unpriced {
-    day_type: String,
-    hour: i32,
 }
 
 pub async fn is_open(db: &mut PgConnection) -> sqlx::Result<bool> {
@@ -62,11 +56,10 @@ pub async fn setup_missing(db: &mut PgConnection) -> sqlx::Result<Vec<SetupStep>
     Ok(missing.map(|(_, step)| step).collect())
 }
 
-/// Weekday hours need a weekday price, those of Saturday and Sunday a weekend price, and a marked date needs a
-/// weekend price for the hours of its weekday. Marked dates before `from` no longer count.
-async fn unpriced(db: &mut PgConnection, from: Option<Date>) -> sqlx::Result<Vec<Unpriced>> {
-    sqlx::query_as!(
-        Unpriced,
+/// Open hours without a price, such as "weekday 7 PM". Weekdays need a weekday price, Saturday and Sunday a weekend
+/// price, and a marked date a weekend price for the hours of its weekday. Marked dates before `from` no longer count.
+async fn unpriced(db: &mut PgConnection, from: Option<Date>) -> sqlx::Result<Vec<String>> {
+    let rows = sqlx::query!(
         r#"select need.day_type as "day_type!", need.hour as "hour!" from (
              select case when o.weekday > 5 then 'weekend' else 'weekday' end as day_type, h as hour
              from opening_hours o, generate_series(o.opens::int, o.closes - 1) h
@@ -81,5 +74,14 @@ async fn unpriced(db: &mut PgConnection, from: Option<Date>) -> sqlx::Result<Vec
         from.map(|day| day.to_sqlx()) as _
     )
     .fetch_all(db)
-    .await
+    .await?;
+    let named = rows
+        .into_iter()
+        .map(|r| format!("{} {}", r.day_type, hour_name(r.hour as u8)));
+    Ok(named.collect())
+}
+
+/// "7 PM"
+pub(super) fn hour_name(hour: u8) -> String {
+    rules::words::hour(rules::at_hour(date(2000, 1, 1), hour))
 }
