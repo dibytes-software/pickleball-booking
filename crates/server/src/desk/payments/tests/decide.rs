@@ -283,7 +283,8 @@ async fn gv_37_reject_and_take_it_back(db: PgPool) {
     assert_eq!(list, [entry(&ana, "slot_gone", "400.00")]);
     let mails = ["not_accepted", "checking", "not_accepted", "checking"];
     assert_eq!(emails(&kit, &ana).await, mails);
-    let words = "select count(*) from email where kind = 'checking' and data->>'why' in ('taken_back', 'slot_gone')";
+    let words =
+        "select count(*) from email where kind = 'checking' and data->>'why' = 'taken_back'";
     assert_eq!(kit.count(words).await, 2);
 }
 

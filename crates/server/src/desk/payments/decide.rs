@@ -348,27 +348,29 @@ pub async fn take_back(
             "The money of this payment was already sent back, so there is nothing left to check.",
         ));
     }
-    let why = put_back(&mut tx, now, &me, &p).await?;
-    tell(&mut tx, now, &p, "checking", None, json!({"why": why})).await?;
+    let has_court = put_back(&mut tx, now, &me, &p).await?;
+    // The words of this email also say whether the court is still there.
+    let why = json!({"why": "taken_back"});
+    tell(&mut tx, now, &p, "checking", None, why).await?;
     let entry = Entry {
         by: By::Staff(&me),
         action: "payment.taken_back",
         booking: Some(p.booking),
         old: Some(json!({"state": "rejected"})),
-        new: Some(json!({"state": if why == "slot_gone" { "no_court" } else { "to_check" }})),
+        new: Some(json!({"state": if has_court { "to_check" } else { "no_court" }})),
         reason: None,
     };
     finish(&app, tx, now, id, once, entry).await
 }
 
 /// Claims the hours again. Free: to check, as it was before the rejection. Taken, or play has started: To settle.
-/// Gives the word for the email.
+/// Gives whether it has its court again.
 async fn put_back(
     db: &mut PgConnection,
     now: Timestamp,
     me: &Me,
     p: &Standing,
-) -> Result<&'static str, Problem> {
+) -> Result<bool, Problem> {
     let hours: Vec<Timestamp> = sqlx::query_scalar!(
         "select starts_at from booking_line where booking_id = $1 and lost_at is null order by 1",
         p.booking
@@ -411,9 +413,8 @@ async fn put_back(
     )
     .execute(&mut *db)
     .await?;
-    if has_court {
-        return Ok("taken_back");
+    if !has_court {
+        settle::add_all(db, now, p.booking, "slot_gone").await?;
     }
-    settle::add_all(db, now, p.booking, "slot_gone").await?;
-    Ok("slot_gone")
+    Ok(has_court)
 }
