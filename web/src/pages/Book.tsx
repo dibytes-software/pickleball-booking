@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { Amounts, DayView, DiscountKind, HoldAnswer, HoldRequest, Moment, Quote, QuoteRequest } from '@/lib/api'
 import { useNow } from '@/lib/clock'
 import * as fields from '@/lib/fields'
-import { clockHour, dayOf, dayWord, DISCOUNTS, endOf, hourOf, hoursLabel, peso } from '@/lib/format'
+import { clockHour, dayOf, dayWord, DISCOUNTS, endOf, hourOf, hoursLabel, peso, tied } from '@/lib/format'
 import { api } from '@/lib/http'
 import { secretOf } from '@/lib/link'
 import { bookingQuery, dayQuery } from '@/lib/queries'
@@ -244,7 +244,7 @@ function Faster({ view, hours, name, span, onTake, onClose }: {
   return (
     <Dialog title="Someone was faster" onClose={onClose}>
       <p>
-        {name} {at} is taken, {other ? `${other.name.replace(' ', '\u00a0')} is still free.` : 'and so is every other court.'}
+        {name} {at} is taken, {other ? `${tied(other.name)} is still free.` : 'and so is every other court.'}
         {!other && times && ` Still free that day: ${times}.`}
       </p>
       <div className="choice">
