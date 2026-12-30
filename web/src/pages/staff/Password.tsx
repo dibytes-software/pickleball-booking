@@ -162,6 +162,7 @@ function Own() {
           setSaved(true)
         }}
         save="Save password"
+        wide
       >
         {(errors) => (
           <>

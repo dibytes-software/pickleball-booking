@@ -24,7 +24,7 @@ function Codes({ codes }: { codes: string[] }) {
   return (
     <Card on="cream">
       <p>Your password is saved. When your phone is lost, one of these codes signs you in instead. Each one works once.</p>
-      <ol className="figure grid gap-2">
+      <ol className="codes">
         {codes.map((code) => (
           <li key={code}>{code}</li>
         ))}

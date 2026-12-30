@@ -80,6 +80,7 @@ test('"I forgot my password" gives the same answer for every address', async ({ 
   for (const email of ['ben@example.com', 'nobody@example.com']) {
     await page.goto('/staff/sign-in')
     await page.getByRole('link', { name: 'I forgot my password' }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Get a new password')
     await page.getByLabel('Email').fill(email)
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Look in your mailbox')

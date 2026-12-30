@@ -8,7 +8,7 @@ import { useUnsaved } from './LeaveGuard'
 
 /** A form that changes one thing: it checks the fields, sends them, asks for the second step in place when the server
  *  wants it, keeps what was typed when something was wrong, and says that it is saved. */
-export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, onSaved, save = 'Save changes', busy = 'Saving', beside, className = 'grid gap-frame', children }: {
+export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, onSaved, save = 'Save changes', busy = 'Saving', beside, className = 'grid gap-frame', wide, children }: {
   schema: Schema
   /** What to send for what was typed; null when nothing has to be sent. */
   request: (typed: z.output<Schema>) => Sending | null
@@ -19,6 +19,8 @@ export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, 
   /** Quiet buttons next to it. */
   beside?: ReactNode
   className?: string
+  /** The button fills the width, as on the pages with one small card. */
+  wide?: boolean
   /** `touch` reports a change that no field makes, such as a row that was taken away. */
   children: (errors: Record<string, string>, touch: () => void) => ReactNode
 }) {
@@ -77,7 +79,7 @@ export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, 
       )}
       {wrong && <Warning>{wrong.message}</Warning>}
       <div className="flex flex-wrap items-center gap-frame">
-        <Button type="submit" look="main-on-paper" busy={send.isPending && busy}>
+        <Button type="submit" look="main-on-paper" wide={wide} busy={send.isPending && busy}>
           {save}
         </Button>
         {beside}
