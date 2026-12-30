@@ -1,0 +1,26 @@
+# More questions for the accountant
+
+These follow the eight questions in `forge/requirements-261230-1357/accountant-questions.pdf`. They came up while the
+app was built, on 31 December 2026. The app works either way; the answers may change a line on a paper or in a list.
+We need them before the first emailed invoice.
+
+**9. Which amount stands on the line "Sales free of VAT" of a senior's invoice?**
+A senior books a court for ₱400.00. The invoice shows ₱357.14 before VAT, less ₱71.43 discount, total ₱285.71.
+On the line "Sales free of VAT" the app prints ₱285.71, the amount after the discount. Or should it be ₱357.14?
+
+**10. Does the number range on the BIR certificate also cover credit memos?**
+Invoices and credit memos each count in their own series. If the certificate names only a range for invoices, which
+range do we print on a credit memo?
+
+**11. How do we give money back for a sale that has a paper invoice?**
+Before the permit arrives, invoices are written by hand. The app records the refund, but it does not make a credit memo
+for a paper invoice, so the sales list shows no negative line, and an approval that was undone drops out of the list.
+Do we write a paper credit memo and keep that beside the list? And once the app sends its own invoices, may an electronic
+credit memo correct a paper invoice by naming its number?
+
+**12. Does a sale need a paper invoice if all the money was given back before it was written?**
+The app still lists it as "paper number missing".
+
+**13. In which month does a paper invoice belong in the sales list?**
+The app uses the day the payment was approved and shows the date of the paper invoice in a column of its own. The two can
+fall in different months.
