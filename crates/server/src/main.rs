@@ -129,7 +129,9 @@ async fn asked_to_stop() {
 
 async fn migrate(owner_url: &str, app_url: &str) -> Result<(), Box<dyn Error>> {
     let mut db = <sqlx::PgConnection as sqlx::Connection>::connect(owner_url).await?;
-    server::MIGRATIONS.run(&mut db).await?;
+    let mut changes = sqlx::migrate!("../../migrations");
+    // An update is undone by starting the version before. That one must accept a table change it does not know yet.
+    changes.set_ignore_missing(true).run(&mut db).await?;
     let url = reqwest::Url::parse(app_url)?;
     let password = url
         .password()
