@@ -15,7 +15,7 @@ mkdir -p "$out"
 # ---- a storage of our own, the owner's key, 200 sales, and the app
 COPY_ENDPOINT=http://localhost:9000 COPY_BUCKET=pickleball COPY_KEY_ID=madeup COPY_KEY_SECRET=madeupmadeup
 docker run -d --name storage -p 9000:9000 -e RUSTFS_ACCESS_KEY=$COPY_KEY_ID -e RUSTFS_SECRET_KEY=$COPY_KEY_SECRET $RUSTFS > /dev/null
-export RCLONE_CONFIG_COPIES_TYPE=s3 RCLONE_CONFIG_COPIES_PROVIDER=Other RCLONE_CONFIG_COPIES_ENDPOINT=$COPY_ENDPOINT
+export RCLONE_CONFIG=/dev/null RCLONE_CONFIG_COPIES_TYPE=s3 RCLONE_CONFIG_COPIES_PROVIDER=Other RCLONE_CONFIG_COPIES_ENDPOINT=$COPY_ENDPOINT
 export RCLONE_CONFIG_COPIES_ACCESS_KEY_ID=$COPY_KEY_ID RCLONE_CONFIG_COPIES_SECRET_ACCESS_KEY=$COPY_KEY_SECRET
 for _ in $(seq 60); do rclone mkdir copies:pickleball 2> /dev/null && break; sleep 1; done
 age-keygen -pq -o "$tmp/key" 2> /dev/null
@@ -87,10 +87,8 @@ night_arrives() {
   bash ops/restore.sh "$tmp/manila/nightly/$today" "$tmp/key" "$(database from_nightly)"
   books from_nightly "$out/books-from-nightly.tsv"
   diff "$out/books-source.tsv" "$out/books-from-nightly.tsv"
-  local files="select d.issued_on >= date_trunc('month', current_date) as this_month, count(f) > 0 from sales_document d
-    left join document_file f on f.document_id = d.id group by 1 order by 1"
-  # Files of closed months are in their archive, so only the ones of this month are here.
-  diff <(psql "$(database from_nightly)" -At -c "$files") <(printf 'f|f\nt|t\n') || [ "$(date +%d)" = 01 ]
+  # No month had its archive yet when this copy was made, so it holds every invoice file.
+  [ "$(psql "$(database from_nightly)" -At -c 'select count(*) from document_file')" = 200 ]
 }
 night_missing_is_reported() {
   rclone moveto "copies:pickleball/nightly/$today" "copies:pickleball/elsewhere"

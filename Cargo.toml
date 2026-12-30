@@ -112,5 +112,4 @@ opt-level = 2
 opt-level = 2
 
 [profile.release]
-lto = "thin"
 strip = "symbols"

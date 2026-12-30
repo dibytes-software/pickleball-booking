@@ -45,7 +45,16 @@ export const byPrice = (hours: Hour[]) =>
     return [...groups.slice(0, -1), { price: last.price, hours: [...last.hours, hour] }]
   }, [])
 
-export const opensOn = (venue: Venue, day: Day) => venue.opening_hours.find((open) => open.weekday === weekday(day))
+/** A price list, short: hours in a row with one price are one line. */
+export const priceRanges = (prices: (Money | null)[]) =>
+  prices.reduce<{ from: number; to: number; price: Money }[]>((ranges, price, hour) => {
+    if (price === null) return ranges
+    const last = ranges.at(-1)
+    if (last?.price !== price || last.to !== hour) return [...ranges, { from: hour, to: hour + 1, price }]
+    return [...ranges.slice(0, -1), { ...last, to: hour + 1 }]
+  }, [])
+
+export const opensOn =(venue: Venue, day: Day) => venue.opening_hours.find((open) => open.weekday === weekday(day))
 export const pricesOn = (venue: Venue, day: Day) =>
   weekday(day) > 5 || venue.marked_dates.includes(day) ? venue.prices.weekend : venue.prices.weekday
 
