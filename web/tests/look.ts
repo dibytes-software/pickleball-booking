@@ -38,7 +38,7 @@ function faults({ colors, avoid, touch }: { colors: string[]; avoid: string[]; t
   if ([...root.querySelectorAll('[data-primary]')].filter(shown).length > 1) say('more than one main button')
   const foil = [...document.querySelectorAll('.bz-foil')].filter(shown)
   if (foil.length > 1) say('foil more than once')
-  for (const card of root.querySelectorAll('.bz-card:not(.sheet)')) {
+  for (const card of [...root.querySelectorAll('.bz-card:not(.sheet)')].filter(shown)) {
     const { paddingLeft, paddingRight } = getComputedStyle(card)
     const room = card.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
     for (const part of card.children) {
@@ -123,6 +123,8 @@ export type State = {
   path: string
   /** Fills in what the server says. */
   prepare: (api: Api) => unknown
+  /** What has to be in place before the page opens, such as a camera or a picture. */
+  before?: (page: Page) => Promise<unknown>
   /** Presses that lead to the state. */
   open?: (page: Page) => Promise<unknown>
   /** Words that must be on the page, so that no picture shows the wrong state. */
@@ -131,9 +133,10 @@ export type State = {
 
 /** One test for each state. Put yours in tests/<part>.screens.spec.ts. */
 export function screens(states: State[]) {
-  for (const { name, path, prepare, open, says } of states) {
+  for (const { name, path, prepare, before, open, says } of states) {
     test(`[design-conformance] [design-floor] [NFR-12] [NFR-13] [NFR-15] ${name}`, async ({ page, api }) => {
       await prepare(api)
+      await before?.(page)
       await page.goto(path)
       await open?.(page)
       await expect(page.getByText(says).filter({ visible: true }).first()).toBeVisible()
