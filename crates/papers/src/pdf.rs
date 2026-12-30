@@ -72,7 +72,7 @@ fn less(paper: &Paper) -> Money {
 }
 
 fn made_at(paper: &Paper) -> Option<Timestamp> {
-    let t = paper.made_at.to_zoned(TimeZone::UTC);
+    let t = TimeZone::UTC.to_datetime(paper.made_at);
     Datetime::from_ymd_hms(
         t.year().into(),
         t.month() as u8,
@@ -210,22 +210,23 @@ fn details(paper: &Paper) -> Vec<Value> {
     details
 }
 
-fn approvals(paper: &Paper) -> Option<String> {
+fn approvals(paper: &Paper) -> Option<Vec<String>> {
     if paper.kind == PaperKind::PaymentReceipt {
         return None;
     }
     if paper.sample {
-        return Some(
-            "The certificate number with its date and number range, and the permit number, \
-             stand here once they are issued."
-                .into(),
-        );
+        let later = "The certificate number with its date and number range, and the permit number, \
+                     stand here once they are issued.";
+        return Some(vec![later.into()]);
     }
     paper.approvals.as_ref().map(|a| {
-        format!(
-            "Certificate number {} of {}, numbers {}. Permit number {}.",
-            a.certificate, a.certificate_date, a.number_range, a.permit
-        )
+        vec![
+            format!(
+                "Certificate number {} of {}, numbers {}.",
+                a.certificate, a.certificate_date, a.number_range
+            ),
+            format!("Permit number {}.", a.permit),
+        ]
     })
 }
 

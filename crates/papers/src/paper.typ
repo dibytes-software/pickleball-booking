@@ -7,6 +7,12 @@
 #let engraved = text.with(font: ("Newsreader", "Montserrat"), weight: 500, number-width: "tabular")
 #let small = text.with(size: 8pt)
 #let caption = text.with(size: 8pt, weight: 600, tracking: 0.04em)
+// Tables end flush with the text around them.
+#let flush(last, y) = (x, _) => (
+  left: if x == 0 { 0pt } else { 8pt },
+  right: if x == last { 0pt } else { 8pt },
+  y: y,
+)
 
 #set document(title: p.title, author: p.seller.registered_name)
 #set text(font: ("Montserrat", "Newsreader"), size: 9.5pt, fill: ink, lang: "en", hyphenate: false)
@@ -18,7 +24,7 @@
   },
   footer: if p.approvals != none {
     line(length: 100%, stroke: hair)
-    small(p.approvals)
+    for row in p.approvals { par(small(row)) }
   },
 )
 #set par(leading: 0.6em, spacing: 0.75em)
@@ -31,6 +37,7 @@
   column-gutter: 12mm,
   {
     par(engraved(size: 19pt, p.seller.trade_name))
+    v(1mm)
     par(p.seller.registered_name)
     par[VAT Reg TIN #p.seller.tin]
     par(p.seller.address)
@@ -58,11 +65,11 @@
 #for note in p.notes { part(note.title, ..note.rows) }
 
 #v(5mm)
-#pad(x: -5pt, table(
+#table(
   columns: (1fr, auto, auto, auto),
   align: (left, right, right, right),
   stroke: none,
-  inset: (x: 5pt, y: 7pt),
+  inset: flush(3, 7pt),
   table.header(..("Court, date and hours", "Hours", "Price per hour", "Amount").map(caption)),
   table.hline(stroke: 1pt + ink),
   ..for line in p.lines {
@@ -74,7 +81,7 @@
       table.hline(stroke: hair),
     )
   },
-))
+)
 #small[Prices per hour include VAT.]
 
 #v(2mm)
@@ -82,7 +89,7 @@
   columns: (1fr, auto),
   align: (left, right),
   stroke: none,
-  inset: (x: 5pt, y: 5pt),
+  inset: flush(1, 5pt),
   ..p.amounts.map(((name, amount)) => (name, engraved(size: 11pt, amount))).flatten(),
   table.hline(stroke: 1pt + ink),
   engraved(size: 15pt)[Total],
