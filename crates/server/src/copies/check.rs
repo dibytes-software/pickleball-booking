@@ -184,7 +184,7 @@ async fn emails(app: &App) -> Result<Compared, Problem> {
 /// Every invoice, credit memo and payment receipt older than a minute has its PDF, and none is damaged.
 async fn document_files(app: &App) -> Result<Compared, Problem> {
     let files = sqlx::query!(
-        r#"select d.id, f.sha256 as "noted?", sha256(f.pdf) as "found?"
+        r#"select d.id as "id!", f.sha256 as "noted?", sha256(f.pdf) as "found?"
            from sales_document d left join document_file f on f.document_id = d.id where d.issued_at < $1"#,
         (app.clock.now() - SignedDuration::from_mins(1)).to_sqlx()
     )
