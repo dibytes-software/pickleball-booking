@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { bookAddress, expect, h1, hold, proofButton, someone } from './players'
+import { decodeQR } from 'qr/decode.js'
+import { bookAddress, chooseHours, expect, h1, hold, proofButton, someone } from './players'
 
 /** Ben, Mia and Carla have it in the test venue, web/live/venue.sql. */
 export const PASSWORD = 'made-up for the live tests'
@@ -66,10 +67,47 @@ export async function approve(page: Page, name: string, arrived = '400') {
   await approveButton(page).click()
 }
 
-/** Opens the payment and chooses why it is rejected; `reject` presses the button too. */
+/** Opens the payment and chooses why it is rejected. Then press `rejectButton`. */
 export async function chooseReason(page: Page, name: string, reason: string) {
   await openPayment(page, name)
   await page.getByRole('button', { name: 'Reject with a reason' }).click()
   await page.getByLabel('Why it is rejected').selectOption(reason)
 }
 export const rejectButton = (page: Page) => page.getByRole('button', { name: 'Reject and tell the player' })
+
+/** Somebody books online, and the clerk approves on the desk. `code` is the booking code on the player's page. */
+export async function buysOnline(visit: Visit, clerk: Page, name: string, from: string, { arrived, ...proof }: Proof & { arrived?: string }) {
+  const booked = await paysOnline(visit, name, from, proof)
+  await approve(clerk, name, arrived)
+  await expect(h1(booked.page)).toHaveText(`Court ${proof.court} is yours`)
+  const alt = await booked.page.getByRole('img', { name: 'QR code for the door' }).getAttribute('alt')
+  return { ...booked, code: alt!.split(' ').at(-1)! }
+}
+
+/** What a phone reads when it is held up to this picture of a QR code. */
+export async function scanned(page: Page, picture: Buffer) {
+  const { data, ...size } = await page.evaluate(async (base64) => {
+    const bytes = Uint8Array.from(atob(base64), (sign) => sign.charCodeAt(0))
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    const { width, height } = image
+    const paper = new OffscreenCanvas(width, height).getContext('2d')!
+    paper.drawImage(image, 0, 0)
+    return { width, height, data: [...paper.getImageData(0, 0, width, height).data] }
+  }, picture.toString('base64'))
+  return decodeQR({ ...size, data: Uint8Array.from(data) })
+}
+
+type WalkIn = { name: string; hours: string[]; court: number; email?: string; method?: string; reference?: string }
+
+/** Opens the panel for a walk-in and fills it in. Gives the panel; its button names the price, the court and the hours. */
+export async function walkIn(page: Page, { name, hours, court, email = '', method = 'Cash', reference }: WalkIn) {
+  await page.getByRole('button', { name: 'Add a walk-in' }).click()
+  const panel = page.getByRole('dialog', { name: 'Add a walk-in' })
+  await chooseHours(panel, ...hours)
+  await panel.getByRole('button', { name: `Court ${court}` }).click()
+  await panel.getByLabel('Name', { exact: true }).fill(name)
+  await panel.getByLabel('Email, if any').fill(email)
+  await panel.getByRole('button', { name: method, exact: true }).click()
+  if (reference) await panel.getByLabel('Reference number').fill(reference)
+  return panel
+}
