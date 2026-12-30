@@ -33,7 +33,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30 # 15 is too short for the first run, before anything is in the cache
+    timeout-minutes: 15
     services: *db
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,6 +114,8 @@ jobs:
 
   # The finished program for browser tests and drills: release build, with a clock that tests can set.
   # ops/test/start-app.sh starts it together with stand-ins for Resend and the watcher.
+  # Unlike the image it is built without LTO, which saves minutes here. Answer times measured with it are a little
+  # slower than live, never faster.
   app:
     needs: web
     runs-on: ubuntu-latest
@@ -161,8 +163,26 @@ jobs:
         if: failure()
         with: { name: "live-${{ matrix.part }}-failures", path: web/live/test-results, retention-days: 3 }
 
-  # The image, built as Railway builds it.
+  # The image takes longest and rarely breaks. On a branch it is built only when something that it checks has changed.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs: { image: "${{ steps.look.outputs.image }}" }
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - id: look
+        run: |
+          matters='^(Dockerfile|\.dockerignore|\.env\.example|Cargo\.(toml|lock)|crates/[^/]+/Cargo\.toml|crates/server/src/config\.rs|migrations/.*|ops/ci-schema\.sh|ops/test/(image|check)\.sh|\.github/workflows/ci\.yml)$'
+          files=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq '.files[] | .filename, .previous_filename // empty')
+          # GitHub names 300 files at most. With that many, build it.
+          if [ "$GITHUB_REF" = refs/heads/main ] || [ "$(wc -l <<<"$files")" -ge 300 ] || grep -E "$matters" <<<"$files"; then
+            echo image=true >> "$GITHUB_OUTPUT"
+          fi
+
+  # The image, built as Railway builds it. Always on main, before anything reaches the test copy.
   image:
+    needs: changes
+    if: needs.changes.outputs.image == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services: *db
@@ -170,12 +190,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
+        with: # only the packages of others go into the cache; our own layer would add its size on every push
           context: .
-          load: true
-          tags: booking
+          target: packages
           cache-from: type=gha
-          cache-to: "${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max' || '' }}"
+          cache-to: "${{ github.ref == 'refs/heads/main' && 'type=gha' || '' }}"
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with: { context: ., load: true, tags: booking }
       - run: bash ops/test/image.sh booking
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -183,7 +204,7 @@ jobs:
 
   # Railway builds the test copy from the branch "test-copy". It moves only when every job above is green.
   test-copy:
-    needs: [lint, test, web, screens, parts, app, live, image]
+    needs: [lint, test, web, screens, parts, app, live, changes, image]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -193,3 +214,15 @@ jobs:
       - run: |
           gh api -X PATCH "$REFS/heads/test-copy" -f sha="$GITHUB_SHA" -F force=true --silent ||
             gh api "$REFS" -f ref=refs/heads/test-copy -f sha="$GITHUB_SHA" --silent
+
+  # GitHub keeps 10 GB of caches and throws out the rest. Of each kind only the newest stays, so that the ones in use fit.
+  old-caches:
+    needs: test-copy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: { actions: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - run: |
+          gh cache list --ref refs/heads/main --key v0-rust- --limit 100 --json id,key,createdAt \
+            --jq 'group_by(.key | split("-")[2])[] | sort_by(.createdAt)[:-1][].id' | xargs -r -n1 gh cache delete
