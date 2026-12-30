@@ -1,5 +1,5 @@
-import type { Day, Moment, PaymentRecord, RejectReason, Slot } from '@/lib/api'
-import { addDays, dayOf, hoursLabel, shortDay } from '@/lib/format'
+import type { BookingLine, BookingRecord, BookingState, Day, DocumentKind, EmailKind, Moment, PaymentRecord, RejectReason, SettleLine, Slot } from '@/lib/api'
+import { addDays, dayOf, hoursLabel, shortDay, time } from '@/lib/format'
 
 const MINUTE = 60_000
 
@@ -53,4 +53,56 @@ export const REJECT: Record<RejectReason, { pick: string; reads: string }> = {
   number_not_found: { pick: 'Reference number not found', reads: 'We could not find the reference number' },
   used_before: { pick: 'Used before', reads: 'This proof was used before' },
   other: { pick: 'Other, with a note', reads: '' },
+}
+
+/** "5:12 PM" today, "Wed 3 Mar, 5:12 PM" on any other day; a day alone stays a day. */
+export const momentIn = (at: Moment | Day, now: number) => {
+  if (at.length === 10) return shortDay(at)
+  const day = dayOf(at)
+  return `${day === dayOf(now) ? '' : `${shortDay(day)}, `}${time(at)}`
+}
+
+const STATES: Record<Exclude<BookingState, 'confirmed'>, string> = {
+  held: 'Held',
+  ran_out: 'Hold ran out',
+  to_check: 'To check',
+  rejected: 'Rejected',
+  no_court: 'No court',
+  refunded: 'Refunded',
+}
+/** Where a booking stands, in one or three words. */
+export const stateOf = ({ state, checked_in_at, missed_at }: BookingLine) => {
+  if (state !== 'confirmed') return STATES[state]
+  if (missed_at) return 'Did not come'
+  return checked_in_at ? 'Checked in' : 'Paid'
+}
+
+export const WHY: Record<SettleLine['why'], string> = {
+  slot_gone: 'The proof came late, and the hours were gone.',
+  closed_court: 'The venue closed the court.',
+  wrong_amount: 'A wrong amount arrived.',
+  extra_amount: 'More arrived than was due.',
+}
+
+export const PAPERS: Record<DocumentKind, string> = { invoice: 'Invoice', credit_memo: 'Credit memo', payment_receipt: 'Payment receipt' }
+
+export const EMAILS: Record<EmailKind, string> = {
+  checking: 'We are checking your payment',
+  yours: 'The court is yours',
+  not_accepted: 'We could not accept your payment',
+  closed_court: 'We closed your court',
+  new_time: 'Your new time',
+  money_back: 'Your money went back',
+  set_password: 'Set your password',
+  todays_bookings: "Today's bookings",
+  waited_long: 'A payment has waited 30 minutes',
+  account_changed: 'An account was changed',
+  trouble: 'The booking app needs your attention',
+}
+export const SENT: Record<BookingRecord['emails'][number]['state'], string> = {
+  waiting: 'goes out soon',
+  sent: 'sent',
+  delivered: 'arrived',
+  not_sent: 'could not be sent',
+  did_not_arrive: 'did not arrive',
 }
