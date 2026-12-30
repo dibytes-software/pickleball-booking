@@ -26,18 +26,18 @@ jobs:
       - uses: actions/checkout@v7
       - run: cargo fmt --all --check
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: lint, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { shared-key: lint, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - run: bash ops/ci-schema.sh
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30 # 15 is too short for the first run, before anything is in the cache
     services: *db
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
-        with: { shared-key: test, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { shared-key: test, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - run: bash ops/ci-schema.sh
       - run: cargo test --workspace --all-features --locked --no-fail-fast
 

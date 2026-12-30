@@ -42,7 +42,7 @@ object_store = { version = "0.14", features = ["aws"] }
 qrcode = { version = "0.15", default-features = false }
 rand = "0.10"
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
-rust-embed = "8"
+rust-embed = { version = "8", features = ["mime-guess"] }
 rust_decimal = { version = "1", features = ["serde-str"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -66,8 +66,40 @@ zip = { version = "9", default-features = false, features = ["deflate"] }
 [profile.dev]
 debug = "line-tables-only"
 
+# Packages of others compile fast and plain. Only the few that work through every byte of a picture or a password
+# are worth optimising.
 [profile.dev.package."*"]
-opt-level = 1
+debug = false
+
+[profile.dev.package.argon2]
+opt-level = 2
+
+[profile.dev.package.blake2]
+opt-level = 2
+
+[profile.dev.package.png]
+opt-level = 2
+
+[profile.dev.package.fdeflate]
+opt-level = 2
+
+[profile.dev.package.zune-core]
+opt-level = 2
+
+[profile.dev.package.zune-jpeg]
+opt-level = 2
+
+[profile.dev.package.image]
+opt-level = 2
+
+[profile.dev.package.image-webp]
+opt-level = 2
+
+[profile.dev.package.miniz_oxide]
+opt-level = 2
+
+[profile.dev.package.sha2]
+opt-level = 2
 
 [profile.release]
 lto = "thin"
