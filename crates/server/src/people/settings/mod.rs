@@ -1,8 +1,7 @@
 //! The venue as the owner sets it, the first day, the log, privacy and the nightly clean-up.
 
 use axum::Json;
-use axum::extract::{DefaultBodyLimit, State};
-use axum::handler::Handler;
+use axum::extract::State;
 use axum::http::Method;
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -35,7 +34,6 @@ pub use setup::{SetupStep, setup_missing};
 
 pub fn routes(routes: Routes) -> Routes {
     use Who::{Owner, OwnerWithCode};
-    let add_picture = pictures::add.layer(DefaultBodyLimit::max(pictures::MAX_BODY));
     routes
         .on(Owner, Method::GET, "/api/staff/settings", get)
         .on(
@@ -48,7 +46,7 @@ pub fn routes(routes: Routes) -> Routes {
             Owner,
             Method::POST,
             "/api/staff/settings/pictures",
-            add_picture,
+            pictures::add,
         )
         .on(
             Owner,

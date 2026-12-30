@@ -20,9 +20,6 @@ use crate::error::check;
 use crate::once::Once;
 use crate::{App, Problem};
 
-/// The largest picture and a little for the other field.
-pub const MAX_BODY: usize = pictures::MAX_BYTES + 64 * 1024;
-
 /// How large each kind may be after it was made anew. The photo is on the first page, which has to load fast.
 /// Small print on the certificate has to stay readable.
 const USES: [(&str, usize); 3] = [

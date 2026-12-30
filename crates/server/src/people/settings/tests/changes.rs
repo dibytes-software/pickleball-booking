@@ -441,6 +441,13 @@ async fn pictures_are_made_anew_and_fit_their_use(db: PgPool) {
         refused["fields"]["picture"],
         "This is not a JPG, PNG or WebP picture. Send one of these."
     );
+    let too_big = vec![0xff; 11 * 1024 * 1024];
+    let (status, refused) = add_picture(&kit, &carla, "photo", &too_big).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        refused["fields"]["picture"],
+        "This file is larger than 10 MB. Send a smaller picture."
+    );
     let (status, refused) = add_picture(&kit, &carla, "avatar", &png(20, 20)).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(
