@@ -24,5 +24,5 @@ export default defineConfig({
     // measured alone, after everything else
     { name: 'speed', testMatch: /speed/, dependencies: ['pages'], workers: 1, fullyParallel: false },
   ],
-  webServer: { command: `node tests/serve.mjs ${port}`, port, reuseExistingServer: !process.env.CI },
+  webServer: { command: `node tests/serve.ts ${port}`, port, reuseExistingServer: !process.env.CI },
 })
