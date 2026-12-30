@@ -5,17 +5,17 @@ import { Link } from 'react-router'
 import { z } from 'zod'
 import type { Day, DiscountKind, Method, Quote, StaffQuoteRequest, WalkInAnswer, WalkInRequest } from '@/lib/api'
 import * as fields from '@/lib/fields'
-import { dayOf, METHODS, peso } from '@/lib/format'
+import { dayOf, peso } from '@/lib/format'
 import { api } from '@/lib/http'
 import { serverNow } from '@/lib/clock'
 import { useSend } from '@/lib/send'
 import { Button } from '@/ui/Button'
-import { Choice } from '@/ui/Choice'
 import { Panel } from '@/ui/Dialog'
 import { Check, Field, useForm } from '@/ui/Field'
 import { Ledger } from '@/ui/pieces'
 import { Warning } from '@/ui/states'
 import { EXTRAS, Extras, extrasOf } from '../../extras'
+import { PaidWith } from '../PaidWith'
 import { useSlot } from './PickSlot'
 import { slotTime } from './words'
 
@@ -104,10 +104,7 @@ function Enter({ day, off, onClose, onDone }: Props & { onDone: (answer: WalkInA
         total="To collect"
         hint="Look at the card first: it has to be in this player's name."
       />
-      <Choice name="method" label="Paid with" value={method} onChange={setMethod} options={Object.entries(METHODS).map(([value, text]) => ({ value: value as Method, text }))} />
-      {method !== 'cash' && (
-        <Field label="Reference number" name="reference_number" autoComplete="off" error={form.errors.reference_number} hint="Look first whether the money is there." />
-      )}
+      <PaidWith method={method} onMethod={setMethod} error={form.errors.reference_number} />
       {amounts && !discount && <Ledger lines={[['To collect', peso(amounts.total)]]} />}
       {problem && <Warning>{problem.message}</Warning>}
       {off && <p className="small">No connection. Write the sale on paper and add it here later.</p>}
@@ -150,7 +147,7 @@ function Done({ answer: { link, booking: { booking, email, paper_needed } }, onC
 
 /** Drawn here, because the private link should not travel to anybody else to become a picture. */
 function Scan({ text }: { text: string }) {
-  const rows = encodeQR(text, 'raw', { ecc: 'medium', border: 0 })
+  const rows = encodeQR(text, 'raw', { ecc: 'medium', border: 1 })
   const dark = rows.flatMap((row, y) => row.flatMap((on, x) => (on ? [`M${x} ${y}h1v1h-1z`] : [])))
   return (
     <svg className="qr mx-auto" role="img" aria-label="QR code of the booking's private link" viewBox={`0 0 ${rows.length} ${rows.length}`} shapeRendering="crispEdges">

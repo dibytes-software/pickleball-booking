@@ -92,6 +92,7 @@ function AreaFields({ view, area, onChange, errors, within }: {
           </Piece>
         ))}
       </div>
+      <input type="hidden" name="court_ids" value={courts.join()} />
       {errors.court_ids && <Warning>{errors.court_ids}</Warning>}
       <TimeFields name="From" field="starts_at" time={from} hours={hours} error={errors.starts_at} onChange={(next) => onChange({ ...area, from: next, to: to.day < next.day ? { ...to, day: next.day } : to })} />
       <TimeFields name="Until" field="ends_at" time={to} hours={hours.map((hour) => hour + 1)} error={errors.ends_at} onChange={(next) => onChange({ ...area, to: next })} />
@@ -122,12 +123,13 @@ function TimeFields({ name, field, time, hours, error, onChange }: {
   )
 }
 
-const REASON = z.object({ reason: z.string().trim().min(2, 'Write the reason, 2 to 300 characters.').max(300, 'Write the reason, 2 to 300 characters.') })
+const TWO_TO_300 = 'Write the reason, 2 to 300 characters.'
+const BLOCK = z.object({ court_ids: z.string().min(1, 'Choose at least one court.'), reason: z.string().trim().min(2, TWO_TO_300).max(300, TWO_TO_300) })
 
 /** First a look at what it hits, and only then the button that does it. A changed choice needs a new look. */
 function Make({ day, view, off, onClose, onDone }: Props & { view: DeskDay; onDone: (sentence: string) => void }) {
   const client = useQueryClient()
-  const form = useForm(REASON)
+  const form = useForm(BLOCK)
   const [area, setArea] = useState<Area>(() => {
     const now = serverNow()
     const opens = view.opens ?? 6
@@ -156,9 +158,9 @@ function Make({ day, view, off, onClose, onDone }: Props & { view: DeskDay; onDo
   }
   const submit = () => {
     const typed = form.read()
-    if (area.courts.length === 0) form.mark({ court_ids: 'Choose at least one court.' })
-    else if (!hits) look.mutate({ path: '/api/staff/blocks/look', body: request(area) })
-    else if (typed) make.mutate({ path: '/api/staff/blocks', body: { ...request(area), ...typed, seen: hits.seen } satisfies BlockRequest })
+    if (!typed) return
+    if (!hits) look.mutate({ path: '/api/staff/blocks/look', body: request(area) })
+    else make.mutate({ path: '/api/staff/blocks', body: { ...request(area), reason: typed.reason, seen: hits.seen } satisfies BlockRequest })
   }
   const error = make.error ?? look.error
   const count = hits?.hits.length ?? 0

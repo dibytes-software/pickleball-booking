@@ -205,7 +205,7 @@ test('[screen-desk] a walk-in: the queue stays in view, the price comes from the
   // the running hour is free on court 3 only
   await expect(panel.getByRole('button', { name: '₱400.00 is paid, book Court 3, 5 to 6 PM' })).toBeVisible()
   await panel.getByRole('button', { name: /^7 ?PM/ }).click()
-  await panel.getByRole('button', { name: 'Court 5' }).click()
+  await panel.getByRole('button', { name: 'Court 5', exact: true }).click()
   await panel.getByLabel('Name', { exact: true }).fill('Ramon')
   await panel.getByRole('button', { name: 'GCash' }).click()
   await panel.getByLabel('Reference number').fill('5021 334 771 999')
@@ -253,7 +253,8 @@ test('[screen-desk] a block shows what it hits before it asks for the yes, and s
   await page.getByRole('button', { name: 'Block courts' }).click()
   const panel = page.getByRole('dialog', { name: 'Block courts' })
   await panel.getByRole('button', { name: 'Show what it hits' }).click()
-  await expect(panel).toContainText('Write the reason, 2 to 300 characters.')
+  await expect(panel).toContainText('Choose at least one court.')
+  await expect(panel.getByLabel('Reason')).toHaveAccessibleDescription(/^Write the reason, 2 to 300 characters\./)
   await panel.getByLabel('Reason').fill('Rain')
   await panel.getByRole('button', { name: 'Court 2' }).click()
   await panel.getByRole('button', { name: 'Show what it hits' }).click()

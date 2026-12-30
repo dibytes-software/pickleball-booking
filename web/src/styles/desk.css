@@ -97,6 +97,18 @@
   }
   @media (min-width: 1200px) { .desk:not(:has(> .panel)) { grid-template-columns: 340px minmax(0, 1fr) } }
 
+  /* ---- the door: the answer first, because on a phone it has to be in view ---- */
+  .door, .answer { display: grid; gap: var(--space-frame); align-content: start }
+  .answer .title { text-wrap: balance }
+  .camera { display: block; width: 100%; aspect-ratio: 4 / 3; max-height: 46vh; object-fit: cover; background: var(--shade); border-radius: var(--radius-inset) }
+  .typed-code { display: grid; gap: var(--space-frame) }
+  @media (min-width: 600px) { .typed-code { grid-template-columns: minmax(0, 1fr) auto; align-items: end } }
+  @media (min-width: 1024px) {
+    .door { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-3); align-items: start; grid-auto-flow: dense }
+    .door > * { grid-column: 2 }
+    .door > .scanner { grid-column: 1; grid-row: span 2 }
+  }
+
   /* ---- the courts of a day: one lane to a court, and the bookings lie in them ---- */
   .courts { display: grid; gap: var(--space-2) }
   .rest { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin-left: auto }

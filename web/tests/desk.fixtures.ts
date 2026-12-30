@@ -1,4 +1,4 @@
-import type { Block, BlockHits, BookingLine, BookingRecord, Decision, Desk, DeskDay, DeskHour, PaymentLine, PaymentRecord, QuoteRequest, WalkInAnswer } from '../src/lib/api'
+import type { Block, BlockHits, BookingLine, BookingRecord, Decision, Desk, DeskDay, DeskHour, DoorAnswer, PaymentLine, PaymentRecord, QuoteRequest, WalkInAnswer } from '../src/lib/api'
 import { momentOf } from '../src/lib/format'
 import { amounts, held, me, NOW, quote, SECRET, slot, TODAY, venue } from './fixtures'
 import type { Api } from './harness'
@@ -108,6 +108,12 @@ export const record = (changes: Partial<BookingRecord> = {}): BookingRecord => (
 export const walkedIn = (changes: Partial<BookingRecord> = {}): WalkInAnswer => ({
   link: `https://venue.example/booking#${SECRET}`,
   booking: record({ booking: bookingLine({ name: 'Ramon', slot: slot(TODAY, 19, 1, 1) }), channel: 'counter', made_by: 'Ben', email: null, mobile: null, ...changes }),
+})
+
+export const door = (answer: DoorAnswer['answer'], sentence: string, booking: BookingLine | null = bookingLine()): DoorAnswer => ({ answer, sentence, booking, card: null })
+export const senior = (): DoorAnswer => ({
+  ...door('card', 'Look at the card first: senior citizen', bookingLine({ total: '285.71' })),
+  card: { kind: 'senior', id_number: 'QC-0012345', name: 'Ana Reyes', to_pay_without: '114.29' },
 })
 
 export const hits = (): BlockHits => ({

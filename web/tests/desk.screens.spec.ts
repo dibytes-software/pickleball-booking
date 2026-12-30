@@ -317,6 +317,7 @@ screens([
     prepare: (api) => counter(api).on('POST /api/staff/blocks/look', hits()),
     open: async (page) => {
       await page.getByRole('button', { name: 'Court 2' }).click()
+      await page.getByLabel('Reason').fill('Rain')
       await page.getByRole('button', { name: 'Show what it hits' }).click()
     },
     says: 'Close, and take the hours from 3 bookings',
