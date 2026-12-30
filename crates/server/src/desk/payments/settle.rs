@@ -114,7 +114,8 @@ pub(super) async fn sale_left(
              d.total - coalesce(sum(m.total), 0) as "total!",
              d.vatable_sales - coalesce(sum(m.vatable_sales), 0) as "vatable_sales!",
              d.vat_exempt_sales - coalesce(sum(m.vat_exempt_sales), 0) as "vat_exempt_sales!"
-           from sales_document d left join sales_document m on m.corrects = d.id
+           from sales_document d
+             left join sales_document m on m.booking_id = d.booking_id and m.corrects = d.id
            where d.id = (select i.id from sales_document i where i.booking_id = $1 and i.kind = 'invoice'
                          order by i.number desc limit 1)
            group by d.id"#,
