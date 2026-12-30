@@ -32,7 +32,12 @@ export const venueQuery = queryOptions({
 })
 
 export const dayQuery = (day: Day) =>
-  queryOptions({ queryKey: ['day', day], queryFn: () => api<DayView>(`/api/days/${day}`), refetchInterval: 20_000 })
+  queryOptions({
+    queryKey: ['day', day],
+    queryFn: () => api<DayView>(`/api/days/${day}`),
+    refetchInterval: 20_000,
+    staleTime: 5000, // the page takes the answer that main.tsx asked for, and does not ask again
+  })
 
 export const bookingQuery = (secret: string) =>
   queryOptions({

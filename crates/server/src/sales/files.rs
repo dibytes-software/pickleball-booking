@@ -1,8 +1,11 @@
 //! The PDF of every document. Only the worker saves one; everyone else reads it, or gets a fresh drawing.
 
+use std::sync::PoisonError;
+
 use axum::extract::State;
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
+use jiff::ToSpan;
 use jiff_sqlx::ToSqlx;
 use papers::{Paper, PaperError};
 use serde_json::Value;
@@ -17,21 +20,31 @@ const BATCH: i64 = 20;
 
 /// Makes the PDF of every document that has none yet, oldest first.
 ///
-/// ponytail: walks the keys of all documents, a few milliseconds for each year of sales. When that shows, start at
-/// the oldest one that had no file the last time.
+/// The first time after a start it looks at all documents. After that only at those from the day before the last look
+/// on, because this runs every 2 seconds. So one that cannot be drawn is tried for a day, and again at the next start.
 pub async fn make_files(app: &App) -> Result<(), Problem> {
+    let today = rules::day_of(app.clock.now());
+    let looked_at = || {
+        app.files_since
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    };
+    let since = *looked_at();
     let mut after = Uuid::nil();
     loop {
         let waiting = sqlx::query!(
             "select d.id, d.content from sales_document d
-             where d.id > $1 and not exists (select from document_file f where f.document_id = d.id)
+             where d.id > $1 and d.issued_on >= $3
+               and not exists (select from document_file f where f.document_id = d.id)
              order by d.id limit $2",
             after,
-            BATCH
+            BATCH,
+            since.to_sqlx()
         )
         .fetch_all(&app.db)
         .await?;
         let Some(last) = waiting.last() else {
+            *looked_at() = today.saturating_sub(1.day());
             return Ok(());
         };
         after = last.id;
