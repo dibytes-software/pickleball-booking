@@ -1,9 +1,11 @@
-import { randomInt } from 'node:crypto'
+import { createHmac, randomInt } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { decodeQR } from 'qr/decode.js'
 import { bookAddress, chooseHours, expect, h1, hold, proofButton, someone } from './players'
+import { command, moveClock, programTime, sql } from './program'
 
-/** Ben, Mia and Carla have it in the test venue, web/live/venue.sql. */
+/** Ben and Mia have it in the test venue, web/live/venue.sql. Carla chooses it with her link. */
 export const PASSWORD = 'made-up for the live tests'
 
 type Visit = (address?: string) => Promise<Page>
@@ -23,6 +25,105 @@ export async function atDesk(visit: Visit, who: 'Ben' | 'Mia' = 'Ben', address =
   await signIn(page, who)
   await expect(page.getByRole('navigation', { name: 'Main' })).toContainText(who)
   return page
+}
+
+const BASE32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+
+/** What an authenticator app shows for this key in this half minute (RFC 6238). */
+function codeAt(key: string, halfMinute: number) {
+  const bits = [...key].map((sign) => BASE32.indexOf(sign).toString(2).padStart(5, '0')).join('')
+  const secret = Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => parseInt(byte, 2)))
+  const counter = Buffer.alloc(8)
+  counter.writeBigUInt64BE(BigInt(halfMinute))
+  const hash = createHmac('sha1', secret).update(counter).digest()
+  return String((hash.readUInt32BE(hash[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0')
+}
+
+export type Owner = {
+  page: Page
+  /** The next code of the authenticator app. Each one counts once, so after two at the same moment the program's clock
+   *  goes on to the next half minute. */
+  code: () => Promise<string>
+}
+
+/** The link that the program's own command makes for the first owner. */
+export async function ownerLink() {
+  const said = await command('owner', '--name', 'Carla', '--email', 'carla@example.com')
+  const link = said.match(/http\S+\/staff\/password#\S+/)
+  if (!link) throw new Error(`no link in: ${said}`)
+  return link[0]
+}
+
+/** On the page of an owner's invitation: types the key of the page into an authenticator app, chooses the password and
+ *  gives the app and the backup codes. Ends on the sign-in page. */
+export async function connectApp(page: Page) {
+  const key = (await page.locator('.copy').filter({ hasText: 'Or type this key' }).locator('.figure').innerText()).replace(/[^A-Z2-7]/g, '')
+  let last = 0
+  const code = async () => {
+    const now = Math.floor(Date.parse(await programTime()) / 30_000)
+    const next = Math.max(now, last + 1)
+    // the program takes the code of the next half minute too, because clocks differ a little
+    if (next > now + 1) await moveClock(new Date(next * 30_000).toISOString())
+    last = next
+    return codeAt(key, next)
+  }
+  await page.getByLabel('New password').fill(PASSWORD)
+  await page.getByLabel('Code that the app shows now').fill(await code())
+  await page.getByRole('button', { name: 'Save password' }).click()
+  await expect(h1(page)).toHaveText('Keep your backup codes')
+  const backupCodes = await page.locator('.codes li').allInnerTexts()
+  await page.getByLabel('Yes, I keep these codes in a safe place').check()
+  await page.getByRole('button', { name: 'Go to sign in' }).click()
+  await expect(h1(page)).toHaveText('Sign in')
+  return { code, backupCodes }
+}
+
+/** Carla at the computer, signed in with a code from her authenticator app. Both are new each time, because a code
+ *  counts only once and the clocks of the tests go back and forth. */
+export async function asOwner(visit: Visit, address = '/staff'): Promise<Owner> {
+  sql("update staff set password_hash = null where name = 'Carla'") // the command is for an owner without a password
+  const page = await visit(await ownerLink())
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const { code } = await connectApp(page)
+  await signIn(page, 'Carla')
+  await page.getByLabel('Code', { exact: true }).fill(await code())
+  await page.getByRole('button', { name: 'Sign in' }).click()
+  await expect(page.getByRole('navigation', { name: 'Main' })).toContainText('Carla')
+  if (address !== '/staff') await page.goto(address)
+  return { page, code }
+}
+
+/** Presses the button of a change that needs the second step, types the code that the page asks for, and presses again. */
+export async function pressWithCode({ page, code }: Owner, name: string) {
+  const button = page.getByRole('button', { name, exact: true })
+  await button.click()
+  await page.getByLabel('Code', { exact: true }).fill(await code())
+  await button.click()
+}
+
+export const CERTIFICATE = 'AC-039-052027-000123'
+export const PERMIT = 'PTI-039-2027-0456'
+
+/** Carla types certificate and permit on /staff/bir, both of today, and starts emailed invoices. There is no way back:
+ *  tests that need "before the permit" run earlier. */
+export async function startInvoices(carla: Owner) {
+  const { page } = carla
+  const today = new Date(Date.parse(await programTime()) + 8 * 3_600_000).toISOString().slice(0, 10)
+  await page.goto('/staff/bir')
+  await page.getByLabel('Certificate number').fill(CERTIFICATE)
+  await page.getByLabel('Certificate date').fill(today)
+  await page.getByLabel('Permit number').fill(PERMIT)
+  await page.getByLabel('Permit date').fill(today)
+  await pressWithCode(carla, 'Save numbers')
+  await page.getByLabel('Yes, the BIR has approved, and these numbers are right').check()
+  await pressWithCode(carla, 'Start emailed invoices')
+  await expect(page.getByRole('heading', { name: 'Emailed invoices are on' })).toBeVisible()
+}
+
+/** Presses a button that saves a file, and gives its name and what is in it. */
+export async function download(page: Page, button: string) {
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: button, exact: true }).click()])
+  return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) }
 }
 
 /** The screenshot of an invented wallet. Another reference number makes another picture. */
