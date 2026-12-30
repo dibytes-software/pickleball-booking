@@ -333,8 +333,6 @@ pub async fn take_back(
     At(id): At<Uuid>,
     once: Once,
 ) -> Result<Json<Value>, Problem> {
-    // On its own, before this booking is locked: a hold that ran out must not keep the hours from it.
-    bookings::sweep(&app).await?;
     let now = app.clock.now();
     let mut tx = app.db.begin().await?;
     if let Some(answer) = once.before(&mut tx, now, &()).await? {
