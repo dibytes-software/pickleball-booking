@@ -194,8 +194,8 @@ async fn data_erasure_complete_after_a_request_to_be_forgotten(db: PgPool) {
     let carla = kit.sign_in("Carla").await;
 
     // A saved answer shows her too.
-    let search = kit.get(&format!("/api/staff/bookings/{}", sold.code), &carla);
-    let (_, record) = search.await;
+    let record = format!("/api/staff/bookings/{}", sold.code);
+    let (_, record) = kit.get(&record, &carla).await;
     sqlx::query("insert into request (key, what, answer, created_at) values ($1, '\\x00', $2, $3)")
         .bind(uuid::Uuid::now_v7())
         .bind(&record)
