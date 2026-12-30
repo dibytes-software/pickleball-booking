@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -552,7 +554,7 @@ async fn every_email_in_calm_words(db: PgPool) {
     let mut page = String::from(
         "<!DOCTYPE html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"color-scheme\" content=\"light dark\">
          <title>All emails</title><style>body{display:flex;flex-wrap:wrap;gap:24px;font:14px sans-serif}
-         iframe{display:block;width:600px;height:1080px;border:1px solid gray}</style>",
+         iframe{display:block;width:600px;height:1200px;border:1px solid gray}</style>",
     );
     for (name, id) in all {
         let mail = sent.iter().find(|m| m.key == id.to_string());
@@ -566,4 +568,72 @@ async fn every_email_in_calm_words(db: PgPool) {
             &format!("<section>{name}: {subject}<iframe srcdoc=\"{html}\"></iframe></section>\n");
     }
     std::fs::write(folder.join("all.html"), page).expect("page");
+}
+
+fn receipt() -> papers::Paper {
+    let pesos = |centavos| rules::Money::new(centavos, 2);
+    papers::Paper {
+        kind: papers::PaperKind::PaymentReceipt,
+        number: None,
+        date: "2 March 2027".into(),
+        made_at: manila("2027-03-02 17:12"),
+        seller: papers::Seller {
+            registered_name: "Test Courts Inc.".into(),
+            trade_name: "Test Courts".into(),
+            tin: "123-456-789-00000".into(),
+            address: "1 Sample Street, Makati City".into(),
+        },
+        buyer: papers::Buyer {
+            name: "Ana Cruz".into(),
+            company: None,
+        },
+        lines: vec![papers::Line {
+            text: "Court 2, Wed 3 March 2027, 7 to 8 PM".into(),
+            hours: 1,
+            price: pesos(40000),
+            amount: pesos(40000),
+        }],
+        before_vat: pesos(35714),
+        discount: None,
+        vat: pesos(4286),
+        total: pesos(40000),
+        payments: Vec::new(),
+        approvals: None,
+        paper_invoice: None,
+        corrects: None,
+        sample: false,
+        reprint: false,
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn the_paper_of_an_email_that_is_sent_again_says_reprint(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    kit.at("2027-03-02 17:12");
+    let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+    approve(&kit, booking).await;
+    sql(&kit, "alter table sales_document disable trigger user").await;
+    let paper: Uuid = sqlx::query_scalar("update sales_document set content = $1 returning id")
+        .bind(json!(receipt()))
+        .fetch_one(&kit.admin)
+        .await
+        .expect("content");
+    send_all(&kit).await;
+    let again = Letter {
+        document: Some(paper),
+        data: json!({"reprint": true}),
+        ..letter("yours", booking)
+    };
+    queued(&kit, again).await;
+    send_all(&kit).await;
+    let sent = fake.sent();
+    let pdf = papers::pdf(&papers::Paper {
+        reprint: true,
+        ..receipt()
+    });
+    let files = sent[1].body["attachments"].as_array().expect("files");
+    assert_eq!(files[1]["content"], STANDARD.encode(pdf.expect("pdf")));
+    assert!(part(&sent[1], "text").contains("It is a copy, marked REPRINT."));
+    assert!(!part(&sent[0], "text").contains("REPRINT"));
 }

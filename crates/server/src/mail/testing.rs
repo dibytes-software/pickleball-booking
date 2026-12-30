@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::routing::post;
 use axum::{Json, Router, extract::State};
 use jiff::Timestamp;
@@ -108,7 +108,7 @@ async fn take(
         Kind::Down => return refused(503, "service_unavailable", "Down"),
         Kind::Busy => {
             let (status, mut headers, body) = refused(429, "rate_limit_exceeded", "Slow down");
-            headers.insert(header::RETRY_AFTER, 7.into());
+            headers.insert(header::RETRY_AFTER, HeaderValue::from_static("7"));
             return (status, headers, body);
         }
         Kind::WrongKey => return refused(400, "validation_error", "API key is invalid"),
