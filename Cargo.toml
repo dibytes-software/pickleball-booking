@@ -39,8 +39,10 @@ hmac = "0.13"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 jiff = { version = "1", features = ["serde"] }
 jiff-sqlx = { version = "1", features = ["postgres"] }
-metrics = "0.24"
+# The same version that metrics-exporter-prometheus uses. With another one every counter vanishes without a word.
+metrics = "0.25"
 metrics-exporter-prometheus = { version = "0.19", default-features = false }
+percent-encoding = "2"
 object_store = { version = "0.14", features = ["aws"] }
 pdf-extract = "0.12"
 qrcode = { version = "0.15", default-features = false }

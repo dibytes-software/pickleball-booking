@@ -32,6 +32,7 @@ jiff-sqlx.workspace = true
 metrics.workspace = true
 metrics-exporter-prometheus.workspace = true
 object_store.workspace = true
+percent-encoding.workspace = true
 rand.workspace = true
 reqwest.workspace = true
 rust-embed.workspace = true
