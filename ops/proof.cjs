@@ -2,8 +2,8 @@
 //
 //   node ops/proof.cjs collect <run-dir> <results-dir> <commit> [note]   keeps the results in <run-dir>/evidence/ci, writes
 //                                                                       evidence/rows/<id>.json and build-results.tsv
-//   node ops/proof.cjs row <run-dir> <id>   judges one row again from the kept results. Ends with 0 only if it is proven
-//                                           and the files here are those of the tested commit
+//   node ops/proof.cjs row <run-dir>/evidence/rows/<id>.json   judges one row again from the kept results. Ends with 0 only
+//                                                              if it is proven and the files here are those of the tested commit
 //
 // <results-dir> holds the artifacts of ONE run of CI: `gh run download <id> -D <results-dir>`; their names begin with `tests-`.
 // A test belongs to a row by its name: `gv_13_…`, `fr_6_…`, `threat_own_price_…` in Rust, `[FR-9] …` in a browser,
@@ -111,9 +111,10 @@ function collect(run, results, commit, note = '') {
   if (lost.length) console.log(`tests whose tag is no row: ${lost.map((t) => t.name).join(' | ')}`)
 }
 
-function row(run, id) {
+function row(file) {
   const { plan, checks } = lists()
-  const kept = path.join(run, 'evidence/ci')
+  const id = path.basename(file, '.json')
+  const kept = path.join(path.dirname(file), '../ci')
   const commit = fs.readFileSync(path.join(kept, 'commit'), 'utf8').trim()
   // forge/ holds the records themselves; everything else has to be what CI tested.
   const same = spawnSync('git', ['diff', '--quiet', commit, '--', '.', ':!forge'], { cwd: ROOT }).status === 0
@@ -148,9 +149,9 @@ function check() {
 
 const [action, ...args] = process.argv.slice(2)
 if (action === 'collect' && args.length >= 3) collect(...args)
-else if (action === 'row' && args.length === 2) row(...args)
+else if (action === 'row' && args.length === 1) row(...args)
 else if (action === 'check') check()
 else {
-  console.error('collect <run-dir> <results-dir> <commit> [note] | row <run-dir> <id> | check')
+  console.error('collect <run-dir> <results-dir> <commit> [note] | row <run-dir>/evidence/rows/<id>.json | check')
   process.exitCode = 2
 }

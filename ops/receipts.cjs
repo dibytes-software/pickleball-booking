@@ -24,7 +24,7 @@ const inputs = [
 const checks = approved.checks.map((c) => ({
   ...c,
   execution: {
-    argv: ['node', 'ops/proof.cjs', 'row', run, c.id],
+    argv: ['node', 'ops/proof.cjs', 'row', `${run}/evidence/rows/${c.id}.json`],
     inputs,
     environment: [],
     secret_env: {},
