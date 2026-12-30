@@ -57,7 +57,7 @@ function Contact({ venue }: { venue: Venue }) {
       </p>
       {lines && <Ledger lines={lines} />}
       <Button look="main" wide asChild>
-        <a href={`tel:${venue.phone.replace(/\s/g, '')}`}>Call the venue, {venue.phone}</a>
+        <a href={`tel:${venue.phone.replace(/\s/g, '')}`}>Call the venue, {venue.phone.replaceAll(' ', '\u00a0')}</a>
       </Button>
     </Card>
   )
