@@ -16,7 +16,7 @@
   },
   "overrides": [
     {
-      "files": ["tests/**", "live/**"],
+      "files": ["tests/**"],
       "rules": { "react/rules-of-hooks": "off", "no-console": "off", "unicorn/consistent-function-scoping": "off" }
     }
   ],
