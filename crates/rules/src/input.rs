@@ -32,7 +32,7 @@ fn one_line(typed: &str) -> String {
 }
 
 /// One line of text. Line breaks and double spaces become one space.
-fn text(typed: &str, length: RangeInclusive<usize>, fix: &'static str) -> Checked<String> {
+pub fn text(typed: &str, length: RangeInclusive<usize>, fix: &'static str) -> Checked<String> {
     let value = one_line(typed);
     if length.contains(&value.chars().count()) && !value.contains(char::is_control) {
         Ok(value)
