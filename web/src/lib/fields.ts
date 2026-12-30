@@ -37,3 +37,11 @@ export const picture = z
   .min(1, 'Add the screenshot of your payment.')
   .max(10 * 1024 * 1024, 'This picture is larger than 10 MB. Take a new screenshot and add that one.')
   .mime(['image/jpeg', 'image/png', 'image/webp'], 'This file is not a JPG, PNG or WebP picture. Add a screenshot.')
+export const password = z.string().min(1, 'Type your password.')
+/** Never trimmed: every character counts. */
+export const newPassword = z.string().min(12, 'Choose a password with at least 12 characters.')
+/** From the authenticator app, or a backup code. Spaces and dashes come along when someone pastes. */
+export const code = z
+  .string()
+  .transform((typed) => typed.replace(/[^a-z0-9]/gi, ''))
+  .pipe(z.string().min(6, 'Type the 6 digits from your authenticator app, or a backup code.'))

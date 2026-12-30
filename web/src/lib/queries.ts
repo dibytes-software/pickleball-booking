@@ -1,4 +1,4 @@
-import { QueryClient, queryOptions } from '@tanstack/react-query'
+import { QueryCache, QueryClient, queryOptions } from '@tanstack/react-query'
 import type { Day, DayView, Me, PlayerBooking, Venue } from './api'
 import { api, type ApiError } from './http'
 
@@ -13,6 +13,12 @@ declare module '@tanstack/react-query' {
 // 'always': a lost connection is a failure that the page can show, not a question that waits in silence.
 // Answers live in memory only and are gone when the page is closed.
 export const queryClient = new QueryClient({
+  // signed out meanwhile: the staff's layout notices and leads to the sign-in page
+  queryCache: new QueryCache({
+    onError: (error, { queryKey }) => {
+      if (error.status === 401 && queryKey[0] !== 'me') void queryClient.invalidateQueries({ queryKey: ['me'] })
+    },
+  }),
   defaultOptions: {
     queries: { networkMode: 'always', refetchOnReconnect: true, retry: worthAnotherTry, retryDelay: 1000 },
     mutations: { networkMode: 'always' },
