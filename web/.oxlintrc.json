@@ -10,6 +10,7 @@
     "no-console": "error",
     "no-await-in-loop": "off",
     "oxc/no-accumulating-spread": "off",
+    "oxc/no-map-spread": "off",
     "react/exhaustive-effect-dependencies": "off",
     "jsx-a11y/prefer-tag-over-role": "off"
   },
