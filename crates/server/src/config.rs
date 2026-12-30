@@ -46,3 +46,14 @@ pub struct Settings {
     #[arg(long, env, default_value_t = 1)]
     pub limit_factor: u32,
 }
+
+impl Settings {
+    /// How many times higher the limits per connection are than the rules say: once, except on the test copy.
+    pub fn limits_times(&self) -> u32 {
+        if self.test_copy {
+            self.limit_factor.max(1)
+        } else {
+            1
+        }
+    }
+}
