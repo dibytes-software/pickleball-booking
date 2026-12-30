@@ -55,7 +55,7 @@ export function Act<Schema extends z.ZodType>({ title, schema, request, said, bu
   return (
     <Panel title={title} form={form.ref} onClose={onClose} onSubmit={submit}>
       {children(form.errors)}
-      {send.error && send.error.code !== 'check_fields' && <Warning>{send.error.message}</Warning>}
+      {send.error && !['check_fields', 'settled'].includes(send.error.code) && <Warning>{send.error.message}</Warning>}
       {off && <p className="small">This is off until the connection is back.</p>}
       <Button type="submit" look="main-on-paper" wide disabled={off || !ready} busy={send.isPending && busy}>
         {button}

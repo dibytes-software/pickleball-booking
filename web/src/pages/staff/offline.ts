@@ -64,4 +64,5 @@ async function store(files: string[]) {
   const page = await fetch('/staff')
   const running = document.querySelector('script[type="module"]')?.getAttribute('src')
   if (running && (await page.clone().text()).includes(running)) await shell.put('/staff', page)
+  if (!watch) await caches.delete(SHELL) // somebody signed out while this was running
 }
