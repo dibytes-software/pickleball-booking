@@ -88,8 +88,9 @@ async fn claim(app: &App, now: Timestamp) -> sqlx::Result<Option<Due>> {
            from due where e.id = due.id
            returning e.id, e.kind, e.to_address, e.booking_id, e.document_id, e.data, e.created_at,
              e.next_try_at as "next_try_at!",
-             exists (select from email n where n.kind = e.kind and n.booking_id is not distinct from e.booking_id
-               and n.staff_id is not distinct from e.staff_id and (n.created_at, n.id) > (e.created_at, e.id)) as "newer!",
+             exists (select from email n where (n.booking_id = e.booking_id or (n.booking_id is null and e.booking_id is null))
+               and n.kind = e.kind and n.staff_id is not distinct from e.staff_id
+               and (n.created_at, n.id) > (e.created_at, e.id)) as "newer!",
              exists (select from staff s where s.id = e.staff_id and s.switched_off_at is not null) as "switched_off!""#,
         now.to_sqlx(),
         (now - GIVE_UP_AFTER).to_sqlx(),

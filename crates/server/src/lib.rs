@@ -26,9 +26,10 @@ pub mod worker;
 #[cfg(test)]
 pub mod testkit;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 pub use error::Problem;
+use jiff::civil::{Date, date};
 
 /// What every request and every background job gets.
 #[derive(Clone)]
@@ -42,6 +43,8 @@ pub struct App {
     pub limits: Arc<people::access::Limits>,
     /// Holds and pictures that `public` keeps count of.
     pub players: public::Shared,
+    /// Every document issued before this day was looked at by `sales::make_files`.
+    pub files_since: Arc<Mutex<Date>>,
 }
 
 impl App {
@@ -56,6 +59,7 @@ impl App {
             http,
             limits: Arc::new(limits),
             players: public::Shared::default(),
+            files_since: Arc::new(Mutex::new(date(2000, 1, 1))),
         }
     }
 }

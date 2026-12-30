@@ -18,8 +18,9 @@ const test = (ok, ...names) => {
 };
 process.on('exit', () => {
   mkdirSync('results', { recursive: true });
-  writeFileSync('results/plans.txt', `${lines.join('\n')}\n`);
-  console.log(lines.join('\n'));
+  const once = [...new Set(lines)].join('\n');
+  writeFileSync('results/plans.txt', `${once}\n`);
+  console.log(once);
 });
 const sql = (text) => execFileSync('psql', [db, '-qAtX', '-v', 'ON_ERROR_STOP=1', '-c', text], { encoding: 'utf8' }).trim();
 
@@ -43,7 +44,8 @@ const one = sql(`select b.code || '|' || b.mobile || '|' || p.reference_number |
   where b.play_day = date '${today}' - 30 and b.mobile is not null and p.reference_number is not null order by b.code limit 1`);
 const [code, mobile, reference, payment] = one.split('|');
 const often = sql('select name from booking group by name having count(*) > 200 order by name limit 1');
-const rare = sql(`select name from booking group by name having count(*) = 1 order by name limit 1`);
+const rare = 'Leo Zyxwvu'; // a name that nobody else has
+sql(`update booking set name = '${rare}' where code = '${code}'`);
 const find = (q) => ask(`/api/staff/bookings?q=${encodeURIComponent(q)}`);
 const needles = { code, mobile, reference, often, rare, 'part of a name': often.slice(-4), 'two letters': 'mi', 'one letter': 'A', 'last digits': mobile.slice(-4), nothing: 'Zzyzx' };
 async function timed(what, request) {
@@ -85,11 +87,9 @@ async function section(name, request) {
   }
   sql(`do $$ begin raise log 'SECTION between 0'; end $$`);
 }
-sql(`do $$ begin raise log 'SECTION jobs 0'; end $$`); // what the app asks while nobody does anything
-await wait(5000);
-
 const tomorrow = dayAfter(today, 1);
 const free = freeOf(await ask(`/api/days/${dayAfter(today, 28)}`));
+await section('jobs', () => wait(500)); // what the app asks while nobody does anything: 6 seconds
 await section('day_one', () => ask(`/api/days/${dayAfter(today, 30)}`));
 await section('day_many', () => ask(`/api/days/${tomorrow}`));
 await section('day_full', () => ask(`/api/days/${today}`));
@@ -221,7 +221,7 @@ for (const [list, few, many, size] of [
   }
 }
 lines.push(`day view without a free hour: ${count('day_full')} questions, one more for all the days after it`);
-for (const query of jobs) {
-  const worst = asked.filter((a) => a.query === query && nodes(a.plan).some(readAll));
-  if (worst.length) lines.push(`a job reads a whole table: ${query.replace(/\s+/g, ' ').slice(0, 200)}`);
-}
+// The jobs that ran in those 6 seconds run all day long. Whatever they read, they read tens of thousands of times a day.
+const greedy = asked.filter((a) => jobs.has(a.query) && nodes(a.plan).some(readAll));
+greedy.forEach((a) => lines.push(`a job reads a whole table: ${a.query.replace(/\s+/g, ' ').slice(0, 300)}`));
+test(jobs.size > 0 && !greedy.length, 'data_hot_paths_indexed_jobs', 'nfr_3_index_jobs');
