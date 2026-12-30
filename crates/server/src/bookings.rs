@@ -3,13 +3,16 @@
 //! Order of locks in every transaction: booking (and its payment), court_hour, number_series, activity_log. The log
 //! comes last, because its writers wait for each other.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
-use rules::Money;
-use serde::Serialize;
+use rules::{DiscountKind, Money, input};
+use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
+use crate::error::check;
 use crate::mail::{self, Letter};
 use crate::{Problem, auth, sales, venue};
 
@@ -36,6 +39,82 @@ pub struct BookingLine {
     pub total: Money,
     pub checked_in_at: Option<Timestamp>,
     pub missed_at: Option<Timestamp>,
+}
+
+/// `Company` in web/src/lib/api.ts. A field that is missing counts as empty.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Company {
+    pub name: String,
+    pub address: String,
+    pub tin: String,
+}
+
+impl Company {
+    /// Cleaned. Use it only when `wrong` is still empty at the end.
+    pub fn checked(&self, wrong: &mut BTreeMap<&'static str, String>) -> Self {
+        let name = check(wrong, "company.name", input::company_name(&self.name));
+        let address = input::company_address(&self.address);
+        let address = check(wrong, "company.address", address);
+        let tin = check(wrong, "company.tin", input::tin(&self.tin));
+        Self {
+            name: name.unwrap_or_default(),
+            address: address.unwrap_or_default(),
+            tin: tin.unwrap_or_default(),
+        }
+    }
+}
+
+/// `Discount` in web/src/lib/api.ts.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Discount {
+    pub kind: DiscountKind,
+    #[serde(default)]
+    pub id_number: String,
+}
+
+impl Discount {
+    /// Cleaned. Use it only when `wrong` is still empty at the end.
+    pub fn checked(&self, wrong: &mut BTreeMap<&'static str, String>) -> Self {
+        let id_number = input::discount_id(&self.id_number);
+        let id_number = check(wrong, "discount.id_number", id_number);
+        Self {
+            kind: self.kind,
+            id_number: id_number.unwrap_or_default(),
+        }
+    }
+}
+
+/// `DocumentLine` in web/src/lib/api.ts.
+#[derive(Debug, Clone, Serialize)]
+pub struct DocumentLine {
+    pub id: Uuid,
+    pub kind: String,
+    pub number: Option<i32>,
+    pub issued_at: Timestamp,
+    pub total: Money,
+    pub corrects: Option<i32>,
+}
+
+/// Invoices, credit memos and payment receipts of a booking, oldest first.
+pub async fn documents(db: &mut PgConnection, booking: Uuid) -> sqlx::Result<Vec<DocumentLine>> {
+    let rows = sqlx::query!(
+        r#"select d.id, d.kind, d.number, d.issued_at, d.total, c.number as "corrects?"
+           from sales_document d left join sales_document c on c.id = d.corrects
+           where d.booking_id = $1 order by d.issued_at, d.id"#,
+        booking
+    )
+    .fetch_all(db)
+    .await?;
+    let line = rows.into_iter().map(|r| DocumentLine {
+        id: r.id,
+        kind: r.kind,
+        number: r.number,
+        issued_at: r.issued_at.to_jiff(),
+        total: r.total,
+        corrects: r.corrects,
+    });
+    Ok(line.collect())
 }
 
 /// The bookings with these ids, in this order, with one question to the database.

@@ -3,11 +3,48 @@
 use rules::{Opening, PriceList};
 use serde::Serialize;
 use sqlx::PgConnection;
+use uuid::Uuid;
+
+use crate::Problem;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct CourtName {
     pub id: i32,
     pub name: String,
+}
+
+/// Nothing can be booked until the owner has finished the setup.
+pub async fn must_be_open(db: &mut PgConnection) -> Result<(), Problem> {
+    let opened = sqlx::query_scalar!("select opened_at from venue")
+        .fetch_optional(db)
+        .await?
+        .flatten();
+    match opened {
+        Some(_) => Ok(()),
+        None => Err(Problem::conflict("not_open", "Booking is not open yet.")),
+    }
+}
+
+/// `PaymentAccount` in web/src/lib/api.ts.
+#[derive(Debug, Clone, Serialize)]
+pub struct PaymentAccount {
+    pub id: i32,
+    pub method: String,
+    pub bank_name: Option<String>,
+    pub account_name: String,
+    pub account_number: String,
+    pub qr_picture_id: Option<Uuid>,
+}
+
+/// The accounts that players pay to.
+pub async fn accounts(db: &mut PgConnection) -> sqlx::Result<Vec<PaymentAccount>> {
+    sqlx::query_as!(
+        PaymentAccount,
+        "select id, method, bank_name, account_name, account_number, qr_picture_id
+         from payment_account where active order by id"
+    )
+    .fetch_all(db)
+    .await
 }
 
 /// Courts that can be booked, in the order the owner gave them.

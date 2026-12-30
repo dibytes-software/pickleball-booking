@@ -64,7 +64,7 @@ Reading a package's source is free: `~/.cargo/registry/src/*/<name>-<version>/`.
 | `activity.rs` | `write`: one entry for each change, the last thing before `once.after` and the commit |
 | `mail/mod.rs` | `queue` inside the transaction. The mail worker writes the words and sends |
 | `sales/mod.rs` | `paper_for_sale` and `credit_memo` inside the transaction |
-| `error.rs` | `Problem`: code for the page, sentence for the person, fields, data |
+| `error.rs` | `Problem`: code for the page, sentence for the person, fields, data. `Sent` reads a JSON body, `check` collects the sentences of wrong fields |
 | `worker.rs` | The list of jobs. A job looks in the database for what is due and may run at any time |
 | `testkit.rs` | `Kit::venue(db)`: the test venue, a clock that stands still, `kit.sign_in("Ben")`, requests |
 

@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 
+use axum::extract::rejection::JsonRejection;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
@@ -95,6 +96,32 @@ impl From<sqlx::Error> for Problem {
             }),
         }
     }
+}
+
+/// The body of a request, read as JSON. Fields that nobody asked for are ignored.
+#[derive(axum::extract::FromRequest)]
+#[from_request(via(axum::Json), rejection(Problem))]
+pub struct Sent<T>(pub T);
+
+impl From<JsonRejection> for Problem {
+    fn from(e: JsonRejection) -> Self {
+        if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            return Self::new(e.status(), "too_big", "This is too much at once.");
+        }
+        let message = "This form could not be read. Please load the page again.";
+        Self::refused("check_fields", message)
+    }
+}
+
+/// The cleaned value of one field. If it is wrong, the sentence that says what to fix goes to `wrong`.
+pub fn check<T>(
+    wrong: &mut BTreeMap<&'static str, String>,
+    field: &'static str,
+    checked: Result<T, impl ToString>,
+) -> Option<T> {
+    checked
+        .map_err(|fix| wrong.insert(field, fix.to_string()))
+        .ok()
 }
 
 /// Did the database refuse because of this rule (name of a primary or unique index, or of a check)?
