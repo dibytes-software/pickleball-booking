@@ -230,3 +230,25 @@ async fn data_idempotent_retry_of_a_walk_in(db: PgPool) {
     assert_eq!(kit.count("select count(*) from payment").await, 1);
     assert_eq!(kit.count("select count(*) from activity_log").await, 1);
 }
+
+/// Audit: the same transfer is shown at the counter twice. FR-17 warns about it, but only for proof sent online.
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_a_used_number_is_noticed_at_the_counter(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let ben = kit.sign_in("Ben").await;
+    let gcash = |court: i32, name: &str| {
+        let mut form = cash(court, "2027-03-01 10:00", name);
+        form["method"] = json!("gcash");
+        form["reference_number"] = json!("1234 567 890123");
+        form
+    };
+    let (status, first) = enter(&kit, &ben, &gcash(1, "Leo")).await;
+    assert_eq!(status, StatusCode::OK, "{first}");
+    let code = first["booking"]["booking"]["code"].as_str().expect("code");
+    let (status, second) = enter(&kit, &ben, &gcash(2, "Ramon")).await;
+    let told = second.to_string().contains(code);
+    assert!(
+        status != StatusCode::OK || told,
+        "sold for a number that already paid for {code}"
+    );
+}

@@ -345,3 +345,33 @@ async fn threat_own_price_or_state_is_ignored(db: PgPool) {
         "select count(*) from booking where total = 400 and channel = 'online' and state = 'held'";
     assert_eq!(kit.count(saved).await, 1);
 }
+
+/// Audit: one internet connection, the real limits, one hold a minute, and an invented proof for each of them.
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_invented_proofs_do_not_take_a_whole_day(db: PgPool) {
+    let kit = Kit::venue(db).await.with(|app| {
+        let limits = crate::people::access::Limits::new(&app.clock, 1);
+        app.limits = std::sync::Arc::new(limits);
+    });
+    let mut taken = 0;
+    for n in 0..20_usize {
+        kit.at(&format!("2027-03-01 09:{n:02}:00"));
+        let (court, first) = (n as i32 % 5 + 1, 7 + n / 5 * 4);
+        let hours: Vec<String> = (first..first + 4)
+            .map(|hour| format!("2027-03-02 {hour:02}:00"))
+            .collect();
+        let hours: Vec<&str> = hours.iter().map(String::as_str).collect();
+        let form = player(&kit, n, court, &hours);
+        // The same address as in `prove`.
+        let (status, answer) = hold_from(&kit, "203.0.113.7", &form).await;
+        if status != StatusCode::OK || prove(&kit, &link(&answer)).await.0 != StatusCode::OK {
+            break;
+        }
+        taken += hours.len();
+    }
+    // Six holds of four hours are what the limits table lets one connection keep without money.
+    assert!(
+        taken <= 24,
+        "{taken} of the 85 court hours of tomorrow are gone after 20 minutes"
+    );
+}

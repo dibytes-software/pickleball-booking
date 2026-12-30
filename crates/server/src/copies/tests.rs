@@ -285,3 +285,60 @@ async fn fr_62_the_owner_downloads_everything(db: PgPool) {
     let log = "select count(*) from activity_log where action = 'everything.downloaded'";
     assert_eq!(kit.count(log).await, 1);
 }
+
+/// Audit: deleting one person asks for a code; taking the data of all of them with a stolen session does not.
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_everything_asks_for_a_fresh_code(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let carla = kit.sign_in("Carla").await;
+    let address = "/api/staff/downloads/everything.zip";
+    let (status, answer) = kit.get(address, &carla).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(answer["code"], "code_needed");
+}
+
+/// Audit: "What a stolen download must not open: sessions and links that still work."
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_everything_holds_no_link_that_still_works(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    sale(&kit, "2027-03-01").await;
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let address = "/api/staff/downloads/everything.zip";
+    let request = kit.request(Method::GET, address, &carla, Uuid::now_v7());
+    let request = request.body(axum::body::Body::empty()).expect("request");
+    let (_, bytes) = kit.raw(request).await;
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip");
+    let mut dump = Vec::new();
+    zip.by_name("database.dump")
+        .expect("dump")
+        .read_to_end(&mut dump)
+        .expect("read");
+    let folder = tempfile::tempdir().expect("folder");
+    let path = folder.path().join("database.dump");
+    std::fs::write(&path, dump).expect("written");
+    let read = std::process::Command::new("pg_restore")
+        .args(["--data-only", "--table=booking", "--file=-"])
+        .arg(&path)
+        .output()
+        .expect("pg_restore");
+    let rows = String::from_utf8_lossy(&read.stdout);
+    assert!(rows.contains("KT7-42Q"), "the booking is there");
+    let link = "000102030405060708090a0b0c0d0e0f";
+    assert!(!rows.contains(link), "what opens the private page");
+}
+
+/// Audit: the player's name is =1+1. FR-50 covers the single downloads, but not the lists of the tax archive.
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_the_tax_archive_holds_no_formula(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2027-02-28").await;
+    outside.make_at("2027-03-01 04:00").await;
+    let path = outside.file("tax_archive/2027-02", "archive.zip.age");
+    let mut zip = zip::ZipArchive::new(Cursor::new(outside.open(&path))).expect("zip");
+    let mut csv = String::new();
+    zip.by_name("sales_document.csv")
+        .expect("list")
+        .read_to_string(&mut csv)
+        .expect("read");
+    assert!(!csv.contains(",=1+1"), "a formula runs: {csv}");
+}

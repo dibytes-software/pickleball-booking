@@ -1338,3 +1338,47 @@ async fn invitations_last_three_days(db: PgPool) {
         GONE
     );
 }
+
+/// Audit: Ben changes his password because he thinks somebody has his session. That one has to end.
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_a_new_password_ends_the_cookie_of_before(db: PgPool) {
+    let (kit, _) = staffed(db).await;
+    let stolen = ben(&kit).await;
+    let body = json!({"old_password": OLD, "new_password": NEW});
+    let (status, _) = kit.post("/api/staff/password", &stolen, body).await;
+    assert_eq!(status, DONE);
+    assert_eq!(me(&kit, &stolen).await, WHO, "the cookie of before");
+}
+
+/// Audit: on day 30 a new password is due, and the link for a forgotten one takes the old one again.
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_a_reset_link_refuses_the_password_that_is_due(db: PgPool) {
+    let (kit, _) = staffed(db).await;
+    kit.at("2027-03-31 08:00:00");
+    forgot(&kit, "ben@example.com").await;
+    let token = mailed(&kit, "ben@example.com").await;
+    let same = json!({"password": OLD});
+    let (status, body) = with_link(&kit, Method::POST, &token, same).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+}
+
+/// Audit: four wrong tries for each email on one day, and one more after Ben has signed in the next morning.
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_the_lock_does_not_tell_who_works_here(db: PgPool) {
+    let (kit, _) = staffed(db).await;
+    let emails = ["ben@example.com", "nobody@example.com"];
+    for email in emails {
+        for _ in 0..4 {
+            let (status, ..) = sign_in(&kit, email, "wrong wrong wrong", "").await;
+            assert_eq!(status, WHO);
+        }
+    }
+    kit.at("2027-03-02 08:00:00");
+    ben(&kit).await;
+    let mut seen = Vec::new();
+    for email in emails {
+        let (status, ..) = sign_in(&kit, email, "wrong wrong wrong", "").await;
+        seen.push(status);
+    }
+    assert_eq!(seen[0], seen[1], "somebody who works here, and nobody");
+}
