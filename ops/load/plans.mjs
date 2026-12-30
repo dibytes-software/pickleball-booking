@@ -70,10 +70,23 @@ test(slowest <= 1000, 'nfr_3_search_within_a_second');
 
 sql(`load 'auto_explain'`);
 for (const [name, value] of Object.entries({ 'session_preload_libraries': 'auto_explain', 'auto_explain.log_min_duration': '0', 'auto_explain.log_analyze': 'on',
-  'auto_explain.log_timing': 'off', 'auto_explain.log_format': 'json' }))
+  // Without the last one a new invoice file stands in the log as text, and Docker cuts an entry above 64 KB into pieces.
+  'auto_explain.log_timing': 'off', 'auto_explain.log_format': 'json', 'auto_explain.log_parameter_max_length': '100' }))
   sql(`load 'auto_explain'; alter role booking_app set ${name} = '${value}'`);
-sql(`select pg_terminate_backend(pid) from pg_stat_activity where usename = 'booking_app'`);
-await wait(1000);
+// The collector keeps the messages of several connections apart. Without it PostgreSQL writes one above 64 KB, such as
+// the question that saves a PDF, in two pieces, and the message of another connection can land in between.
+sql('alter system set logging_collector = on');
+sql(`alter system set log_destination = 'jsonlog'`);
+execFileSync('docker', ['restart', container]);
+for (let tries = 1; ; tries++) {
+  await wait(500);
+  try {
+    sql('select 1');
+    break;
+  } catch (e) {
+    if (tries === 60) throw e;
+  }
+}
 
 async function section(name, request) {
   for (let n = 0; n < TIMES; n++) {
@@ -113,10 +126,7 @@ sql(`insert into sales_document select (jsonb_populate_record(d, jsonb_build_obj
 await section('sales_one', () => ask(`/api/staff/downloads/sales.csv?from=${dayOfOne}&to=${dayOfOne}`));
 await section('sales_many', () => ask(`/api/staff/downloads/sales.csv?from=${dayOfMany}&to=${dayOfMany}`));
 await section('log', () => ask(`/api/staff/log?from=${dayAfter(today, -900)}&to=${dayAfter(today, -900)}`));
-// Somebody with a handful of bookings: PostgreSQL writes every id into the plan, and one above 64 KB comes out in pieces.
-const [email, their] = sql(`select email || '|' || mobile from booking where email is not null and mobile is not null
-  group by email, mobile having count(*) between 5 and 20 order by email limit 1`).split('|');
-await section('person', () => ask('/api/staff/privacy/find', { email, mobile: their }));
+await section('person', () => ask('/api/staff/privacy/find', { email: regular, mobile }));
 
 // The same lists with a single row left. Which rows go does not matter to the plans.
 const rows = { many: { queue: sql(`select count(*) from booking where state = 'to_check'`), to_settle: sql('select count(*) from to_settle where closed_at is null') } };
@@ -129,13 +139,16 @@ await wait(1000);
 
 // ---- what PostgreSQL wrote down
 
-const log = execFileSync('sh', ['-c', 'docker logs "$1" 2>&1', 'sh', container], { encoding: 'utf8', maxBuffer: 2 ** 30 });
+// One message a line, as JSON. A line that cannot be read stops everything here, so no plan is missing without a word.
+const log = execFileSync('docker', ['exec', container, 'sh', '-c', 'cat "$PGDATA"/log/*.json'], { encoding: 'utf8', maxBuffer: 2 ** 30 });
 const asked = []; // { section, n, query, plan }
 let now = { section: 'before', n: '0' };
-for (const [, name, n, plan] of log.matchAll(/LOG: {2}SECTION (\w+) (\d+)|LOG: {2}duration: [\d.]+ ms {2}plan:\n((?:\t.*\n)+)/g)) {
+for (const line of log.trim().split('\n')) {
+  const { message = '' } = JSON.parse(line);
+  const [, name, n] = /^SECTION (\w+) (\d+)$/.exec(message) ?? [];
   if (name) now = { section: name, n };
-  else {
-    const { 'Query Text': query, Plan } = JSON.parse(plan);
+  else if (message.startsWith('duration:')) {
+    const { 'Query Text': query, Plan } = JSON.parse(message.slice(message.indexOf('\n')));
     asked.push({ ...now, query, plan: Plan });
   }
 }

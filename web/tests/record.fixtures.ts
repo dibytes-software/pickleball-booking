@@ -34,8 +34,8 @@ export const anas = (changes: Partial<BookingRecord> = {}): BookingRecord =>
       { id: 'm1', kind: 'checking', to: 'ana@example.com', state: 'sent', created_at: '2027-03-03T09:09:00Z', sent_at: '2027-03-03T09:09:04Z' },
     ],
     history: [
-      entry(3, '2027-03-03T09:12:00Z', 'Ben', 'Payment approved: amount ₱400.00, method gcash, reference number 5021334771209'),
-      entry(2, '2027-03-03T09:09:00Z', 'Player', 'Proof sent: method gcash, reference number 5021334771209'),
+      entry(3, '2027-03-03T09:12:00Z', 'Ben', 'Payment approved: amount ₱400.00, method GCash, reference number 5021334771209'),
+      entry(2, '2027-03-03T09:09:00Z', 'Player', 'Proof sent: method GCash, reference number 5021334771209'),
       entry(1, '2027-03-03T08:52:00Z', 'Player', 'Hold made: court Court 2, hours Wed 3 Mar, 7 to 8 PM'),
     ],
     may: ['move', 'refund', 'send_again'],
@@ -91,8 +91,8 @@ export const leos = (changes: Partial<BookingRecord> = {}): BookingRecord =>
     documents: [{ ...INVOICE, id: 'd4', number: 97, issued_at: '2027-02-26T03:41:00Z', total: '800.00' }],
     history: [
       entry(14, '2027-02-28T04:00:00Z', 'Ben', 'Court closed', 'Net repair'),
-      entry(13, '2027-02-26T03:41:00Z', 'Mia', 'Payment approved: amount ₱800.00, method maya, reference number 5021334771209'),
-      entry(12, '2027-02-26T03:30:00Z', 'Player', 'Proof sent: method maya, reference number 5021334771209'),
+      entry(13, '2027-02-26T03:41:00Z', 'Mia', 'Payment approved: amount ₱800.00, method Maya, reference number 5021334771209'),
+      entry(12, '2027-02-26T03:30:00Z', 'Player', 'Proof sent: method Maya, reference number 5021334771209'),
     ],
     to_settle: [LEOS],
     may: ['move', 'refund'],

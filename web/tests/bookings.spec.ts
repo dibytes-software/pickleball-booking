@@ -2,7 +2,7 @@ import type { CloseSettleRequest, ContactRequest, MoveRequest, RefundRequest } f
 import { momentOf } from '../src/lib/format'
 import { bookingLine, desk } from './desk.fixtures'
 import { problem, slot, TODAY } from './fixtures'
-import { expect, nothing, refuse, test } from './harness'
+import { expect, noConnection, nothing, refuse, test } from './harness'
 import { after, ANAS, anas, leos, LEOS, page as pageOf, RAMONS, signedIn } from './record.fixtures'
 
 const LIST = 'GET /api/staff/bookings'
@@ -107,6 +107,29 @@ test('a wrong email is corrected, and the last email goes out again with a key o
   expect(new Set(keys).size).toBe(2)
 })
 
+test('an invoice that never went out by email is sent for the first time', async ({ page, api }) => {
+  signedIn(api)
+    .on(ONE, anas({ emails: [] }))
+    .on('POST /api/staff/bookings/KT7-42Q/send-again', after('Email sent again'))
+  await page.goto('/staff/bookings/KT7-42Q')
+  await page.getByRole('button', { name: 'Send the invoice by email' }).click()
+  await expect(page.getByText('The email goes out, to ana@example.com.')).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Send the last email again' })).toBeVisible()
+})
+
+test('[screen-offline-desk] the record without a connection: nothing on it can be pressed, checking in neither', async ({ page, api }) => {
+  signedIn(api).on(ONE, anas())
+  await page.goto('/staff/bookings/KT7-42Q')
+  await expect(page.getByRole('link', { name: 'Check in', exact: true })).toBeVisible()
+  api.on(ONE, noConnection)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange', { bubbles: true })))
+  await page.clock.runFor(1500)
+  await expect(page.getByText('These buttons are off until the connection is back.')).toBeVisible()
+  for (const name of ['Check in', 'Move', 'Record a refund', 'Correct the details', 'Send the last email again']) {
+    await expect(page.getByRole('button', { name, exact: true })).toBeDisabled()
+  }
+})
+
 test('a panel that is closed gives the focus back to its button, also on a phone', async ({ page, api }) => {
   signedIn(api).on(ONE, anas())
   await page.goto('/staff/bookings/KT7-42Q')
@@ -171,6 +194,8 @@ test('two payments of one booking stand apart, and without a court no other word
   await expect(lines.nth(0)).toContainText(/₱285\.71.*GCash\. The venue closed the court\./)
   await expect(lines.nth(1)).toContainText(/₱114\.29.*Cash, the difference paid at the door\. The venue closed the court\./)
   await expect(lines.nth(1).getByRole('button')).toHaveText(['New time', 'Refund'])
+  await expect(lines.nth(1).getByRole('group')).toHaveAccessibleName('Ways out for Ana Reyes, KT7-42Q, ₱114.29, Cash, the difference paid at the door. The venue closed the court.')
+  await expect(lines.nth(1).getByRole('heading')).toHaveAccessibleName('₱114.29 Ana Reyes, KT7-42Q')
   await lines.nth(0).getByRole('button', { name: 'No money arrived' }).click()
   const panel = page.getByRole('dialog', { name: 'Take Ana Reyes off the list' })
   await expect(panel).toContainText('Only when ₱285.71 never arrived.')

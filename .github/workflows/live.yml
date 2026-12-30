@@ -19,19 +19,8 @@ jobs:
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
-      REPO: repos/${{ github.repository }}
       VERSION: ${{ inputs.version || 'test-copy' }}
     steps:
-      - name: Only a version that passed every check and ran on the test copy
-        run: |
-          sha=$(gh api "$REPO/commits/$VERSION" --jq .sha)
-          [ "$(gh api "$REPO/compare/$sha...test-copy" --jq .behind_by)" = 0 ] || { echo "::error::$VERSION was never on the test copy"; exit 1; }
-          runs=$(gh api "$REPO/actions/workflows/ci.yml/runs?head_sha=$sha&branch=main&status=success" --jq .total_count)
-          [ "$runs" -gt 0 ] || { echo "::error::$VERSION has no green run of the checks"; exit 1; }
-          echo "sha=$sha" >> "$GITHUB_ENV"
-      - name: Move the branch "live"
-        run: |
-          before=$(gh api "$REPO/git/ref/heads/live" --jq .object.sha 2>/dev/null || echo "nothing yet")
-          gh api -X PATCH "$REPO/git/refs/heads/live" -f sha="$sha" -F force=true --silent ||
-            gh api "$REPO/git/refs" -f ref=refs/heads/live -f sha="$sha" --silent
-          echo "Live is now \`$sha\`. Before: \`$before\`. To go back, run this again with the version before." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Only a version that passed every check and ran on the test copy.
+      - run: bash ops/put-live.sh "$VERSION"

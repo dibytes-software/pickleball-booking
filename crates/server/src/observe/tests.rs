@@ -50,6 +50,16 @@ async fn watch_4_an_email_that_waits_more_than_30_minutes_is_reported(db: PgPool
     assert_eq!(heard(&told), ["/emails", "/emails/fail"]);
 }
 
+/// The watcher misses the signal and writes to the owner. Nothing tells it that all is well.
+#[sqlx::test(migrations = "../../migrations")]
+async fn watch_1_without_its_database_the_app_gives_no_signal(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let told = watcher_for(&mut kit).await;
+    kit.app.db.close().await;
+    assert!(watcher::emails(&kit.app).await.is_err());
+    assert_eq!(heard(&told), [""; 0]);
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn watch_5_the_nightly_check_reports_a_changed_log_entry(db: PgPool) {
     let mut kit = Kit::venue(db).await;

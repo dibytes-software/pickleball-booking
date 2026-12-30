@@ -1,16 +1,11 @@
 #!/usr/bin/env bash
-# What happens when something breaks: the copies are fetched and restored, a night without a copy is reported, a damaged
-# copy is found, the app's login cannot destroy anything, a hard stop loses no answer, an update can be undone.
-# With stand-ins for the storage and the watcher.
+# The copies outside: fetched and restored with the runbook's own commands, a night without a copy and a damaged one are
+# reported, and the app's login cannot destroy anything. With stand-ins for the storage and the watcher.
 # Needs docker, node, pwsh, rclone, age 1.3, the tools of PostgreSQL 18, and an empty PostgreSQL 18.
-# usage: ops/test/drills.sh <program> [the program of the version before]
+# usage: ops/test/drills.sh <program>
 source "$(dirname "$0")/check.sh"
 RUSTFS=rustfs/rustfs@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620 # 1.1.0
-chmod +x "$1"
-program=$(realpath "$1") before=${2:-}
-out=$PWD/results/drills
-tmp=$(mktemp -d)
-mkdir -p "$out"
+source ops/test/drill-kit.sh
 
 # ---- a storage of our own, the owner's key, 200 sales, and the app
 COPY_ENDPOINT=http://localhost:9000 COPY_BUCKET=pickleball COPY_KEY_ID=madeup COPY_KEY_SECRET=madeupmadeup
@@ -21,17 +16,9 @@ for _ in $(seq 60); do rclone mkdir copies:pickleball 2> /dev/null && break; sle
 age-keygen -pq -o "$tmp/key" 2> /dev/null
 COPY_PUBLIC_KEY=$(age-keygen -y "$tmp/key")
 export COPY_ENDPOINT COPY_BUCKET COPY_KEY_ID COPY_KEY_SECRET COPY_PUBLIC_KEY
-source ops/test/settings.sh
-cat crates/server/src/testkit.sql ops/test/sales.sql > "$tmp/start.sql"
-VENUE_SQL=$tmp/start.sql bash ops/test/start-app.sh "$program" "$out" || exit 1
+open_the_venue || exit 1
 
-today=$(TZ=Asia/Manila date +%F)
 lay() { rclone lsf "copies:pickleball/$1/about.json" 2> /dev/null | grep -q about.json; }
-wait_for() { for _ in $(seq 100); do "$@" && return 0; sleep 1; done; return 1; }
-clock() { curl -sf -X POST "$PUBLIC_URL/test/clock" -H 'content-type: application/json' -H "origin: $PUBLIC_URL" -d "{\"at\":\"$1+08:00\",\"runs\":true}"; }
-signals() { curl -sf "$RESEND_URL/signals" | grep -oE "\"name\":\"$1\",\"ok\":$2" | wc -l; }
-database() { echo "${DATABASE_OWNER_URL%/*}/$1"; }
-empty() { psql "$DATABASE_OWNER_URL" -qc "create database $1"; }
 # Every booking, payment and invoice with its amount, as a table. usage: books <database> <file>
 books() {
   psql "$(database "$1")" -X -q -v ON_ERROR_STOP=1 --csv -P csv_fieldsep=$'\t' > "$2" <<'SQL'
@@ -54,18 +41,29 @@ checks_agree() {
     grep -E "^$what: [1-9][0-9]* compared, 0 wrong" "$tmp/said"
   done
 }
+# The commands of "B. From a copy", as the owner types them. usage: as_in_the_runbook <the hour> <empty database>
+as_in_the_runbook() {
+  local commands
+  commands=$(node ops/test/runbook.mjs "B. From a copy" bash copies:pickleball-live copies:pickleball 2027-03-03T19 "$1" \
+    /c/booking "$PWD" '~/copy' "$tmp/typed/copy" /path/to/copies-key.txt "$tmp/key" 'postgresql://…' "$(database "$2")")
+  mkdir "$tmp/typed"
+  (cd "$tmp/typed" && bash -euo pipefail -c "$commands")
+}
 hourly_copy_restores() {
-  local hour
+  local hour start=$SECONDS
   hour=$(rclone lsf copies:pickleball/hourly --dirs-only | sort | tail -1)
-  rclone copy "copies:pickleball/hourly/$hour" "$tmp/hourly"
   empty from_hourly
-  local start=$SECONDS
-  bash ops/restore.sh "$tmp/hourly" "$tmp/key" "$(database from_hourly)"
+  as_in_the_runbook "${hour%/}" from_hourly
   echo "restored in $((SECONDS - start)) s"
   books booking "$out/books-source.tsv"
   books from_hourly "$out/books-from-hourly.tsv"
   diff "$out/books-source.tsv" "$out/books-from-hourly.tsv"
   [ "$(wc -l < "$out/books-source.tsv")" = 601 ]
+  # Numbers of invoices that only the players still have are skipped, and a number typed too low changes nothing.
+  for last in 230 150; do
+    node ops/test/runbook.mjs "After every restore" sql 1234 "$last" | psql "$(database from_hourly)" -qv ON_ERROR_STOP=1
+    [ "$(psql "$(database from_hourly)" -At -c "select last_number from number_series where kind = 'invoice'")" = 230 ]
+  done
 }
 app_starts_from_it() {
   PORT=8081 PUBLIC_URL=http://localhost:8081 DATABASE_OWNER_URL=$(database from_hourly) \
@@ -113,7 +111,7 @@ damaged_copy_is_found() {
   empty from_broken
   refuses 'is damaged' bash ops/restore.sh "$tmp/broken" "$tmp/key" "$(database from_broken)"
 }
-no_writing_over() { refuses 'not empty' bash ops/restore.sh "$tmp/hourly" "$tmp/key" "$DATABASE_OWNER_URL"; }
+no_writing_over() { refuses 'not empty' bash ops/restore.sh "$tmp/typed/copy" "$tmp/key" "$DATABASE_OWNER_URL"; }
 no_copy_no_signal() {
   docker stop storage > /dev/null
   local before
@@ -130,71 +128,17 @@ login_of_the_app_is_weak() {
     refuses 'must be owner|permission denied' psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "$sql"
   done
 }
-hard_stop() {
-  local postgres
-  postgres=$(docker ps -q --filter ancestor=postgres:18)
-  node ops/test/hard-stop.mjs "$PUBLIC_URL" "$(cat "$out/app.pid")" "$postgres" "$tmp/codes"
-  docker start "$postgres" > /dev/null
-  wait_for psql "$DATABASE_OWNER_URL" -qc 'select 1' > /dev/null 2>&1
-  [ "$(psql "$DATABASE_OWNER_URL" -At -c 'show fsync' -c 'show synchronous_commit' | xargs)" = "on on" ]
-  MIGRATE=no bash ops/test/start-app.sh "$program" "$out"
-  psql "$DATABASE_OWNER_URL" -At -c 'select code from booking join booking_line on booking_id = id' | sort > "$tmp/there"
-  [ -z "$(sort "$tmp/codes" | comm -23 - "$tmp/there")" ]
-}
-# As Railway does it: stop, bring the tables up to date, start. usage: change_to <program>
-change_to() {
-  local old
-  old=$(cat "$out/app.pid")
-  kill "$old"
-  while kill -0 "$old" 2> /dev/null; do sleep 0.2; done
-  bash ops/test/start-app.sh "$1" "$out"
-  curl -sf "$PUBLIC_URL/readyz" | grep '^ready'
-}
-# One court hour, taken as a player does; says the private link. usage: book <days from today>
-book() {
-  curl -sSf "$PUBLIC_URL/api/bookings" -H 'content-type: application/json' -H "origin: $PUBLIC_URL" -H "idempotency-key: $(cat /proc/sys/kernel/random/uuid)" \
-    -d "{\"court_id\":1,\"hours\":[\"$(TZ=Asia/Manila date -d "+$1 days" +%F)T10:00:00+08:00\"],\"name\":\"Leo Santos\",
-      \"email\":\"leo$1@example.com\",\"mobile\":\"0917 556 00$1\",\"company\":null,\"discount\":null}" | grep -oE '"link":"[^"]+"' | cut -d'"' -f4 | sed 's/.*#//'
-}
-undone_after_a_table_change() {
-  psql "$DATABASE_OWNER_URL" -qv ON_ERROR_STOP=1 <<'SQL'
-alter table booking add column later_note text;
-update booking set later_note = 'written by the newer version';
-insert into _sqlx_migrations (version, description, success, checksum, execution_time) values (9999, 'later', true, '\x00', 0);
-SQL
-  change_to "$program"
-  book 10
-}
-old_on_new() {
-  chmod +x "$before"
-  change_to "$before"
-  book 11 > "$tmp/by-the-old-one"
-}
-new_reads_old() {
-  change_to "$program"
-  curl -sSf "$PUBLIC_URL/api/booking" -H "authorization: Booking $(cat "$tmp/by-the-old-one")" | grep -o '"name":"Leo Santos"'
-  book 12
-}
 
 check data_derived_reconciles_every_copy_agrees_with_the_database checks_agree
-check data_restore_drill_hourly_copy_gives_the_same_books hourly_copy_restores
+check "data_restore_drill_hourly_copy_gives_the_same_books sc_9_a_lost_database_comes_back_from_the_hourly_copy nfr_31_restore_with_the_commands_of_the_runbook" hourly_copy_restores
 check data_restore_drill_app_starts_from_the_hourly_copy app_starts_from_it
 check data_restore_drill_never_writes_over_a_database no_writing_over
 check data_copy_philippines_the_night_arrives_and_can_be_restored night_arrives
-check data_copy_philippines_a_night_without_a_copy_is_reported night_missing_is_reported
+check "data_copy_philippines_a_night_without_a_copy_is_reported watch_3_a_night_without_a_copy_is_reported" night_missing_is_reported
 check nfr_10_a_changed_tax_archive_is_reported_and_kept changed_archive_is_reported
 check data_derived_reconciles_a_damaged_copy_is_found damaged_copy_is_found
 check threat_database_attack_the_login_of_the_app_cannot_destroy_records login_of_the_app_is_weak
 check watch_2_without_an_hourly_copy_there_is_no_signal no_copy_no_signal
-check data_durable_ack_nothing_answered_is_lost_in_a_hard_stop hard_stop
-if [ -n "$before" ]; then
-  check data_migrations_safe_old_version_on_the_new_database old_on_new
-  check data_migrations_safe_new_version_reads_old_data new_reads_old
-else
-  echo "::warning::No program of the version before in the cache, so that drill did not run."
-fi
-check rollback_keeps_data_an_older_version_runs_on_newer_tables undone_after_a_table_change
-kill "$(cat "$out/app.pid")" "$(cat "$out/stand-ins.pid")"
+close_the_venue
 docker rm -f storage > /dev/null
-rm -rf "$tmp"
 exit $failed
