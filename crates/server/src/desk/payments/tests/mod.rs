@@ -13,6 +13,7 @@ use crate::{bookings, venue};
 mod decide;
 mod desk;
 mod money_back;
+mod picture;
 mod settle;
 
 /// A proof that waits for a clerk.
