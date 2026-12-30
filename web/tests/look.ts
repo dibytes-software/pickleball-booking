@@ -38,6 +38,14 @@ function faults({ colors, avoid, touch }: { colors: string[]; avoid: string[]; t
   if ([...root.querySelectorAll('[data-primary]')].filter(shown).length > 1) say('more than one main button')
   const foil = [...document.querySelectorAll('.bz-foil')].filter(shown)
   if (foil.length > 1) say('foil more than once')
+  for (const card of root.querySelectorAll('.bz-card:not(.sheet)')) {
+    const { paddingLeft, paddingRight } = getComputedStyle(card)
+    const room = card.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+    for (const part of card.children) {
+      const width = (part as HTMLElement).offsetWidth
+      if (width > room + 1) say(`${Math.round(width - room)}px wider than its card`, part)
+    }
+  }
   for (const el of foil) if (parseFloat(getComputedStyle(el).fontSize) < 24) say('foil smaller than 24px', el)
 
   const sizes = new Set(['14px', '15px', '16px', '24px', '30px', '36px', '44px', '56px'])

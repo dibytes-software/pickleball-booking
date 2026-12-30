@@ -14,7 +14,7 @@ test('[FR-47] one tap from the first page: name, address, phone, email, prices, 
   await expect(page.getByRole('link', { name: 'hello@venue.example' }).first()).toHaveAttribute('href', 'mailto:hello@venue.example')
   const prices = page.getByRole('table')
   await expect(prices.getByRole('row')).toHaveText([
-    'DayTimeOne hour',
+    'WhenOne hour',
     'Monday to Friday6 AM to 4 PM₱300.00',
     'Monday to Friday4 PM to 11 PM₱400.00',
     'Weekends and holidays6 AM to 11 PM₱450.00',

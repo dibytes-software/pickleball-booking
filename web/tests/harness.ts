@@ -50,7 +50,7 @@ export class Api {
   }
 }
 
-/** Gives each test an `api` to fill, stops the page's clock at NOW and fails when the page logs an error,
+/** Gives each test an `api` to fill, sets the page's clock to NOW (it runs on) and fails when the page logs an error,
  *  breaks the content policy or asks for an address without an answer. */
 export const test = base.extend<{ api: Api; calm: void }>({
   api: async ({ page }, use) => {

@@ -20,6 +20,7 @@ export default function About() {
     <Page title="About us" bar={<Bar />}>
       <h1 className="title">About us</h1>
       <Contact venue={venue} />
+      <h2 className="heading">Prices</h2>
       <Prices venue={venue} />
       <Card on="cream">
         <Rules />
@@ -42,7 +43,7 @@ const Mail = ({ to }: { to: string }) => (
 function Contact({ venue }: { venue: Venue }) {
   const lines = venue.opening_hours.length > 0 && [1, 2, 3, 4, 5, 6, 7].map((weekday): [string, string] => {
     const open = venue.opening_hours.find((one) => one.weekday === weekday)
-    return [WEEKDAYS[weekday % 7], open ? `${clockHour(open.opens)} to ${clockHour(open.closes)}` : 'Closed']
+    return [WEEKDAYS[weekday % 7].slice(0, 3), open ? `${clockHour(open.opens)} to ${clockHour(open.closes)}` : 'Closed']
   })
   return (
     <Card>
@@ -66,8 +67,7 @@ const Prices = ({ venue: { prices } }: { venue: Venue }) => (
   <Table caption="Prices for one court and one hour, VAT included">
     <thead>
       <tr>
-        <th scope="col">Day</th>
-        <th scope="col">Time</th>
+        <th scope="col">When</th>
         <th scope="col" className="num">
           One hour
         </th>
@@ -79,8 +79,9 @@ const Prices = ({ venue: { prices } }: { venue: Venue }) => (
         ...priceRanges(prices.weekend).map((range) => ({ ...range, day: 'Weekends and holidays' })),
       ].map(({ day, from, to, price }) => (
         <tr key={`${day} ${from}`}>
-          <td>{day}</td>
           <td>
+            {day}
+            <br />
             {clockHour(from)} to {clockHour(to)}
           </td>
           <td className="num">{peso(price)}</td>
@@ -92,6 +93,7 @@ const Prices = ({ venue: { prices } }: { venue: Venue }) => (
 
 const Part = ({ id, title, children }: { id: string; title: string; children: ReactNode }) => (
   <>
+    <hr className="bz-rule" />
     <h2 className="heading" id={id} tabIndex={-1}>
       {title}
     </h2>

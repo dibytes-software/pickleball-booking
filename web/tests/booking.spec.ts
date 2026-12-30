@@ -1,7 +1,7 @@
 import type { Page, Request } from '@playwright/test'
 import type { PlayerBooking, QuoteRequest } from '../src/lib/api'
 import { confirmed, held, problem, quote, ranOut, SECRET, TODAY, toCheck, tonight, venue } from './fixtures'
-import { expect, noConnection, refuse, test, type Api } from './harness'
+import { expect, never, noConnection, refuse, test, type Api } from './harness'
 
 const path = `/booking#${SECRET}`
 const PROOF = 'POST /api/booking/proof'
@@ -9,13 +9,20 @@ const shows = (api: Api, booking: PlayerBooking) => api.on('GET /api/venue', ven
 const screenshot = { name: 'screenshot.png', mimeType: 'image/png', buffer: Buffer.from('a picture') }
 const keyOf = (request: Request) => request.headers()['idempotency-key']
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
+/** The clock of the page runs, and a busy runner may take some seconds to open it: 14:32 down to 14:10. */
+const NEARLY_15 = /^14:[1-3]\d$/
+const secondsLeft = async (page: Page) => {
+  const [minutes, seconds] = (await page.getByRole('timer').innerText()).split(':').map(Number)
+  return minutes * 60 + seconds
+}
 const h1 = (page: Page) => page.getByRole('heading', { level: 1 })
 
 test('[screen-pay] at 360 pixels the time left, the amount and the account number are visible together', async ({ page, api }) => {
   shows(api, held())
   await page.goto(path)
-  await expect(page.getByRole('timer')).toHaveText('14:32')
-  for (const words of ['14:32', '₱400.00', '0917 000 0000']) await expect(page.getByText(words, { exact: true })).toBeInViewport({ ratio: 1 })
+  await expect(page.getByRole('timer')).toHaveText(NEARLY_15)
+  await expect(page.getByRole('timer')).toBeInViewport({ ratio: 1 })
+  for (const words of ['₱400.00', '0917 000 0000']) await expect(page.getByText(words, { exact: true })).toBeInViewport({ ratio: 1 })
   await expect(page.getByText('in the name of Sample Venue')).toBeVisible()
 })
 
@@ -48,9 +55,12 @@ test('[screen-pay] the countdown runs on the time of the server and is not read 
   shows(api, held())
   await page.goto(path)
   const timer = page.getByRole('timer')
-  await expect(timer).toHaveText('14:32')
-  await page.clock.runFor(2000)
-  await expect(timer).toHaveText('14:30')
+  await expect(timer).toHaveText(NEARLY_15)
+  api.on('GET /api/booking', never) // each canned answer says 14:32 again
+  const before = await secondsLeft(page)
+  await page.clock.runFor(60_000)
+  expect(before - (await secondsLeft(page))).toBeGreaterThanOrEqual(60)
+  await expect(timer).toHaveText(/^13:/)
   await expect(timer).not.toHaveAttribute('aria-live')
   const live = page.locator('[aria-live], [role=status], [role=alert]')
   expect((await live.allTextContents()).join('')).toBe('')
@@ -147,7 +157,7 @@ test('[venue-photo] no photo is loaded on /book and /booking', async ({ page, ap
     .on('POST /api/quote', (request) => quote(request.postDataJSON() as QuoteRequest))
   const pictures: string[] = []
   page.on('request', (request) => request.resourceType() === 'image' && pictures.push(new URL(request.url()).pathname))
-  for (const [address, words] of [['/book?from=2027-03-03T11:00:00Z&hours=1&court=2', 'Tonight, ₱400.00'], [path, '14:32']]) {
+  for (const [address, words] of [['/book?from=2027-03-03T11:00:00Z&hours=1&court=2', 'Tonight, ₱400.00'], [path, '₱400.00']]) {
     await page.goto(address)
     await expect(page.getByText(words, { exact: true })).toBeVisible()
     await page.locator('html.textures').waitFor({ state: 'attached' })
@@ -158,7 +168,7 @@ test('[venue-photo] no photo is loaded on /book and /booking', async ({ page, ap
   }
 })
 
-test('[FR-12] a wrong link shows nothing and is forgotten',async ({ page, api }) => {
+test('[FR-12] a wrong link shows nothing and is forgotten', async ({ page, api }) => {
   api.on('GET /api/venue', venue()).on('GET /api/booking', () => refuse(404, problem('not_found', 'Not found.')))
   await page.goto(path)
   await expect(h1(page)).toHaveText('We cannot find this booking')
