@@ -35,23 +35,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
+    # Every second test each. Add a part when one of them nears 6 minutes.
+    strategy: { fail-fast: false, matrix: { part: [1, 2] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { shared-key: test, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { shared-key: test, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}" }
       - run: bash ops/ci-schema.sh
+      - run: bash ops/test/postgres-tools.sh
       - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with: { tool: cargo-nextest@0.9.155 }
-      - run: cargo nextest run --profile ci --workspace --all-features --locked --no-tests=pass
+      - run: cargo nextest run --profile ci --workspace --all-features --locked --partition count:${{ matrix.part }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: tests-rust, path: target/nextest/ci/junit.xml, retention-days: 30 }
+        with: { name: "tests-rust-${{ matrix.part }}", path: target/nextest/ci/junit.xml, retention-days: 30 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: papers, path: target/papers, if-no-files-found: ignore, retention-days: 3 } # every kind, to look at
+        with: { name: "papers-${{ matrix.part }}", path: target/papers, if-no-files-found: ignore, retention-days: 3 } # every kind, to look at
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: emails, path: target/emails, if-no-files-found: ignore, retention-days: 3 }
+        with: { name: "emails-${{ matrix.part }}", path: target/emails, if-no-files-found: ignore, retention-days: 3 }
 
   web:
     runs-on: ubuntu-latest
@@ -164,12 +167,40 @@ jobs:
         working-directory: .
         env: { VENUE_SQL: web/live/venue.sql }
       - run: npx playwright test --config live "live/${{ matrix.part }}-"
+      - run: bash ops/test/logs.sh results/app/app.log
+        if: always()
+        working-directory: .
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "tests-live-${{ matrix.part }}", path: results/, retention-days: 30 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: "live-${{ matrix.part }}-failures", path: web/test-results, retention-days: 3 }
+
+  # What happens when something breaks: copies restored, a missing night, damage, the app and the database cut off.
+  drills:
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services: *db
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash ops/test/postgres-tools.sh
+      - run: bash ops/test/copy-tools.sh
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: app, path: program }
+      # The version before: each green run on main leaves its program for the runs after it.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: before, key: program-none, restore-keys: program- }
+      - run: bash ops/test/drills.sh program/pickleball-booking $(ls before/pickleball-booking)
+      - if: github.ref == 'refs/heads/main'
+        run: mkdir -p before && cp program/pickleball-booking before/
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: before, key: "program-${{ github.sha }}" }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: tests-drills, path: results/, retention-days: 30 }
 
   # The image takes longest and rarely breaks. On a branch it is built only when something that it checks has changed.
   changes:
@@ -212,7 +243,7 @@ jobs:
 
   # Railway builds the test copy from the branch "test-copy". It moves only when every job above is green.
   test-copy:
-    needs: [lint, test, web, screens, parts, app, live, changes, image]
+    needs: [lint, test, web, screens, parts, app, live, drills, changes, image]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -232,5 +263,6 @@ jobs:
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     steps:
       - run: |
-          gh cache list --ref refs/heads/main --key v0-rust- --limit 100 --json id,key,createdAt \
-            --jq 'group_by(.key | split("-")[2])[] | sort_by(.createdAt)[:-1][].id' | xargs -r -n1 gh cache delete
+          for kind in v0-rust-lint- v0-rust-test- v0-rust-app- program-; do
+            gh cache list --ref refs/heads/main --key $kind --limit 100 --json id,createdAt --jq 'sort_by(.createdAt)[:-1][].id'
+          done | xargs -r -n1 gh cache delete

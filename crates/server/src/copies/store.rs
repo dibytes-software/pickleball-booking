@@ -1,0 +1,197 @@
+//! The place outside Railway where copies lie: one folder for each copy, such as `hourly/2027-03-03T17`.
+//! In it are encrypted files and `about.json`, which is not encrypted, says what the files hold, and comes last.
+//! A folder without it is a copy that was cut off.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use futures_util::TryStreamExt;
+use jiff_sqlx::ToSqlx;
+use object_store::aws::AmazonS3Builder;
+use object_store::buffered::BufWriter;
+use object_store::local::LocalFileSystem;
+use object_store::path::Path;
+use object_store::{ObjectStore, ObjectStoreExt, PutMode};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use tokio::io::AsyncWriteExt;
+
+use super::seal::{Sealed, hex};
+use crate::{App, Problem};
+
+/// Raised when the files or this description change. ops/restore.sh and ops/fetch-nightly.ps1 read it.
+const FORMAT: u32 = 1;
+
+pub type Tables = BTreeMap<String, Table>;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Table {
+    pub rows: i64,
+    /// Changes when anything in any row changes.
+    pub digest: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct About {
+    pub format: u32,
+    pub kind: String,
+    pub period: String,
+    pub made_at: jiff::Timestamp,
+    /// The version of the app that made it.
+    pub version: String,
+    pub tables: Tables,
+    pub files: Vec<Listed>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Listed {
+    pub name: String,
+    pub bytes: i64,
+    pub sha256: String,
+}
+
+pub struct Store(Arc<dyn ObjectStore>);
+
+impl From<object_store::Error> for Problem {
+    /// The answer of the storage can quote the key, so only the kind of trouble is logged.
+    fn from(e: object_store::Error) -> Self {
+        use object_store::Error::*;
+        Self::broken(match e {
+            NotFound { .. } => "storage: not found",
+            PermissionDenied { .. } | Unauthenticated { .. } => "storage: the key was refused",
+            AlreadyExists { .. } => "storage: there already",
+            _ => "storage: no useful answer",
+        })
+    }
+}
+
+impl Store {
+    pub fn open(app: &App) -> Result<Self, Problem> {
+        let settings = &app.settings;
+        if let Some(folder) = settings.copy_endpoint.strip_prefix("file://") {
+            return Ok(Self(Arc::new(LocalFileSystem::new_with_prefix(folder)?)));
+        }
+        let bucket = AmazonS3Builder::new()
+            .with_endpoint(&settings.copy_endpoint)
+            .with_bucket_name(&settings.copy_bucket)
+            .with_region("auto")
+            .with_access_key_id(&settings.copy_key_id)
+            .with_secret_access_key(&settings.copy_key_secret)
+            // Only a test on one computer has an address without encryption.
+            .with_allow_http(settings.copy_endpoint.starts_with("http://"))
+            .build()?;
+        Ok(Self(Arc::new(bucket)))
+    }
+
+    /// Puts one copy there and notes it in the database. A tax archive that is there already stays as it is.
+    pub async fn keep(
+        &self,
+        app: &App,
+        (kind, period): (&str, &str),
+        tables: Tables,
+        files: Vec<(&str, Sealed)>,
+    ) -> Result<(), Problem> {
+        let mut listed = Vec::new();
+        for (name, sealed) in files {
+            // The check sum in the name keeps two tries at the same copy apart.
+            let name = format!("{}-{name}.age", &sealed.sha256[..12]);
+            let to = Path::from(format!("{kind}/{period}/{name}"));
+            let mut writer = BufWriter::new(self.0.clone(), to);
+            tokio::io::copy(&mut tokio::fs::File::from_std(sealed.file), &mut writer).await?;
+            writer.shutdown().await?;
+            listed.push(Listed {
+                name,
+                bytes: sealed.bytes,
+                sha256: sealed.sha256,
+            });
+        }
+        let about = About {
+            format: FORMAT,
+            kind: kind.into(),
+            period: period.into(),
+            made_at: app.clock.now(),
+            version: env!("CARGO_PKG_VERSION").into(),
+            tables,
+            files: listed,
+        };
+        let text = serde_json::to_vec_pretty(&about).map_err(|_| Problem::broken("copy: json"))?;
+        let mode = match kind {
+            super::TAX_ARCHIVE => PutMode::Create,
+            _ => PutMode::Overwrite,
+        };
+        let to = Path::from(format!("{kind}/{period}/about.json"));
+        match self.0.put_opts(&to, text.into(), mode.into()).await {
+            Ok(_) | Err(object_store::Error::AlreadyExists { .. }) => {}
+            Err(e) => return Err(e.into()),
+        }
+        self.note(app, kind, period).await
+    }
+
+    /// Notes in the database what really lies there.
+    async fn note(&self, app: &App, kind: &str, period: &str) -> Result<(), Problem> {
+        let (about, sha256) = self.about(kind, period).await?;
+        sqlx::query!(
+            "insert into copy_made (kind, period, object_name, bytes, sha256, row_counts, made_at)
+             values ($1, $2, $3, $4, $5, $6, $7)",
+            kind,
+            period,
+            format!("{kind}/{period}/about.json"),
+            about.files.iter().map(|f| f.bytes).sum::<i64>(),
+            &sha256,
+            serde_json::to_value(&about.tables).map_err(|_| Problem::broken("copy: json"))?,
+            about.made_at.to_sqlx(),
+        )
+        .execute(&app.db)
+        .await?;
+        Ok(())
+    }
+
+    /// The description of a copy, and its own check sum.
+    pub async fn about(&self, kind: &str, period: &str) -> Result<(About, Vec<u8>), Problem> {
+        let at = Path::from(format!("{kind}/{period}/about.json"));
+        let text = self.0.get(&at).await?.bytes().await?;
+        let about = serde_json::from_slice(&text)
+            .map_err(|_| Problem::broken("copy: the description cannot be read"))?;
+        Ok((about, Sha256::digest(&text).to_vec()))
+    }
+
+    /// The check sum of a file as it lies there now. None if it is gone.
+    pub async fn sha256(
+        &self,
+        kind: &str,
+        period: &str,
+        name: &str,
+    ) -> Result<Option<String>, Problem> {
+        let at = Path::from(format!("{kind}/{period}/{name}"));
+        let found = match self.0.get(&at).await {
+            Err(object_store::Error::NotFound { .. }) => return Ok(None),
+            other => other?,
+        };
+        let mut hash = Sha256::new();
+        let mut parts = found.into_stream();
+        while let Some(part) = parts.try_next().await? {
+            hash.update(&part);
+        }
+        Ok(Some(hex(&hash.finalize())))
+    }
+
+    /// Deletes the copies of this kind from before `first_kept`. The names of periods sort by time.
+    pub async fn forget(&self, app: &App, kind: &str, first_kept: &str) -> Result<(), Problem> {
+        let all: Vec<_> = self.0.list(Some(&Path::from(kind))).try_collect().await?;
+        let folder = |at: &Path| at.parts().nth(1).map(|p| p.as_ref().to_owned());
+        for old in all
+            .iter()
+            .filter(|o| folder(&o.location).is_some_and(|p| p.as_str() < first_kept))
+        {
+            self.0.delete(&old.location).await?;
+        }
+        sqlx::query!(
+            "delete from copy_made where kind = $1 and period < $2",
+            kind,
+            first_kept
+        )
+        .execute(&app.db)
+        .await?;
+        Ok(())
+    }
+}

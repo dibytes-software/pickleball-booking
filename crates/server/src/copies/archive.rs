@@ -1,0 +1,237 @@
+//! ZIP files for people: the tax archive of one month, and the download of everything (FR-62).
+
+use std::io::{self, Seek, Write};
+
+use axum::Extension;
+use axum::body::{Body, Bytes};
+use axum::extract::State;
+use axum::http::header;
+use axum::response::{IntoResponse, Response};
+use futures_util::TryStreamExt;
+use futures_util::stream::try_unfold;
+use jiff::ToSpan;
+use jiff::civil::Date;
+use sqlx::PgConnection;
+use tokio::io::AsyncReadExt;
+use zip::write::{SimpleFileOptions, StreamWriter};
+use zip::{CompressionMethod, ZipWriter};
+
+use super::seal::{self, Sealing};
+use super::store::{Store, Tables};
+use super::{TAX_ARCHIVE, copy_out, count};
+use crate::activity::{self, By, Entry};
+use crate::auth::Me;
+use crate::sales::{List, write_list};
+use crate::{App, Problem};
+
+impl From<zip::result::ZipError> for Problem {
+    fn from(e: zip::result::ZipError) -> Self {
+        io::Error::from(e).into()
+    }
+}
+
+type Zip<W> = ZipWriter<StreamWriter<W>>;
+
+/// What a stolen download must not open: sessions and links that still work.
+const NOT_IN_DOWNLOADS: [&str; 4] = ["session", "staff_link", "backup_code", "request"];
+const PIECE: usize = 64 * 1024;
+
+/// The first closed month without an archive, as its first day. A month waits until all its files are made.
+pub async fn next_month(app: &App, today: Date) -> Result<Option<Date>, Problem> {
+    use jiff_sqlx::ToSqlx;
+    let month = sqlx::query_scalar!(
+        r#"select m::date from generate_series(
+             date_trunc('month', least((select min(issued_on) from sales_document),
+               (select min(at) at time zone 'Asia/Manila' from activity_log)::date)::timestamp),
+             date_trunc('month', $1::date::timestamp) - interval '1 month', interval '1 month') m
+           where not exists (select from copy_made where kind = 'tax_archive' and period = to_char(m, 'YYYY-MM'))
+             and not exists (select from sales_document d left join document_file f on f.document_id = d.id
+               where date_trunc('month', d.issued_on::timestamp) = m and f.document_id is null)
+           order by m limit 1"#,
+        today.to_sqlx()
+    );
+    let month = month.fetch_optional(&app.db).await?.flatten();
+    Ok(month.map(|m| m.to_jiff()))
+}
+
+/// The questions behind the lists of one month: name of the table, and its rows.
+pub(super) fn lists(month: Date) -> [(&'static str, String); 5] {
+    let next = month.saturating_add(1.month());
+    let sales = format!("issued_on >= '{month}' and issued_on < '{next}'");
+    [
+        (
+            "sales_document",
+            format!("select * from sales_document where {sales} order by issued_at, id"),
+        ),
+        (
+            "payment",
+            format!(
+                "select * from payment where id in (select payment_id from sales_document where {sales}) order by sent_at, id"
+            ),
+        ),
+        (
+            "refund",
+            format!(
+                "select * from refund where credit_memo_id in (select id from sales_document where {sales}) order by made_at, id"
+            ),
+        ),
+        (
+            "activity_log",
+            format!(
+                "select * from activity_log where at >= '{month} 00:00+08' and at < '{next} 00:00+08' order by id"
+            ),
+        ),
+        (
+            "document_file",
+            format!(
+                "select document_id, sha256, made_at from document_file where document_id in (select id from sales_document where {sales})"
+            ),
+        ),
+    ]
+}
+
+/// Makes the archive of the next month that is due.
+pub async fn month(app: &App, store: &Store, today: Date) -> Result<(), Problem> {
+    let Some(month) = next_month(app, today).await? else {
+        return Ok(());
+    };
+    let mut tx = app
+        .db
+        .begin_with("begin isolation level repeatable read")
+        .await?;
+    let mut zip = ZipWriter::new_stream(Sealing::start(app)?);
+    let mut counts = Tables::new();
+    for (table, rows) in lists(month) {
+        counts.insert(table.into(), count(&mut tx, &rows).await?);
+        if table != "document_file" {
+            zip.start_file(format!("{table}.csv"), packed())?;
+            copy_out(
+                &mut tx,
+                &format!("copy ({rows}) to stdout (format csv, header)"),
+                &mut zip,
+            )
+            .await?;
+        }
+    }
+    let next = month.saturating_add(1.month());
+    invoices(&mut tx, (month, next), &mut zip).await?;
+    let sealed = zip.finish()?.into_inner().finish()?;
+    let period = month.strftime("%Y-%m").to_string();
+    let files = vec![("archive.zip", sealed)];
+    store.keep(app, (TAX_ARCHIVE, &period), counts, files).await
+}
+
+fn packed() -> SimpleFileOptions {
+    SimpleFileOptions::default().compression_method(CompressionMethod::Deflated)
+}
+
+/// Every invoice, credit memo and payment receipt of these days as PDF, one by one from the database.
+async fn invoices<W: Write + Send>(
+    db: &mut PgConnection,
+    (from, before): (Date, Date),
+    zip: &mut Zip<W>,
+) -> Result<(), Problem> {
+    use jiff_sqlx::ToSqlx;
+    let mut files = sqlx::query!(
+        "select d.id, d.kind, d.number, f.pdf from sales_document d join document_file f on f.document_id = d.id
+         where d.issued_on >= $1 and d.issued_on < $2 order by d.issued_at, d.id",
+        from.to_sqlx(),
+        before.to_sqlx()
+    )
+    .fetch(db);
+    // They are packed already.
+    let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    while let Some(file) = files.try_next().await? {
+        let kind = file.kind.replace('_', "-");
+        let number = match file.number {
+            Some(n) => format!("{n:06}"),
+            None => file.id.to_string(),
+        };
+        zip.start_file(format!("files/{kind}-{number}.pdf"), stored)?;
+        zip.write_all(&file.pdf)?;
+    }
+    Ok(())
+}
+
+/// GET /api/staff/downloads/everything.zip
+pub async fn everything(
+    State(app): State<App>,
+    Extension(me): Extension<Me>,
+) -> Result<Response, Problem> {
+    let mut tx = app
+        .db
+        .begin_with("begin isolation level repeatable read")
+        .await?;
+    let snapshot = sqlx::query_scalar!(r#"select pg_export_snapshot() as "name!""#)
+        .fetch_one(&mut *tx)
+        .await?;
+    let mut zip = ZipWriter::new_stream(tempfile::tempfile()?);
+    zip.start_file("READ-ME.txt", packed())?;
+    zip.write_all(include_bytes!("read-me.txt"))?;
+    let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    zip.start_file("database.dump", stored.large_file(true))?;
+    let mut zip = seal::dump(&app, &snapshot, &NOT_IN_DOWNLOADS, zip).await?;
+    invoices(&mut tx, (Date::constant(1, 1, 1), Date::MAX), &mut zip).await?;
+    let (from, to) = all_days(&mut tx, rules::day_of(app.clock.now())).await?;
+    tx.rollback().await?;
+    // The same files as the downloads for the bookkeeper. They are read a moment later than the copy above.
+    for list in List::ALL {
+        zip.start_file(format!("spreadsheets/{}.csv", list.name()), packed())?;
+        write_list(&app, list, from, to, &mut zip).await?;
+    }
+    let mut file = zip.finish()?.into_inner();
+    let bytes = file.stream_position()?;
+    file.rewind()?;
+    noted(&app, &me).await?;
+    let day = rules::day_of(app.clock.now()).to_string();
+    let headers = [
+        (header::CONTENT_TYPE, "application/zip".to_owned()),
+        (header::CONTENT_LENGTH, bytes.to_string()),
+        (
+            header::CONTENT_DISPOSITION,
+            format!("attachment; filename=\"everything-{day}.zip\""),
+        ),
+    ];
+    Ok((headers, Body::from_stream(pieces(file))).into_response())
+}
+
+/// From the first to the last day that any list has a row for.
+async fn all_days(db: &mut PgConnection, today: Date) -> Result<(Date, Date), Problem> {
+    let days = sqlx::query!(
+        r#"select min(day) as "first?", max(day) as "last?" from (
+             select play_day as day from booking
+             union all select issued_on from sales_document
+             union all select arrived_on from payment
+             union all select refunded_on from refund
+             union all select (at at time zone 'Asia/Manila')::date from activity_log) d"#
+    )
+    .fetch_one(db)
+    .await?;
+    let or_today = |day: Option<jiff_sqlx::Date>| day.map_or(today, |day| day.to_jiff());
+    Ok((or_today(days.first), or_today(days.last)))
+}
+
+async fn noted(app: &App, me: &Me) -> Result<(), Problem> {
+    let mut tx = app.db.begin().await?;
+    let entry = Entry {
+        by: By::Staff(me),
+        action: "everything.downloaded",
+        booking: None,
+        old: None,
+        new: None,
+        reason: None,
+    };
+    activity::write(&mut tx, app.clock.now(), entry).await?;
+    Ok(tx.commit().await?)
+}
+
+fn pieces(file: std::fs::File) -> impl futures_util::Stream<Item = io::Result<Bytes>> {
+    try_unfold(tokio::fs::File::from_std(file), |mut file| async move {
+        let mut piece = Vec::with_capacity(PIECE);
+        let read = (&mut file)
+            .take(PIECE as u64)
+            .read_to_end(&mut piece)
+            .await?;
+        Ok((read > 0).then(|| (Bytes::from(piece), file)))
+    })
+}

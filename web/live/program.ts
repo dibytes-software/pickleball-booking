@@ -1,5 +1,5 @@
-import { spawn } from 'node:child_process'
-import { existsSync, openSync, readFileSync, readlinkSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { existsSync, readFileSync, readlinkSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 
 const app = process.env.PUBLIC_URL ?? 'http://localhost:8080'
@@ -48,19 +48,12 @@ export const signals = async (): Promise<Signal[]> => (await ask(`${standIns}/si
 /** Forgets emails and signals and takes emails again. The database stays as it is. */
 export const forget = () => ask(`${standIns}/reset`, {})
 
-/** Stops the program the way the host does and starts it again on the same database. The runner is Linux, so /proc knows
- *  how it was started. Afterwards its clock is the one of the computer: set it again. */
+/** Stops the program the way the host does and starts it again on the same database. Afterwards its clock is the one of
+ *  the computer: set it again. Only on Linux, as on the runner. */
 export async function restart() {
-  const logs = new URL('../../results/app/', import.meta.url)
-  const pid = Number(readFileSync(new URL('app.pid', logs), 'utf8'))
+  const pid = readFileSync(new URL('../../results/app/app.pid', import.meta.url), 'utf8').trim()
   const program = readlinkSync(`/proc/${pid}/exe`)
-  const lines = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').filter(Boolean)
-  const env = Object.fromEntries(lines.map((line) => [line.slice(0, line.indexOf('=')), line.slice(line.indexOf('=') + 1)]))
-  process.kill(pid)
+  process.kill(Number(pid))
   await expect.poll(() => existsSync(`/proc/${pid}`), 'the program stops').toBe(false)
-  const log = openSync(new URL('app.log', logs), 'a')
-  const next = spawn(program, ['serve'], { env, detached: true, stdio: ['ignore', log, log] })
-  next.unref()
-  writeFileSync(new URL('app.pid', logs), String(next.pid))
-  await expect.poll(() => fetch(`${app}/healthz`).then((answer) => answer.ok, () => false), 'the program answers again').toBe(true)
+  execFileSync('bash', ['../ops/test/start-app.sh', program], { env: { ...process.env, MIGRATE: 'no' }, stdio: 'ignore' })
 }
