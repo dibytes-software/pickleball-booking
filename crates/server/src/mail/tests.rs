@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
+use axum::http::StatusCode;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde_json::{Value, json};
@@ -9,9 +10,9 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::look::escaped;
-use super::testing::{Fake, Sent, approve, booked, files, letter, queued};
+use super::testing::{Fake, Kind, Sent, approve, booked, files, letter, queued};
 use super::{Letter, oldest_waiting, send_due};
-use crate::testkit::{Kit, manila};
+use crate::testkit::{As, Kit, manila};
 
 async fn sql(kit: &Kit, sql: &'static str) {
     sqlx::raw_sql(sql).execute(&kit.admin).await.expect(sql);
@@ -69,6 +70,123 @@ async fn fr_56_exactly_two_emails_for_sc_1(db: PgPool) {
     ] {
         assert!(text.contains(words), "{words} in {text}");
     }
+}
+
+/// Subjects and files of the emails about one booking, in the order they arrived.
+fn arrived<'a>(sent: &'a [Sent], code: &str) -> Vec<(&'a str, Vec<&'a str>)> {
+    let about = sent.iter().filter(|m| part(m, "text").contains(code));
+    let seen = about.map(|mail| {
+        let files = mail.body["attachments"].as_array().expect("files");
+        let names = files.iter().filter_map(|file| file["filename"].as_str());
+        (part(mail, "subject"), names.collect())
+    });
+    seen.collect()
+}
+
+async fn code_of(kit: &Kit, name: &str) -> String {
+    sqlx::query_scalar("select code from booking where name = $1")
+        .bind(name)
+        .fetch_one(&kit.admin)
+        .await
+        .expect("code")
+}
+
+async fn rain(kit: &Kit, who: &As) {
+    let (from, to) = (manila("2027-03-03 19:00"), manila("2027-03-03 21:00"));
+    let mut block = json!({"court_ids": [2, 3], "starts_at": from, "ends_at": to});
+    let look = kit.post("/api/staff/blocks/look", who, block.clone());
+    block["seen"] = look.await.1["seen"].clone();
+    block["reason"] = json!("rain");
+    let (status, answer) = kit.post("/api/staff/blocks", who, block).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_34_a_paper_arrives_although_the_court_was_closed(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    fake.set(Kind::Down);
+    kit.at("2027-03-02 17:10");
+    let leo = booked(&kit, "to_check", "Leo", 3, &["2027-03-03 19:00"]).await;
+    approve(&kit, leo).await;
+    kit.permit(41).await;
+    kit.at("2027-03-02 17:12");
+    let ana = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+    approve(&kit, ana).await;
+    // Mia buys at the counter and wants the email.
+    let ben = kit.sign_in("Ben").await;
+    let walk_in = json!({
+        "court_id": 3, "hours": [manila("2027-03-03 20:00")], "name": "Mia", "email": "mia@example.com",
+        "mobile": null, "method": "cash", "reference_number": null, "discount": null, "company": null, "paper": null,
+    });
+    let (status, answer) = kit.post("/api/staff/walk-ins", &ben, walk_in).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    send_all(&kit).await;
+    kit.at("2027-03-02 17:13");
+    rain(&kit, &ben).await;
+    send_all(&kit).await;
+    assert!(fake.asked() > 0 && fake.sent().is_empty());
+
+    fake.set(Kind::Fine);
+    for at in ["2027-03-02 17:40", "2027-03-02 19:00"] {
+        kit.at(at);
+        send_all(&kit).await;
+    }
+    let sent = fake.sent();
+    assert_eq!(sent.len(), 6);
+    for (name, subject, file) in [
+        ("Leo", "Your payment receipt", "payment-receipt.pdf"),
+        ("Ana Cruz", "Your invoice", "invoice-000042.pdf"),
+        ("Mia", "Your invoice", "invoice-000043.pdf"),
+    ] {
+        let both = [(subject, vec![file]), ("We closed your court", vec![])];
+        assert_eq!(arrived(&sent, &code_of(&kit, name).await), both, "{name}");
+    }
+    assert!(sent.iter().all(|m| !part(m, "html").contains("cid:")));
+    let words = "The attached invoice of Tue 2 Mar, 5:12 PM is for the payment that we approved.";
+    assert!(part(&sent[1], "text").contains(words));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_34_both_invoices_arrive_after_a_reversal(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    fake.set(Kind::Down);
+    kit.at("2027-03-02 17:12");
+    kit.permit(41).await;
+    let ana = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+    approve(&kit, ana).await;
+    let code = code_of(&kit, "Ana Cruz").await;
+    kit.at("2027-03-02 17:20");
+    let carla = kit.sign_in("Carla").await;
+    let reverse = format!("/api/staff/bookings/{code}/reverse");
+    let why = json!({"reason": "Wrong payment"});
+    let (status, answer) = kit.post(&reverse, &carla, why).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    kit.at("2027-03-02 17:30");
+    approve(&kit, ana).await;
+    // Ben sends the last one again. Nothing has changed since, so both of these are complete.
+    let ben = kit.sign_in("Ben").await;
+    let again = format!("/api/staff/bookings/{code}/send-again");
+    let (status, answer) = kit.post(&again, &ben, Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    send_all(&kit).await;
+    assert!(fake.sent().is_empty());
+
+    fake.set(Kind::Fine);
+    kit.at("2027-03-02 19:00");
+    send_all(&kit).await;
+    let complete = (
+        "Court 2 is yours",
+        vec!["qr-code.png", "invoice-000043.pdf"],
+    );
+    let expected = [
+        ("Your invoice", vec!["invoice-000042.pdf"]),
+        ("We are checking your payment again", vec![]),
+        complete.clone(),
+        complete,
+    ];
+    assert_eq!(arrived(&fake.sent(), &code), expected);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -317,6 +435,25 @@ async fn the_watcher_sees_how_long_an_email_waits(db: PgPool) {
 
 type Named = (&'static str, Uuid);
 
+async fn last(kit: &Kit) -> Uuid {
+    sqlx::query_scalar("select id from email order by id desc limit 1")
+        .fetch_one(&kit.admin)
+        .await
+        .expect("id")
+}
+
+/// "Court 2 is yours" of a court that was closed before the email could leave.
+async fn approved_then_closed(kit: &Kit, hour: &str) -> Uuid {
+    let booking = booked(kit, "to_check", "Ana Cruz", 2, &[hour]).await;
+    approve(kit, booking).await;
+    sqlx::query("update booking set state = 'no_court' where id = $1")
+        .bind(booking)
+        .execute(&kit.admin)
+        .await
+        .expect("closed");
+    last(kit).await
+}
+
 async fn to_players(kit: &Kit) -> Vec<Named> {
     let mut all = Vec::new();
     let mut place = 0;
@@ -344,16 +481,11 @@ async fn to_players(kit: &Kit) -> Vec<Named> {
             .await,
         ));
     }
-    let last = async |kit: &Kit| -> Uuid {
-        let id = "select id from email order by id desc limit 1";
-        sqlx::query_scalar(id)
-            .fetch_one(&kit.admin)
-            .await
-            .expect("id")
-    };
     let booking = booked(kit, "to_check", "Ana Cruz", 2, &[&hour()]).await;
     approve(kit, booking).await;
     all.push(("yours-before-the-permit", last(kit).await));
+    let id = approved_then_closed(kit, &hour()).await;
+    all.push(("yours-too-late-before-the-permit", id));
     kit.permit(41).await;
     let booking = booked(kit, "to_check", "Ramon Diaz", 3, &[&hour()]).await;
     sqlx::query(
@@ -366,6 +498,8 @@ async fn to_players(kit: &Kit) -> Vec<Named> {
     .expect("senior");
     approve(kit, booking).await;
     all.push(("yours-senior", last(kit).await));
+    let id = approved_then_closed(kit, &hour()).await;
+    all.push(("yours-too-late", id));
     queue_new_time(kit, &mut all, &hour()).await;
 
     let booking = booked(kit, "rejected", "Ana Cruz", 2, &[&hour()]).await;
