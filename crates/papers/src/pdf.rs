@@ -38,7 +38,8 @@ pub fn pdf(paper: &Paper) -> Result<Vec<u8>, PaperError> {
     typst_pdf::pdf(&page, &options).map_err(|e| PaperError::Layout(format!("{e:?}")))
 }
 
-fn check(paper: &Paper) -> Result<(), PaperError> {
+/// What `pdf` refuses to print. Ask before a paper is saved for good.
+pub fn check(paper: &Paper) -> Result<(), PaperError> {
     let receipt = paper.kind == PaperKind::PaymentReceipt;
     if receipt && paper.number.is_some() {
         return Err(PaperError::NumberOnReceipt);

@@ -174,6 +174,33 @@ async fn give_back(kit: &Kit, booking: Uuid, back: &Amounts) -> Result<Option<Is
     memo
 }
 
+pub(super) async fn code_of(kit: &Kit, booking: Uuid) -> String {
+    sqlx::query_scalar("select code from booking where id = $1")
+        .bind(booking)
+        .fetch_one(&kit.admin)
+        .await
+        .expect("code")
+}
+
+/// Money that Ben sent back.
+pub(super) async fn refund(kit: &Kit, booking: Uuid, amount: &str, method: &str, day: &str) {
+    sqlx::query(
+        "with paid as (update payment set refunded_total = refunded_total + $2::numeric
+                       where booking_id = $1 and purpose = 'booking' returning id)
+         insert into refund (id, payment_id, amount, method, reference_number, refunded_on, reason, made_at, made_by)
+         select gen_random_uuid(), paid.id, $2::numeric, $3, case $3 when 'cash' then null else '9876 543' end,
+           $4::date, 'Rain closed the court', $5, s.id from paid, staff s where s.name = 'Ben'",
+    )
+    .bind(booking)
+    .bind(amount)
+    .bind(method)
+    .bind(day)
+    .bind(kit.app.clock.now().to_sqlx())
+    .execute(&kit.admin)
+    .await
+    .expect("refund");
+}
+
 /// The page as it is kept.
 pub(super) async fn paper(kit: &Kit, document: Uuid) -> Paper {
     let sql = "select content from sales_document where id = $1";
@@ -477,6 +504,25 @@ async fn gv_12_a_credit_memo_over_the_lost_hour_then_over_the_rest(db: PgPool) {
             .is_none()
     );
     assert_eq!(paper(&kit, invoice.id).await, before);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_paper_that_cannot_be_printed_is_never_saved(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    let booking = ana().to_check(&kit).await;
+    // A discount without its kind: the sum is right, but the page could not say what was taken off.
+    sqlx::query("update booking set before_vat = before_vat + 100, discount = 100")
+        .execute(&kit.admin)
+        .await
+        .expect("a broken booking");
+    let mut tx = kit.app.db.begin().await.expect("begin");
+    let refused = bookings::confirm(&mut tx, kit.app.clock.now(), booking).await;
+    assert_eq!(refused.expect_err("refused").code, "wrong");
+    drop(tx);
+    let left = ana().of("Leo", 3).sold(&kit).await.1;
+    assert_eq!(left.number, Some(42));
+    assert_eq!(kit.count("select count(*) from sales_document").await, 1);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
