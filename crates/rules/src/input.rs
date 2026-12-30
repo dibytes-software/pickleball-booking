@@ -177,6 +177,11 @@ pub fn reason(typed: &str) -> Checked<String> {
     text(typed, 5..=300, "Write a reason with 5 to 300 characters")
 }
 
+/// Shorter than other reasons may be, because the agreed scenario SC-15 types "rain".
+pub fn block_reason(typed: &str) -> Checked<String> {
+    text(typed, 2..=300, "Write a reason with 2 to 300 characters")
+}
+
 /// Never trimmed or changed: every character counts.
 pub fn password(typed: &str) -> Checked<&str> {
     if typed.chars().count() >= 12 {

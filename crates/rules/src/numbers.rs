@@ -16,46 +16,56 @@ pub struct Counted {
     pub bookings_online: i64,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct SuccessNumber {
-    /// A count, or whole percent rounded down. `None` when there was nothing to count.
-    pub value: Option<i64>,
-    pub reached: bool,
+    pub name: &'static str,
+    /// A count, or whole percent rounded down.
+    pub value: String,
+    pub goal: &'static str,
+    /// `None` when there was nothing to count.
+    pub reached: Option<bool>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct SuccessNumbers {
-    /// Goal: 0.
-    pub sold_twice: SuccessNumber,
-    /// Percent. Goal: 9 of 10 or better.
-    pub decided_in_time: SuccessNumber,
-    /// Goal: 0.
-    pub without_number: SuccessNumber,
-    /// Percent. Goal: more than half.
-    pub bookings_online: SuccessNumber,
-}
-
-pub fn success_numbers(counted: &Counted) -> SuccessNumbers {
-    let none = |count: i64| SuccessNumber {
-        value: Some(count),
-        reached: count == 0,
+/// In the order of the goals table.
+pub fn success_numbers(counted: &Counted) -> [SuccessNumber; 4] {
+    let none = |name, count: i64| SuccessNumber {
+        name,
+        value: count.to_string(),
+        goal: "0",
+        reached: Some(count == 0),
     };
-    let share = |part: i64, whole: i64, reached: bool| SuccessNumber {
-        value: (whole > 0).then(|| part * 100 / whole),
-        reached: whole > 0 && reached,
+    let share = |name, part: i64, whole: i64, goal, reached: bool| SuccessNumber {
+        name,
+        value: match whole {
+            0 => "nothing to count yet".to_owned(),
+            _ => format!("{}%", part * 100 / whole),
+        },
+        goal,
+        reached: (whole != 0).then_some(reached),
     };
-    SuccessNumbers {
-        sold_twice: none(counted.sold_twice),
-        decided_in_time: share(
-            counted.decided_in_time,
-            counted.decided,
-            counted.decided_in_time * 10 >= counted.decided * 9,
+    let Counted {
+        decided,
+        decided_in_time,
+        bookings,
+        bookings_online,
+        ..
+    } = *counted;
+    [
+        none("no_double_booking", counted.sold_twice),
+        share(
+            "decided_in_time",
+            decided_in_time,
+            decided,
+            "9 of 10 or better",
+            decided_in_time * 10 >= decided * 9,
         ),
-        without_number: none(counted.without_number),
-        bookings_online: share(
-            counted.bookings_online,
-            counted.bookings,
-            counted.bookings_online * 2 > counted.bookings,
+        none("without_number", counted.without_number),
+        share(
+            "booked_online",
+            bookings_online,
+            bookings,
+            "more than half",
+            bookings_online * 2 > bookings,
         ),
-    }
+    ]
 }

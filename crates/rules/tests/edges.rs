@@ -79,7 +79,7 @@ fn a_word_is_the_same_in_json_and_in_the_database() {
 }
 
 #[test]
-fn door_answer_in_json() {
+fn door_asks_for_the_card_until_someone_has_seen_it() {
     let hours = [at_hour(date(2027, 3, 3), 19)];
     let ramon = AtTheDoor {
         court: "Court 3",
@@ -88,29 +88,24 @@ fn door_answer_in_json() {
         approved: true,
         code_replaced: false,
         checked_in: None,
-        discount: Some(DiscountKind::Senior),
+        card_to_see: Some(DiscountKind::Senior),
     };
-    let answer = at_the_door(at("2027-03-03T18:52:00"), Some(&ramon));
-    let expected = serde_json::json!({
-        "answer": "welcome",
-        "court": "Court 3",
-        "hours": "7 to 8 PM",
-        "name": "Ramon",
-        "check_card": "senior",
-    });
-    assert_eq!(serde_json::json!(answer), expected);
-    assert_eq!(
-        serde_json::json!(DoorAnswer::NotFound),
-        serde_json::json!({ "answer": "not_found" })
-    );
-
-    // A block took all of the hours: paid, but without a court.
-    let no_court = AtTheDoor {
-        hours: &[],
+    let scan = |booking: &AtTheDoor| {
+        let answer = at_the_door(at("2027-03-03T18:52:00"), Some(booking));
+        (answer.as_str(), answer.sentence())
+    };
+    let sentence = "Look at the card first: Senior citizen".to_owned();
+    assert_eq!(scan(&ramon), ("card", sentence));
+    let seen = AtTheDoor {
+        card_to_see: None,
         ..ramon
     };
-    let answer = at_the_door(at("2027-03-03T18:52:00"), Some(&no_court));
-    assert_eq!(answer, DoorAnswer::NotApproved);
+    let sentence = "Court 3, 7 to 8 PM, Ramon, paid".to_owned();
+    assert_eq!(scan(&seen), ("in", sentence));
+
+    // A block took all of the hours: paid, but without a court.
+    let no_court = AtTheDoor { hours: &[], ..seen };
+    assert_eq!(scan(&no_court).0, "not_approved");
 }
 
 #[test]
@@ -186,14 +181,30 @@ fn morning_list_leaves_one_hour_before_opening() {
 }
 
 #[test]
-fn nothing_counted_is_not_reached() {
+fn nothing_counted_is_neither_reached_nor_missed() {
     let numbers = success_numbers(&Counted::default());
-    let nothing = SuccessNumber {
-        value: None,
-        reached: false,
-    };
-    assert_eq!(numbers.decided_in_time, nothing);
-    assert_eq!(numbers.bookings_online, nothing);
+    let reached = numbers.map(|number| number.reached);
+    assert_eq!(reached, [Some(true), None, Some(true), None]);
+}
+
+#[test]
+fn a_day_without_money_still_lists_every_method() {
+    let day = serde_json::json!(closing_totals(&[]));
+    let bank = serde_json::json!({ "method": "bank", "came_in": "0.00", "went_out": "0.00" });
+    assert_eq!(day["methods"][3], bank);
+    assert_eq!(day["came_in"], "0.00");
+    assert_eq!(day["net"], "0.00");
+}
+
+#[test]
+fn the_player_reads_why_a_payment_was_rejected() {
+    let note = Some("The picture shows another payment");
+    for reason in RejectReason::ALL {
+        assert_eq!(reason.as_str().parse(), Ok(*reason));
+        assert_eq!(serde_json::json!(reason), reason.as_str());
+        let says_note = reason.sentence(note) == "The picture shows another payment";
+        assert_eq!(says_note, *reason == RejectReason::Other);
+    }
 }
 
 #[test]
@@ -271,6 +282,7 @@ fn names_and_notes() {
     assert!(input::name(&"a".repeat(81)).is_err());
     assert!(input::name("Ana\0Cruz").is_err());
     assert!(input::reason("Rain").is_err());
+    assert_eq!(input::block_reason("rain"), Ok("rain".to_owned()));
     assert!(input::reason(&"a".repeat(300)).is_ok());
     assert!(input::reason(&"a".repeat(301)).is_err());
     assert!(input::password("eleven char").is_err());

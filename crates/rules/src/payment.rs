@@ -15,6 +15,31 @@ word_enum! {
     }
 }
 
+word_enum! {
+    /// Why a payment was rejected (FR-19).
+    RejectReason {
+        NoMoney = "no_money",
+        WrongAmount = "wrong_amount",
+        NumberNotFound = "number_not_found",
+        UsedBefore = "used_before",
+        /// Needs a note.
+        Other = "other",
+    }
+}
+
+impl RejectReason {
+    /// What the player reads, in the email and on the page.
+    pub fn sentence(self, note: Option<&str>) -> &str {
+        match self {
+            Self::NoMoney => "The money did not arrive",
+            Self::WrongAmount => "A wrong amount arrived",
+            Self::NumberNotFound => "We could not find the reference number",
+            Self::UsedBefore => "This proof was used before",
+            Self::Other => note.unwrap_or("We could not check the payment"),
+        }
+    }
+}
+
 /// Waited more than 10 minutes, or 60 minutes or less until play (GV-23).
 pub fn is_urgent(proof_at: Timestamp, starts_at: Timestamp, now: Timestamp) -> bool {
     now.duration_since(proof_at) > SignedDuration::from_mins(10)
@@ -75,41 +100,43 @@ pub fn makes_invoice(both_numbers_confirmed_at: Option<Timestamp>, approved_at: 
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-pub struct MoneyFlow {
-    pub received: Money,
-    pub refunded: Money,
+pub struct MethodTotal {
+    pub method: PaymentMethod,
+    pub came_in: Money,
+    pub went_out: Money,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ClosingTotals {
-    pub cash: MoneyFlow,
-    pub gcash: MoneyFlow,
-    pub maya: MoneyFlow,
-    pub bank: MoneyFlow,
-    pub all: MoneyFlow,
+    /// One line for each method, also for those without money.
+    pub methods: Vec<MethodTotal>,
+    pub came_in: Money,
+    pub went_out: Money,
     pub net: Money,
 }
 
 /// Adds up one day (GV-54). Takes single payments or sums per method, in any order.
-pub fn closing_totals(flows: &[(PaymentMethod, MoneyFlow)]) -> ClosingTotals {
-    let sum = |methods: &[PaymentMethod]| {
-        let nothing = MoneyFlow {
-            received: Money::new(0, 2),
-            refunded: Money::new(0, 2),
+pub fn closing_totals(rows: &[MethodTotal]) -> ClosingTotals {
+    let sum_of = |method: PaymentMethod| {
+        let nothing = MethodTotal {
+            method,
+            came_in: Money::new(0, 2),
+            went_out: Money::new(0, 2),
         };
-        let wanted = flows.iter().filter(|(method, _)| methods.contains(method));
-        wanted.fold(nothing, |sum, (_, flow)| MoneyFlow {
-            received: sum.received + flow.received,
-            refunded: sum.refunded + flow.refunded,
+        let its_rows = rows.iter().filter(|row| row.method == method);
+        its_rows.fold(nothing, |sum, row| MethodTotal {
+            method,
+            came_in: sum.came_in + row.came_in,
+            went_out: sum.went_out + row.went_out,
         })
     };
-    let all = sum(PaymentMethod::ALL);
+    let methods: Vec<_> = PaymentMethod::ALL.iter().copied().map(sum_of).collect();
+    let came_in: Money = methods.iter().map(|total| total.came_in).sum();
+    let went_out: Money = methods.iter().map(|total| total.went_out).sum();
     ClosingTotals {
-        cash: sum(&[PaymentMethod::Cash]),
-        gcash: sum(&[PaymentMethod::Gcash]),
-        maya: sum(&[PaymentMethod::Maya]),
-        bank: sum(&[PaymentMethod::Bank]),
-        net: all.received - all.refunded,
-        all,
+        methods,
+        came_in,
+        went_out,
+        net: came_in - went_out,
     }
 }
