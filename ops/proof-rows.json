@@ -14,6 +14,7 @@
   "GV-32",
   "GV-33",
   "GV-34",
+  "GV-35",
   "GV-36",
   "GV-42",
   "GV-43",
@@ -25,7 +26,8 @@
   "GV-51",
   "GV-52",
   "GV-54",
-  "GV-57"
+  "GV-57",
+  "NFR-18"
  ],
  "waiting": {
   "NFR-28": "the test copy at Railway, which only the owner can start",
