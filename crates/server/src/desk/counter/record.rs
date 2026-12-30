@@ -7,6 +7,7 @@ use serde::Serialize;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
+use super::moves::Paid;
 use crate::Problem;
 use crate::activity::{self, LogLine};
 use crate::auth::Me;
@@ -34,6 +35,8 @@ pub struct BookingRecord {
     pub emails: Vec<EmailLine>,
     pub history: Vec<LogLine>,
     pub may: Vec<&'static str>,
+    /// How many hours a new time needs. More than `booking.slot` shows while a block's money is not settled.
+    pub hours_to_move: Option<usize>,
 }
 
 #[derive(Debug, Serialize)]
@@ -126,7 +129,12 @@ pub async fn record(
         emails: emails(db, booking).await?,
         history: activity::history(db, booking).await?,
         may: Vec::new(),
+        hours_to_move: None,
     };
+    // The move itself asks the same, so the two cannot disagree.
+    let paid = Paid::of(db, booking).await?;
+    let can_move = paid.may_move(&record.booking).is_ok();
+    record.hours_to_move = can_move.then_some(paid.hours.len());
     record.may = may(&record, me);
     Ok(record)
 }
@@ -140,10 +148,7 @@ fn may(r: &BookingRecord, me: &Me) -> Vec<&'static str> {
     let unmarked = b.checked_in_at.is_none() && b.missed_at.is_none();
     let invoiced = r.documents.iter().any(|d| d.kind == "invoice");
     let all = [
-        (
-            "move",
-            (confirmed && unmarked) || (b.state == "no_court" && to_settle),
-        ),
+        ("move", r.hours_to_move.is_some()),
         (
             "refund",
             to_settle || (confirmed && r.payments.iter().any(money_left)),
