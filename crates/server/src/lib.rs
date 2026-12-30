@@ -12,6 +12,7 @@ pub mod config;
 pub mod copies;
 pub mod desk;
 pub mod error;
+pub mod extract;
 pub mod mail;
 pub mod observe;
 pub mod once;
