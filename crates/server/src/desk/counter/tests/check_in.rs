@@ -274,8 +274,5 @@ async fn gv_56_ramon_without_his_card(db: PgPool) {
     .fetch_one(&kit.admin)
     .await
     .expect("sums");
-    assert_eq!(
-        (total.to_string(), discount.to_string()),
-        ("400.00".into(), "0.00".into())
-    );
+    assert_eq!((total, discount), (400.into(), 0.into()));
 }
