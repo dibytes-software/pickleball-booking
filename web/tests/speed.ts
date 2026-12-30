@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type CDPSession, type Page } from '@playwright/test'
 
 // The first visit of a player on slow mobile data: 1.6 Mbit a second, 150 ms delay. speed.spec.ts measures the pages
 // with the typed-in answers of serve.ts, live/speed.spec.ts the running program.
@@ -39,27 +39,49 @@ async function slowPhone(browser: Browser, baseURL: string | undefined, evening:
   const line = await context.newCDPSession(page)
   await line.send('Network.enable')
   await line.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: 200_000, uploadThroughput: 93_750 })
-  const weight = { bytes: 0 }
-  line.on('Network.loadingFinished', (event) => (weight.bytes += event.encodedDataLength))
-  return { page, weight }
+  return { page, ...record(line) }
 }
+
+type Loaded = { path: string; from: number; to: number; bytes: number }
+/** What goes over the line and when, in milliseconds since the first request. The page's own list leaves files out. */
+function record(line: CDPSession) {
+  const asked = new Map<string, { path: string; at: number }>()
+  const files: Loaded[] = []
+  let start = 0
+  let moved = Date.now()
+  line.on('Network.requestWillBeSent', ({ requestId, request, timestamp }) => {
+    start ||= timestamp
+    moved = Date.now()
+    asked.set(requestId, { path: new URL(request.url).pathname, at: timestamp })
+  })
+  const over = (id: string, timestamp: number, bytes: number) => {
+    const file = asked.get(id)
+    moved = Date.now()
+    asked.delete(id)
+    if (file) files.push({ path: file.path, from: (file.at - start) * 1000, to: (timestamp - start) * 1000, bytes })
+  }
+  line.on('Network.loadingFinished', (event) => over(event.requestId, event.timestamp, event.encodedDataLength))
+  line.on('Network.loadingFailed', (event) => over(event.requestId, event.timestamp, 0))
+  /** Nothing has been on the line for half a second. */
+  const quiet = () => expect.poll(() => asked.size === 0 && Date.now() - moved > 500, { timeout: 15_000 }).toBe(true)
+  return { files, quiet }
+}
+const told = ({ path, from, to, bytes }: Loaded) => `  ${Math.round(from)} to ${Math.round(to)} ms, ${Math.round(bytes / 1000)} KB, ${path}`
 
 /** The textures are asked for last, once the hours and the photo are there. */
 const textured = (page: Page) => page.locator('html.textures').waitFor({ state: 'attached' })
-async function whole(page: Page) {
-  await textured(page)
-  await page.waitForLoadState('networkidle')
-}
 
-type Loaded = { path: string; from: number; to: number; size: number }
-const loaded = (page: Page) =>
-  page.evaluate(() =>
-    [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')].map((entry): Loaded => {
-      const { name, startTime, responseEnd, encodedBodySize } = entry as PerformanceResourceTiming
-      return { path: new URL(name).pathname, from: startTime, to: responseEnd, size: encodedBodySize }
-    }),
-  )
-const line = ({ path, from, to, size }: Loaded) => `  ${Math.round(from)} to ${Math.round(to)} ms, ${Math.round(size / 1000)} KB, ${path}`
+/** Opens `/` and says when the hours and the photo were there. Read before the textures arrive, because with one of
+ *  them a card counts as the largest piece, and they are no main content. */
+async function firstVisit(browser: Browser, baseURL: string | undefined, evening: string) {
+  const phone = await slowPhone(browser, baseURL, evening)
+  await phone.page.goto('/', { waitUntil: 'commit' })
+  await textured(phone.page)
+  const { hours, largest, piece } = await seen(phone.page)
+  expect(hours, 'the free hours are there').toBeGreaterThan(0)
+  expect(piece, 'the largest piece is the photo').toContain('venue-photo')
+  return { ...phone, hours, largest, main: Math.max(hours, largest) }
+}
 
 const answerTime = (button: HTMLButtonElement) =>
   new Promise<number>((resolve) => {
@@ -84,13 +106,9 @@ export function speedTests({ evening, book, booking }: Place) {
     test.setTimeout(60_000)
     const runs: number[] = []
     for (let run = 0; run < 5; run++) {
-      const { page } = await slowPhone(browser, baseURL, evening)
-      await page.goto('/', { waitUntil: 'commit' })
-      await textured(page)
-      const { hours, largest, piece } = await seen(page)
-      expect(hours, 'the free hours are there').toBeGreaterThan(0)
-      runs.push(Math.max(hours, largest))
-      if (run === 4) console.log([`one visit: hours after ${Math.round(hours)} ms, largest piece after ${Math.round(largest)} ms, ${piece}`, ...(await loaded(page)).map(line)].join('\n'))
+      const { page, files, hours, largest, main } = await firstVisit(browser, baseURL, evening)
+      runs.push(main)
+      if (run === 4) console.log([`one visit: hours after ${Math.round(hours)} ms, photo after ${Math.round(largest)} ms`, ...files.map(told)].join('\n'))
       await page.context().close()
     }
     const middle = runs.toSorted((a, b) => a - b)[2]
@@ -99,20 +117,19 @@ export function speedTests({ evening, book, booking }: Place) {
   })
 
   test('[first-visit-size] [NFR-4] the first visit weighs at most 600 KB, and the textures come last and move nothing', async ({ browser, baseURL }) => {
-    const { page, weight } = await slowPhone(browser, baseURL, evening)
-    await page.goto('/')
-    await whole(page)
-    const { hours, largest, shifts } = await seen(page)
-    const files = await loaded(page)
+    const { page, files, quiet, main } = await firstVisit(browser, baseURL, evening)
+    await quiet()
+    const { shifts } = await seen(page)
+    const bytes = files.reduce((sum, file) => sum + file.bytes, 0)
     const textures = files.filter(({ path }) => /^\/media\/(felt|green|navy|gold|cream)\.webp$/.test(path))
     const first = Math.min(...textures.map(({ from }) => from))
-    console.log(`first visit ${Math.round(weight.bytes / 1000)} KB, main content after ${Math.round(Math.max(hours, largest))} ms, ${textures.length} textures from ${Math.round(first)} ms`)
-    expect(weight.bytes).toBeLessThanOrEqual(600_000)
+    console.log(`first visit ${Math.round(bytes / 1000)} KB, main content after ${Math.round(main)} ms, ${textures.length} textures from ${Math.round(first)} ms`)
+    expect(bytes).toBeLessThanOrEqual(600_000)
     expect(await page.locator('[data-slot=venue-photo]').evaluate((photo: HTMLImageElement) => photo.naturalWidth), 'the photo is a real one').toBeGreaterThan(300)
     expect(files.filter(({ path }) => path.endsWith('.woff2')).length, 'the letters are in it').toBeGreaterThan(1)
     expect(textures.length, 'the textures are in it').toBeGreaterThan(0)
-    expect(first).toBeGreaterThanOrEqual(Math.max(hours, largest))
-    expect(shifts.filter(({ at }) => at >= first)).toEqual([])
+    expect(first, 'the textures come after the main content').toBeGreaterThanOrEqual(main)
+    expect(shifts.filter(({ at }) => at >= first), 'nothing moves when they arrive').toEqual([])
     await page.context().close()
   })
 
@@ -124,10 +141,11 @@ export function speedTests({ evening, book, booking }: Place) {
   for (const { name, address, taps } of pages) {
     test(`[tap-and-layout] [NFR-4] ${name}-nothing-jumps, and a tap is answered within 200 ms`, async ({ browser, baseURL, page: before }) => {
       const path = await address(before)
-      const { page } = await slowPhone(browser, baseURL, evening)
+      const { page, quiet } = await slowPhone(browser, baseURL, evening)
       await page.goto(path)
       await page.getByRole('button', { name: taps[0] }).waitFor()
-      await whole(page)
+      await textured(page)
+      await quiet()
       const shift = (await seen(page)).shifts.reduce((sum, { by }) => sum + by, 0)
       const waits: number[] = []
       for (const tap of taps) waits.push(await page.getByRole('button', { name: tap }).evaluate(answerTime))
