@@ -7,7 +7,7 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   fullyParallel: true,
   workers: process.env.CI ? 4 : undefined,
-  reporter: process.env.CI ? [['line'], ['github']] : 'list',
+  reporter: process.env.CI ? [['line'], ['github'], ['junit', { outputFile: '../results/screens.xml' }]] : 'list',
   timeout: 20_000,
   expect: { timeout: 5000 },
   use: {

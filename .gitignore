@@ -14,3 +14,4 @@ node_modules
 /web/screens
 /web/test-results
 /web/playwright-report
+/results
