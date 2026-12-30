@@ -10,8 +10,11 @@ use uuid::Uuid;
 use crate::bookings::{self, Discount, New};
 use crate::testkit::{As, Kit, manila};
 
+mod blocks;
 mod check_in;
 mod door;
+mod find;
+mod moves;
 mod walk_in;
 
 /// A booking as the player's side leaves it: "held", "to_check", or "confirmed" after Ben approved the payment.
@@ -80,6 +83,30 @@ async fn booked(
     }
     tx.commit().await.expect("commit");
     made.code
+}
+
+/// Somebody online wants this hour. True when they get it.
+async fn hold(kit: &Kit, court: i32, hour: &str) -> bool {
+    let new = New {
+        state: "held",
+        channel: Channel::Online,
+        court: Some(court),
+        hours: vec![manila(hour)],
+        name: "Carla".to_owned(),
+        email: None,
+        mobile: None,
+        company: None,
+        discount: None,
+        card_seen: false,
+        made_by: None,
+    };
+    let mut tx = kit.app.db.begin().await.expect("begin");
+    let made = bookings::make(&mut tx, kit.app.clock.now(), &new).await;
+    let got = made.expect("answer").is_some();
+    if got {
+        tx.commit().await.expect("commit");
+    }
+    got
 }
 
 /// POST /api/staff/bookings/{code}/{what}
