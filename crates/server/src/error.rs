@@ -2,6 +2,8 @@
 
 use std::collections::BTreeMap;
 
+use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
+use axum::extract::{FromRequest, FromRequestParts};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
@@ -95,6 +97,60 @@ impl From<sqlx::Error> for Problem {
             }),
         }
     }
+}
+
+/// The body of a request, sent as JSON. Fields that nobody asked for are ignored; a body that cannot be read is
+/// refused in the usual shape.
+#[derive(FromRequest)]
+#[from_request(via(axum::Json), rejection(Problem))]
+pub struct Sent<T>(pub T);
+
+/// A part of the address, such as the id of a payment. One that cannot be an id is "Not found".
+#[derive(FromRequestParts)]
+#[from_request(via(axum::extract::Path), rejection(Problem))]
+pub struct At<T>(pub T);
+
+/// What stands after the ? of the address.
+#[derive(FromRequestParts)]
+#[from_request(via(axum::extract::Query), rejection(Problem))]
+pub struct Asked<T>(pub T);
+
+/// The details of a rejection can quote what people typed, so nobody gets to read them.
+fn unreadable() -> Problem {
+    let message = "This request could not be read. Please load the page again.";
+    Problem::refused("check_fields", message)
+}
+
+impl From<JsonRejection> for Problem {
+    fn from(e: JsonRejection) -> Self {
+        if e.status() == StatusCode::PAYLOAD_TOO_LARGE {
+            return Self::new(e.status(), "too_big", "This is too big to send.");
+        }
+        unreadable()
+    }
+}
+
+impl From<PathRejection> for Problem {
+    fn from(_: PathRejection) -> Self {
+        Self::not_found()
+    }
+}
+
+impl From<QueryRejection> for Problem {
+    fn from(_: QueryRejection) -> Self {
+        unreadable()
+    }
+}
+
+/// The cleaned value of one field. If it is wrong, the sentence that says what to fix goes to `wrong`.
+pub fn check<T>(
+    wrong: &mut BTreeMap<&'static str, String>,
+    field: &'static str,
+    checked: Result<T, impl ToString>,
+) -> Option<T> {
+    checked
+        .map_err(|fix| wrong.insert(field, fix.to_string()))
+        .ok()
 }
 
 /// Did the database refuse because of this rule (name of a primary or unique index, or of a check)?

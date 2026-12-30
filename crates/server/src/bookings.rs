@@ -3,13 +3,17 @@
 //! Order of locks in every transaction: booking (and its payment), court_hour, number_series, activity_log. The log
 //! comes last, because its writers wait for each other.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
-use rules::Money;
-use serde::Serialize;
+use rules::input::{self, Keyed};
+use rules::{Channel, DiscountKind, Money, SelectionProblem};
+use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
+use crate::error::check;
 use crate::mail::{self, Letter};
 use crate::{Problem, auth, sales, venue};
 
@@ -36,6 +40,262 @@ pub struct BookingLine {
     pub total: Money,
     pub checked_in_at: Option<Timestamp>,
     pub missed_at: Option<Timestamp>,
+}
+
+/// `Company` in web/src/lib/api.ts. A field that is missing counts as empty.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Company {
+    pub name: String,
+    pub address: String,
+    pub tin: String,
+}
+
+impl Company {
+    /// Cleaned. Use it only when `wrong` is still empty at the end.
+    pub fn checked(&self, wrong: &mut BTreeMap<&'static str, String>) -> Self {
+        let name = check(wrong, "company.name", input::company_name(&self.name));
+        let address = input::company_address(&self.address);
+        let address = check(wrong, "company.address", address);
+        let tin = check(wrong, "company.tin", input::tin(&self.tin));
+        Self {
+            name: name.unwrap_or_default(),
+            address: address.unwrap_or_default(),
+            tin: tin.unwrap_or_default(),
+        }
+    }
+}
+
+/// `Discount` in web/src/lib/api.ts.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Discount {
+    pub kind: DiscountKind,
+    #[serde(default)]
+    pub id_number: String,
+}
+
+impl Discount {
+    /// Cleaned. Use it only when `wrong` is still empty at the end.
+    pub fn checked(&self, wrong: &mut BTreeMap<&'static str, String>) -> Self {
+        let id_number = input::discount_id(&self.id_number);
+        let id_number = check(wrong, "discount.id_number", id_number);
+        Self {
+            kind: self.kind,
+            id_number: id_number.unwrap_or_default(),
+        }
+    }
+}
+
+/// `Decision` in web/src/lib/api.ts.
+#[derive(Debug, Clone, Serialize)]
+pub struct Decision {
+    /// "approved" or "rejected".
+    pub what: String,
+    pub by: String,
+    pub at: Timestamp,
+    pub reject_reason: Option<String>,
+    pub note: Option<String>,
+}
+
+/// Rows on one page of a list.
+pub const PAGE: usize = 50;
+
+/// `Page` in web/src/lib/api.ts.
+#[derive(Debug, Serialize)]
+pub struct Page<T> {
+    pub rows: Vec<T>,
+    pub next: Option<String>,
+}
+
+/// `DocumentLine` in web/src/lib/api.ts.
+#[derive(Debug, Clone, Serialize)]
+pub struct DocumentLine {
+    pub id: Uuid,
+    pub kind: String,
+    pub number: Option<i32>,
+    pub issued_at: Timestamp,
+    pub total: Money,
+    pub corrects: Option<i32>,
+}
+
+/// Invoices, credit memos and payment receipts of a booking, oldest first.
+pub async fn documents(db: &mut PgConnection, booking: Uuid) -> sqlx::Result<Vec<DocumentLine>> {
+    let rows = sqlx::query!(
+        r#"select d.id, d.kind, d.number, d.issued_at, d.total, c.number as "corrects?"
+           from sales_document d left join sales_document c on c.id = d.corrects
+           where d.booking_id = $1 order by d.issued_at, d.id"#,
+        booking
+    )
+    .fetch_all(db)
+    .await?;
+    let line = rows.into_iter().map(|r| DocumentLine {
+        id: r.id,
+        kind: r.kind,
+        number: r.number,
+        issued_at: r.issued_at.to_jiff(),
+        total: r.total,
+        corrects: r.corrects,
+    });
+    Ok(line.collect())
+}
+
+/// A booking that is about to be made. Fields and limits are already checked.
+pub struct New {
+    /// "held" or "confirmed".
+    pub state: &'static str,
+    pub channel: Channel,
+    /// `None`: any court that is free for all hours.
+    pub court: Option<i32>,
+    /// In order of time, accepted by `rules::check_selection`.
+    pub hours: Vec<Timestamp>,
+    pub name: String,
+    pub email: Option<Keyed>,
+    pub mobile: Option<Keyed>,
+    pub company: Option<Company>,
+    pub discount: Option<Discount>,
+    /// Staff looked at the card already.
+    pub card_seen: bool,
+    pub made_by: Option<i32>,
+}
+
+/// What a booking got when it was made.
+pub struct Made {
+    pub id: Uuid,
+    pub code: String,
+    /// For the private link.
+    pub secret: [u8; 32],
+    pub total: Money,
+}
+
+/// Writes a booking with the prices of this moment and takes its hours. `None`: at least one hour is taken, or the
+/// court is not in use. Then roll back, because the booking stands there without a court.
+pub async fn make(
+    db: &mut PgConnection,
+    now: Timestamp,
+    new: &New,
+) -> Result<Option<Made>, Problem> {
+    let prices = venue::prices(db).await?;
+    let each: Option<Vec<Money>> = new.hours.iter().map(|hour| prices.price(*hour)).collect();
+    // An hour without a price is not for sale.
+    let (Some(each), Some(listed)) = (each, prices.total(&new.hours)) else {
+        return Err(not_for_sale(SelectionProblem::Closed));
+    };
+    let courts = venue::courts(db).await?;
+    // With "Any" the booking needs a court before it can take one, so it starts with the first.
+    let first = courts
+        .iter()
+        .map(|c| c.id)
+        .find(|id| new.court.is_none_or(|wish| wish == *id));
+    let Some(first) = first else {
+        return Ok(None);
+    };
+    let made = insert(db, now, new, listed, first).await?;
+    let Some(court) = take_hours(db, now, made.id, new.court, &new.hours).await? else {
+        return Ok(None);
+    };
+    if court != first {
+        sqlx::query!(
+            "update booking set court_id = $2 where id = $1",
+            made.id,
+            court
+        )
+        .execute(&mut *db)
+        .await?;
+    }
+    write_lines(db, made.id, court, &new.hours, &each).await?;
+    Ok(Some(made))
+}
+
+/// Why these hours cannot be booked, as an answer.
+pub fn not_for_sale(why: SelectionProblem) -> Problem {
+    Problem::refused("hours", why.to_string())
+}
+
+/// The hours of a booking one by one, each with the price that stays.
+pub async fn write_lines(
+    db: &mut PgConnection,
+    booking: Uuid,
+    court: i32,
+    hours: &[Timestamp],
+    prices: &[Money],
+) -> sqlx::Result<()> {
+    let starts: Vec<_> = hours.iter().map(|hour| hour.to_sqlx()).collect();
+    sqlx::query!(
+        "insert into booking_line (booking_id, starts_at, court_id, price)
+         select $1, starts_at, $2, price from unnest($3::timestamptz[], $4::numeric[]) as priced(starts_at, price)",
+        booking,
+        court,
+        &starts,
+        prices,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+async fn insert(
+    db: &mut PgConnection,
+    now: Timestamp,
+    new: &New,
+    listed: Money,
+    court: i32,
+) -> Result<Made, Problem> {
+    let (Some(first), Some(last)) = (new.hours.first(), new.hours.last()) else {
+        return Err(not_for_sale(SelectionProblem::NoHours));
+    };
+    let (company, discount) = (new.company.as_ref(), new.discount.as_ref());
+    let amounts = rules::amounts(listed, discount.map(|d| d.kind));
+    let (id, secret) = (Uuid::now_v7(), auth::new_secret());
+    loop {
+        let code = new_code(db).await?;
+        let written = sqlx::query!(
+            "insert into booking (id, code, link_secret, state, channel, name, email, email_key, mobile, mobile_key,
+               company_name, company_address, company_tin, discount_kind, discount_id_number, card_seen_at, court_id,
+               starts_at, ends_at, play_day, listed, before_vat, discount, vat, total, made_at, made_by, hold_ends_at)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
+               $22, $23, $24, $25, $26, $27, $28)
+             on conflict (code) do nothing",
+            id,
+            code,
+            &secret[..],
+            new.state,
+            new.channel.as_str(),
+            new.name,
+            new.email.as_ref().map(|email| email.value.as_str()),
+            new.email.as_ref().map(|email| email.key.as_str()),
+            new.mobile.as_ref().map(|mobile| mobile.value.as_str()),
+            new.mobile.as_ref().map(|mobile| mobile.key.as_str()),
+            company.map(|c| c.name.as_str()),
+            company.map(|c| c.address.as_str()),
+            company.map(|c| c.tin.as_str()),
+            discount.map(|d| d.kind.as_str()),
+            discount.map(|d| d.id_number.as_str()),
+            new.card_seen.then_some(now.to_sqlx()),
+            court,
+            first.to_sqlx(),
+            (*last + jiff::SignedDuration::from_hours(1)).to_sqlx(),
+            rules::day_of(*first).to_sqlx(),
+            amounts.listed,
+            amounts.before_vat,
+            amounts.discount,
+            amounts.vat,
+            amounts.total,
+            now.to_sqlx(),
+            new.made_by,
+            (new.state == "held").then(|| rules::hold_ends_at(now).to_sqlx()),
+        )
+        .execute(&mut *db)
+        .await?;
+        // Someone may have drawn the same code at the same moment. Then the table keeps the first, and we draw again.
+        if written.rows_affected() == 1 {
+            return Ok(Made {
+                id,
+                code,
+                secret,
+                total: amounts.total,
+            });
+        }
+    }
 }
 
 /// The bookings with these ids, in this order, with one question to the database.
