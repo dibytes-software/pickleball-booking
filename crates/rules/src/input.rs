@@ -141,6 +141,17 @@ pub fn tin(typed: &str) -> Checked<String> {
     }
 }
 
+/// The number on a paper invoice, such as 000124. The zeros in front belong to it.
+pub fn paper_number(typed: &str) -> Checked<String> {
+    let value = typed.trim();
+    let allowed = |sign: u8| sign.is_ascii_alphanumeric() || sign == b'-';
+    if (1..=20).contains(&value.len()) && value.bytes().all(allowed) {
+        Ok(value.to_owned())
+    } else {
+        Err("Type the number on the paper invoice, 1 to 20 letters, digits and dashes")
+    }
+}
+
 /// The price of one hour.
 pub fn price(typed: &str) -> Checked<Money> {
     pesos(typed, 1..=100_000).ok_or("Type a price from ₱1.00 to ₱100,000.00")
