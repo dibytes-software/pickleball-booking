@@ -8,8 +8,8 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
+use rules::Channel;
 use rules::input::{self, Keyed};
-use rules::{Amounts, Channel, DiscountKind, Money, SelectionProblem};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -17,7 +17,7 @@ use uuid::Uuid;
 
 use super::booking::{PlayerBooking, player_booking};
 use super::days;
-use crate::bookings::{self, Company, Discount, New};
+use crate::bookings::{self, Company, Discount, New, Quote, QuoteRequest};
 use crate::error::{Sent, check};
 use crate::once::Once;
 use crate::{App, Problem, auth, venue};
@@ -49,64 +49,14 @@ impl ByConnection {
     }
 }
 
-/// `QuoteRequest` in web/src/lib/api.ts.
-#[derive(Deserialize)]
-pub struct QuoteRequest {
-    hours: Vec<Timestamp>,
-    discount: Option<DiscountKind>,
-}
-
-#[derive(Serialize)]
-pub struct Quote {
-    amounts: Amounts,
-    lines: Vec<PricedHour>,
-}
-
-#[derive(Serialize)]
-struct PricedHour {
-    starts_at: Timestamp,
-    price: Money,
-}
-
 pub async fn quote(
     State(app): State<App>,
     Sent(wish): Sent<QuoteRequest>,
 ) -> Result<Json<Quote>, Problem> {
     let mut db = app.db.acquire().await?;
-    let hours = in_order(&wish.hours);
-    can_be_booked(&mut db, app.clock.now(), &hours).await?;
-    let prices = venue::prices(&mut db).await?;
-    let line = |starts_at: &Timestamp| {
-        Some(PricedHour {
-            starts_at: *starts_at,
-            price: prices.price(*starts_at)?,
-        })
-    };
-    let lines: Option<Vec<_>> = hours.iter().map(line).collect();
-    // An hour without a price is not for sale.
-    let (Some(lines), Some(listed)) = (lines, prices.total(&hours)) else {
-        return Err(bookings::not_for_sale(SelectionProblem::Closed));
-    };
-    Ok(Json(Quote {
-        amounts: rules::amounts(listed, wish.discount),
-        lines,
-    }))
-}
-
-fn in_order(hours: &[Timestamp]) -> Vec<Timestamp> {
-    let mut hours = hours.to_vec();
-    hours.sort_unstable();
-    hours
-}
-
-async fn can_be_booked(
-    db: &mut PgConnection,
-    now: Timestamp,
-    hours: &[Timestamp],
-) -> Result<(), Problem> {
-    venue::must_be_open(db).await?;
-    let opening = venue::opening(db).await?;
-    rules::check_selection(now, &opening, hours, Channel::Online).map_err(bookings::not_for_sale)
+    venue::must_be_open(&mut db).await?;
+    let quote = bookings::quote(&mut db, app.clock.now(), wish, Channel::Online).await?;
+    Ok(Json(quote))
 }
 
 /// `HoldRequest` in web/src/lib/api.ts. Price, state and everything else that a page might send along is ignored.
@@ -136,12 +86,14 @@ impl HoldRequest {
         if company.is_some() && discount.is_some() {
             wrong.insert("company", input::COMPANY_OR_DISCOUNT.to_owned());
         }
+        let mut hours = self.hours.clone();
+        hours.sort_unstable();
         match (name, email, mobile) {
             (Some(name), Some(email), Some(mobile)) if wrong.is_empty() => Ok(New {
                 state: "held",
                 channel: Channel::Online,
                 court: self.court_id,
-                hours: in_order(&self.hours),
+                hours,
                 name,
                 email: Some(email),
                 mobile: Some(mobile),
@@ -175,7 +127,9 @@ pub async fn hold(
         return Ok(Json(answer));
     }
     let hours = &wanted.hours;
-    can_be_booked(&mut tx, now, hours).await?;
+    venue::must_be_open(&mut tx).await?;
+    let opening = venue::opening(&mut tx).await?;
+    rules::check_selection(now, &opening, hours, wanted.channel).map_err(bookings::not_for_sale)?;
     refuse_too_many(&app, &mut tx, now, &wanted, &connection).await?;
     let Some(made) = bookings::make(&mut tx, now, &wanted).await? else {
         tx.rollback().await?;
