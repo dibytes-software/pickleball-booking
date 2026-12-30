@@ -150,11 +150,11 @@ change_to() {
   bash ops/test/start-app.sh "$1" "$out"
   curl -sf "$PUBLIC_URL/readyz" | grep '^ready'
 }
-# One court hour, taken as a player does. usage: book <days from today>
+# One court hour, taken as a player does; says the private link. usage: book <days from today>
 book() {
   curl -sSf "$PUBLIC_URL/api/bookings" -H 'content-type: application/json' -H "idempotency-key: $(cat /proc/sys/kernel/random/uuid)" \
     -d "{\"court_id\":1,\"hours\":[\"$(TZ=Asia/Manila date -d "+$1 days" +%F)T10:00:00+08:00\"],\"name\":\"Leo Santos\",
-      \"email\":\"leo$1@example.com\",\"mobile\":\"0917 556 00$1\",\"company\":null,\"discount\":null}" | grep -q '"code"'
+      \"email\":\"leo$1@example.com\",\"mobile\":\"0917 556 00$1\",\"company\":null,\"discount\":null}" | grep -oE '"link":"[^"]+"' | cut -d'"' -f4 | sed 's/.*#//'
 }
 undone_after_a_table_change() {
   psql "$DATABASE_OWNER_URL" -qv ON_ERROR_STOP=1 <<'SQL'
@@ -165,11 +165,14 @@ SQL
   change_to "$program"
   book 10
 }
-there_and_back() {
+old_on_new() {
   chmod +x "$before"
   change_to "$before"
-  book 11
+  book 11 > "$tmp/by-the-old-one"
+}
+new_reads_old() {
   change_to "$program"
+  curl -sSf "$PUBLIC_URL/api/booking" -H "authorization: Booking $(cat "$tmp/by-the-old-one")" | grep -o '"name":"Leo Santos"'
   book 12
 }
 
@@ -185,7 +188,8 @@ check threat_database_attack_the_login_of_the_app_cannot_destroy_records login_o
 check watch_2_without_an_hourly_copy_there_is_no_signal no_copy_no_signal
 check data_durable_ack_nothing_answered_is_lost_in_a_hard_stop hard_stop
 if [ -n "$before" ]; then
-  check data_migrations_safe_the_version_before_runs_on_these_tables_and_back there_and_back
+  check data_migrations_safe_old_version_on_the_new_database old_on_new
+  check data_migrations_safe_new_version_reads_old_data new_reads_old
 else
   echo "::warning::No program of the version before in the cache, so that drill did not run."
 fi

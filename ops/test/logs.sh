@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Looks through the log of a program that browsers have used: every line has time, level and, inside a request, its number;
-# and nothing that the database knows about a person stands in it (NFR-27).
-# usage: ops/test/logs.sh <log file>     Reads the database at DATABASE_OWNER_URL, or the one of ops/test/settings.sh.
+# Looks at a running program that browsers have used. In its log every line has time, level and, inside a request, its
+# number, and nothing that the database knows about a person (NFR-27). In what a browser can load stands no secret.
+# usage: ops/test/logs.sh <log file>     The program and the database are those of ops/test/settings.sh.
 source "$(dirname "$0")/check.sh"
 source ops/test/settings.sh
 log=$1
-found=$(mktemp) marks=$(mktemp)
-trap 'rm -f "$found" "$marks"' EXIT
+tmp=$(mktemp -d)
+found=$tmp/found marks=$tmp/marks
+trap 'rm -rf "$tmp"' EXIT
+secrets() {
+  printf '%s\n' "$SECRET_KEY" "$RESEND_API_KEY" "$RESEND_WEBHOOK_SECRET" "$METRICS_TOKEN" "$COPY_KEY_SECRET" "$DATABASE_URL" \
+    "$(sed -E 's|.*:([^@]+)@.*|\1|' <<<"$DATABASE_URL")"
+}
 
 every_line_has_its_parts() {
   [ -s "$log" ]
@@ -30,10 +35,26 @@ with said (mark) as (
 select mark from said where length(mark) >= 5
 SQL
   echo "$(wc -l < "$marks") marks"
-  for value in "$SECRET_KEY" "$RESEND_API_KEY" "$RESEND_WEBHOOK_SECRET" "$METRICS_TOKEN"; do echo "$value" >> "$marks"; done
+  secrets >> "$marks"
   ! grep -nFf "$marks" "$log" > "$found" || { cut -c1-300 "$found" | head; return 1; }
 }
+# Every file of the pages, each found in the ones before, and answers to somebody who is not signed in. With headers.
+no_secret_in_what_a_browser_loads() {
+  local path wanted='/ /healthz /readyz /metrics /api/venue /api/staff/me /api/staff/settings /api/booking /nothing-here'
+  mkdir "$tmp/loaded"
+  for _ in 1 2 3 4; do
+    for path in $wanted; do
+      [ -e "$tmp/loaded/${path//\//_}" ] || curl -si "$PUBLIC_URL$path" > "$tmp/loaded/${path//\//_}"
+    done
+    wanted=$(grep -rohE '[A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(js|css)' "$tmp/loaded" | sort -u | sed 's|^|/assets/|')
+  done
+  echo "$(grep -rlE '^HTTP.* 200' "$tmp/loaded" | wc -l) files and answers"
+  [ "$(grep -rlE '^HTTP.* 200' "$tmp/loaded" | wc -l)" -gt 20 ]
+  secrets > "$tmp/secrets"
+  ! grep -rlFf "$tmp/secrets" "$tmp/loaded"
+}
 
+check configuration_no_secret_reaches_the_browser no_secret_in_what_a_browser_loads
 check nfr_27_every_log_line_has_time_level_and_request_number every_line_has_its_parts
 check nfr_27_nothing_about_people_or_keys_in_the_logs nothing_about_people
 exit $failed

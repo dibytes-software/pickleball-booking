@@ -86,7 +86,7 @@ knows_itself_alive() {
   return 1
 }
 
-check configuration_names_each_missing_setting names_each_missing_setting
+check configuration_does_not_start_without_a_required_setting names_each_missing_setting
 check configuration_test_copy_needs_the_owners_address test_copy_needs_the_owners_address
 check configuration_example_explains_every_setting example_explains_every_setting
 check configuration_no_secret_in_the_built_app no_secret_inside

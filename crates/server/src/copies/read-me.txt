@@ -1,7 +1,7 @@
 Everything the booking app has stored.
 
 spreadsheets/   Lists that open in any spreadsheet program: sales, legal discounts, bookings, payments with refunds, and
-                the log. They are the same files as under "Money and reports". Times are those of Manila.
+                the log. They are the same files as under "Money". Times are those of Manila.
 files/          Every invoice, credit memo and payment receipt as PDF.
 database.dump   A standard copy of the whole PostgreSQL 18 database, payment pictures included. Only the sign-ins,
                 password links and backup codes of staff are left out.

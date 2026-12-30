@@ -9,10 +9,10 @@ DATABASE_URL=${APP_DATABASE_URL:-postgres://booking_app:madeupmadeupmadeup@local
 : "${SECRET_KEY:=bWFkZS11cC1tYWRlLXVwLW1hZGUtdXAtbWFkZS11cCE=}"
 : "${STAND_INS_PORT:=8025}"
 : "${RESEND_URL:=http://localhost:$STAND_INS_PORT}"
-: "${RESEND_API_KEY:=made-up}"
+: "${RESEND_API_KEY:=made-up-mail-key}"
 : "${RESEND_WEBHOOK_SECRET:=whsec_bWFkZS11cC1mb3ItdGVzdHM=}"
 : "${MAIL_FROM:=Test Courts <courts@example.com>}"
-: "${METRICS_TOKEN:=made-up}"
+: "${METRICS_TOKEN:=made-up-metrics-token}"
 : "${LIMIT_FACTOR:=100}"
 : "${COPY_ENDPOINT:=file://$PWD/results/outside}" # a folder in place of the storage outside
 : "${COPY_BUCKET:=pickleball}"
