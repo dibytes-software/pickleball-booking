@@ -528,13 +528,15 @@ async fn fr_51_one_owner_always_stays_and_a_new_one_needs_the_app(db: PgPool) {
     assert_eq!((used.0, used.1["code"].as_str()), (GONE, Some("not_found")));
     let codes = body["backup_codes"].as_array().expect("codes").clone();
     assert_eq!(codes.len(), 10);
-    let stored = "select count(*) from request where answer::text like '%-%'";
-    assert_eq!(
-        kit.count(stored).await,
-        0,
-        "backup codes are shown once and never saved"
-    );
     let code = codes[0].as_str().expect("text");
+    let answers: Vec<String> = sqlx::query_scalar("select answer::text from request")
+        .fetch_all(&kit.admin)
+        .await
+        .expect("answers");
+    assert!(
+        !answers.join("\n").contains(code),
+        "shown once, never saved"
+    );
     assert_eq!(sign_in(&kit, "ben@example.com", NEW, code).await.0, OK);
 
     let (status, _) = put(

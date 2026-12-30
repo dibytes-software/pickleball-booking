@@ -38,7 +38,7 @@ fn answer<Files: rust_embed::RustEmbed>(path: &str) -> Response {
         ];
         return (headers, Body::from(file.data)).into_response();
     }
-    if path.contains('.') {
+    if path.contains('.') && path != "index.html" {
         return Problem::not_found().into_response();
     }
     match Files::get("index.html") {
@@ -50,5 +50,48 @@ fn answer<Files: rust_embed::RustEmbed>(path: &str) -> Response {
             (headers, Body::from(page.data)).into_response()
         }
         None => (StatusCode::NOT_FOUND, "The pages are not built.").into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A page, a script and a text file.
+    #[derive(rust_embed::RustEmbed)]
+    #[folder = "tests/pages/"]
+    struct Few;
+
+    #[tokio::test]
+    async fn pages_files_and_what_is_missing() {
+        let page = "text/html; charset=utf-8";
+        let for_ever = "public, max-age=31536000, immutable";
+        for (path, status, kind, keep) in [
+            ("", 200, page, "no-cache"),
+            ("index.html", 200, page, "no-cache"),
+            ("staff/password", 200, page, "no-cache"),
+            ("assets/app-1a2b.js", 200, "text/javascript", for_ever),
+            ("robots.txt", 200, "text/plain", "public, max-age=3600"),
+            // An old page asks for a script that the new version does not have: not the page in its place.
+            ("assets/app-0000.js", 404, "application/json", ""),
+            ("../Cargo.toml", 404, "application/json", ""),
+        ] {
+            let answer = answer::<Few>(path);
+            assert_eq!(answer.status().as_u16(), status, "{path}");
+            let of = |name| {
+                let value = answer.headers().get(name);
+                value.map_or("", |v| v.to_str().expect("text"))
+            };
+            assert!(of(header::CONTENT_TYPE).starts_with(kind), "{path}");
+            assert_eq!(of(header::CACHE_CONTROL), keep, "{path}");
+        }
+        for (method, path, status) in [
+            (Method::GET, "/api", 404),
+            (Method::GET, "/api/nothing", 404),
+            (Method::POST, "/about", 405),
+        ] {
+            let answer = serve(method, Uri::from_static(path)).await;
+            assert_eq!(answer.status().as_u16(), status, "{path}");
+        }
     }
 }

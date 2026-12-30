@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv6Addr};
 use std::num::NonZeroU32;
-use std::sync::{Mutex, PoisonError};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use axum::http::{HeaderMap, Method};
@@ -19,16 +20,17 @@ use crate::clock::Clock;
 use crate::config::Settings;
 use crate::{App, Problem, auth};
 
-/// The app's clock for governor, so that tests can let time pass.
+/// The app's clock for governor, so that tests can let time pass. It never goes back: a computer whose clock is set
+/// right would otherwise refuse everybody until the old time is reached again.
 #[derive(Clone)]
-struct Ticks(Clock);
+struct Ticks(Clock, Arc<AtomicU64>);
 
 impl governor::clock::Clock for Ticks {
     type Instant = Duration;
 
     fn now(&self) -> Duration {
-        let since = self.0.now().duration_since(Timestamp::UNIX_EPOCH);
-        since.unsigned_abs()
+        let now = self.0.now().as_millisecond().unsigned_abs();
+        Duration::from_millis(self.1.fetch_max(now, Ordering::Relaxed).max(now))
     }
 }
 
@@ -52,11 +54,12 @@ const STRANGERS: usize = 50_000;
 impl Limits {
     /// `times` raises every limit: 1 on the live site.
     pub fn new(clock: &Clock, times: u32) -> Self {
+        let ticks = Ticks(clock.clone(), Arc::default());
         let limiter = |count: u32, within: Duration| {
             let count = NonZeroU32::new(count.saturating_mul(times)).unwrap_or(NonZeroU32::MIN);
             let quota = Quota::with_period(within / count.get()).expect("longer than nothing");
             let store = DashMapStateStore::default();
-            Limiter::new(quota.allow_burst(count), store, Ticks(clock.clone()))
+            Limiter::new(quota.allow_burst(count), store, ticks.clone())
         };
         Self {
             signing_in: limiter(20, MINUTE),
