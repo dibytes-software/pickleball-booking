@@ -382,6 +382,24 @@ pub async fn lines(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<Vec<Book
     Ok(line.collect())
 }
 
+/// What the hours cost that the booking is still paid for: all but those that a block took. An hour whose entry on
+/// To settle was closed with a note, without money back, still counts. `rules::to_pay_without_card` makes of it what
+/// the player pays at the door when the card is missing.
+pub async fn paid_for(db: &mut PgConnection, booking: Uuid) -> sqlx::Result<Amounts> {
+    let b = sqlx::query!(
+        r#"select b.discount_kind,
+             (select coalesce(sum(l.price), 0) from booking_line l where l.booking_id = b.id and (l.lost_at is null
+                or exists (select from to_settle t where t.booking_id = b.id and t.created_at = l.lost_at
+                             and t.closed_how = 'other'))) as "listed!"
+           from booking b where b.id = $1"#,
+        booking
+    )
+    .fetch_one(db)
+    .await?;
+    let kind = b.discount_kind.and_then(|kind| kind.parse().ok());
+    Ok(rules::amounts(b.listed, kind))
+}
+
 /// Locks a booking until the end of the transaction. Every change starts with this.
 pub async fn lock(db: &mut PgConnection, code: &str) -> Result<Uuid, Problem> {
     let id = sqlx::query_scalar!("select id from booking where code = $1 for update", code)

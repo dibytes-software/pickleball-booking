@@ -251,6 +251,13 @@ async fn the_rest_stays_and_every_payment_is_settled(db: PgPool) {
     // Two hours were 571.43 with the discount, one is 285.71.
     let expected = ("to_check".to_owned(), 1, vec!["285.72".to_owned()]);
     assert_eq!(standing(&kit, &ben, &mia).await, expected);
+    // Without her card she pays for the hour that is left, not for both.
+    let id = sqlx::query_scalar("select id from booking where code = $1").bind(&mia);
+    let id = id.fetch_one(&kit.admin).await.expect("Mia");
+    let mut db = kit.app.db.acquire().await.expect("db");
+    let paid = bookings::paid_for(&mut db, id).await.expect("amounts");
+    let without = rules::to_pay_without_card(&paid);
+    assert_eq!(format!("{} {without}", paid.total), "285.71 114.29");
     let both = vec!["285.71".to_owned(), "114.29".to_owned()];
     let (state, _, mut amounts) = standing(&kit, &ben, &ramon).await;
     amounts.sort_by(|a, b| b.cmp(a));
