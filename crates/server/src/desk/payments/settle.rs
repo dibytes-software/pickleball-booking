@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use super::{Standing, input, not_possible, standing, tell};
+use super::{Standing, input, needed, not_possible, standing, tell};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
 use crate::bookings::{PAGE, Page};
@@ -114,7 +114,8 @@ pub(super) async fn sale_left(
              d.total - coalesce(sum(m.total), 0) as "total!",
              d.vatable_sales - coalesce(sum(m.vatable_sales), 0) as "vatable_sales!",
              d.vat_exempt_sales - coalesce(sum(m.vat_exempt_sales), 0) as "vat_exempt_sales!"
-           from sales_document d left join sales_document m on m.corrects = d.id
+           from sales_document d
+             left join sales_document m on m.booking_id = d.booking_id and m.corrects = d.id
            where d.id = (select i.id from sales_document i where i.booking_id = $1 and i.kind = 'invoice'
                          order by i.number desc limit 1)
            group by d.id"#,
@@ -164,9 +165,11 @@ pub async fn list(
 
 /// An open entry of the list.
 pub(super) struct Open {
+    pub id: Uuid,
     pub payment: Uuid,
     pub why: String,
     pub amount: Money,
+    pub created_at: Timestamp,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -190,8 +193,7 @@ pub async fn close(
     once: Once,
     Sent(sent): Sent<Close>,
 ) -> Result<StatusCode, Problem> {
-    let note = input::reason(&sent.note)
-        .map_err(|fix| Problem::fields([("note", fix.to_owned())].into()))?;
+    let note = needed("note", input::reason(&sent.note))?;
 
     let now = app.clock.now();
     let mut tx = app.db.begin().await?;
@@ -241,7 +243,7 @@ async fn lock_entry(db: &mut PgConnection, id: Uuid) -> Result<Open, Problem> {
     .await?
     .ok_or_else(Problem::not_found)?;
     let entry = sqlx::query!(
-        r#"select s.payment_id, s.why, s.amount, s.closed_at, p.name as "by?"
+        r#"select s.payment_id, s.why, s.amount, s.created_at, s.closed_at, p.name as "by?"
            from to_settle s left join staff p on p.id = s.closed_by where s.id = $1"#,
         id
     )
@@ -256,9 +258,11 @@ async fn lock_entry(db: &mut PgConnection, id: Uuid) -> Result<Open, Problem> {
         ));
     }
     Ok(Open {
+        id,
         payment: entry.payment_id,
         why: entry.why,
         amount: entry.amount,
+        created_at: entry.created_at.to_jiff(),
     })
 }
 
