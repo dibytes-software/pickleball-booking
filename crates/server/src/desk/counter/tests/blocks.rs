@@ -1,6 +1,7 @@
 //! Rain and repairs: what a block takes, and who gets what for it.
 
 use axum::http::Method;
+use futures_util::FutureExt;
 use futures_util::future::{join_all, join3};
 
 use super::*;
@@ -251,6 +252,13 @@ async fn the_rest_stays_and_every_payment_is_settled(db: PgPool) {
     // Two hours were 571.43 with the discount, one is 285.71.
     let expected = ("to_check".to_owned(), 1, vec!["285.72".to_owned()]);
     assert_eq!(standing(&kit, &ben, &mia).await, expected);
+    // Without her card she pays for the hour that is left, not for both.
+    let id = sqlx::query_scalar("select id from booking where code = $1").bind(&mia);
+    let id = id.fetch_one(&kit.admin).await.expect("Mia");
+    let mut db = kit.app.db.acquire().await.expect("db");
+    let paid = bookings::paid_for(&mut db, id).await.expect("amounts");
+    let without = rules::to_pay_without_card(&paid);
+    assert_eq!(format!("{} {without}", paid.total), "285.71 114.29");
     let both = vec!["285.71".to_owned(), "114.29".to_owned()];
     let (state, _, mut amounts) = standing(&kit, &ben, &ramon).await;
     amounts.sort_by(|a, b| b.cmp(a));
@@ -319,4 +327,79 @@ async fn threat_race_for_court(db: PgPool) {
         kit.count("select count(*) from booking").await,
         (held + sold) as i64
     );
+}
+
+/// 7 PM comes while the block waits for another one, and the hour from 6 to 7 is over.
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_block_reads_the_clock_when_its_turn_comes(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:59:59");
+    let ben = kit.sign_in("Ben").await;
+    let area = area(&[1], "2027-03-03 18:00", "2027-03-03 20:00");
+    let seen = look_at(&kit, &ben, &area).await["seen"].clone();
+    let lock = "lock table block in share row exclusive mode";
+    let request = vec![save(&kit, &ben, &area, &seen).boxed_local()];
+    let answers = kit
+        .behind_a_lock(lock, "2027-03-03 19:00:00", request)
+        .await;
+    assert_eq!(answers[0].0, StatusCode::BAD_REQUEST, "{}", answers[0].1);
+    assert_eq!(
+        answers[0].1["fields"]["starts_at"],
+        "This hour has already ended"
+    );
+}
+
+/// The payments on the newest invoice of a booking.
+async fn money_received(kit: &Kit, code: &str) -> Vec<String> {
+    sqlx::query_scalar(
+        "select array(select p->>'amount' from jsonb_array_elements(d.content->'payments') p)
+         from sales_document d join booking b on b.id = d.booking_id
+         where b.code = $1 and d.kind = 'invoice' order by d.number desc limit 1",
+    )
+    .bind(code)
+    .fetch_one(&kit.admin)
+    .await
+    .expect("an invoice")
+}
+
+/// An invoice that follows a refund lists the money the venue kept, not all that ever came in.
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_later_invoice_lists_what_was_kept(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    kit.at("2027-03-03 17:00:00");
+    let hours = ["2027-03-03 19:00", "2027-03-03 20:00"];
+    let senior = Some(DiscountKind::Senior);
+    let ramon = booked(&kit, "confirmed", "Ramon", 2, &hours, senior).await;
+    let ana = booked(&kit, "confirmed", "Ana", 3, &hours, None).await;
+    let ben = kit.sign_in("Ben").await;
+    block(&kit, &ben, &area(&[2, 3], hours[1], "2027-03-03 21:00")).await;
+    let refund = |code: &str, amount: &str| {
+        let (kit, ben, code) = (&kit, &ben, code.to_owned());
+        let back = json!({
+            "to_settle_id": null, "amount": amount, "method": "cash", "reference_number": null,
+            "refunded_on": "2027-03-03", "reason": "The second hour was closed",
+        });
+        async move {
+            let (status, r) = act(kit, ben, &code, "refund", back).await;
+            assert_eq!(status, StatusCode::OK, "{r}");
+        }
+    };
+    refund(&ramon, "285.72").await;
+    refund(&ana, "400.00").await;
+    let (status, r) = act(&kit, &ben, &ramon, "no-card", json!({"method": "cash"})).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    assert_eq!(r["amounts"]["total"], "400.00");
+    assert_eq!(money_received(&kit, &ramon).await, ["285.71", "114.29"]);
+
+    let carla = kit.sign_in("Carla").await;
+    let name = json!({"name": "Ana Cruz", "company": null, "reason": "The name was wrong"});
+    let (status, r) = act(&kit, &carla, &ana, "correct-invoice", name.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    assert_eq!(money_received(&kit, &ana).await, ["400.00"]);
+    // The first payment went back in full, so only the difference from the door is left.
+    refund(&ramon, "285.71").await;
+    let (status, r) = act(&kit, &carla, &ramon, "correct-invoice", name).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    assert_eq!(money_received(&kit, &ramon).await, ["114.29"]);
 }
