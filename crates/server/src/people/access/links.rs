@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
-use super::sign_in::{field, take_try, wrong_or_locked};
+use super::sign_in::field;
 use super::{codes, passwords, tell_owners};
 use crate::activity::{self, By, Entry};
 use crate::auth::{self, Me};
@@ -105,33 +105,46 @@ pub async fn forgot(
     Json(form): Json<ForgotRequest>,
 ) -> Result<StatusCode, Problem> {
     let now = app.clock.now();
+    // Counts from here. The answer comes no sooner, so that its time does not tell whether an email was written.
+    let no_sooner = tokio::time::sleep(std::time::Duration::from_millis(200));
     let mut tx = app.db.begin().await?;
     if once.before(&mut tx, now, &form).await?.is_some() {
         return Ok(StatusCode::NO_CONTENT);
     }
-    // One email a minute, so that nobody can fill someone's mailbox.
+    let email = input::email(&form.email).map(|email| email.key);
+    // Locked, so that many requests at the same moment count each other's links.
     let person = sqlx::query!(
-        "select id, email as \"email!\" from staff p where email_key = $1 and switched_off_at is null
-           and (role = 'clerk' or totp_secret is not null)
-           and not exists (select from staff_link l where l.staff_id = p.id and l.purpose = 'reset' and l.made_at > $2)",
-        input::email(&form.email).map(|email| email.key).unwrap_or_default(),
-        (now - jiff::SignedDuration::from_mins(1)).to_sqlx(),
+        "select id, email as \"email!\" from staff where email_key = $1 and switched_off_at is null
+           and (role = 'clerk' or totp_secret is not null) for update",
+        email.unwrap_or_default(),
     )
     .fetch_optional(&mut *tx)
     .await?;
-    if let Some(person) = person {
-        send_link(
-            &app,
-            &mut tx,
-            now,
-            (person.id, &person.email),
-            Purpose::Reset,
-        )
-        .await?;
+    if let Some(person) = person
+        && may_send(&mut tx, now, person.id).await?
+    {
+        let to = (person.id, person.email.as_str());
+        send_link(&app, &mut tx, now, to, Purpose::Reset).await?;
     }
     once.after(&mut tx, &()).await?;
     tx.commit().await?;
+    no_sooner.await;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// One email a minute, and no more while three links are open, so that nobody can fill someone's mailbox or use up
+/// the emails that the venue may send in a month.
+async fn may_send(db: &mut PgConnection, now: Timestamp, staff: i32) -> Result<bool, Problem> {
+    let links = sqlx::query!(
+        "select count(*) as \"open!\", max(made_at) as \"last?\" from staff_link
+         where staff_id = $1 and purpose = 'reset' and ends_at > $2",
+        staff,
+        now.to_sqlx(),
+    )
+    .fetch_one(db)
+    .await?;
+    let a_minute_ago = now - jiff::SignedDuration::from_mins(1);
+    Ok(links.open < 3 && links.last.is_none_or(|last| last.to_jiff() <= a_minute_ago))
 }
 
 /// An unused link in time, and whose it is.
@@ -246,6 +259,10 @@ pub async fn use_link(
         return Ok(Json(answer));
     }
     let link = open_link(&mut tx, &headers, now).await?;
+    // The person first and the link after, in the order in which accounts are changed.
+    sqlx::query!("select id from staff where id = $1 for update", link.staff)
+        .fetch_one(&mut *tx)
+        .await?;
     let flaw = passwords::flaw(&mut tx, &form.password, &link.name, &link.email).await?;
     if let Some(fix) = flaw {
         return Err(field("password", fix));
@@ -313,11 +330,7 @@ async fn check_code(
         let step = codes::step_of(app, link.staff, sealed, typed, now)?;
         return step.map(Some).ok_or(wrong);
     }
-    // Counted outside this transaction, because a refused request takes back everything inside.
-    let tries = take_try(&app.db, link.staff, now).await?;
-    if !codes::use_code(app, db, link.staff, typed, now).await? {
-        return Err(wrong_or_locked(tries, wrong));
-    }
+    codes::take_code(app, db, link.staff, typed, wrong).await?;
     Ok(None)
 }
 

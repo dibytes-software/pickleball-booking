@@ -10,9 +10,10 @@ use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use rules::{LOCKED_FOR, SESSION_LASTS, WRONG_PASSWORDS, input};
 use serde::{Deserialize, Serialize};
-use sqlx::PgPool;
+use sqlx::{PgExecutor, PgPool};
 
-use super::{codes, passwords};
+use super::codes::{self, Code};
+use super::passwords;
 use crate::activity::{self, By, Entry};
 use crate::auth::{self, COOKIE, Me};
 use crate::once::Once;
@@ -47,7 +48,7 @@ pub fn locked() -> Problem {
     Problem::new(
         StatusCode::LOCKED,
         "locked",
-        "Five wrong tries. Signing in is locked for 15 minutes. Then try again, or set a new password by email.",
+        "Five wrong tries. Please wait 15 minutes, then try again.",
     )
 }
 
@@ -63,7 +64,7 @@ pub fn wrong_or_locked(tries: i16, wrong: Problem) -> Problem {
 
 /// Counts a try before anything is compared, so that many at the same moment do not slip through together.
 /// Answers how many there are now, or "locked" without looking at what was typed.
-pub async fn take_try(db: &PgPool, staff: i32, now: Timestamp) -> Result<i16, Problem> {
+async fn take_try(db: &PgPool, staff: i32, now: Timestamp) -> Result<i16, Problem> {
     sqlx::query_scalar!(
         "update staff set last_wrong_at = $3,
            wrong_tries = case when wrong_tries >= $2 then 1 else wrong_tries + 1 end
@@ -80,7 +81,7 @@ pub async fn take_try(db: &PgPool, staff: i32, now: Timestamp) -> Result<i16, Pr
 
 /// The try was right as far as it went. Only signing in completely starts the count anew; otherwise someone who
 /// knows the password could try codes for ever.
-pub async fn give_try_back(db: &PgPool, staff: i32) -> sqlx::Result<()> {
+async fn give_try_back(db: impl PgExecutor<'_>, staff: i32) -> sqlx::Result<()> {
     sqlx::query!(
         "update staff set wrong_tries = greatest(wrong_tries - 1, 0) where id = $1",
         staff
@@ -95,22 +96,27 @@ pub async fn sign_in(
     Json(form): Json<SignInRequest>,
 ) -> Result<Response, Problem> {
     let now = app.clock.now();
+    let turn = passwords::turn().await?;
     let email = input::email(&form.email).map(|email| email.key);
-    let email = email.unwrap_or_else(|_| form.email.trim().to_lowercase());
     let person = sqlx::query!(
         "select id, role, password_hash, totp_secret is not null as \"has_app!\", switched_off_at
          from staff where email_key = $1",
-        email
+        email.as_deref().unwrap_or_default()
     )
     .fetch_optional(&app.db)
     .await?;
     let tries = match &person {
         Some(person) => take_try(&app.db, person.id, now).await?,
-        None => app.limits.take_try_of_stranger(&email, now)?,
+        None => {
+            // Asks the database as often as for someone who works here. Nobody has the number 0.
+            let _ = take_try(&app.db, 0, now).await;
+            let typed = email.as_deref().unwrap_or(&form.email);
+            app.limits.strangers.take(auth::hash(typed), now)?
+        }
     };
     // An unknown email, a wrong password and a switched-off account take the same time and look the same.
     let hash = person.as_ref().and_then(|p| p.password_hash.as_deref());
-    let right = passwords::matches(&form.password, hash).await?;
+    let right = passwords::matches(turn, &form.password, hash).await?;
     let Some(person) = person.filter(|p| right && p.switched_off_at.is_none()) else {
         let wrong = refused("wrong", "The email or the password is not right.");
         return Err(wrong_or_locked(tries, wrong));
@@ -146,11 +152,16 @@ async fn owner_code(
         return Err(refused("code_needed", message));
     }
     let mut db = app.db.acquire().await?;
-    if codes::use_code(app, &mut db, staff, typed, now).await? {
-        return Ok(());
-    }
     let message = "This code is not right, or it was used already. Please wait for the next one.";
-    Err(wrong_or_locked(tries, refused("code_wrong", message)))
+    let wrong = refused("code_wrong", message);
+    match codes::use_code(app, &mut db, staff, typed, now).await? {
+        Code::Fresh => Ok(()),
+        Code::UsedBefore => {
+            give_try_back(&mut *db, staff).await?;
+            Err(wrong)
+        }
+        Code::Wrong => Err(wrong_or_locked(tries, wrong)),
+    }
 }
 
 /// One session per person: this one takes the place of the old one, which ends it. A password or a right that was
@@ -244,7 +255,8 @@ pub fn field(name: &'static str, fix: &str) -> Problem {
     Problem::fields(BTreeMap::from([(name, fix.to_owned())]))
 }
 
-/// The session stays, all links to set a password end.
+/// The session stays, all links to set a password end. Everything goes through the one connection of the transaction:
+/// requests that hold one and wait for another could together use up all of them.
 pub async fn change_password(
     State(app): State<App>,
     Extension(me): Extension<Me>,
@@ -270,18 +282,21 @@ pub async fn change_password(
     if form.new_password == form.old_password {
         return Err(field("new_password", "Choose a password that is new"));
     }
-    let tries = take_try(&app.db, me.id, now).await?;
-    if !passwords::matches(&form.old_password, person.password_hash.as_deref()).await? {
+    let turn = passwords::turn().await?;
+    let tries = app.limits.inside.take(me.id, now)?;
+    let old = person.password_hash.as_deref();
+    if !passwords::matches(turn, &form.old_password, old).await? {
         let wrong = field("old_password", "This is not your password");
         return Err(wrong_or_locked(tries, wrong));
     }
-    give_try_back(&app.db, me.id).await?;
+    app.limits.inside.give_back(&me.id);
     if me.is_owner() {
-        codes::second_step(&app, &me, &headers).await?;
+        codes::second_step_in(&app, &mut tx, &me, &headers).await?;
     }
     let hash = passwords::new_hash(&form.new_password).await?;
     let same = sqlx::query!(
-        "update staff set password_hash = $2, password_set_at = $3 where id = $1 and password_hash = $4",
+        "update staff set password_hash = $2, password_set_at = $3
+         where id = $1 and password_hash = $4 and switched_off_at is null",
         me.id,
         hash,
         now.to_sqlx(),

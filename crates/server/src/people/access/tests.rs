@@ -375,6 +375,7 @@ async fn threat_guess_password_six_tries_and_nothing_to_learn(db: PgPool) {
         ("ben@example.com", "wrong wrong wrong"),
         ("mia@example.com", OLD),
         ("nobody@example.com", "wrong wrong wrong"),
+        ("no\0body", "wrong wrong wrong"),
     ] {
         let mut answers = Vec::new();
         for _ in 0..6 {
@@ -387,6 +388,7 @@ async fn threat_guess_password_six_tries_and_nothing_to_learn(db: PgPool) {
     assert_eq!((seen[0][4].0, seen[0][5].0), (LOCKED, LOCKED));
     assert_eq!(seen[0], seen[1]);
     assert_eq!(seen[0], seen[2]);
+    assert_eq!(seen[0], seen[3]);
     // A lock ends after 15 minutes for a stranger too.
     kit.at("2027-03-01 09:15:00");
     let (status, ..) = sign_in(&kit, "nobody@example.com", OLD, "").await;
@@ -644,6 +646,28 @@ async fn threat_former_clerk(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn threat_former_clerk_cannot_finish_a_request_later(db: PgPool) {
+    let (kit, _) = staffed(db).await;
+    let ben_ = ben(&kit).await;
+    let admin = kit.admin.clone();
+    // The end of the form arrives after the account was switched off.
+    let form = futures_util::stream::once(async move {
+        sqlx::query("update staff set switched_off_at = '2027-03-01T01:00:00Z' where name = 'Ben'")
+            .execute(&admin)
+            .await
+            .expect("switched off");
+        let form = json!({"old_password": OLD, "new_password": NEW});
+        Ok::<_, std::io::Error>(form.to_string())
+    });
+    let request = kit
+        .request(Method::POST, "/api/staff/password", &ben_, Uuid::now_v7())
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from_stream(form));
+    let answer = kit.answer(request.expect("request")).await;
+    assert_eq!(answer.status(), WHO);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn threat_stolen_session(db: PgPool) {
     let (kit, _) = staffed(db).await;
     let session = ben(&kit).await;
@@ -725,7 +749,14 @@ async fn nfr_17_strong_sign_in(db: PgPool) {
     );
     let fresh = shown(&kit, &totp);
     assert_eq!(with_code(fresh.clone()).await.0, OK);
-    assert_eq!(with_code(fresh).await.0, NO, "each code counts once");
+    for _ in 0..6 {
+        // Clicking twice is not guessing, so this never locks.
+        assert_eq!(
+            with_code(fresh.clone()).await.0,
+            NO,
+            "each code counts once"
+        );
+    }
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -746,9 +777,55 @@ async fn nfr_17_codes_cannot_be_guessed_with_a_stolen_session(db: PgPool) {
         answers.push(kit.answer(request.expect("request")).await.status());
     }
     assert_eq!(answers, [NO, NO, NO, NO, LOCKED]);
-    // Knowing the password does not start the count anew.
+    // The thief knows the password too, and that does not start the count anew.
+    let body = json!({"old_password": OLD, "new_password": NEW});
+    let (status, _) = kit.post("/api/staff/password", &carla, body).await;
+    assert_eq!(status, LOCKED);
+    // Carla can still sign in, and that ends the session of the thief.
+    let (status, ..) = sign_in(&kit, "carla@example.com", OLD, &shown(&kit, &totp)).await;
+    assert_eq!(status, OK);
+    assert_eq!(me(&kit, &carla).await, WHO);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_guess_password_does_not_stop_the_owner_at_work(db: PgPool) {
+    let (kit, totp) = staffed(db).await;
+    let carla = kit.sign_in_with_codes("Carla").await;
+    for _ in 0..6 {
+        sign_in(&kit, "carla@example.com", "wrong wrong wrong", "").await;
+    }
     let (status, ..) = sign_in(&kit, "carla@example.com", OLD, &shown(&kit, &totp)).await;
     assert_eq!(status, LOCKED);
+    let id = kit
+        .count("select id::bigint from staff where name = 'Ben'")
+        .await;
+    let off = json!({"name": "Ben", "email": "ben@example.com", "role": "clerk", "active": false});
+    let path = format!("/api/staff/settings/staff/{id}");
+    assert_eq!(put(&kit, &path, &carla, off).await.0, OK);
+    // Her reset link opens the lock.
+    forgot(&kit, "carla@example.com").await;
+    let token = mailed(&kit, "carla@example.com").await;
+    let body = json!({"password": NEW, "code": shown(&kit, &totp)});
+    assert_eq!(with_link(&kit, Method::POST, &token, body).await.0, OK);
+    kit.at("2027-03-01 09:01:00");
+    let (status, ..) = sign_in(&kit, "carla@example.com", NEW, &shown(&kit, &totp)).await;
+    assert_eq!(status, OK);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_mailbox_cannot_be_filled(db: PgPool) {
+    let (kit, _) = staffed(db).await;
+    let many = (0..12).map(|_| forgot(&kit, "ben@example.com"));
+    futures_util::future::join_all(many).await;
+    assert_eq!(kit.count("select count(*) from email").await, 1);
+    for minute in 1..20 {
+        kit.at(&format!("2027-03-01 09:{minute:02}:00"));
+        forgot(&kit, "ben@example.com").await;
+    }
+    assert_eq!(kit.count("select count(*) from email").await, 3);
+    kit.at("2027-03-01 10:00:00");
+    forgot(&kit, "ben@example.com").await;
+    assert_eq!(kit.count("select count(*) from email").await, 4);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

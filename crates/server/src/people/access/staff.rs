@@ -14,7 +14,7 @@ use sqlx::PgConnection;
 use super::links::{Purpose, end_access, new_link, send_link};
 use super::tell_owners;
 use crate::activity::{self, By, Entry};
-use crate::auth::Me;
+use crate::auth::{Me, not_allowed};
 use crate::error::broke_rule;
 use crate::once::Once;
 use crate::people::settings;
@@ -74,6 +74,7 @@ pub async fn add(
     if let Some(answer) = once.before(&mut tx, now, &form).await? {
         return Ok(Json(answer));
     }
+    owners(&mut tx, &me).await?;
     let what = format!("{} added {name} as {}.", me.name, form.role);
     tell_owners(&mut tx, now, &what).await?;
     let id = insert(&mut tx, now, &name, &email, &form.role).await?;
@@ -119,7 +120,13 @@ pub async fn change(
     if let Some(answer) = once.before(&mut tx, now, &form).await? {
         return Ok(Json(answer));
     }
-    keep_one_owner(&mut tx, id, &form).await?;
+    let owners = owners(&mut tx, &me).await?;
+    let stays = form.active && form.role == "owner";
+    let is_one = owners.iter().any(|owner| owner.id == id);
+    if is_one && !stays && !owners.iter().any(|owner| owner.id != id && owner.ready) {
+        let message = "This is the only owner who can sign in. Add another owner first.";
+        return Err(Problem::conflict("last_owner", message));
+    }
     let old = sqlx::query!(
         "select name, email, role, switched_off_at is null as \"active!\",
            password_hash is not null and (role = 'clerk' or totp_secret is not null) as \"ready!\"
@@ -182,26 +189,26 @@ pub async fn change(
     Ok(Json(answer))
 }
 
-/// Someone who can sign in as owner has to remain. All owners are locked first, so that two of them cannot switch
-/// each other off at the same moment.
-async fn keep_one_owner(
-    db: &mut PgConnection,
+struct Owner {
     id: i32,
-    form: &StaffRequest,
-) -> Result<(), Problem> {
-    let owners = sqlx::query!(
+    /// Can sign in: has a password and an authenticator app.
+    ready: bool,
+}
+
+/// All owners, locked first: two of them cannot switch each other off at the same moment. Whoever was switched off
+/// while this request was on its way is no owner any more, and is refused.
+async fn owners(db: &mut PgConnection, me: &Me) -> Result<Vec<Owner>, Problem> {
+    let owners = sqlx::query_as!(
+        Owner,
         "select id, password_hash is not null and totp_secret is not null as \"ready!\"
          from staff where role = 'owner' and switched_off_at is null order by id for update"
     )
     .fetch_all(db)
     .await?;
-    let stays = form.active && form.role == "owner";
-    let is_one = owners.iter().any(|owner| owner.id == id);
-    if is_one && !stays && !owners.iter().any(|owner| owner.id != id && owner.ready) {
-        let message = "This is the only owner who can sign in. Add another owner first.";
-        return Err(Problem::conflict("last_owner", message));
+    if !owners.iter().any(|owner| owner.id == me.id) {
+        return Err(not_allowed());
     }
-    Ok(())
+    Ok(owners)
 }
 
 /// Only the fields that are not the same, before and after.
@@ -228,6 +235,7 @@ pub async fn invite(
     if let Some(answer) = once.before(&mut tx, now, &()).await? {
         return Ok(Json(answer));
     }
+    owners(&mut tx, &me).await?;
     let person = sqlx::query!(
         "select name, email as \"email!\" from staff
          where id = $1 and switched_off_at is null and email is not null for update",

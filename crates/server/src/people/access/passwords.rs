@@ -1,9 +1,13 @@
 //! Passwords: kept as Argon2id hashes, at least 12 characters, none of the common ones (FR-54, NFR-17).
 
+use std::time::Duration;
+
 use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier};
+use axum::http::StatusCode;
 use rules::input;
 use sqlx::PgConnection;
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, SemaphorePermit};
+use tokio::time::timeout;
 
 use crate::Problem;
 
@@ -15,12 +19,31 @@ const NOBODY: &str = "$argon2id$v=19$m=19456,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAA
 
 /// Each hash takes 19 MB of memory and a processor for some milliseconds. The others wait for their turn.
 static TURNS: Semaphore = Semaphore::const_new(4);
+const PATIENCE: Duration = Duration::from_secs(5);
 
-async fn heavy<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, Problem> {
-    let turn = TURNS
-        .acquire()
-        .await
-        .map_err(|_| Problem::broken("password queue"))?;
+/// Given back when it is dropped.
+pub type Turn = SemaphorePermit<'static>;
+
+/// Whoever counts a try takes the turn first. Otherwise a flood of strangers could make right passwords count as
+/// wrong ones, because nobody got to look at them.
+pub async fn turn() -> Result<Turn, Problem> {
+    match timeout(PATIENCE, TURNS.acquire()).await {
+        Ok(Ok(turn)) => Ok(turn),
+        _ => {
+            let message = "Many people are signing in. Please try again in a minute.";
+            Err(Problem::new(
+                StatusCode::TOO_MANY_REQUESTS,
+                "too_many",
+                message,
+            ))
+        }
+    }
+}
+
+async fn heavy<T: Send + 'static>(
+    turn: Turn,
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, Problem> {
     let done = tokio::task::spawn_blocking(move || {
         // Given back when the work is done, also when nobody waits for the answer any more.
         let _turn = turn;
@@ -30,9 +53,9 @@ async fn heavy<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> 
 }
 
 /// `hash` is None for a person without a password and for an email that nobody has.
-pub async fn matches(typed: &str, hash: Option<&str>) -> Result<bool, Problem> {
+pub async fn matches(turn: Turn, typed: &str, hash: Option<&str>) -> Result<bool, Problem> {
     let (typed, hash) = (typed.to_owned(), hash.map(str::to_owned));
-    heavy(move || {
+    heavy(turn, move || {
         let compare_with = hash.as_deref().unwrap_or(NOBODY);
         let same = Argon2::default().verify_password(typed.as_bytes(), compare_with);
         same.is_ok() && hash.is_some()
@@ -43,8 +66,8 @@ pub async fn matches(typed: &str, hash: Option<&str>) -> Result<bool, Problem> {
 /// The default of the package is what OWASP names: Argon2id with 19 MiB, 2 rounds, 1 lane.
 pub async fn new_hash(typed: &str) -> Result<String, Problem> {
     let typed = typed.to_owned();
-    let hash: Option<PasswordHash> =
-        heavy(move || Argon2::default().hash_password(typed.as_bytes()).ok()).await?;
+    let work = move || Argon2::default().hash_password(typed.as_bytes()).ok();
+    let hash: Option<PasswordHash> = heavy(turn().await?, work).await?;
     let hash = hash.ok_or_else(|| Problem::broken("password hash"))?;
     Ok(hash.to_string())
 }
@@ -127,7 +150,8 @@ mod tests {
             ("seven wet paddle", Some(&hash), false),
             ("seven wet paddles", None, false),
         ] {
-            let answer = matches(typed, against.map(String::as_str)).await;
+            let turn = turn().await.expect("a turn");
+            let answer = matches(turn, typed, against.map(String::as_str)).await;
             assert_eq!(answer.expect("compared"), same);
         }
         // The stand-in is a hash like the others. A broken one would be refused at once, and taking no time tells

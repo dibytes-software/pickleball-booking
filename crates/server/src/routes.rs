@@ -6,7 +6,7 @@ use std::convert::Infallible;
 use axum::Router;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::handler::Handler;
-use axum::http::Method;
+use axum::http::{Method, StatusCode};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::Response;
 use axum::routing::{MethodFilter, on};
@@ -54,9 +54,25 @@ impl Routes {
     }
 }
 
+/// Waits for the whole form before anybody looks at the rights. Otherwise someone who is just being switched off
+/// could hold back the end of a request and send it later. Pictures are too big to wait for.
+async fn whole(request: Request) -> Result<Request, Problem> {
+    let limit = size_limit(request.uri().path());
+    if limit > FORM {
+        return Ok(request);
+    }
+    let (parts, body) = request.into_parts();
+    let body = axum::body::to_bytes(body, limit).await.map_err(|_| {
+        let status = StatusCode::PAYLOAD_TOO_LARGE;
+        Problem::new(status, "too_big", "This is too big to send.")
+    })?;
+    Ok(Request::from_parts(parts, body.into()))
+}
+
+const FORM: usize = 64 * 1024;
+
 /// A picture and the fields around it, or a form.
 fn size_limit(path: &str) -> usize {
-    const FORM: usize = 64 * 1024;
     match path {
         "/api/booking/proof" | "/api/staff/settings/pictures" => pictures::MAX_BYTES + FORM,
         _ => FORM,
@@ -80,6 +96,7 @@ async fn guard(
             request.extensions_mut().insert(linked);
         }
         Who::Staff | Who::StaffPasswordDue | Who::Owner | Who::OwnerWithCode => {
+            request = whole(request).await?;
             let me = auth::signed_in(&app, request.headers()).await?;
             if me.password_due && who != Who::StaffPasswordDue {
                 return Err(auth::password_due());

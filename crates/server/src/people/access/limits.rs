@@ -1,11 +1,12 @@
-//! Limits for each internet connection (NFR-19), and wrong passwords for emails that nobody here has. All of it only
-//! in memory: internet addresses are never written down.
+//! Limits for each internet connection (NFR-19), and wrong tries that do not belong to signing in as somebody. All of
+//! it only in memory: internet addresses are never written down.
 
 use std::collections::HashMap;
+use std::hash::Hash;
 use std::net::{IpAddr, Ipv6Addr};
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use axum::http::{HeaderMap, Method};
@@ -18,10 +19,12 @@ use rules::{LOCKED_FOR, LoginState, WRONG_PASSWORDS};
 
 use crate::clock::Clock;
 use crate::config::Settings;
-use crate::{App, Problem, auth};
+use crate::{App, Problem};
 
-/// The app's clock for governor, so that tests can let time pass. It never goes back: a computer whose clock is set
-/// right would otherwise refuse everybody until the old time is reached again.
+/// The app's clock for governor, so that tests can let time pass. It never goes back, because governor would refuse
+/// everybody until the old time is reached again.
+// ponytail: after a jump ahead that is taken back, addresses get one more full share and then wait for the rest of
+// the jump. Clocks of hosts are moved in small steps; if it ever happens, a restart ends it.
 #[derive(Clone)]
 struct Ticks(Clock, Arc<AtomicU64>);
 
@@ -43,13 +46,55 @@ pub struct Limits {
     holds: Limiter,
     proofs: Limiter,
     others: Limiter,
-    strangers: Mutex<HashMap<Vec<u8>, (i16, Timestamp)>>,
+    /// Emails that nobody here has, by their hash. They lock like known ones; otherwise the lock would tell who
+    /// works here.
+    pub strangers: Tries<Vec<u8>>,
+    /// Codes and old passwords typed with a session or a link, by the number of the person. Counted apart from
+    /// signing in: whoever knows the owner's email can lock that, and must not stop the owner at work.
+    pub inside: Tries<i32>,
 }
 
 const MINUTE: Duration = Duration::from_secs(60);
 // ponytail: after this many unknown emails the count starts anew. A flood could then tell which emails exist, but
 // never open an account; count them in the database if that ever matters.
-const STRANGERS: usize = 50_000;
+const MOST: usize = 50_000;
+
+/// Wrong tries: the fifth locks for 15 minutes.
+pub struct Tries<K>(Mutex<HashMap<K, (i16, Timestamp)>>);
+
+impl<K: Eq + Hash> Tries<K> {
+    fn all(&self) -> MutexGuard<'_, HashMap<K, (i16, Timestamp)>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Counts a try before anything is compared. Answers how many there are now, or "locked".
+    pub fn take(&self, who: K, now: Timestamp) -> Result<i16, Problem> {
+        let mut all = self.all();
+        if all.len() >= MOST {
+            all.clear();
+        }
+        let (tries, last) = all.entry(who).or_insert((0, now));
+        let full = *tries >= WRONG_PASSWORDS;
+        let locked_until = full.then(|| *last + LOCKED_FOR);
+        if rules::login_state(locked_until, now) != LoginState::Open {
+            return Err(super::sign_in::locked());
+        }
+        (*tries, *last) = (if full { 1 } else { *tries + 1 }, now);
+        Ok(*tries)
+    }
+
+    /// The try was not wrong.
+    pub fn give_back(&self, who: &K) {
+        if let Some((tries, _)) = self.all().get_mut(who) {
+            *tries = (*tries - 1).max(0);
+        }
+    }
+
+    /// Everything was right: the count starts anew.
+    pub fn forget(&self, who: &K) {
+        self.all().remove(who);
+    }
+}
 
 impl Limits {
     /// `times` raises every limit: 1 on the live site.
@@ -66,7 +111,8 @@ impl Limits {
             holds: limiter(10, 10 * MINUTE),
             proofs: limiter(10, 10 * MINUTE),
             others: limiter(600, MINUTE),
-            strangers: Mutex::default(),
+            strangers: Tries(Mutex::default()),
+            inside: Tries(Mutex::default()),
         }
     }
 
@@ -86,25 +132,6 @@ impl Limits {
         limiter
             .check_key(&from)
             .map_err(|until| until.wait_time_from(limiter.clock().now()).as_secs() + 1)
-    }
-
-    /// Unknown emails lock after five tries like known ones. Otherwise the lock would tell who works here.
-    pub fn take_try_of_stranger(&self, email: &str, now: Timestamp) -> Result<i16, Problem> {
-        let mut all = self
-            .strangers
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        if all.len() >= STRANGERS {
-            all.clear();
-        }
-        let (tries, last) = all.entry(auth::hash(email)).or_insert((0, now));
-        let full = *tries >= WRONG_PASSWORDS;
-        let locked_until = full.then(|| *last + LOCKED_FOR);
-        if rules::login_state(locked_until, now) != LoginState::Open {
-            return Err(super::sign_in::locked());
-        }
-        (*tries, *last) = (if full { 1 } else { *tries + 1 }, now);
-        Ok(*tries)
     }
 
     fn all(&self) -> [&Limiter; 4] {

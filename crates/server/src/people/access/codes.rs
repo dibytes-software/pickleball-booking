@@ -10,7 +10,7 @@ use jiff_sqlx::ToSqlx;
 use sqlx::{PgConnection, PgPool};
 use totp_rs::{Builder, Secret, Totp};
 
-use super::sign_in::{give_try_back, take_try, wrong_or_locked};
+use super::sign_in::wrong_or_locked;
 use crate::auth::{self, Me};
 use crate::config::Settings;
 use crate::{App, Problem};
@@ -21,8 +21,19 @@ const BACKUP_CODES: usize = 10;
 /// Changes to accounts, staff and tax details ask the owner for a fresh code, in the header Second-Step. While the
 /// first-day setup is not finished nothing is asked, because no player can see anything yet.
 pub async fn second_step(app: &App, me: &Me, headers: &HeaderMap) -> Result<(), Problem> {
+    let mut db = app.db.acquire().await?;
+    second_step_in(app, &mut db, me, headers).await
+}
+
+/// The same as part of a transaction: the code is only used up if everything else is right too.
+pub async fn second_step_in(
+    app: &App,
+    db: &mut PgConnection,
+    me: &Me,
+    headers: &HeaderMap,
+) -> Result<(), Problem> {
     let open = sqlx::query_scalar!("select opened_at from venue")
-        .fetch_optional(&app.db)
+        .fetch_optional(&mut *db)
         .await?
         .flatten();
     if open.is_none() {
@@ -32,15 +43,40 @@ pub async fn second_step(app: &App, me: &Me, headers: &HeaderMap) -> Result<(), 
     let typed = headers.get("second-step").and_then(|v| v.to_str().ok());
     let typed = typed.map(str::trim).filter(|typed| !typed.is_empty());
     let typed = typed.ok_or_else(|| ask("Please type the code from your authenticator app."))?;
-    let now = app.clock.now();
-    let tries = take_try(&app.db, me.id, now).await?;
-    let mut db = app.db.acquire().await?;
-    if use_code(app, &mut db, me.id, typed, now).await? {
-        return Ok(give_try_back(&app.db, me.id).await?);
-    }
     let again =
         "This code is not right, or it was used already. Please wait for the next one and type it.";
-    Err(wrong_or_locked(tries, ask(again)))
+    take_code(app, db, me.id, typed, ask(again)).await
+}
+
+/// Uses a code that someone types with a session or a link. Five wrong ones lock this for 15 minutes.
+pub async fn take_code(
+    app: &App,
+    db: &mut PgConnection,
+    staff: i32,
+    typed: &str,
+    wrong: Problem,
+) -> Result<(), Problem> {
+    let now = app.clock.now();
+    let tries = app.limits.inside.take(staff, now)?;
+    match use_code(app, db, staff, typed, now).await? {
+        Code::Fresh => {
+            app.limits.inside.forget(&staff);
+            Ok(())
+        }
+        Code::UsedBefore => {
+            app.limits.inside.give_back(&staff);
+            Err(wrong)
+        }
+        Code::Wrong => Err(wrong_or_locked(tries, wrong)),
+    }
+}
+
+#[derive(PartialEq)]
+pub enum Code {
+    Fresh,
+    /// The one that the app shows, a second time: somebody clicked twice, and nobody was guessing.
+    UsedBefore,
+    Wrong,
 }
 
 /// Is this a fresh code? It is marked as used in the same step, so two requests cannot both use it.
@@ -50,7 +86,7 @@ pub async fn use_code(
     staff: i32,
     typed: &str,
     now: Timestamp,
-) -> Result<bool, Problem> {
+) -> Result<Code, Problem> {
     let sealed = sqlx::query_scalar!("select totp_secret from staff where id = $1", staff)
         .fetch_one(&mut *db)
         .await?;
@@ -79,7 +115,11 @@ pub async fn use_code(
             .await?
         }
     };
-    Ok(used.rows_affected() == 1)
+    Ok(match step {
+        _ if used.rows_affected() == 1 => Code::Fresh,
+        Some(_) => Code::UsedBefore,
+        None => Code::Wrong,
+    })
 }
 
 /// The half minute to which a code belongs, if it is the one of now, the one before or the one after.
