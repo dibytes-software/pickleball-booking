@@ -192,7 +192,7 @@ async fn a_missing_card_costs_the_same_in_the_email_and_at_the_door(db: PgPool) 
     let path = format!("/api/staff/bookings/{}", code_of(&kit, "Ramon").await);
     let back = json!({
         "to_settle_id": null, "amount": "285.72", "method": "gcash", "reference_number": "8800 1234",
-        "refunded_on": "2027-03-03", "reason": "Rain",
+        "refunded_on": "2027-03-03", "reason": "Rain closed the court",
     });
     let (status, answer) = kit.post(&format!("{path}/refund"), &ben, back).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
