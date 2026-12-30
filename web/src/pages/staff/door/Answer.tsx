@@ -127,8 +127,9 @@ function LookAtTheCard({ booking, card, onSeen, onDone, onClose }: {
             {card.name} pays the difference to the full price. The first invoice is cancelled, and a new one goes out. This cannot be undone.
           </p>
           <PaidWith method={method} onMethod={setMethod} error={form.errors.reference_number} />
-          {card.paper_number && (
-            <Field label="Paper invoice that is cancelled, as on the paper" name="paper_number" autoComplete="off" defaultValue={card.paper_number} error={form.errors.paper_number} />
+          {/* the server also asks for it when somebody noted a number after the code was read */}
+          {(card.paper_number || form.errors.paper_number) && (
+            <Field label="Paper invoice that is cancelled, as on the paper" name="paper_number" autoComplete="off" defaultValue={card.paper_number ?? undefined} error={form.errors.paper_number} />
           )}
         </>
       ) : (

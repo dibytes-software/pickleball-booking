@@ -421,8 +421,8 @@ export type EmailKind =
 /** All of these answer BookingRecord.
  *  POST /api/staff/bookings/:code/contact */
 export type ContactRequest = { name: string; email: string | null; mobile: string | null }
-/** POST /api/staff/bookings/:code/send-again — the last email once more; a paper in it says REPRINT. Without any email so far, the
- *  invoice goes out.
+/** POST /api/staff/bookings/:code/send-again — the last email once more; a paper in it says REPRINT.
+ *  Without any email so far, the invoice goes out.
  *  POST /api/staff/bookings/:code/move — also gives a booking on To settle its new time. 409 "taken", data = DeskDay. */
 export type MoveRequest = { court_id: number; hours: Moment[] }
 /** POST /api/staff/bookings/:code/refund. 400 "too_much". */

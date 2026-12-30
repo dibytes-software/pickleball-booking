@@ -91,6 +91,22 @@ test('[screen-check-in] no card: the paper invoice that is cancelled is shown, a
   expect(api.called(NO_CARD).map((request) => (request.postDataJSON() as NoCardRequest).paper_number)).toEqual(['A-000231', 'A-000123'])
 })
 
+test('[screen-check-in] no card: a paper invoice noted after the code was read is asked for', async ({ page, api }) => {
+  const NO_CARD = 'POST /api/staff/bookings/KT7-42Q/no-card'
+  const sentence = 'Type the number on the paper invoice.'
+  staff(api)
+    .on(CHECK_IN, senior())
+    .on(NO_CARD, () => refuse(400, problem('invalid', sentence, { fields: { paper_number: sentence } })))
+  await noCamera(page, 'NotFoundError')
+  await page.goto('/staff/check-in')
+  await page.getByLabel('Booking code').fill('KT7-42Q')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'No card, ₱114.29 to pay' }).click()
+  await page.getByRole('button', { name: '₱114.29 is paid, check in' }).click()
+  await expect(page.getByLabel('Paper invoice that is cancelled, as on the paper')).toBeFocused()
+  await expect(page.getByText(sentence)).toHaveCount(1)
+})
+
 test('[screen-check-in] a mistaken check-in is undone where it happened', async ({ page, api }) => {
   staff(api).on(CHECK_IN, yes()).on('POST /api/staff/bookings/KT7-42Q/undo-check-in', record())
   await noCamera(page, 'NotFoundError')
