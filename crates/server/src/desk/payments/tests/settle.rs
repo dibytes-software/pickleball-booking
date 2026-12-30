@@ -158,6 +158,8 @@ async fn no_money_about_the_difference_does_not_reject_the_booking(db: PgPool) {
     let (_, open) = kit.get("/api/staff/to-settle", &ben).await;
     let mut rows = open["rows"].as_array().expect("rows").iter();
     let difference = rows.find(|row| row["amount"] == "114.29").expect("entry");
+    assert_eq!(difference["method"], "cash");
+    assert_eq!(difference["purpose"], "difference");
     let id = difference["id"].as_str().expect("id");
     let path = format!("/api/staff/to-settle/{id}/close");
     let body = json!({"how": "no_money", "note": "Nothing in the drawer"});

@@ -100,6 +100,42 @@
   }
   @media (min-width: 1200px) { .desk:not(:has(> .panel)) { grid-template-columns: 340px minmax(0, 1fr) } }
 
+  /* ---- bookings, one booking, and To settle ---- */
+  /* the panel stands beside the page; on a smaller screen it takes its place */
+  .work { display: grid; gap: var(--space-frame) var(--space-3); align-items: start }
+  .work > * { min-width: 0 }
+  .work > div { display: grid; gap: var(--space-frame) }
+  .work > dialog.panel { position: static; width: auto; height: auto }
+  .record { display: grid; gap: var(--space-frame) var(--space-3); align-items: start }
+  .record > * { min-width: 0 }
+  .record .bz-ledger dd { white-space: normal; overflow-wrap: anywhere; text-align: right }
+  .record .act > *, .entries .act > * { flex: 1 1 auto }
+  .act:empty { display: none }
+  .record li > .bz-link, .entries .bz-link { display: inline-flex; align-items: center; min-height: 44px }
+  .search { display: grid; gap: var(--space-frame); align-items: start }
+  .found a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-frame); align-items: center; min-height: 48px; padding: var(--space-2) var(--space-1); text-decoration: none }
+  .found a:hover b { text-decoration: underline }
+  .found a:focus-visible { outline-offset: -3px }
+  .found li + li, .entries > li + li { border-top: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
+  .found b { font-weight: 600; overflow-wrap: anywhere }
+  .found b + .small { white-space: nowrap }
+  .found a > :nth-child(-n + 2) { grid-column: 1 / -1 }
+  .found a > :last-child { justify-self: end }
+  .entries > li { display: grid; gap: var(--space-2) var(--space-3); padding-block: var(--space-frame) }
+  .entries > li:first-child { padding-top: 0 }
+  .entries > li:last-child { padding-bottom: 0 }
+  @media (max-width: 1023px) { .work:has(> .panel) > :not(.panel) { display: none } }
+  @media (min-width: 768px) {
+    .search { grid-template-columns: minmax(0, 1fr) 220px }
+    .found a { grid-template-columns: minmax(0, 1fr) 256px 92px 126px }
+    .found a > :nth-child(-n + 2) { grid-column: auto }
+  }
+  @media (min-width: 1024px) {
+    .work:has(> .panel) { grid-template-columns: minmax(0, 1fr) 480px }
+    .work:not(:has(> .panel)) .record { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .work:not(:has(> .panel)) .entries > li { grid-template-columns: minmax(0, 1fr) auto; align-items: center }
+  }
+
   /* ---- the door: the answer first, because on a phone it has to be in view ---- */
   .door, .answer { display: grid; gap: var(--space-frame); align-content: start }
   .answer .title { text-wrap: balance }
@@ -128,7 +164,8 @@
   .hrs > .at { font-weight: 600; color: var(--ink) }
   .lane > li { grid-row: 1; padding-right: var(--space-1) }
   .lane .bz-btn { width: 100%; height: 44px; min-height: 44px; padding: 0 var(--space-2); flex-direction: column; align-items: flex-start; gap: var(--space-1); font: 600 14px/1 var(--font-sans); --tool: #0000 }
-  .lane .bz-btn > :not(.sr-only) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15 }
+  /* a booking that began earlier keeps its name in view */
+  .lane .bz-btn > :not(.sr-only) { position: sticky; left: var(--space-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15 }
   .lane .bz-btn small { font: 500 14px/1.15 var(--font-sans); color: var(--ink-soft) }
   .lane .bz-btn:focus-visible { outline-offset: -3px; outline-color: var(--ink) }
   .lane .bz-green { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, #0000), var(--shadow-low) }
