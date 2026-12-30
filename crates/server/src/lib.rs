@@ -1,1 +1,44 @@
-//! The booking app.
+//! The booking app of one pickleball venue.
+//!
+//! Who does what: `public` is for players, `desk` for the counter, `sales` for invoices and totals, `people` for
+//! signing in, settings, the log and privacy, `mail` for emails, `copies` for the copies outside, `observe` for
+//! health, counters and logs. The rules themselves are in the crate `rules`.
+
+pub mod activity;
+pub mod auth;
+pub mod clock;
+pub mod config;
+pub mod copies;
+pub mod desk;
+pub mod error;
+pub mod mail;
+pub mod observe;
+pub mod once;
+pub mod pages;
+pub mod people;
+pub mod public;
+pub mod routes;
+pub mod sales;
+pub mod worker;
+
+#[cfg(test)]
+pub mod testkit;
+
+use std::sync::Arc;
+
+pub use error::Problem;
+
+/// What every request and every background job gets.
+#[derive(Clone)]
+pub struct App {
+    pub db: sqlx::PgPool,
+    pub clock: clock::Clock,
+    pub settings: Arc<config::Settings>,
+    /// For the three services the app calls: Resend, the bucket for copies, the watcher.
+    pub http: reqwest::Client,
+}
+
+/// The whole website: calls, health pages and the pages themselves.
+pub fn website(app: App) -> axum::Router {
+    routes::all(&app).router.fallback(pages::serve).with_state(app)
+}
