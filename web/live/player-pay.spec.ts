@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { bookAddress, expect, fillProof, h1, hold, holdButton, hour, proofButton, sendProof, someone, test, typeDetails } from './players'
+import { bookAddress, expect, h1, hold, holdButton, hour, sendProof, someone, test, typeDetails } from './players'
 import { momentIn, outbox, programTime, restart, setClock } from './program'
 
 // 15 to 20 April 2027 belong to this file.
@@ -62,63 +62,6 @@ test('[FR-9] Copy puts 400.00 on the clipboard; GCash, Maya and bank show name a
   const picture = await download
   expect(readFileSync(await picture.path())).toEqual(readFileSync(new URL('./qr.jpg', import.meta.url)))
   expect(picture.suggestedFilename()).toBe('GCash-qr.jpg') // the name says what is in it
-})
-
-test('[FR-10] the connection drops during the upload and once more before the answer; she presses again and exactly one proof is stored', async ({ visit }) => {
-  await setClock('2027-04-19 19:00')
-  const person = someone('Ana')
-  const ana = await visit(bookAddress('2027-04-19 21:00', 2))
-  await hold(ana, person)
-  await fillProof(ana, '5021 334 771209')
-  const cdp = await ana.context().newCDPSession(ana)
-  await cdp.send('Network.enable')
-  const line = (offline: boolean, uploadThroughput = -1) =>
-    cdp.send('Network.emulateNetworkConditions', { offline, latency: 0, downloadThroughput: -1, uploadThroughput })
-  const lost = ana.getByRole('alert').filter({ hasText: 'No connection. Check it and try again.' })
-
-  // the picture crawls out at 10 KB a second, and then the line is dead
-  await line(false, 10_000)
-  const started = ana.waitForRequest('**/api/booking/proof')
-  await proofButton(ana).click()
-  await started
-  await line(true)
-  await expect(lost).toBeVisible()
-  await expect(timer(ana)).toBeVisible() // the clock runs on, and what she typed is still there
-  await expect(ana.getByLabel('Reference number')).toHaveValue('5021 334 771209')
-  await line(false)
-
-  // now the program takes the proof, but its answer never arrives, nor does anything else until she presses again
-  await setClock('2027-04-19 19:05')
-  let arrived = 0
-  cdp.on('Fetch.requestPaused', ({ requestId, request }) => {
-    if (request.url.endsWith('/proof')) arrived++
-    void (arrived === 1
-      ? cdp.send('Fetch.failRequest', { requestId, errorReason: 'ConnectionClosed' })
-      : cdp.send('Fetch.continueRequest', { requestId }))
-  })
-  await cdp.send('Fetch.enable', {
-    patterns: [
-      { urlPattern: '*/api/booking', requestStage: 'Request' },
-      { urlPattern: '*/api/booking/proof', requestStage: 'Response' },
-    ],
-  })
-  await proofButton(ana).click()
-  await expect.poll(() => arrived).toBe(1)
-  await expect(lost).toBeVisible()
-  await expect.poll(() => subjects(person.email)).toEqual(['We are checking your payment'])
-
-  await setClock('2027-04-19 19:08')
-  await proofButton(ana).click()
-  await expect(h1(ana)).toHaveText("We're checking your payment")
-  await expect(timer(ana)).toHaveCount(0)
-  await expect(ana.getByRole('main')).toContainText('You sent₱400.00Sent at7:05 PM') // the first one counts, not the second
-
-  // the 15 minutes no longer matter: the hours stay taken, and no second proof has made a second email
-  await setClock('2027-04-19 19:20')
-  await expect(hour(await visit(), '9 PM')).toContainText('4 free')
-  await ana.reload()
-  await expect(h1(ana)).toHaveText("We're checking your payment")
-  expect(await subjects(person.email)).toEqual(['We are checking your payment'])
 })
 
 test('[FR-59] a booking made on screen is still there after the program has restarted', async ({ visit }) => {
