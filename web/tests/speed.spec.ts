@@ -12,7 +12,7 @@ const late = <Asked extends unknown[]>(answer: (...asked: Asked) => object) => a
   return answer(...asked)
 }
 
-type Seen = { shift: number; main: number }
+type Seen = { shift: number; main: number; largest: string }
 const seen = (page: Page) => page.evaluate(() => (window as unknown as { seen: Seen }).seen)
 
 async function slowPhone(browser: Browser, baseURL: string | undefined) {
@@ -28,7 +28,7 @@ async function slowPhone(browser: Browser, baseURL: string | undefined) {
     const clock = Date.now.bind(Date)
     const moved = evening - clock()
     Date.now = () => clock() + moved
-    const notes = { shift: 0, main: 0 }
+    const notes = { shift: 0, main: 0, largest: '' }
     Object.assign(window, { seen: notes })
     new PerformanceObserver((list) => {
       for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) {
@@ -36,7 +36,9 @@ async function slowPhone(browser: Browser, baseURL: string | undefined) {
       }
     }).observe({ type: 'layout-shift', buffered: true })
     new PerformanceObserver((list) => {
-      notes.main = list.getEntries().at(-1)!.startTime
+      const last = list.getEntries().at(-1) as PerformanceEntry & { element?: Element }
+      notes.main = last.startTime
+      notes.largest = last.element?.outerHTML.slice(0, 90) ?? ''
     }).observe({ type: 'largest-contentful-paint', buffered: true })
   }, Date.parse(NOW))
   const line = await context.newCDPSession(page)
@@ -46,6 +48,18 @@ async function slowPhone(browser: Browser, baseURL: string | undefined) {
   line.on('Network.loadingFinished', (event) => (weight.bytes += event.encodedDataLength))
   return { page, weight }
 }
+
+/** When each thing of the first visit was asked for and there, for whoever has to make it faster. */
+const timeline = (page: Page) =>
+  page.evaluate(() =>
+    performance
+      .getEntriesByType('resource')
+      .concat(performance.getEntriesByType('navigation'))
+      .map((entry) => entry as PerformanceResourceTiming)
+      .toSorted((a, b) => a.startTime - b.startTime)
+      .map((one) => `  ${Math.round(one.startTime)} to ${Math.round(one.responseEnd)} ms, ${Math.round(one.encodedBodySize / 1000)} KB, ${new URL(one.name).pathname}`)
+      .join('\n'),
+  )
 
 /** Everything is there, also what comes after the main content. */
 async function whole(page: Page) {
@@ -62,7 +76,9 @@ test('[main-content-speed] [NFR-4] the main content is there within 2.5 seconds 
     await page.getByRole('link', { name: 'Book Court 2' }).waitFor()
     const chosen = await page.evaluate(() => performance.now())
     await page.locator('html.textures').waitFor({ state: 'attached' })
-    runs.push(Math.max(chosen, (await seen(page)).main))
+    const { main, largest } = await seen(page)
+    runs.push(Math.max(chosen, main))
+    if (run === 4) console.log(`one visit: hours after ${Math.round(chosen)} ms, largest piece after ${Math.round(main)} ms, ${largest}\n${await timeline(page)}`)
     await page.context().close()
   }
   const middle = runs.toSorted((a, b) => a - b)[2]
