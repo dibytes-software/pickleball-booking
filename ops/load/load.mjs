@@ -41,7 +41,8 @@ export const options = {
 
 export const setup = () => http.get(`${base}/api/venue`, { responseType: 'text', headers: headers(base, 1) }).json('last_day');
 
-const params = (name, player, more) => ({ headers: headers(base, player), tags: { name }, ...more });
+// As a browser does it, answers come compressed, which is work for the server.
+const params = (name, player, more) => ({ headers: { ...headers(base, player), 'accept-encoding': 'gzip, br' }, tags: { name }, ...more });
 const day = (date, player, more) => http.get(`${base}/api/days/${date}`, params('day', player, more));
 const quote = (hours, player) => http.post(`${base}/api/quote`, JSON.stringify({ hours, discount: null }), params('quote', player));
 
