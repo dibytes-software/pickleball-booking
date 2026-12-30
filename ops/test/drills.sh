@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # What happens when something breaks: the copies are fetched and restored, a night without a copy is reported, a damaged
-# copy is found, the app's login cannot destroy anything. With stand-ins for the storage and the watcher.
+# copy is found, the app's login cannot destroy anything, a hard stop loses no answer, an update can be undone.
+# With stand-ins for the storage and the watcher.
 # Needs docker, node, pwsh, rclone, age 1.3, the tools of PostgreSQL 18, and an empty PostgreSQL 18.
-# usage: ops/test/drills.sh <program>
+# usage: ops/test/drills.sh <program> [the program of the version before]
 source "$(dirname "$0")/check.sh"
 RUSTFS=rustfs/rustfs@sha256:2b7ab5b97481d4670de29826b09999ec809ad94e1825cec39642023477742620 # 1.1.0
 chmod +x "$1"
-program=$(realpath "$1")
+program=$(realpath "$1") before=${2:-}
 out=$PWD/results/drills
 tmp=$(mktemp -d)
 mkdir -p "$out"
@@ -131,6 +132,48 @@ login_of_the_app_is_weak() {
     refuses 'must be owner|permission denied' psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "$sql"
   done
 }
+hard_stop() {
+  local postgres
+  postgres=$(docker ps -q --filter ancestor=postgres:18)
+  node ops/test/hard-stop.mjs "$PUBLIC_URL" "$(cat "$out/app.pid")" "$postgres" "$tmp/codes"
+  docker start "$postgres" > /dev/null
+  wait_for psql "$DATABASE_OWNER_URL" -qc 'select 1' > /dev/null 2>&1
+  [ "$(psql "$DATABASE_OWNER_URL" -At -c 'show fsync' -c 'show synchronous_commit' | xargs)" = "on on" ]
+  MIGRATE=no bash ops/test/start-app.sh "$program" "$out"
+  psql "$DATABASE_OWNER_URL" -At -c 'select code from booking join booking_line on booking_id = id' | sort > "$tmp/there"
+  [ -z "$(sort "$tmp/codes" | comm -23 - "$tmp/there")" ]
+}
+# As Railway does it: stop, bring the tables up to date, start. usage: change_to <program>
+change_to() {
+  local old
+  old=$(cat "$out/app.pid")
+  kill "$old"
+  while kill -0 "$old" 2> /dev/null; do sleep 0.2; done
+  bash ops/test/start-app.sh "$1" "$out"
+  curl -sf "$PUBLIC_URL/readyz" | grep '^ready'
+}
+# One court hour, taken as a player does. usage: book <days from today>
+book() {
+  curl -sSf "$PUBLIC_URL/api/bookings" -H 'content-type: application/json' -H "idempotency-key: $(cat /proc/sys/kernel/random/uuid)" \
+    -d "{\"court_id\":1,\"hours\":[\"$(TZ=Asia/Manila date -d "+$1 days" +%F)T10:00:00+08:00\"],\"name\":\"Leo Santos\",
+      \"email\":\"leo$1@example.com\",\"mobile\":\"0917 556 00$1\",\"company\":null,\"discount\":null}" | grep -q '"code"'
+}
+undone_after_a_table_change() {
+  psql "$DATABASE_OWNER_URL" -qv ON_ERROR_STOP=1 <<'SQL'
+alter table booking add column later_note text;
+update booking set later_note = 'written by the newer version';
+insert into _sqlx_migrations (version, description, success, checksum, execution_time) values (9999, 'later', true, '\x00', 0);
+SQL
+  change_to "$program"
+  book 10
+}
+there_and_back() {
+  chmod +x "$before"
+  change_to "$before"
+  book 11
+  change_to "$program"
+  book 12
+}
 
 check data_derived_reconciles_every_copy_agrees_with_the_database checks_agree
 check data_restore_drill_hourly_copy_gives_the_same_books hourly_copy_restores
@@ -142,6 +185,13 @@ check nfr_10_a_changed_tax_archive_is_reported_and_kept changed_archive_is_repor
 check data_derived_reconciles_a_damaged_copy_is_found damaged_copy_is_found
 check threat_database_attack_the_login_of_the_app_cannot_destroy_records login_of_the_app_is_weak
 check watch_2_without_an_hourly_copy_there_is_no_signal no_copy_no_signal
+check data_durable_ack_nothing_answered_is_lost_in_a_hard_stop hard_stop
+if [ -n "$before" ]; then
+  check data_migrations_safe_the_version_before_runs_on_these_tables_and_back there_and_back
+else
+  echo "::warning::No program of the version before in the cache, so that drill did not run."
+fi
+check rollback_keeps_data_an_older_version_runs_on_newer_tables undone_after_a_table_change
 kill "$(cat "$out/app.pid")" "$(cat "$out/stand-ins.pid")"
 docker rm -f storage > /dev/null
 rm -rf "$tmp"
