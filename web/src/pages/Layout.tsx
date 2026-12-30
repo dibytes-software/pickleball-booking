@@ -36,7 +36,7 @@ export const Waiting = () => (
 )
 
 const NotOpen = ({ name }: { name: string }) => (
-  <Page title="Booking is not open yet" bar={name && <p className="bar"><span className="wordmark bz-foil">{name}</span></p>}>
+  <Page title="Booking is not open yet" bar={name && <header className="bar"><span className="wordmark bz-foil">{name}</span></header>}>
     <Message title="Booking is not open yet" first on="green">
       <p>We are still setting up. Come back soon to book a court here.</p>
     </Message>

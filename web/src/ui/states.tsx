@@ -50,10 +50,10 @@ export const Warning = ({ children }: { children: ReactNode }) => (
 
 /** For a list that is still shown but no longer fresh. Buttons that change something are off meanwhile. */
 export function Stale({ query }: { query: UseQueryResult<unknown> }) {
-  if (!query.isRefetchError) return null
+  if (!query.isRefetchError || !query.error) return null
   return (
     <p role="status" className="warn">
-      No connection. Last updated {time(toServerTime(query.dataUpdatedAt))}.
+      {query.error.status === 0 ? 'No connection.' : 'We could not refresh this.'} Last updated {time(toServerTime(query.dataUpdatedAt))}.
     </p>
   )
 }

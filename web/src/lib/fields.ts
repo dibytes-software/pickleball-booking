@@ -1,0 +1,39 @@
+import { z } from 'zod'
+
+// "What each field accepts" in the requirements. Each sentence says how to mend it. The server checks again.
+
+z.config({ jitless: true }) // zod would try to build code from text, which our content policy refuses
+
+const between = (least: number, most: number, say: string) => z.string().trim().min(least, say).max(most, say)
+const plain = (text: string) => text.replace(/[\s-]/g, '')
+
+export const personName = between(2, 80, 'Type your name, 2 to 80 characters.')
+export const email = z
+  .string()
+  .trim()
+  .max(254, 'This address is too long. Type one address with up to 254 characters.')
+  .pipe(z.email('This address is not complete. It looks like ana@example.com.'))
+export const mobile = z
+  .string()
+  .transform(plain)
+  .pipe(z.string().regex(/^(09\d{9}|\+\d{8,15})$/, 'Type 09 and 9 more digits, or + and the number with its country code.'))
+export const referenceNumber = z
+  .string()
+  .trim()
+  .refine((typed) => /^[a-z0-9]{4,40}$/i.test(plain(typed)), 'Type the reference number of your payment, 4 to 40 letters and digits.')
+export const discountId = z
+  .string()
+  .trim()
+  .regex(/^[a-z0-9-]{3,40}$/i, 'Type the ID number on the card, 3 to 40 letters, digits and dashes.')
+export const companyName = between(2, 120, "Type the company's name, 2 to 120 characters.")
+export const companyAddress = between(5, 200, "Type the company's address, 5 to 200 characters.")
+export const tin = z
+  .string()
+  .transform(plain)
+  .pipe(z.string().regex(/^\d{9,14}$/, 'The TIN is needed for a company invoice: 9 to 14 digits.'))
+export const reason = between(5, 300, 'Write the reason, 5 to 300 characters.')
+export const picture = z
+  .file()
+  .min(1, 'Add the screenshot of your payment.')
+  .max(10 * 1024 * 1024, 'This picture is larger than 10 MB. Take a new screenshot and add that one.')
+  .mime(['image/jpeg', 'image/png', 'image/webp'], 'This file is not a JPG, PNG or WebP picture. Add a screenshot.')

@@ -1,9 +1,14 @@
 import { QueryClient, queryOptions } from '@tanstack/react-query'
 import type { Day, DayView, Me, PlayerBooking, Venue } from './api'
-import { api, ApiError } from './http'
+import { api, type ApiError } from './http'
 
-const worthAnotherTry = (failures: number, error: Error) =>
-  failures < 1 && error instanceof ApiError && (error.status === 0 || error.status >= 500)
+const worthAnotherTry = (failures: number, error: ApiError) => failures < 1 && (error.status === 0 || error.status >= 500)
+
+declare module '@tanstack/react-query' {
+  interface Register {
+    defaultError: ApiError // http.ts throws nothing else
+  }
+}
 
 // 'always': a lost connection is a failure that the page can show, not a question that waits in silence.
 // Answers live in memory only and are gone when the page is closed.
