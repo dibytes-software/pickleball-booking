@@ -1,6 +1,6 @@
-import type { BookingLine, Decision, Desk, DeskDay, DeskHour, PaymentLine, PaymentRecord } from '../src/lib/api'
+import type { Block, BlockHits, BookingLine, BookingRecord, Decision, Desk, DeskDay, DeskHour, PaymentLine, PaymentRecord, QuoteRequest, WalkInAnswer } from '../src/lib/api'
 import { momentOf } from '../src/lib/format'
-import { amounts, held, me, NOW, slot, TODAY, venue } from './fixtures'
+import { amounts, held, me, NOW, quote, SECRET, slot, TODAY, venue } from './fixtures'
 import type { Api } from './harness'
 
 // The evening of the drawing: 5:15 PM, four payments wait, five courts. All names and numbers are invented.
@@ -82,9 +82,50 @@ export const decided = (of: PaymentLine, what: Decision['what'], by = 'Ben', at 
   return { ...record, booking: { ...record.booking, state: what === 'approved' ? 'confirmed' : 'rejected' } }
 }
 
+/** A walk-in without an email, as the server saves it. */
+export const record = (changes: Partial<BookingRecord> = {}): BookingRecord => ({
+  now: NOW,
+  booking: bookingLine(),
+  channel: 'online',
+  made_at: '2027-03-03T08:52:00Z',
+  made_by: null,
+  email: 'ana@example.com',
+  mobile: '0917 000 0001',
+  company: null,
+  discount: null,
+  amounts: amounts('400.00'),
+  payments: [],
+  documents: [],
+  paper_needed: false,
+  paper_number: null,
+  paper_date: null,
+  to_settle: [],
+  emails: [],
+  history: [],
+  may: [],
+  ...changes,
+})
+export const walkedIn = (changes: Partial<BookingRecord> = {}): WalkInAnswer => ({
+  link: `https://venue.example/booking#${SECRET}`,
+  booking: record({ booking: bookingLine({ name: 'Ramon', slot: slot(TODAY, 19, 1, 1) }), channel: 'counter', made_by: 'Ben', email: null, mobile: null, ...changes }),
+})
+
+export const hits = (): BlockHits => ({
+  hits: [
+    { booking: bookingLine({ code: 'JL7-8DE', name: 'Joy Lim', slot: slot(TODAY, 17, 2) }), hours_lost: 1, to_settle: '400.00' },
+    { booking: bookingLine({ state: 'to_check' }), hours_lost: 1, to_settle: '400.00' },
+    { booking: bookingLine({ code: 'PA3-6EF', name: 'Paula Dy', state: 'held', slot: slot(TODAY, 20) }), hours_lost: 1, to_settle: '0.00' },
+  ],
+  total: '800.00',
+  seen: 'seen-1',
+})
+export const block = (changes: Partial<Block> = {}): Block => ({
+  id: 'b1', court_ids: [5], starts_at: momentOf(TODAY, 15), ends_at: momentOf(TODAY, 19), reason: 'Net repair', by: 'Carla', ...changes,
+})
+
 /** Ben is signed in and four payments wait. */
 export const counter = (api: Api) =>
   [LEO, MIA, ANA, RAMON].reduce(
     (all, of) => all.on(`GET /api/staff/payments/${of.id}`, payment(of)),
-    api.on('GET /api/venue', venue()).on('GET /api/staff/me', me()).on('GET /api/staff/desk', desk()),
+    api.on('GET /api/venue', venue()).on('GET /api/staff/me', me()).on('GET /api/staff/desk', desk()).on('POST /api/staff/quote', (request) => quote(request.postDataJSON() as QuoteRequest)),
   )

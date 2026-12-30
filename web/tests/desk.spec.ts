@@ -1,7 +1,8 @@
 import type { Page } from '@playwright/test'
-import type { ApproveRequest, RejectRequest } from '../src/lib/api'
-import { ANA, counter, decided, desk, LEO, line, MIA, payment, RAMON, reused } from './desk.fixtures'
-import { problem } from './fixtures'
+import type { ApproveRequest, BlockRequest, RejectRequest, WalkInRequest } from '../src/lib/api'
+import { momentOf } from '../src/lib/format'
+import { ANA, block, counter, decided, desk, deskDay, hits, LEO, line, MIA, payment, RAMON, reused, walkedIn } from './desk.fixtures'
+import { problem, TODAY } from './fixtures'
 import { expect, noConnection, refuse, test } from './harness'
 
 // What the desk does. How it looks is in desk.screens.spec.ts.
@@ -191,4 +192,96 @@ test('[screen-offline-desk] without a connection the courts stay, the time is to
   await page.clock.runFor(5500)
   await expect(approve(page)).toBeEnabled()
   await expect(page.getByText(/^No connection/)).toHaveCount(0)
+})
+
+test('[screen-desk] a walk-in: the queue stays in view, the price comes from the server, and the link stands there as a QR code', async ({ page, api }) => {
+  counter(api).on('POST /api/staff/walk-ins', walkedIn())
+  await page.goto('/staff')
+  await page.getByLabel('What arrived').fill('850')
+  await page.getByRole('button', { name: 'Add a walk-in' }).click()
+  const panel = page.getByRole('dialog', { name: 'Add a walk-in' })
+  await expect(lines(page).first()).toBeInViewport()
+  await expect(approve(page)).toBeHidden()
+  // the running hour is free on court 3 only
+  await expect(panel.getByRole('button', { name: '₱400.00 is paid, book Court 3, 5 to 6 PM' })).toBeVisible()
+  await panel.getByRole('button', { name: /^7 ?PM/ }).click()
+  await panel.getByRole('button', { name: 'Court 5' }).click()
+  await panel.getByLabel('Name', { exact: true }).fill('Ramon')
+  await panel.getByRole('button', { name: 'GCash' }).click()
+  await panel.getByLabel('Reference number').fill('5021 334 771 999')
+  await panel.getByRole('button', { name: '₱400.00 is paid, book Court 5, 7 to 8 PM' }).click()
+  await expect(page.getByRole('dialog', { name: 'Ramon is booked' })).toBeVisible()
+  await expect(page.getByRole('img', { name: "QR code of the booking's private link" })).toBeVisible()
+  expect(api.called('POST /api/staff/walk-ins').map((request) => request.postDataJSON() as WalkInRequest)).toEqual([
+    {
+      court_id: 5, hours: [momentOf(TODAY, 19)], name: 'Ramon', email: null, mobile: null, method: 'gcash',
+      reference_number: '5021 334 771 999', discount: null, company: null, paper: null,
+    },
+  ])
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByLabel('What arrived')).toHaveValue('850')
+})
+
+test('[screen-desk] a sale on paper from an earlier day carries its number and its date', async ({ page, api }) => {
+  counter(api)
+    .on('POST /api/staff/walk-ins', walkedIn())
+    .on(DESK, (request) => (request.url().includes('day=') ? desk(undefined, { day: deskDay({ day: '2027-03-02', taken: [] }) }) : desk()))
+  await page.goto('/staff?panel=walk-in')
+  const panel = page.getByRole('dialog')
+  await panel.getByLabel('It was sold on paper while the app was down').check()
+  await panel.getByLabel('Day', { exact: true }).fill('2027-03-02')
+  await panel.getByRole('button', { name: /^9 ?AM/ }).click()
+  await panel.getByRole('button', { name: /^10 ?AM/ }).click()
+  await panel.getByLabel('Number on the paper invoice').fill('0042')
+  await panel.getByLabel('Date on it').fill('2027-03-02')
+  await panel.getByLabel('Name', { exact: true }).fill('Ana')
+  await panel.getByRole('button', { name: /is paid, book Court 1, 9 to 11 AM/ }).click()
+  await expect.poll(() => api.called('POST /api/staff/walk-ins').length).toBe(1)
+  const sent = api.called('POST /api/staff/walk-ins')[0].postDataJSON() as WalkInRequest
+  expect(sent.paper).toEqual({ number: '0042', date: '2027-03-02' })
+  expect(sent.hours).toEqual([momentOf('2027-03-02', 9), momentOf('2027-03-02', 10)])
+  const asked = api.called('POST /api/staff/quote').at(-1)?.postDataJSON() as { paper: boolean }
+  expect(asked.paper).toBe(true)
+})
+
+test('[screen-desk] a block shows what it hits before it asks for the yes, and shows the new list when that has changed', async ({ page, api }) => {
+  const more = { ...hits(), hits: hits().hits.slice(0, 2), seen: 'seen-2' }
+  counter(api)
+    .on('POST /api/staff/blocks/look', hits())
+    .on('POST /api/staff/blocks', () => refuse(409, problem('hits_changed', 'The bookings in this time have changed. Please look at the list again.', { data: more })))
+  await page.goto('/staff')
+  await page.getByRole('button', { name: 'Block courts' }).click()
+  const panel = page.getByRole('dialog', { name: 'Block courts' })
+  await panel.getByRole('button', { name: 'Show what it hits' }).click()
+  await expect(panel).toContainText('Write the reason, 2 to 300 characters.')
+  await panel.getByLabel('Reason').fill('Rain')
+  await panel.getByRole('button', { name: 'Court 2' }).click()
+  await panel.getByRole('button', { name: 'Show what it hits' }).click()
+  await expect(panel).toContainText('3 bookings lose their hours.')
+  await expect(panel).toContainText('Joy Lim')
+  await expect(panel).toContainText('Goes to To settle₱800.00')
+  expect(api.called('POST /api/staff/blocks')).toEqual([])
+  await panel.getByRole('button', { name: 'Close, and take the hours from 3 bookings' }).click()
+  await expect(panel).toContainText('The bookings in this time have changed.')
+  await expect(panel).toContainText('2 bookings lose their hours.')
+  api.on('POST /api/staff/blocks', block({ reason: 'Rain' }))
+  await panel.getByRole('button', { name: 'Close, and take the hours from 2 bookings' }).click()
+  await expect(page.getByRole('dialog', { name: 'Done' })).toContainText('Court 2 closed: Wed 3 Mar, 5 to 11 PM.')
+  const sent = api.called('POST /api/staff/blocks').map((request) => request.postDataJSON() as BlockRequest)
+  expect(sent.map(({ seen }) => seen)).toEqual(['seen-1', 'seen-2'])
+  expect(sent[1]).toMatchObject({ court_ids: [2], starts_at: momentOf(TODAY, 17), ends_at: momentOf(TODAY, 23), reason: 'Rain' })
+})
+
+test('[screen-desk] a block that stands is made shorter, never longer, or removed', async ({ page, api }) => {
+  counter(api).on('GET /api/staff/blocks', { rows: [block()], next: null }).on('PUT /api/staff/blocks/b1', block())
+  await page.goto('/staff')
+  await page.getByRole('link', { name: /Closed: Net repair/ }).click()
+  const panel = page.getByRole('dialog', { name: 'Closed: Net repair' })
+  await expect(panel.getByRole('button', { name: 'Save the shorter block' })).toBeDisabled()
+  await panel.getByRole('group', { name: 'Until' }).getByLabel('Hour').selectOption('6 PM')
+  await panel.getByRole('button', { name: 'Save the shorter block' }).click()
+  await expect(page.getByRole('dialog', { name: 'Done' })).toContainText('All other hours are open again.')
+  expect(api.called('PUT /api/staff/blocks/b1').map((request) => request.postDataJSON() as object)).toEqual([
+    { court_ids: [5], starts_at: momentOf(TODAY, 15), ends_at: momentOf(TODAY, 18) },
+  ])
 })

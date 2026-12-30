@@ -8,12 +8,14 @@ import { useSend } from '@/lib/send'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/pieces'
 import { Loading, Problem, Stale } from '@/ui/states'
-import { useAddress } from './desk/address'
+import { SHUT, useAddress } from './desk/address'
+import { BlockPanel } from './desk/Block'
 import { Courts } from './desk/Courts'
 import type { Said } from './desk/Decide'
 import { OpenPayment } from './desk/OpenPayment'
 import { deskQuery, paymentQuery, without } from './desk/queries'
 import { Queue } from './desk/Queue'
+import { WalkIn } from './desk/WalkIn'
 import { slotTime } from './desk/words'
 import { StaffPage } from './Layout'
 
@@ -21,7 +23,7 @@ export default function Desk() {
   const desk = useQuery(deskQuery())
   return (
     <StaffPage title={desk.data ? `${desk.data.to_check_total} to check` : 'Desk'} beside={<Scan />}>
-      {desk.data ? <Counter query={desk} desk={desk.data} /> : desk.isError ? <Problem query={desk} first /> : <Blank />}
+      {desk.data ? <Counter query={desk} answer={desk.data} /> : desk.isError ? <Problem query={desk} first /> : <Blank />}
     </StaffPage>
   )
 }
@@ -52,12 +54,15 @@ const Blank = () => (
 
 type Last = { record: PaymentRecord; said: Said | { what: 'back' } }
 
-function Counter({ query, desk }: { query: UseQueryResult<DeskAnswer>; desk: DeskAnswer }) {
+function Counter({ query, answer }: { query: UseQueryResult<DeskAnswer>; answer: DeskAnswer }) {
   const now = useNow(10_000)
   const client = useQueryClient()
   const { asked, go } = useAddress()
   const heading = useRef<HTMLHeadingElement>(null)
   const [last, setLast] = useState<Last>()
+  // what was decided here is off the list at once, also when an older answer still comes in
+  const [gone, setGone] = useState<Id[]>([])
+  const desk = without(answer, gone)
   // The payment that lies open stays open, whatever the next list says. So a clerk never loses what they read.
   const [kept, keep] = useState<Id | undefined>(desk.to_check[0]?.id)
   if (!kept && desk.to_check.length > 0) keep(desk.to_check[0].id)
@@ -73,28 +78,31 @@ function Counter({ query, desk }: { query: UseQueryResult<DeskAnswer>; desk: Des
     wasAsked.current = asked.payment
   }, [asked.payment])
 
+  const shut = () => go(SHUT)
   const show = (id: Id | undefined) => {
     keep(id)
     if (asked.payment) go({ payment: id })
     if (!id) heading.current?.focus()
   }
   const next = desk.to_check.find((line) => line.id !== open)?.id
-  const decided = async (record: PaymentRecord, said: Last['said']) => {
-    // an answer that is still on its way would bring the old list back
-    await client.cancelQueries({ queryKey: ['desk'] })
+  const decided = (record: PaymentRecord, said: Last['said']) => {
+    const back = said.what === 'back'
     client.setQueryData(paymentQuery(record.id).queryKey, record)
-    if (said.what !== 'back') client.setQueryData(deskQuery().queryKey, (old) => old && without(old, record.id))
+    setGone(back ? gone.filter((id) => id !== record.id) : [...gone, record.id])
     setLast({ record, said })
-    show(said.what === 'back' && record.booking.state === 'to_check' ? record.id : next)
+    show(back && record.booking.state === 'to_check' ? record.id : next)
     void client.invalidateQueries({ queryKey: ['desk'] })
   }
 
   return (
-    <div className="desk" data-open={asked.payment !== undefined || (!open && last !== undefined) || undefined}>
+    <div className="desk" data-open={asked.payment !== undefined || asked.panel !== undefined || (!open && last !== undefined) || undefined}>
       <Stale query={query} />
       <Queue desk={desk} open={open} now={now} heading={heading} />
+      {asked.panel === 'walk-in' && <WalkIn day={day} off={off} onClose={shut} />}
+      {asked.panel === 'block' && <BlockPanel key={asked.block} id={asked.block} day={day} off={off} onClose={shut} />}
       {(open || last) && (
-        <Card className="pay">
+        // under a panel it keeps what was typed
+        <Card className="pay" hidden={asked.panel !== undefined}>
           <div role="status" className="said">
             {last && <LastDecision last={last} off={off} more={open !== undefined} onBack={(record) => decided(record, { what: 'back' })} />}
           </div>
@@ -117,6 +125,12 @@ function Counter({ query, desk }: { query: UseQueryResult<DeskAnswer>; desk: Des
       )}
       <Courts query={asked.day ? other : query} day={day} now={now} lines={desk.to_check}>
         <Rest desk={desk} />
+        <Button disabled={off} onClick={() => go({ panel: 'block', block: undefined })}>
+          Block courts
+        </Button>
+        <Button disabled={off} onClick={() => go({ panel: 'walk-in', block: undefined })}>
+          Add a walk-in
+        </Button>
       </Courts>
     </div>
   )

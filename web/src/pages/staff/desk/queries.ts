@@ -21,7 +21,7 @@ export const paymentQuery = (id: Id) =>
       api<PaymentRecord>(`/api/staff/payments/${id}`, { background: client.getQueryData(queryKey) !== undefined }),
   })
 
-export const without = (desk: Desk, id: Id): Desk => {
-  const left = desk.to_check.filter((line) => line.id !== id)
+export const without = (desk: Desk, ids: Id[]): Desk => {
+  const left = desk.to_check.filter(({ id }) => !ids.includes(id))
   return { ...desk, to_check: left, to_check_total: desk.to_check_total - (desk.to_check.length - left.length) }
 }

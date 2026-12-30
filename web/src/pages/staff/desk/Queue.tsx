@@ -5,7 +5,7 @@ import { peso } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/Button'
 import { Card, Mark } from '@/ui/pieces'
-import { useAddress } from './address'
+import { SHUT, useAddress } from './address'
 import { slotTime, waited } from './words'
 
 /** Payments to check, oldest first. The mark "Urgent" never changes a place, and the open one lies face up. */
@@ -19,7 +19,7 @@ export function Queue({ desk, open, now, heading }: { desk: Desk; open: Id | und
           {total} to check
         </h1>
         <Button asChild className="back">
-          <Link to={at({ payment: undefined })} preventScrollReset>
+          <Link to={at({ ...SHUT, payment: undefined })} preventScrollReset>
             Back to the list
           </Link>
         </Button>
@@ -32,7 +32,7 @@ export function Queue({ desk, open, now, heading }: { desk: Desk; open: Id | und
         {lines.map((line) => (
           <li key={line.id}>
             <Link
-              to={at({ payment: line.id })}
+              to={at({ ...SHUT, payment: line.id })}
               preventScrollReset
               aria-current={line.id === open || undefined}
               className={cn('waiting', line.id === open && 'bz-cream')}

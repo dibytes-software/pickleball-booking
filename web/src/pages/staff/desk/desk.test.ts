@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { DeskDay, DeskHour, Slot } from '@/lib/api'
 import { amount } from '@/lib/fields'
 import { momentOf } from '@/lib/format'
-import { hoursShown, laid } from './lanes'
+import { asDayView, hoursShown, laid } from './lanes'
 import { plays, reuse, slotTime, waited } from './words'
 
 const DAY = '2027-03-03'
@@ -57,6 +57,15 @@ test('the table shows the opening hours, and what was sold outside them', () => 
   expect(hoursShown(day([]))).toHaveLength(17)
   expect(hoursShown(day([hour(1, 5)]))[0]).toBe(5)
   expect(hoursShown(day([], { opens: null, closes: null }))).toEqual([])
+})
+
+test('at the counter the running hour is still for sale, and on paper also the hours before it', () => {
+  const view = day([hour(1, 17), hour(2, 18)], {
+    courts: [1, 2].map((id) => ({ id, name: `Court ${id}` })),
+    prices: [16, 17, 18].map((at) => ({ starts_at: momentOf(DAY, at), price: '400.00' })),
+  })
+  expect(asDayView(view, NOW).hours.map(({ free_courts }) => free_courts)).toEqual([[], [2], [1]])
+  expect(asDayView(view, NOW, true).hours.map(({ free_courts }) => free_courts)).toEqual([[1, 2], [2], [1]])
 })
 
 test('an amount is read as people type it, and never guessed', () => {

@@ -3,6 +3,9 @@ import { useSearchParams } from 'react-router'
 /** What is open on the desk stands in the address, so that a reload and the way back keep it. */
 export type Open = { payment?: string; day?: string; panel?: string; block?: string }
 
+/** Closes the panel. */
+export const SHUT: Open = { panel: undefined, block: undefined }
+
 const changed = (before: URLSearchParams, changes: Open) => {
   const all: Open = { ...Object.fromEntries(before), ...changes }
   return new URLSearchParams(Object.entries(all).filter(([, value]) => value))

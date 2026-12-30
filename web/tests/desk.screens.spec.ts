@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import type { PaymentLine } from '../src/lib/api'
 import { momentOf } from '../src/lib/format'
-import { ANA, counter, decided, desk, deskDay, LEO, line, MIA, payment, RAMON, reused } from './desk.fixtures'
+import { ANA, block, counter, decided, desk, deskDay, hits, LEO, line, MIA, payment, RAMON, reused, walkedIn } from './desk.fixtures'
 import { me, NOW, problem, slot, TODAY, venue } from './fixtures'
 import { never, noConnection, refuse, type Api } from './harness'
 import { screens } from './look'
@@ -24,6 +24,10 @@ const reject = async (page: Page, reason?: string) => {
   await page.getByRole('button', { name: 'Reject with a reason' }).click()
   if (reason) await page.getByLabel('Why it is rejected').selectOption(reason)
 }
+
+const WALK_IN = '/staff?panel=walk-in'
+const BLOCK = '/staff?panel=block'
+const book = (page: Page) => page.getByRole('button', { name: /is paid, book/ }).click()
 
 const LONG = 'Maria Concepcion Evangelista-Villanueva de los Santos'
 const many: PaymentLine[] = Array.from({ length: 50 }, (_, count) =>
@@ -271,6 +275,63 @@ screens([
     path: '/staff',
     prepare: (api: Api) => api.on('GET /api/venue', venue()).on('GET /api/staff/me', me()).on(DESK, noConnection),
     says: 'We could not load this',
+  },
+  { name: 'desk-walk-in', path: WALK_IN, prepare: counter, says: 'Add a walk-in' },
+  {
+    name: 'desk-walk-in-paper-discount',
+    path: WALK_IN,
+    prepare: counter,
+    open: async (page) => {
+      await page.getByLabel('It was sold on paper while the app was down').check()
+      await page.getByLabel('Senior, PWD or athlete ID, 20% off').check()
+      await page.getByRole('button', { name: 'GCash' }).click()
+      await page.getByRole('button', { name: '₱285.71 is paid' }).click()
+    },
+    says: 'Type the number on the paper: letters, digits and dashes.',
+  },
+  {
+    name: 'desk-walk-in-taken',
+    path: WALK_IN,
+    prepare: (api) =>
+      counter(api).on('POST /api/staff/walk-ins', () => refuse(409, problem('taken', 'This time is taken. Free then: Court 3.', { data: deskDay() }))),
+    open: async (page) => {
+      await page.getByLabel('Name', { exact: true }).fill('Ramon')
+      await book(page)
+    },
+    says: 'This time is taken. Free then: Court 3.',
+  },
+  {
+    name: 'desk-walk-in-done',
+    path: WALK_IN,
+    prepare: (api) => counter(api).on('POST /api/staff/walk-ins', walkedIn({ paper_needed: true })),
+    open: async (page) => {
+      await page.getByLabel('Name', { exact: true }).fill('Ramon')
+      await book(page)
+    },
+    says: 'Ramon is booked',
+  },
+  { name: 'desk-block', path: BLOCK, prepare: counter, says: 'Show what it hits' },
+  {
+    name: 'desk-block-hits',
+    path: BLOCK,
+    prepare: (api) => counter(api).on('POST /api/staff/blocks/look', hits()),
+    open: async (page) => {
+      await page.getByRole('button', { name: 'Court 2' }).click()
+      await page.getByRole('button', { name: 'Show what it hits' }).click()
+    },
+    says: 'Close, and take the hours from 3 bookings',
+  },
+  {
+    name: 'desk-block-existing',
+    path: '/staff?panel=block&block=b1',
+    prepare: (api) => counter(api).on('GET /api/staff/blocks', { rows: [block()], next: null }),
+    says: 'Remove the block',
+  },
+  {
+    name: 'desk-block-gone',
+    path: '/staff?panel=block&block=b1',
+    prepare: (api) => counter(api).on('GET /api/staff/blocks', { rows: [], next: null }),
+    says: 'This block is over, or somebody removed it.',
   },
 ])
 

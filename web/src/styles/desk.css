@@ -3,6 +3,7 @@
 @layer components {
   .staff > .top { padding-inline: 0 }
   .top > :last-child { flex-wrap: wrap; justify-content: flex-end }
+  .top button.bz-link { min-height: 44px }
   .top .scan { width: 230px }
   @media (max-width: 600px) { .top .scan { display: none } } /* the page Check-in does the same */
   .over { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-frame) }
@@ -64,6 +65,13 @@
   .shot img, .shot-large { display: block; width: 100%; height: auto }
   dialog.bz-letter:has(.shot-large) { width: min(720px, 100% - 28px) }
 
+  /* a panel takes a column of its own beside the queue and the courts, instead of lying over them */
+  .desk > dialog.panel { position: static; width: auto; height: auto; min-width: 0; color: inherit }
+  .area { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: var(--space-frame) }
+  .panel .hours { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  .hit { padding-block: var(--space-2) }
+  .hit + .hit { border-top: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
+
   @media (max-width: 1023px) {
     /* the open payment covers the list and has a way back */
     .desk:not([data-open]) > .pay, .desk:not([data-open]) > .queue .back, .desk[data-open] > .queue > ul, .desk[data-open] > .queue > .small { display: none }
@@ -81,7 +89,13 @@
     .queue > ul { overflow-y: auto }
     .queue .back { display: none }
   }
-  @media (min-width: 1200px) { .desk { grid-template-columns: 340px minmax(0, 1fr) } }
+  @media (min-width: 1024px) {
+    .desk:has(> .panel) { grid-template-columns: minmax(0, 1fr) 480px; grid-template-rows: auto 1fr }
+    .desk:has(> .panel):has(> .warn) { grid-template-rows: auto auto 1fr }
+    .desk:has(> .panel) > :is(.queue, .courts) { grid-column: 1 }
+    .desk > dialog.panel { grid-column: 2; grid-row: span 2; align-self: start }
+  }
+  @media (min-width: 1200px) { .desk:not(:has(> .panel)) { grid-template-columns: 340px minmax(0, 1fr) } }
 
   /* ---- the courts of a day: one lane to a court, and the bookings lie in them ---- */
   .courts { display: grid; gap: var(--space-2) }

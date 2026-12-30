@@ -37,6 +37,12 @@ export const amount = z
   .transform((typed) => typed.replace(/[₱\s]/g, '').replace(/,(?=\d{3}(\D|$))/g, ''))
   .pipe(z.string().regex(/^\d{1,7}(\.\d{1,2})?$/, 'Type an amount such as 400.00.'))
   .transform((digits) => Number(digits).toFixed(2))
+/** The number printed on an invoice of the paper booklet. */
+export const paperNumber = z.string().trim().regex(/^[A-Za-z0-9-]{1,20}$/, 'Type the number on the paper: letters, digits and dashes.')
+export const day = z.iso.date('Choose a day.')
+/** For a field that may stay empty: null then. */
+export const maybe = <Schema extends z.ZodType>(field: Schema) =>
+  z.preprocess((typed) => (typeof typed === 'string' && typed.trim() === '' ? null : typed), field.nullable())
 export const reason = between(5, 300, 'Write the reason, 5 to 300 characters.')
 export const picture = z
   .file()

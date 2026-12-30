@@ -6,8 +6,9 @@ import { clockHour, dayOf, dayWord, hourOf, hoursLabel, momentOf, shortDay, time
 import { cn } from '@/lib/utils'
 import { Button } from '@/ui/Button'
 import { Loading, Problem } from '@/ui/states'
-import { useAddress } from './address'
+import { SHUT, useAddress } from './address'
 import { hoursShown, laid, type Laid } from './lanes'
+import { useDayInput } from './PickSlot'
 
 const LOOKS = { held: 'held', to_check: 'bz-cream', confirmed: 'bz-green', block: 'bz-navy' }
 
@@ -52,25 +53,16 @@ export function Courts({ query, day, now, lines, children }: {
   )
 }
 
-/** Any other day is one step away. While somebody types, the field keeps the date that is not whole yet. */
+/** Any other day is one step away. */
 function PickDay({ today, day }: { today: Day; day: Day }) {
   const { go } = useAddress()
-  const [draft, setDraft] = useState<string>()
   const show = (next: Day) => go({ day: next === today ? undefined : next })
+  const input = useDayInput(day, show)
   return (
     <>
       <label className="bz-field beside">
         <span>Day</span>
-        <input
-          type="date"
-          name="day"
-          value={draft ?? day}
-          onChange={({ target: { value } }) => {
-            setDraft(value)
-            if (value > '2020') show(value)
-          }}
-          onBlur={() => setDraft(undefined)}
-        />
+        <input {...input} name="day" />
       </label>
       {day !== today && <Button onClick={() => show(today)}>Back to today</Button>}
     </>
@@ -125,7 +117,7 @@ function Lanes({ day, hours, now, lines }: { day: DeskDay; hours: number[]; now:
   )
 }
 
-/** A payment to check opens on the desk, everything else on the page of its booking. */
+/** A payment to check and a block open on the desk, everything else on the page of its booking. */
 function Piece({ piece, court, now, payment }: { piece: Laid; court: string; now: number; payment: PaymentLine | undefined }) {
   const { at } = useAddress()
   const [title, state] = says(piece, now)
@@ -139,12 +131,11 @@ function Piece({ piece, court, now, payment }: { piece: Laid; court: string; now
       </span>
     </>
   )
-  if (piece.what === 'block') return <span className="bz-btn bz-navy">{words}</span>
   return (
     <Link
       className={cn('bz-btn', LOOKS[piece.what])}
-      to={payment ? at({ payment: payment.id }) : `/staff/bookings/${piece.code}`}
-      preventScrollReset={payment !== undefined}
+      to={piece.block_id ? at({ panel: 'block', block: piece.block_id }) : payment ? at({ ...SHUT, payment: payment.id }) : `/staff/bookings/${piece.code}`}
+      preventScrollReset={payment !== undefined || piece.block_id !== null}
     >
       {words}
     </Link>
