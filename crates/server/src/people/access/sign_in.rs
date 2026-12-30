@@ -216,7 +216,7 @@ async fn view(app: &App, me: Me) -> Result<MeAnswer, Problem> {
         role: me.role,
         password_due: me.password_due,
         signed_in_until: me.signed_in_until,
-        setup_missing: setup_missing(&mut db).await?,
+        setup_missing: setup_missing(&mut db, app.clock.now()).await?,
         test_copy: app.settings.test_copy,
     })
 }
