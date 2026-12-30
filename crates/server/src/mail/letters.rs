@@ -179,17 +179,17 @@ async fn booking(app: &App, db: &mut PgConnection, id: Uuid) -> Result<Option<Bo
         return Ok(None);
     };
     let b = sqlx::query!(
-        r#"select b.link_secret, b.proof_at, b.discount_kind, b.listed, b.card_seen_at,
+        r#"select b.link_secret, b.proof_at, b.discount_kind, b.card_seen_at,
              (select d.token from door_code d where d.booking_id = b.id and d.replaced_at is null) as door,
              (select bool_and(t.closed_at is not null) from to_settle t
               where t.booking_id = b.id and t.why = 'closed_court') as answered
            from booking b where b.id = $1"#,
         id
     )
-    .fetch_one(db)
+    .fetch_one(&mut *db)
     .await?;
     let card = b.discount_kind.and_then(|kind| kind.parse().ok());
-    let without_card = rules::amounts(b.listed, None).total - line.total;
+    let without_card = rules::to_pay_without_card(&bookings::paid_for(db, id).await?);
     Ok(Some(Booking {
         link: b
             .link_secret
@@ -338,7 +338,7 @@ impl Writer<'_> {
                 "We rejected your payment by mistake and took that back. The court is yours again while we check. Your QR code comes with the next email.",
             ],
             "taken_back" if no_court => vec![
-                "We rejected your payment by mistake and took that back. Someone else has the court by now, and we are sorry about that.",
+                "We rejected your payment by mistake and took that back. The court is no longer free for your time, and we are sorry about that.",
                 "We check that the money is there. Then you choose: a new time, or your money back.",
             ],
             "reversed" if court_is_theirs => vec![
