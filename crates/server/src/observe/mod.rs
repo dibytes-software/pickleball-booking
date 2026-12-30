@@ -25,7 +25,7 @@ pub fn routes(routes: Routes) -> Routes {
     routes
         .on(Who::Everyone, Method::GET, "/healthz", || async { "alive" })
         .on(Who::Everyone, Method::GET, "/readyz", ready)
-        .on(Who::Everyone, Method::GET, "/metrics", metrics)
+        .on(Who::Checked, Method::GET, "/metrics", metrics)
 }
 
 /// Yes when the database answers and has every table change this version needs.

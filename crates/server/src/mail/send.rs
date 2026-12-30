@@ -435,7 +435,7 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "../../migrations")]
-    async fn the_test_copy_writes_only_to_the_owner(db: sqlx::PgPool) {
+    async fn nfr_28_the_test_copy_writes_only_to_the_owner(db: sqlx::PgPool) {
         let mut kit = Kit::venue(db).await;
         let fake = Fake::start(&mut kit).await;
         let settings = std::sync::Arc::make_mut(&mut kit.app.settings);

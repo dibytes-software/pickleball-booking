@@ -35,24 +35,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
+    # Every second test each. Add a part when one of them nears 6 minutes.
+    strategy: { fail-fast: false, matrix: { part: [1, 2] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { shared-key: test, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { shared-key: test, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' && matrix.part == 1 }}" }
       - run: bash ops/ci-schema.sh
       - run: bash ops/test/postgres-tools.sh
       - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
         with: { tool: cargo-nextest@0.9.155 }
-      - run: cargo nextest run --profile ci --workspace --all-features --locked
+      - run: cargo nextest run --profile ci --workspace --all-features --locked --partition count:${{ matrix.part }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: tests-rust, path: target/nextest/ci/junit.xml, retention-days: 30 }
+        with: { name: "tests-rust-${{ matrix.part }}", path: target/nextest/ci/junit.xml, retention-days: 30 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: papers, path: target/papers, if-no-files-found: ignore, retention-days: 3 } # every kind, to look at
+        with: { name: "papers-${{ matrix.part }}", path: target/papers, if-no-files-found: ignore, retention-days: 3 } # every kind, to look at
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: emails, path: target/emails, if-no-files-found: ignore, retention-days: 3 }
+        with: { name: "emails-${{ matrix.part }}", path: target/emails, if-no-files-found: ignore, retention-days: 3 }
 
   web:
     runs-on: ubuntu-latest
