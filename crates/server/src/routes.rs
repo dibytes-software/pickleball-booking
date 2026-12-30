@@ -96,5 +96,25 @@ pub fn all(app: &App) -> Routes {
     let routes = crate::people::routes(routes);
     let routes = crate::mail::routes(routes);
     let routes = crate::copies::routes(routes);
-    crate::observe::routes(routes)
+    let routes = crate::observe::routes(routes);
+    #[cfg(feature = "test-clock")]
+    let routes = routes.on(Who::Everyone, Method::POST, "/test/clock", set_clock);
+    routes
+}
+
+/// {"at": moment, "runs": bool}. Only in the program for tests.
+#[cfg(feature = "test-clock")]
+async fn set_clock(State(app): State<App>, axum::Json(to): axum::Json<TestClock>) {
+    if to.runs {
+        app.clock.run_from(to.at);
+    } else {
+        app.clock.freeze(to.at);
+    }
+}
+
+#[cfg(feature = "test-clock")]
+#[derive(serde::Deserialize)]
+struct TestClock {
+    at: jiff::Timestamp,
+    runs: bool,
 }

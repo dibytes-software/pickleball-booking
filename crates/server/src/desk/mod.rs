@@ -1,7 +1,10 @@
-//! The counter: payments to check, walk-ins, blocks, the door, moves, refunds, To settle.
+//! The counter. `payments` is about money, `counter` about courts and people.
 
 use crate::routes::Routes;
 
+pub mod counter;
+pub mod payments;
+
 pub fn routes(routes: Routes) -> Routes {
-    routes
+    counter::routes(payments::routes(routes))
 }
