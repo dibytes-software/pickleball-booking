@@ -47,6 +47,18 @@
   "rollback-keeps-data": "the test copy at Railway, which only the owner can start"
  },
  "claims": {
+  "FR-6": [
+   "two browsers press",
+   "fr_6_the_database_refuses_double_bookings"
+  ],
+  "FR-14": [
+   "the TIN field says it is needed",
+   "the invoice shows"
+  ],
+  "FR-59": [
+   "after the program has restarted",
+   "new system"
+  ],
   "design-conformance": [
    "\\] home(-|$)",
    "\\] book(-|$)",
