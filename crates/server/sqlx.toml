@@ -1,4 +1,5 @@
 # The types that query!() uses for moments and days, for results and for parameters.
 [macros.type-overrides]
-'timestamptz' = "jiff_sqlx::Timestamp"
-'date' = "jiff_sqlx::Date"
+'TIMESTAMPTZ' = "jiff_sqlx::Timestamp"
+'DATE' = "jiff_sqlx::Date"
+'TIMESTAMPTZ[]' = "Vec<jiff_sqlx::Timestamp>"
