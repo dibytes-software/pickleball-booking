@@ -16,9 +16,7 @@ export function useUnsaved(unsaved: boolean) {
 }
 
 /** Asks before unsaved entries are left behind, once for the whole page: the router knows only one such question. */
-export function LeaveGuard({ title = 'Leave without saving?', why = 'What you typed here is not saved yet.', keepsParts, children }: {
-  title?: string
-  why?: string
+export function LeaveGuard({ keepsParts, children }: {
   /** True when another ?part of the same page loses nothing, because all of them stay as they are. */
   keepsParts?: boolean
   children: ReactNode
@@ -47,8 +45,8 @@ export function LeaveGuard({ title = 'Leave without saving?', why = 'What you ty
     <Report value={report}>
       {children}
       {blocker.state === 'blocked' && (
-        <Dialog title={title} onClose={() => blocker.reset()}>
-          <p>{why}</p>
+        <Dialog title="Leave without saving?" onClose={() => blocker.reset()}>
+          <p>What you typed here is not saved yet.</p>
           <div className="flex flex-wrap gap-frame">
             <Button look="main-on-paper" onClick={() => blocker.reset()}>
               Stay here

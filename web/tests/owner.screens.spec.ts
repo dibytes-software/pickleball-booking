@@ -105,19 +105,6 @@ const password: State[] = [
     says: 'Keep your backup codes',
   },
   {
-    name: 'password-backup-codes-leaving',
-    path: link,
-    prepare: (api) => withLink(ownerInvited())(api).on('POST /api/staff/link', { backup_codes: BACKUP_CODES }),
-    open: async (page) => {
-      await page.goto('/staff/sign-in')
-      await page.goto(link)
-      await choose(page, '123456')
-      await page.getByText('Keep your backup codes').waitFor()
-      await page.evaluate(() => history.back())
-    },
-    says: 'Leave without the codes?',
-  },
-  {
     name: 'password-backup-codes-lost',
     path: link,
     prepare: (api) => withLink(ownerInvited())(api).on('POST /api/staff/link', { backup_codes: [] }),

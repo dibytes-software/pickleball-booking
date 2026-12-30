@@ -14,7 +14,7 @@ test('[screen-sign-in] a password manager can fill the form, and the password ca
   await expect(email).toHaveAttribute('autocomplete', 'username')
   await expect(password).toHaveAttribute('autocomplete', 'current-password')
   await expect(password).toHaveAttribute('type', 'password')
-  expect(await page.evaluate(() => [...document.forms].map((form) => [...new FormData(form).keys()]))).toEqual([['email', 'password']])
+  expect(await page.evaluate(() => Array.from(document.forms, (form) => Array.from(new FormData(form).keys())))).toEqual([['email', 'password']])
   await password.fill(PASSWORD)
   await page.getByLabel('Show the password').check()
   await expect(password).toHaveAttribute('type', 'text')

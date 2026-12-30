@@ -9,7 +9,7 @@ import { Entrance } from './Entrance'
 
 /** Shown once, right after the password was set. Nobody can show them again, so leaving asks first. */
 export const BackupCodes = ({ codes }: { codes: string[] }) => (
-  <LeaveGuard title="Leave without the codes?" why="These codes are shown only now. Nobody can show them to you again.">
+  <LeaveGuard>
     <Entrance title="Keep your backup codes">
       <Codes codes={codes} />
     </Entrance>

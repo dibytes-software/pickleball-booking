@@ -22,10 +22,9 @@ export default function Password() {
   const { hash } = useLocation()
   const navigate = useNavigate()
   const [token, setToken] = useState(hash.slice(1))
+  if (hash && hash.slice(1) !== token) setToken(hash.slice(1)) // another link was opened in the same tab
   useEffect(() => {
-    if (!hash) return
-    setToken(hash.slice(1))
-    void navigate('/staff/password', { replace: true })
+    if (hash) void navigate('/staff/password', { replace: true })
   }, [hash, navigate])
   return token ? <WithLink key={token} as={`Link ${token}`} /> : <Own />
 }
