@@ -202,6 +202,17 @@ insert into activity_log (id, chain, at, staff_id, who, action, booking_id, new_
   where state in ('confirmed', 'no_court', 'refunded') and at < :'five_pm' and (n < 4 or i % 3 = 0)
   order by at, i, n;
 
+-- ---- the copies and checks of all these nights are done, or the app would catch up on five years during a test
+
+insert into copy_made (kind, period, object_name, bytes, sha256, row_counts, made_at)
+  select kind, period, 'made up', 0, sha256(''), '{}'::jsonb, now()
+  from (select 'tax_archive' as kind, to_char(month, 'YYYY-MM') as period
+      from generate_series(:'today'::date - interval '62 months', :'today'::date - interval '1 month', interval '1 month') month
+    union all select 'hourly', :'today' || 'T' || lpad(hour::text, 2, '0') from generate_series(0, 23) hour
+    union all select 'nightly', :'today') done;
+insert into job_run (name, period, started_at, done_at)
+  select name, :'today', now(), now() from unnest(array['nightly_check', 'clean_up']) name;
+
 vacuum (analyze);
 \pset footer off
 select relname as "table", n_live_tup as rows, pg_size_pretty(pg_total_relation_size(relid)) as size from pg_stat_user_tables

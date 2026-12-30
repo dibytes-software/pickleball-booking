@@ -32,9 +32,15 @@ jobs:
           id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
           gh run download "$id" --name app --dir program || { echo "CI has not built the program of this commit"; exit 1; }
         env: { GH_TOKEN: "${{ github.token }}" }
+      - run: bash ops/test/postgres-tools.sh # the app needs them to make a copy
       - run: bash ops/load/start.sh program/pickleball-booking
-      - run: bash ops/load/run.sh http://localhost:8080
+      # After two minutes the copy of the hour becomes due, so that it falls into the load, as it can on a busy evening.
+      - run: |
+          (sleep 120; psql "$DATABASE_URL" -c "delete from copy_made where kind = 'hourly'") &
+          bash ops/load/run.sh http://localhost:8080
         env: { RUN: "${{ matrix.run }}", DATABASE_OWNER_URL: "${{ env.DATABASE_URL }}" }
+      - run: psql "$DATABASE_URL" -c "select kind, period, bytes, made_at from copy_made where kind = 'hourly'" | tee results/copy.txt
+        if: always()
       - if: always()
         run: |
           mkdir -p results
