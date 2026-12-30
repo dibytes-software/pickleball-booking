@@ -40,5 +40,8 @@ pub struct App {
 
 /// The whole website: calls, health pages and the pages themselves.
 pub fn website(app: App) -> axum::Router {
-    routes::all(&app).router.fallback(pages::serve).with_state(app)
+    routes::all(&app)
+        .router
+        .fallback(pages::serve)
+        .with_state(app)
 }

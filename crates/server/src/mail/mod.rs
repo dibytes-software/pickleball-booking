@@ -28,7 +28,11 @@ pub struct Letter<'a> {
 }
 
 pub async fn queue(db: &mut PgConnection, now: Timestamp, letter: Letter<'_>) -> sqlx::Result<()> {
-    let data = if letter.data.is_null() { Value::Object(Default::default()) } else { letter.data };
+    let data = if letter.data.is_null() {
+        Value::Object(Default::default())
+    } else {
+        letter.data
+    };
     sqlx::query!(
         "insert into email (id, kind, to_address, booking_id, staff_id, document_id, data, once, created_at, next_try_at)
          values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9) on conflict (once) do nothing",

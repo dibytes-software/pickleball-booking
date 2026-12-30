@@ -55,21 +55,38 @@ impl Kit {
         let db = PgPoolOptions::new()
             .max_connections(20)
             .after_connect(|c, _| {
-                Box::pin(async move { sqlx::query("set role booking_app").execute(c).await.map(|_| ()) })
+                Box::pin(async move {
+                    sqlx::query("set role booking_app")
+                        .execute(c)
+                        .await
+                        .map(|_| ())
+                })
             })
             .connect_with(options)
             .await
             .expect("database");
-        let app = App { db, clock: Clock::default(), settings: Arc::new(settings()), http: reqwest::Client::new() };
+        let app = App {
+            db,
+            clock: Clock::default(),
+            settings: Arc::new(settings()),
+            http: reqwest::Client::new(),
+        };
         app.clock.freeze(manila("2027-03-01 09:00"));
-        Self { web: website(app.clone()), app, admin }
+        Self {
+            web: website(app.clone()),
+            app,
+            admin,
+        }
     }
 
     /// The test venue of requirements.md: 5 courts, 6 AM to 11 PM, ₱300 on weekdays before 4 PM, ₱400 from 4 PM,
     /// ₱450 on weekends. Open for booking, still without a BIR permit. Clerks Ben and Mia, owner Carla.
     pub async fn venue(admin: PgPool) -> Self {
         let kit = Self::empty(admin).await;
-        sqlx::raw_sql(include_str!("testkit.sql")).execute(&kit.admin).await.expect("test venue");
+        sqlx::raw_sql(include_str!("testkit.sql"))
+            .execute(&kit.admin)
+            .await
+            .expect("test venue");
         kit
     }
 
@@ -120,23 +137,48 @@ impl Kit {
     }
 
     pub async fn get(&self, path: &str, who: &As) -> (StatusCode, Value) {
-        self.send(Method::GET, path, who, Uuid::now_v7(), Value::Null).await
+        self.send(Method::GET, path, who, Uuid::now_v7(), Value::Null)
+            .await
     }
 
     pub async fn post(&self, path: &str, who: &As, body: Value) -> (StatusCode, Value) {
-        self.send(Method::POST, path, who, Uuid::now_v7(), body).await
+        self.send(Method::POST, path, who, Uuid::now_v7(), body)
+            .await
     }
 
     /// With a chosen Idempotency-Key, to send the same request twice.
-    pub async fn send(&self, method: Method, path: &str, who: &As, once: Uuid, body: Value) -> (StatusCode, Value) {
-        let body = if body.is_null() { Body::empty() } else { Body::from(body.to_string()) };
-        let request = self.request(method, path, who, once).header(header::CONTENT_TYPE, "application/json").body(body);
+    pub async fn send(
+        &self,
+        method: Method,
+        path: &str,
+        who: &As,
+        once: Uuid,
+        body: Value,
+    ) -> (StatusCode, Value) {
+        let body = if body.is_null() {
+            Body::empty()
+        } else {
+            Body::from(body.to_string())
+        };
+        let request = self
+            .request(method, path, who, once)
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(body);
         let (status, bytes) = self.raw(request.expect("request")).await;
-        (status, serde_json::from_slice(&bytes).unwrap_or(Value::Null))
+        (
+            status,
+            serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+        )
     }
 
     /// The start of a request with everything a browser would send along. For uploads and for changing headers.
-    pub fn request(&self, method: Method, path: &str, who: &As, once: Uuid) -> axum::http::request::Builder {
+    pub fn request(
+        &self,
+        method: Method,
+        path: &str,
+        who: &As,
+        once: Uuid,
+    ) -> axum::http::request::Builder {
         let request = Request::builder()
             .method(method)
             .uri(path)
@@ -154,13 +196,18 @@ impl Kit {
     pub async fn raw(&self, request: Request<Body>) -> (StatusCode, Vec<u8>) {
         let response = self.web.clone().oneshot(request).await.expect("answer");
         let status = response.status();
-        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX).await.expect("body");
+        let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .expect("body");
         (status, bytes.to_vec())
     }
 
     /// One value from the database, such as `kit.count("select count(*) from email").await`.
     pub async fn count(&self, sql: &'static str) -> i64 {
-        sqlx::query_scalar(sql).fetch_one(&self.admin).await.expect("count")
+        sqlx::query_scalar(sql)
+            .fetch_one(&self.admin)
+            .await
+            .expect("count")
     }
 
     /// A form that Ana sends for one hour of court 2.
@@ -204,29 +251,57 @@ async fn the_app_can_neither_change_nor_delete_its_log(db: PgPool) {
         new: Some(json!({"email": "ana@example.com"})),
         reason: Some("test"),
     };
-    crate::activity::write(&mut tx, kit.app.clock.now(), entry).await.expect("write");
+    crate::activity::write(&mut tx, kit.app.clock.now(), entry)
+        .await
+        .expect("write");
     tx.commit().await.expect("commit");
-    for sql in ["update activity_log set who = 'x'", "delete from activity_log", "truncate activity_log", "drop table activity_log"] {
-        assert!(sqlx::query(sql).execute(&kit.app.db).await.is_err(), "{sql} with the app's login");
+    for sql in [
+        "update activity_log set who = 'x'",
+        "delete from activity_log",
+        "truncate activity_log",
+        "drop table activity_log",
+    ] {
+        assert!(
+            sqlx::query(sql).execute(&kit.app.db).await.is_err(),
+            "{sql} with the app's login"
+        );
         if !sql.starts_with("drop") {
-            assert!(sqlx::query(sql).execute(&kit.admin).await.is_err(), "{sql} with the owner's login");
+            assert!(
+                sqlx::query(sql).execute(&kit.admin).await.is_err(),
+                "{sql} with the owner's login"
+            );
         }
     }
-    assert_eq!(kit.count("select count(*) from activity_log_broken").await, 0);
+    assert_eq!(
+        kit.count("select count(*) from activity_log_broken").await,
+        0
+    );
     // Behind the app's back, with the protection taken off:
-    sqlx::raw_sql("alter table activity_log disable trigger user; update activity_log set who = 'x'")
-        .execute(&kit.admin)
-        .await
-        .expect("tampered");
-    assert_eq!(kit.count("select count(*) from activity_log_broken").await, 1);
+    sqlx::raw_sql(
+        "alter table activity_log disable trigger user; update activity_log set who = 'x'",
+    )
+    .execute(&kit.admin)
+    .await
+    .expect("tampered");
+    assert_eq!(
+        kit.count("select count(*) from activity_log_broken").await,
+        1
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_new_system_is_empty_and_answers(db: PgPool) {
     let kit = Kit::empty(db).await;
-    for (table, rows) in [("select count(*) from booking", 0), ("select count(*) from court", 0), ("select count(*) from staff", 0)] {
+    for (table, rows) in [
+        ("select count(*) from booking", 0),
+        ("select count(*) from court", 0),
+        ("select count(*) from staff", 0),
+    ] {
         assert_eq!(kit.count(table).await, rows);
     }
     assert_eq!(kit.get("/healthz", &As::Player).await.0, StatusCode::OK);
-    assert_eq!(kit.get("/api/nothing-here", &As::Player).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(
+        kit.get("/api/nothing-here", &As::Player).await.0,
+        StatusCode::NOT_FOUND
+    );
 }

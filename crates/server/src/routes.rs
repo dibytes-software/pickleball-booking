@@ -41,7 +41,8 @@ impl Routes {
         T: 'static,
     {
         let filter = MethodFilter::try_from(method.clone()).expect("a usual method");
-        let guarded = on(filter, handler).route_layer(from_fn_with_state((self.app.clone(), who), guard));
+        let guarded =
+            on(filter, handler).route_layer(from_fn_with_state((self.app.clone(), who), guard));
         self.router = self.router.route(path, guarded);
         self.list.push((method, path, who));
         self
@@ -75,13 +76,20 @@ async fn guard(
     }
     let mut response = next.run(request).await;
     // Private data is never stored on the way. A public picture sets its own header.
-    response.headers_mut().entry(header::CACHE_CONTROL).or_insert(HeaderValue::from_static("no-store"));
+    response
+        .headers_mut()
+        .entry(header::CACHE_CONTROL)
+        .or_insert(HeaderValue::from_static("no-store"));
     Ok(response)
 }
 
 /// All addresses of the app.
 pub fn all(app: &App) -> Routes {
-    let routes = Routes { app: app.clone(), router: Router::new(), list: Vec::new() };
+    let routes = Routes {
+        app: app.clone(),
+        router: Router::new(),
+        list: Vec::new(),
+    };
     let routes = crate::public::routes(routes);
     let routes = crate::desk::routes(routes);
     let routes = crate::sales::routes(routes);

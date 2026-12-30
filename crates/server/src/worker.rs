@@ -14,12 +14,19 @@ type Run = fn(App) -> Done;
 
 macro_rules! job {
     ($seconds:literal, $f:path) => {
-        (stringify!($f), Duration::from_secs($seconds), (|app: App| -> Done { Box::pin(async move { $f(&app).await }) }) as Run)
+        (
+            stringify!($f),
+            Duration::from_secs($seconds),
+            (|app: App| -> Done { Box::pin(async move { $f(&app).await }) }) as Run,
+        )
     };
 }
 
 fn jobs() -> Vec<(&'static str, Duration, Run)> {
-    vec![job!(60, crate::public::free_ran_out), job!(2, crate::sales::make_files)]
+    vec![
+        job!(60, crate::public::free_ran_out),
+        job!(2, crate::sales::make_files),
+    ]
 }
 
 /// Starts all jobs. They finish what they are doing when `stop` turns true.

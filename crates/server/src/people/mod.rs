@@ -13,5 +13,9 @@ pub fn routes(routes: Routes) -> Routes {
 /// Changes to accounts, staff and tax details ask the owner for a fresh code, in the header Second-Step.
 pub async fn second_step(_app: &App, _me: &Me, _headers: &HeaderMap) -> Result<(), Problem> {
     // TODO(people): compare with the authenticator secret or a backup code; each counts once.
-    Err(Problem::new(StatusCode::FORBIDDEN, "code_needed", "Please type the code from your authenticator app."))
+    Err(Problem::new(
+        StatusCode::FORBIDDEN,
+        "code_needed",
+        "Please type the code from your authenticator app.",
+    ))
 }

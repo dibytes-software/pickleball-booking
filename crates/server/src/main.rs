@@ -34,22 +34,37 @@ enum What {
 async fn main() -> Result<(), Box<dyn Error>> {
     match Cli::parse().what {
         What::Serve(settings) => serve(*settings).await,
-        What::Migrate { database_owner_url, database_url } => migrate(&database_owner_url, &database_url).await,
+        What::Migrate {
+            database_owner_url,
+            database_url,
+        } => migrate(&database_owner_url, &database_url).await,
     }
 }
 
 async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
     tracing_subscriber::fmt().json().init();
-    let db = PgPoolOptions::new().max_connections(20).connect(&settings.database_url).await?;
-    let http = reqwest::Client::builder().timeout(std::time::Duration::from_secs(30)).build()?;
+    let db = PgPoolOptions::new()
+        .max_connections(20)
+        .connect(&settings.database_url)
+        .await?;
+    let http = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()?;
     let port = settings.port;
-    let app = App { db, clock: clock::Clock::default(), settings: Arc::new(settings), http };
+    let app = App {
+        db,
+        clock: clock::Clock::default(),
+        settings: Arc::new(settings),
+        http,
+    };
 
     let (stop, stopped) = watch::channel(false);
     let jobs = worker::start(&app, &stopped);
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!(port, "ready");
-    axum::serve(listener, website(app)).with_graceful_shutdown(asked_to_stop()).await?;
+    axum::serve(listener, website(app))
+        .with_graceful_shutdown(asked_to_stop())
+        .await?;
     stop.send_replace(true);
     jobs.join_all().await;
     tracing::info!("stopped");
@@ -60,8 +75,8 @@ async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
 async fn asked_to_stop() {
     #[cfg(unix)]
     {
-        let mut term =
-            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("a signal handler");
+        let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("a signal handler");
         tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = term.recv() => {} }
     }
     #[cfg(not(unix))]
@@ -72,11 +87,16 @@ async fn migrate(owner_url: &str, app_url: &str) -> Result<(), Box<dyn Error>> {
     let mut db = <sqlx::PgConnection as sqlx::Connection>::connect(owner_url).await?;
     sqlx::migrate!("../../migrations").run(&mut db).await?;
     let url = reqwest::Url::parse(app_url)?;
-    let password = url.password().filter(|p| p.len() >= 16 && p.chars().all(|c| c.is_ascii_alphanumeric()));
-    let password = password.ok_or("DATABASE_URL needs a password of at least 16 letters and digits")?;
+    let password = url
+        .password()
+        .filter(|p| p.len() >= 16 && p.chars().all(|c| c.is_ascii_alphanumeric()));
+    let password =
+        password.ok_or("DATABASE_URL needs a password of at least 16 letters and digits")?;
     // Safe to put into the statement: only letters and digits got here.
     let statement = format!("alter role booking_app login password '{password}'");
-    sqlx::raw_sql(sqlx::AssertSqlSafe(statement)).execute(&mut db).await?;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(statement))
+        .execute(&mut db)
+        .await?;
     println!("The tables are up to date.");
     Ok(())
 }

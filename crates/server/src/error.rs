@@ -22,7 +22,13 @@ pub struct Problem {
 
 impl Problem {
     pub fn new(status: StatusCode, code: &'static str, message: impl Into<String>) -> Self {
-        Self { status, code, message: message.into(), fields: BTreeMap::new(), data: None }
+        Self {
+            status,
+            code,
+            message: message.into(),
+            fields: BTreeMap::new(),
+            data: None,
+        }
     }
 
     /// A step that is not possible as things stand, such as "taken" or "decided".
@@ -40,11 +46,17 @@ impl Problem {
 
     /// Wrong fields, each with a sentence that says what to fix.
     pub fn fields(fields: BTreeMap<&'static str, String>) -> Self {
-        Self { fields, ..Self::refused("check_fields", "Please check the marked fields.") }
+        Self {
+            fields,
+            ..Self::refused("check_fields", "Please check the marked fields.")
+        }
     }
 
     pub fn with_data(self, data: impl Serialize) -> Self {
-        Self { data: serde_json::to_value(data).ok(), ..self }
+        Self {
+            data: serde_json::to_value(data).ok(),
+            ..self
+        }
     }
 
     /// Something broke. People get a plain sentence, the log gets a word about the kind.
@@ -70,7 +82,10 @@ impl From<sqlx::Error> for Problem {
         match e.as_database_error() {
             Some(d) => {
                 let code = d.code().unwrap_or_default();
-                Self::broken(&format!("database {code} {}", d.constraint().unwrap_or_default()))
+                Self::broken(&format!(
+                    "database {code} {}",
+                    d.constraint().unwrap_or_default()
+                ))
             }
             None => Self::broken(match e {
                 sqlx::Error::RowNotFound => "database: no row",
@@ -84,5 +99,6 @@ impl From<sqlx::Error> for Problem {
 
 /// Did the database refuse because of this rule (name of a primary or unique index, or of a check)?
 pub fn broke_rule(e: &sqlx::Error, rule: &str) -> bool {
-    e.as_database_error().is_some_and(|d| d.constraint() == Some(rule))
+    e.as_database_error()
+        .is_some_and(|d| d.constraint() == Some(rule))
 }

@@ -23,18 +23,33 @@ impl<S: Sync> FromRequestParts<S> for Once {
     type Rejection = Problem;
 
     async fn from_request_parts(parts: &mut Parts, _: &S) -> Result<Self, Problem> {
-        let id = parts.headers.get("idempotency-key").and_then(|v| v.to_str().ok()).and_then(|v| v.parse().ok());
-        let id = id.ok_or_else(|| Problem::refused("key_missing", "The request has no Idempotency-Key."))?;
+        let id = parts
+            .headers
+            .get("idempotency-key")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse().ok());
+        let id = id.ok_or_else(|| {
+            Problem::refused("key_missing", "The request has no Idempotency-Key.")
+        })?;
         let mut hash = Sha256::new();
         for part in [parts.method.as_str(), parts.uri.path()] {
             hash.update(part);
             hash.update([0u8]);
         }
         for name in [header::AUTHORIZATION, header::COOKIE] {
-            hash.update(parts.headers.get(name).map(|v| v.as_bytes()).unwrap_or_default());
+            hash.update(
+                parts
+                    .headers
+                    .get(name)
+                    .map(|v| v.as_bytes())
+                    .unwrap_or_default(),
+            );
             hash.update([0u8]);
         }
-        Ok(Self { id, who_and_where: hash })
+        Ok(Self {
+            id,
+            who_and_where: hash,
+        })
     }
 }
 
@@ -61,18 +76,31 @@ impl Once {
         if new.rows_affected() == 1 {
             return Ok(None);
         }
-        let old = sqlx::query!("select what, answer from request where key = $1", self.id).fetch_one(db).await?;
+        let old = sqlx::query!("select what, answer from request where key = $1", self.id)
+            .fetch_one(db)
+            .await?;
         if old.what != what {
-            let message = "This form was already sent with other details. Please load the page again.";
+            let message =
+                "This form was already sent with other details. Please load the page again.";
             return Err(Problem::conflict("other_request", message));
         }
         Ok(Some(old.answer.unwrap_or(Value::Null)))
     }
 
     /// Last thing before the commit.
-    pub async fn after(&self, db: &mut PgConnection, answer: &impl Serialize) -> Result<Value, Problem> {
+    pub async fn after(
+        &self,
+        db: &mut PgConnection,
+        answer: &impl Serialize,
+    ) -> Result<Value, Problem> {
         let answer = serde_json::to_value(answer).map_err(|_| Problem::broken("answer"))?;
-        sqlx::query!("update request set answer = $2 where key = $1", self.id, answer).execute(db).await?;
+        sqlx::query!(
+            "update request set answer = $2 where key = $1",
+            self.id,
+            answer
+        )
+        .execute(db)
+        .await?;
         Ok(answer)
     }
 }

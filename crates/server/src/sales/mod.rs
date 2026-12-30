@@ -26,12 +26,28 @@ pub struct Issued {
 /// The paper for a booking that was just confirmed and paid (approval, walk-in, difference at the door):
 /// an invoice once the permit is in, before that a payment receipt, and the booking waits for a paper number.
 /// Call it after the booking has its final amounts, and before writing the log.
-pub async fn paper_for_sale(db: &mut PgConnection, now: Timestamp, booking: Uuid) -> Result<Issued, Problem> {
-    let since = sqlx::query_scalar!("select invoices_since from venue").fetch_optional(&mut *db).await?.flatten();
+pub async fn paper_for_sale(
+    db: &mut PgConnection,
+    now: Timestamp,
+    booking: Uuid,
+) -> Result<Issued, Problem> {
+    let since = sqlx::query_scalar!("select invoices_since from venue")
+        .fetch_optional(&mut *db)
+        .await?
+        .flatten();
     let invoice = rules::makes_invoice(since.map(|t| t.to_jiff()), now);
-    let number = if invoice { Some(next_number(db, "invoice").await?) } else { None };
+    let number = if invoice {
+        Some(next_number(db, "invoice").await?)
+    } else {
+        None
+    };
     if !invoice {
-        sqlx::query!("update booking set paper_needed = true where id = $1", booking).execute(&mut *db).await?;
+        sqlx::query!(
+            "update booking set paper_needed = true where id = $1",
+            booking
+        )
+        .execute(&mut *db)
+        .await?;
     }
     let b = sqlx::query!(
         "select listed, before_vat, discount, vat, total, discount_kind from booking where id = $1",
@@ -41,8 +57,24 @@ pub async fn paper_for_sale(db: &mut PgConnection, now: Timestamp, booking: Uuid
     .await?;
     let kind = b.discount_kind.as_deref().and_then(|k| k.parse().ok());
     let amounts = rules::amounts(b.listed, kind);
-    let kind = if invoice { "invoice" } else { "payment_receipt" };
-    write(db, now, Document { kind, number, booking, corrects: None, reason: None, amounts: &amounts }).await
+    let kind = if invoice {
+        "invoice"
+    } else {
+        "payment_receipt"
+    };
+    write(
+        db,
+        now,
+        Document {
+            kind,
+            number,
+            booking,
+            corrects: None,
+            reason: None,
+            amounts: &amounts,
+        },
+    )
+    .await
 }
 
 /// Lowers or cancels the invoice of a booking by the amounts that go back. None when the booking has no invoice
@@ -60,10 +92,18 @@ pub async fn credit_memo(
     )
     .fetch_optional(&mut *db)
     .await?;
-    let Some(invoice) = invoice else { return Ok(None) };
+    let Some(invoice) = invoice else {
+        return Ok(None);
+    };
     let number = Some(next_number(db, "credit_memo").await?);
-    let document =
-        Document { kind: "credit_memo", number, booking, corrects: Some(invoice), reason: Some(reason), amounts: back };
+    let document = Document {
+        kind: "credit_memo",
+        number,
+        booking,
+        corrects: Some(invoice),
+        reason: Some(reason),
+        amounts: back,
+    };
     write(db, now, document).await.map(Some)
 }
 
@@ -121,7 +161,10 @@ async fn write(db: &mut PgConnection, now: Timestamp, d: Document<'_>) -> Result
     )
     .execute(db)
     .await?;
-    Ok(Issued { id, number: d.number })
+    Ok(Issued {
+        id,
+        number: d.number,
+    })
 }
 
 /// Makes the PDF of every document that has none yet.

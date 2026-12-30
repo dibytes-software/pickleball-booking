@@ -36,11 +36,19 @@ impl Me {
 pub struct Linked(pub Uuid);
 
 pub fn password_due() -> Problem {
-    Problem::new(StatusCode::FORBIDDEN, "password_due", "Your password is 30 days old. Please choose a new one.")
+    Problem::new(
+        StatusCode::FORBIDDEN,
+        "password_due",
+        "Your password is 30 days old. Please choose a new one.",
+    )
 }
 
 pub fn not_allowed() -> Problem {
-    Problem::new(StatusCode::FORBIDDEN, "not_allowed", "Only the owner can do this.")
+    Problem::new(
+        StatusCode::FORBIDDEN,
+        "not_allowed",
+        "Only the owner can do this.",
+    )
 }
 
 fn sign_in_first() -> Problem {
@@ -63,12 +71,21 @@ pub fn hash(token: &str) -> Vec<u8> {
 
 /// The value after "Booking" or "Link" in the Authorization header.
 pub fn authorization<'a>(headers: &'a HeaderMap, scheme: &str) -> Option<&'a str> {
-    headers.get(header::AUTHORIZATION)?.to_str().ok()?.strip_prefix(scheme)?.strip_prefix(' ')
+    headers
+        .get(header::AUTHORIZATION)?
+        .to_str()
+        .ok()?
+        .strip_prefix(scheme)?
+        .strip_prefix(' ')
 }
 
 /// The private link of a booking as it stands in emails.
 pub fn booking_link(app: &App, code: &str, secret: &[u8]) -> String {
-    format!("{}/booking#{}", app.settings.public_url, link_text(code, secret))
+    format!(
+        "{}/booking#{}",
+        app.settings.public_url,
+        link_text(code, secret)
+    )
 }
 
 /// What stands after the # of a private link.
@@ -79,10 +96,20 @@ pub fn link_text(code: &str, secret: &[u8]) -> String {
 pub async fn linked_booking(app: &App, headers: &HeaderMap) -> Result<Linked, Problem> {
     let parts = authorization(headers, "Booking").and_then(|v| v.split_once('.'));
     let (code, secret) = parts.ok_or_else(Problem::not_found)?;
-    let given = URL_SAFE_NO_PAD.decode(secret).map_err(|_| Problem::not_found())?;
-    let row = sqlx::query!("select id, link_secret from booking where code = $1", code).fetch_optional(&app.db).await?;
+    let given = URL_SAFE_NO_PAD
+        .decode(secret)
+        .map_err(|_| Problem::not_found())?;
+    let row = sqlx::query!("select id, link_secret from booking where code = $1", code)
+        .fetch_optional(&app.db)
+        .await?;
     match row {
-        Some(r) if r.link_secret.as_deref().is_some_and(|s| s.ct_eq(&given).into()) => Ok(Linked(r.id)),
+        Some(r)
+            if r.link_secret
+                .as_deref()
+                .is_some_and(|s| s.ct_eq(&given).into()) =>
+        {
+            Ok(Linked(r.id))
+        }
         _ => Err(Problem::not_found()),
     }
 }
@@ -108,7 +135,16 @@ pub async fn signed_in(app: &App, headers: &HeaderMap) -> Result<Me, Problem> {
     .fetch_optional(&app.db)
     .await?
     .ok_or_else(sign_in_first)?;
-    let until = (row.signed_in_at.to_jiff() + SESSION_LASTS).min(row.last_used_at.to_jiff() + SESSION_IDLE);
-    let due = row.password_set_at.is_none_or(|set| rules::password_due(set.to_jiff(), now));
-    Ok(Me { id: row.id, name: row.name, role: row.role, password_due: due, signed_in_until: until })
+    let until =
+        (row.signed_in_at.to_jiff() + SESSION_LASTS).min(row.last_used_at.to_jiff() + SESSION_IDLE);
+    let due = row
+        .password_set_at
+        .is_none_or(|set| rules::password_due(set.to_jiff(), now));
+    Ok(Me {
+        id: row.id,
+        name: row.name,
+        role: row.role,
+        password_due: due,
+        signed_in_until: until,
+    })
 }

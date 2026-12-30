@@ -36,6 +36,9 @@ impl Clock {
     /// Goes on from this moment.
     #[cfg(any(test, feature = "test-clock"))]
     pub fn run_from(&self, at: Timestamp) {
-        *self.set.lock().expect("clock") = Some(Set { at, since: Some(std::time::Instant::now()) });
+        *self.set.lock().expect("clock") = Some(Set {
+            at,
+            since: Some(std::time::Instant::now()),
+        });
     }
 }

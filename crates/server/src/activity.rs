@@ -78,7 +78,12 @@ pub fn short_email(email: &str) -> String {
 /// "0917 123 4567" becomes "…567".
 pub fn short_mobile(mobile: &str) -> String {
     let digits: Vec<char> = mobile.chars().filter(char::is_ascii_digit).collect();
-    format!("…{}", digits[digits.len().saturating_sub(3)..].iter().collect::<String>())
+    format!(
+        "…{}",
+        digits[digits.len().saturating_sub(3)..]
+            .iter()
+            .collect::<String>()
+    )
 }
 
 #[cfg(test)]
@@ -88,7 +93,12 @@ mod tests {
 
     #[test]
     fn contact_details_enter_the_log_shortened() {
-        let v = shortened(json!({"name": "Ana", "email": "ana@example.com", "old": [{"mobile": "+63 917 123 4567"}]}));
-        assert_eq!(v, json!({"name": "Ana", "email": "a…@example.com", "old": [{"mobile": "…567"}]}));
+        let v = shortened(
+            json!({"name": "Ana", "email": "ana@example.com", "old": [{"mobile": "+63 917 123 4567"}]}),
+        );
+        assert_eq!(
+            v,
+            json!({"name": "Ana", "email": "a…@example.com", "old": [{"mobile": "…567"}]})
+        );
     }
 }

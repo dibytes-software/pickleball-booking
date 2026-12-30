@@ -19,8 +19,15 @@ pub async fn serve(uri: Uri) -> Response {
     }
     if let Some(file) = Files::get(path).filter(|_| path != "index.html") {
         // Vite puts a fingerprint into the names under assets/, so they never change.
-        let keep = if path.starts_with("assets/") { "public, max-age=31536000, immutable" } else { "public, max-age=3600" };
-        let headers = [(header::CONTENT_TYPE, file.metadata.mimetype()), (header::CACHE_CONTROL, keep)];
+        let keep = if path.starts_with("assets/") {
+            "public, max-age=31536000, immutable"
+        } else {
+            "public, max-age=3600"
+        };
+        let headers = [
+            (header::CONTENT_TYPE, file.metadata.mimetype()),
+            (header::CACHE_CONTROL, keep),
+        ];
         return (headers, Body::from(file.data)).into_response();
     }
     if path.contains('.') {
@@ -28,7 +35,10 @@ pub async fn serve(uri: Uri) -> Response {
     }
     match Files::get("index.html") {
         Some(page) => {
-            let headers = [(header::CONTENT_TYPE, "text/html; charset=utf-8"), (header::CACHE_CONTROL, "no-cache")];
+            let headers = [
+                (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+                (header::CACHE_CONTROL, "no-cache"),
+            ];
             (headers, Body::from(page.data)).into_response()
         }
         None => (StatusCode::NOT_FOUND, "The pages are not built.").into_response(),
