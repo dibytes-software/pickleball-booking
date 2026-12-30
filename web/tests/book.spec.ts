@@ -113,7 +113,7 @@ test('[FR-5] two taps send the same key, and the link never stands in a query', 
     element.click()
   })
   await expect(page.getByRole('button', { name: 'Holding your court' })).toHaveAttribute('aria-disabled', 'true')
-  await page.getByRole('button', { name: 'Holding your court' }).click()
+  await page.getByRole('button', { name: 'Holding your court' }).click({ force: true })
   const requests = api.called(HOLD)
   expect(new Set(requests.map(keyOf)).size).toBe(1)
   answer(holdAnswer())

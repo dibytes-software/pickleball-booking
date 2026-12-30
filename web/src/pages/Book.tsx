@@ -30,6 +30,7 @@ const DETAILS = z.object({
   'company.tin': fields.tin.optional(),
 })
 type Details = z.output<typeof DETAILS>
+const NOT_BOTH = "A booking has a discount or a company's name, not both."
 
 /** The hours in the address: ?from=<first hour>&hours=2. */
 const hoursIn = (params: URLSearchParams): Moment[] => {
@@ -147,15 +148,14 @@ function Form({ hours, asked }: { hours: Moment[]; asked: number | null }) {
         <Field label="Name" name="name" autoComplete="name" error={form.errors.name} />
         <Field label="Email" name="email" type="email" autoComplete="email" error={form.errors.email} hint="Your QR code and invoice go here." />
         <Field label="Mobile number" name="mobile" type="tel" autoComplete="tel" error={form.errors.mobile} />
-        <Check disabled={extra === 'company'} onChange={(event) => setExtra(event.target.checked ? 'discount' : undefined)}>
+        <Check off={extra === 'company' && NOT_BOTH} onChange={(event) => setExtra(event.target.checked ? 'discount' : undefined)}>
           Senior, PWD or athlete ID, 20% off
         </Check>
         {extra === 'discount' && <Discount kind={kind} onKind={setKind} errors={form.errors} amounts={amounts} />}
-        <Check disabled={extra === 'discount'} onChange={(event) => setExtra(event.target.checked ? 'company' : undefined)}>
+        <Check off={extra === 'discount' && NOT_BOTH} onChange={(event) => setExtra(event.target.checked ? 'company' : undefined)}>
           Invoice in a company's name
         </Check>
         {extra === 'company' && <Company errors={form.errors} />}
-        {extra && <p className="small">A booking has a discount or a company's name, not both.</p>}
         <p className="small">
           We need your details to keep the court for you and to reach you. Email and mobile number are deleted 6 months after you play.{' '}
           <Link to="/about#privacy" className="bz-link">
@@ -244,7 +244,7 @@ function Faster({ view, hours, name, span, onTake, onClose }: {
   return (
     <Dialog title="Someone was faster" onClose={onClose}>
       <p>
-        {name} {at} is taken, {other ? `${other.name} is still free.` : 'and so is every other court.'}
+        {name} {at} is taken, {other ? `${other.name.replace(' ', '\u00a0')} is still free.` : 'and so is every other court.'}
         {!other && times && ` Still free that day: ${times}.`}
       </p>
       <div className="choice">
