@@ -35,7 +35,7 @@ pub struct Letter<'a> {
     /// Set for everything that goes to staff, also when it is about a booking. An email without it goes to the
     /// player, at the address the booking has when it is sent.
     pub staff: Option<i32>,
-    /// Goes along as a PDF, with a sentence about it. The email waits until the PDF is made.
+    /// Goes along as a PDF, with a sentence about it. The email waits until the PDF is made, and is never dropped.
     pub document: Option<Uuid>,
     /// What the words need beyond the booking:
     /// checking: {"why": "sent" | "slot_gone" | "reversed" | "taken_back"}; not_accepted: {"reason", "note"};
