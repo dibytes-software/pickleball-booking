@@ -22,7 +22,7 @@ pickleball-booking	logic	GV-21	2	pass	evidence:evidence/rows/GV-21.json	GV-21,FR
 pickleball-booking	logic	GV-22	2	pass	evidence:evidence/rows/GV-22.json	GV-22,FR-8
 pickleball-booking	logic	GV-23	2	pass	evidence:evidence/rows/GV-23.json	GV-23,FR-15
 pickleball-booking	logic	GV-24	1	pass	evidence:evidence/rows/GV-24.json	GV-24,FR-21
-pickleball-booking	logic	GV-25	2	fail	evidence:evidence/rows/GV-25.json missing: pure or server or live	GV-25,FR-15
+pickleball-booking	logic	GV-25	2	pass	evidence:evidence/rows/GV-25.json	GV-25,FR-15
 pickleball-booking	logic	GV-26	2	pass	evidence:evidence/rows/GV-26.json	GV-26,FR-6
 pickleball-booking	logic	GV-27	2	pass	evidence:evidence/rows/GV-27.json	GV-27,FR-6,FR-23
 pickleball-booking	logic	GV-28	2	pass	evidence:evidence/rows/GV-28.json	GV-28,FR-6,FR-24
@@ -35,24 +35,24 @@ pickleball-booking	logic	GV-34	2	pass	evidence:evidence/rows/GV-34.json	GV-34,FR
 pickleball-booking	logic	GV-35	2	pass	evidence:evidence/rows/GV-35.json	GV-35,FR-17
 pickleball-booking	logic	GV-36	2	pass	evidence:evidence/rows/GV-36.json	GV-36,FR-20
 pickleball-booking	logic	GV-37	2	pass	evidence:evidence/rows/GV-37.json	GV-37,FR-19
-pickleball-booking	logic	GV-38	2	fail	evidence:evidence/rows/GV-38.json missing: pure or server or live	GV-38,FR-31
+pickleball-booking	logic	GV-38	2	pass	evidence:evidence/rows/GV-38.json	GV-38,FR-31
 pickleball-booking	logic	GV-39	2	pass	evidence:evidence/rows/GV-39.json	GV-39,FR-35
 pickleball-booking	logic	GV-40	2	pass	evidence:evidence/rows/GV-40.json	GV-40,FR-34
-pickleball-booking	logic	GV-41	2	fail	evidence:evidence/rows/GV-41.json missing: pure or server or live	GV-41,FR-37,FR-40
-pickleball-booking	logic	GV-42	2	fail	evidence:evidence/rows/GV-42.json missing: server or live	GV-42,FR-38
+pickleball-booking	logic	GV-41	2	pass	evidence:evidence/rows/GV-41.json	GV-41,FR-37,FR-40
+pickleball-booking	logic	GV-42	2	pass	evidence:evidence/rows/GV-42.json	GV-42,FR-38
 pickleball-booking	logic	GV-43	2	pass	evidence:evidence/rows/GV-43.json	GV-43,FR-39
-pickleball-booking	logic	GV-44	2	fail	evidence:evidence/rows/GV-44.json missing: server or live	GV-44,FR-33
-pickleball-booking	logic	GV-45	2	fail	evidence:evidence/rows/GV-45.json missing: pure or server or live	GV-45,FR-36
+pickleball-booking	logic	GV-44	2	pass	evidence:evidence/rows/GV-44.json	GV-44,FR-33
+pickleball-booking	logic	GV-45	2	pass	evidence:evidence/rows/GV-45.json	GV-45,FR-36
 pickleball-booking	logic	GV-46	2	pass	evidence:evidence/rows/GV-46.json	GV-46,FR-25
 pickleball-booking	logic	GV-47	2	pass	evidence:evidence/rows/GV-47.json	GV-47,FR-25
 pickleball-booking	logic	GV-48	1	pass	evidence:evidence/rows/GV-48.json	GV-48,FR-29
 pickleball-booking	logic	GV-49	2	pass	evidence:evidence/rows/GV-49.json	GV-49,FR-32
 pickleball-booking	logic	GV-50	2	pass	evidence:evidence/rows/GV-50.json	GV-50,FR-22,FR-33
-pickleball-booking	logic	GV-51	2	fail	evidence:evidence/rows/GV-51.json missing: server or live	GV-51,FR-54
-pickleball-booking	logic	GV-52	2	fail	evidence:evidence/rows/GV-52.json missing: server or live	GV-52,FR-53,FR-54
+pickleball-booking	logic	GV-51	2	pass	evidence:evidence/rows/GV-51.json	GV-51,FR-54
+pickleball-booking	logic	GV-52	2	pass	evidence:evidence/rows/GV-52.json	GV-52,FR-53,FR-54
 pickleball-booking	logic	GV-53	1	pass	evidence:evidence/rows/GV-53.json	GV-53,FR-49
-pickleball-booking	logic	GV-54	2	fail	evidence:evidence/rows/GV-54.json missing: server or live	GV-54,FR-48
-pickleball-booking	logic	GV-55	2	fail	evidence:evidence/rows/GV-55.json missing: pure or server or live	GV-55,FR-5,FR-10,FR-18,FR-25,FR-34,FR-41,FR-48,FR-55,FR-56
+pickleball-booking	logic	GV-54	2	pass	evidence:evidence/rows/GV-54.json	GV-54,FR-48
+pickleball-booking	logic	GV-55	2	pass	evidence:evidence/rows/GV-55.json	GV-55,FR-5,FR-10,FR-18,FR-25,FR-34,FR-41,FR-48,FR-55,FR-56
 pickleball-booking	logic	GV-56	2	pass	evidence:evidence/rows/GV-56.json	GV-56,FR-13,FR-26,FR-34,FR-36,FR-41
 pickleball-booking	logic	GV-57	2	fail	evidence:evidence/rows/GV-57.json missing: server or live	GV-57,FR-61
 pickleball-booking	functional	FR-1	2	fail	evidence:evidence/rows/FR-1.json missing: live	FR-1,SC-1
@@ -135,27 +135,27 @@ pickleball-booking	functional	SC-12	2	fail	evidence:evidence/rows/SC-12.json mis
 pickleball-booking	functional	SC-13	2	fail	evidence:evidence/rows/SC-13.json missing: live	SC-13,FR-13,FR-26
 pickleball-booking	functional	SC-14	2	fail	evidence:evidence/rows/SC-14.json missing: live	SC-14,FR-34,FR-35,FR-37,FR-38,FR-42,FR-55,NFR-23
 pickleball-booking	functional	SC-15	2	fail	evidence:evidence/rows/SC-15.json missing: live	SC-15,FR-22,FR-24,FR-32,FR-33,FR-56
-pickleball-booking	ux	design-conformance	2	fail	evidence:evidence/rows/design-conformance.json missing: a test named /\] desk(-|$)/, a test named /\] check-in(-|$)/, a test named /\] bookings(-|$)/, a test named /\] record(-|$)/, a test named /\] to-settle(-|$)/, a test named /\] money(-|$)/, a test named /\] settings(-|$)/, a test named /\] setup(-|$)/, a test named /\] bir(-|$)/, a test named /\] log(-|$)/, a test named /\] privacy(-|$)/	NFR-14,design:type,design:color,design:spacing,design:radius
-pickleball-booking	ux	design-floor	2	fail	evidence:evidence/rows/design-floor.json missing: a test named /\] desk(-|$)/, a test named /\] check-in(-|$)/, a test named /\] bookings(-|$)/, a test named /\] record(-|$)/, a test named /\] to-settle(-|$)/, a test named /\] money(-|$)/, a test named /\] settings(-|$)/, a test named /\] setup(-|$)/, a test named /\] bir(-|$)/, a test named /\] log(-|$)/, a test named /\] privacy(-|$)/, a test named /design_scan/	NFR-14,design:floor
+pickleball-booking	ux	design-conformance	2	fail	evidence:evidence/rows/design-conformance.json missing: a test named /\] bookings(-|$)/, a test named /\] record(-|$)/, a test named /\] to-settle(-|$)/	NFR-14,design:type,design:color,design:spacing,design:radius
+pickleball-booking	ux	design-floor	2	fail	evidence:evidence/rows/design-floor.json missing: a test named /\] bookings(-|$)/, a test named /\] record(-|$)/, a test named /\] to-settle(-|$)/, a test named /design_scan/	NFR-14,design:floor
 pickleball-booking	ux	design-motion	2	pass	evidence:evidence/rows/design-motion.json	NFR-14,NFR-13,design:motion
-pickleball-booking	ux	NFR-12	2	fail	evidence:evidence/rows/NFR-12.json missing: a test named /\] desk(-|$)/, a test named /\] check-in(-|$)/, a test named /\] bookings(-|$)/, a test named /\] record(-|$)/, a test named /\] to-settle(-|$)/, a test named /\] money(-|$)/, a test named /\] settings(-|$)/, a test named /\] setup(-|$)/, a test named /\] bir(-|$)/, a test named /\] log(-|$)/, a test named /\] privacy(-|$)/	NFR-12,SC-1,SC-3,design:spacing
-pickleball-booking	ux	NFR-13	2	fail	evidence:evidence/rows/NFR-13.json missing: a test named /\] desk(-|$)/, a test named /\] check-in(-|$)/, a test named /\] bookings(-|$)/, a test named /\] record(-|$)/, a test named /\] to-settle(-|$)/, a test named /\] money(-|$)/, a test named /\] settings(-|$)/, a test named /\] setup(-|$)/, a test named /\] bir(-|$)/, a test named /\] log(-|$)/, a test named /\] privacy(-|$)/, a test named /keyboard only: SC-3$/	NFR-13,SC-1,SC-3
-pickleball-booking	ux	NFR-15	2	fail	evidence:evidence/rows/NFR-15.json missing: a test named /\] desk(-|$)/, a test named /\] check-in(-|$)/, a test named /\] bookings(-|$)/, a test named /\] record(-|$)/, a test named /\] to-settle(-|$)/, a test named /\] money(-|$)/, a test named /\] settings(-|$)/, a test named /\] setup(-|$)/, a test named /\] bir(-|$)/, a test named /\] log(-|$)/, a test named /\] privacy(-|$)/	NFR-15,SC-1,SC-2,SC-5,design:states
+pickleball-booking	ux	NFR-12	2	fail	evidence:evidence/rows/NFR-12.json missing: a test named /\] bookings(-|$)/, a test named /\] record(-|$)/, a test named /\] to-settle(-|$)/	NFR-12,SC-1,SC-3,design:spacing
+pickleball-booking	ux	NFR-13	2	fail	evidence:evidence/rows/NFR-13.json missing: a test named /\] bookings(-|$)/, a test named /\] record(-|$)/, a test named /\] to-settle(-|$)/, a test named /keyboard only: SC-3$/	NFR-13,SC-1,SC-3
+pickleball-booking	ux	NFR-15	2	fail	evidence:evidence/rows/NFR-15.json missing: a test named /\] bookings(-|$)/, a test named /\] record(-|$)/, a test named /\] to-settle(-|$)/	NFR-15,SC-1,SC-2,SC-5,design:states
 pickleball-booking	ux	tap-and-layout	2	pass	evidence:evidence/rows/tap-and-layout.json	NFR-4
 pickleball-booking	ux	venue-photo	2	pass	evidence:evidence/rows/venue-photo.json	NFR-14,FR-47,design:floor
 pickleball-booking	ux	screen-court-hours	2	pass	evidence:evidence/rows/screen-court-hours.json	FR-1,SC-1
 pickleball-booking	ux	screen-details	2	pass	evidence:evidence/rows/screen-details.json	FR-4,FR-13,FR-14,NFR-13
 pickleball-booking	ux	screen-pay	2	pass	evidence:evidence/rows/screen-pay.json	FR-9,FR-12,NFR-13
-pickleball-booking	ux	screen-desk	2	fail	evidence:evidence/rows/screen-desk.json missing: live or screens	FR-15,FR-16,NFR-12,design:states
-pickleball-booking	ux	screen-offline-desk	1	fail	evidence:evidence/rows/screen-offline-desk.json missing: live or screens	FR-30,design:states
+pickleball-booking	ux	screen-desk	2	pass	evidence:evidence/rows/screen-desk.json	FR-15,FR-16,NFR-12,design:states
+pickleball-booking	ux	screen-offline-desk	1	pass	evidence:evidence/rows/screen-offline-desk.json	FR-30,design:states
 pickleball-booking	ux	screen-find	2	fail	evidence:evidence/rows/screen-find.json missing: live or screens	FR-27,NFR-3
-pickleball-booking	ux	screen-check-in	2	fail	evidence:evidence/rows/screen-check-in.json missing: live or screens	FR-25,FR-26
-pickleball-booking	ux	screen-setup	2	fail	evidence:evidence/rows/screen-setup.json missing: live or screens	FR-43,SC-7
-pickleball-booking	ux	screen-settings	2	fail	evidence:evidence/rows/screen-settings.json missing: live or screens	FR-44,FR-45,FR-46,FR-51
+pickleball-booking	ux	screen-check-in	2	pass	evidence:evidence/rows/screen-check-in.json	FR-25,FR-26
+pickleball-booking	ux	screen-setup	2	pass	evidence:evidence/rows/screen-setup.json	FR-43,SC-7
+pickleball-booking	ux	screen-settings	2	pass	evidence:evidence/rows/screen-settings.json	FR-44,FR-45,FR-46,FR-51
 pickleball-booking	ux	screen-sign-in	2	pass	evidence:evidence/rows/screen-sign-in.json	FR-53,FR-54,NFR-13
 pickleball-booking	devops	NFR-28	2	fail	evidence:evidence/rows/NFR-28.json missing: pure or server or script or live	NFR-28,SC-9
 pickleball-booking	devops	rollback-keeps-data	2	fail	evidence:evidence/rows/rollback-keeps-data.json missing: pure or server or script or live	NFR-7,NFR-28
-pickleball-booking	devops	configuration	2	fail	evidence:evidence/rows/configuration.json missing: a test named /without_a_required_setting/, a test named /no_secret_reaches_the_browser/	NFR-21,NFR-28
+pickleball-booking	devops	configuration	2	pass	evidence:evidence/rows/configuration.json	NFR-21,NFR-28
 pickleball-booking	devops	NFR-29	2	pass	evidence:evidence/rows/NFR-29.json	NFR-29,SC-9
 pickleball-booking	devops	scan-every-change	2	pass	evidence:evidence/rows/scan-every-change.json	NFR-22,NFR-29
 pickleball-booking	devops	first-visit-size	2	fail	evidence:evidence/rows/first-visit-size.json missing: pure or server or script or live	NFR-4,NFR-29
@@ -171,31 +171,31 @@ pickleball-booking	monitoring	NFR-25	1	fail	evidence:evidence/rows/NFR-25.json m
 pickleball-booking	monitoring	NFR-26	2	fail	evidence:evidence/rows/NFR-26.json missing: pure or server or script or live	NFR-26,SC-9
 pickleball-booking	monitoring	NFR-27	2	fail	evidence:evidence/rows/NFR-27.json missing: pure or server or script or live	NFR-27,SC-9
 pickleball-booking	hardening	threat-other-booking	2	pass	evidence:evidence/rows/threat-other-booking.json	NFR-16,ASVS-v5.0.0-8.2.2,ASVS-v5.0.0-8.3.1,ASVS-v5.0.0-11.5.1,ASVS-v5.0.0-14.2.1
-pickleball-booking	hardening	threat-payment-account	2	fail	evidence:evidence/rows/threat-payment-account.json missing: pure or server or script or live	FR-46,NFR-17,ASVS-v5.0.0-7.5.3,ASVS-v5.0.0-8.2.1,ASVS-v5.0.0-16.3.3
+pickleball-booking	hardening	threat-payment-account	2	pass	evidence:evidence/rows/threat-payment-account.json	FR-46,NFR-17,ASVS-v5.0.0-7.5.3,ASVS-v5.0.0-8.2.1,ASVS-v5.0.0-16.3.3
 pickleball-booking	hardening	threat-approve-without-money	2	pass	evidence:evidence/rows/threat-approve-without-money.json	FR-17,FR-18,FR-55,ASVS-v5.0.0-2.3.2,ASVS-v5.0.0-16.2.1
-pickleball-booking	hardening	threat-guess-password	2	fail	evidence:evidence/rows/threat-guess-password.json missing: pure or server or script or live	FR-54,NFR-17,ASVS-v5.0.0-6.1.1,ASVS-v5.0.0-6.2.1,ASVS-v5.0.0-6.2.4,ASVS-v5.0.0-6.3.1
-pickleball-booking	hardening	threat-former-clerk	2	fail	evidence:evidence/rows/threat-former-clerk.json missing: pure or server or script or live	FR-51,ASVS-v5.0.0-7.4.2,ASVS-v5.0.0-6.4.1
-pickleball-booking	hardening	threat-stolen-session	2	fail	evidence:evidence/rows/threat-stolen-session.json missing: pure or server or script or live	FR-53,NFR-17,ASVS-v5.0.0-3.3.1,ASVS-v5.0.0-3.3.3,ASVS-v5.0.0-3.3.4,ASVS-v5.0.0-7.2.3,ASVS-v5.0.0-7.2.4,ASVS-v5.0.0-7.4.1
-pickleball-booking	hardening	threat-other-website	2	fail	evidence:evidence/rows/threat-other-website.json missing: pure or server or script or live	NFR-20,ASVS-v5.0.0-3.3.2,ASVS-v5.0.0-3.5.1,ASVS-v5.0.0-3.5.3
-pickleball-booking	hardening	threat-reset-link	2	fail	evidence:evidence/rows/threat-reset-link.json missing: pure or server or script or live	FR-54,NFR-17,ASVS-v5.0.0-6.4.1,ASVS-v5.0.0-6.4.3,ASVS-v5.0.0-6.5.1
+pickleball-booking	hardening	threat-guess-password	2	pass	evidence:evidence/rows/threat-guess-password.json	FR-54,NFR-17,ASVS-v5.0.0-6.1.1,ASVS-v5.0.0-6.2.1,ASVS-v5.0.0-6.2.4,ASVS-v5.0.0-6.3.1
+pickleball-booking	hardening	threat-former-clerk	2	pass	evidence:evidence/rows/threat-former-clerk.json	FR-51,ASVS-v5.0.0-7.4.2,ASVS-v5.0.0-6.4.1
+pickleball-booking	hardening	threat-stolen-session	2	pass	evidence:evidence/rows/threat-stolen-session.json	FR-53,NFR-17,ASVS-v5.0.0-3.3.1,ASVS-v5.0.0-3.3.3,ASVS-v5.0.0-3.3.4,ASVS-v5.0.0-7.2.3,ASVS-v5.0.0-7.2.4,ASVS-v5.0.0-7.4.1
+pickleball-booking	hardening	threat-other-website	2	pass	evidence:evidence/rows/threat-other-website.json	NFR-20,ASVS-v5.0.0-3.3.2,ASVS-v5.0.0-3.5.1,ASVS-v5.0.0-3.5.3
+pickleball-booking	hardening	threat-reset-link	2	pass	evidence:evidence/rows/threat-reset-link.json	FR-54,NFR-17,ASVS-v5.0.0-6.4.1,ASVS-v5.0.0-6.4.3,ASVS-v5.0.0-6.5.1
 pickleball-booking	hardening	NFR-18	2	pass	evidence:evidence/rows/NFR-18.json	NFR-18,ASVS-v5.0.0-3.2.1,ASVS-v5.0.0-3.4.4,ASVS-v5.0.0-5.2.1,ASVS-v5.0.0-5.2.2,ASVS-v5.0.0-5.3.1,ASVS-v5.0.0-5.3.2
 pickleball-booking	hardening	threat-text-as-code	2	pass	evidence:evidence/rows/threat-text-as-code.json	FR-50,NFR-20,ASVS-v5.0.0-1.2.1,ASVS-v5.0.0-1.2.4,ASVS-v5.0.0-1.2.10,ASVS-v5.0.0-3.2.2,ASVS-v5.0.0-3.4.3
 pickleball-booking	hardening	threat-own-price	2	pass	evidence:evidence/rows/threat-own-price.json	FR-3,NFR-16,ASVS-v5.0.0-2.2.2,ASVS-v5.0.0-2.3.1,ASVS-v5.0.0-15.3.3
 pickleball-booking	hardening	threat-race-for-court	2	pass	evidence:evidence/rows/threat-race-for-court.json	FR-6,NFR-5,ASVS-v5.0.0-2.3.3,ASVS-v5.0.0-2.3.4
-pickleball-booking	hardening	NFR-19	2	fail	evidence:evidence/rows/NFR-19.json missing: pure or server or script or live	FR-8,NFR-19,ASVS-v5.0.0-2.3.2,ASVS-v5.0.0-2.4.1,ASVS-v5.0.0-4.1.3,ASVS-v5.0.0-15.3.4
+pickleball-booking	hardening	NFR-19	2	pass	evidence:evidence/rows/NFR-19.json	FR-8,NFR-19,ASVS-v5.0.0-2.3.2,ASVS-v5.0.0-2.4.1,ASVS-v5.0.0-4.1.3,ASVS-v5.0.0-15.3.4
 pickleball-booking	hardening	threat-false-delivery-report	2	pass	evidence:evidence/rows/threat-false-delivery-report.json	FR-57,ASVS-v5.0.0-13.2.1
 pickleball-booking	hardening	NFR-21	2	fail	evidence:evidence/rows/NFR-21.json missing: pure or server or script or live	NFR-21,ASVS-v5.0.0-11.1.1,ASVS-v5.0.0-13.3.1,ASVS-v5.0.0-13.3.2
 pickleball-booking	hardening	threat-database-attack	2	fail	evidence:evidence/rows/threat-database-attack.json missing: pure or server or script or live	FR-36,FR-55,NFR-21,ASVS-v5.0.0-12.3.1,ASVS-v5.0.0-13.2.2,ASVS-v5.0.0-13.2.3,ASVS-v5.0.0-16.4.2
 pickleball-booking	hardening	threat-leak-in-logs	2	fail	evidence:evidence/rows/threat-leak-in-logs.json missing: pure or server or script or live	NFR-16,NFR-27,ASVS-v5.0.0-13.4.2,ASVS-v5.0.0-14.3.2,ASVS-v5.0.0-16.2.5,ASVS-v5.0.0-16.5.1
-pickleball-booking	hardening	threat-listen-or-frame	2	fail	evidence:evidence/rows/threat-listen-or-frame.json missing: pure or server or script or live	NFR-20,ASVS-v5.0.0-3.4.1,ASVS-v5.0.0-3.4.5,ASVS-v5.0.0-3.4.6,ASVS-v5.0.0-12.1.1,ASVS-v5.0.0-12.2.1
+pickleball-booking	hardening	threat-listen-or-frame	2	pass	evidence:evidence/rows/threat-listen-or-frame.json	NFR-20,ASVS-v5.0.0-3.4.1,ASVS-v5.0.0-3.4.5,ASVS-v5.0.0-3.4.6,ASVS-v5.0.0-12.1.1,ASVS-v5.0.0-12.2.1
 pickleball-booking	hardening	NFR-22	2	pass	evidence:evidence/rows/NFR-22.json	NFR-22,ASVS-v5.0.0-15.1.1,ASVS-v5.0.0-15.1.2,ASVS-v5.0.0-15.2.1
-pickleball-booking	hardening	NFR-16	2	fail	evidence:evidence/rows/NFR-16.json missing: pure or server or script or live	NFR-16,SC-11
-pickleball-booking	hardening	NFR-17	2	fail	evidence:evidence/rows/NFR-17.json missing: pure or server or script or live	NFR-17,SC-10,SC-11
-pickleball-booking	hardening	NFR-20	2	fail	evidence:evidence/rows/NFR-20.json missing: pure or server or script or live	NFR-20,SC-11
+pickleball-booking	hardening	NFR-16	2	pass	evidence:evidence/rows/NFR-16.json	NFR-16,SC-11
+pickleball-booking	hardening	NFR-17	2	pass	evidence:evidence/rows/NFR-17.json	NFR-17,SC-10,SC-11
+pickleball-booking	hardening	NFR-20	2	pass	evidence:evidence/rows/NFR-20.json	NFR-20,SC-11
 pickleball-booking	hardening	NFR-23	2	fail	evidence:evidence/rows/NFR-23.json missing: pure or server or script or live	NFR-23,SC-11,SC-12,SC-14
 pickleball-booking	hardening	logs-without-personal-data	2	fail	evidence:evidence/rows/logs-without-personal-data.json missing: pure or server or script or live	NFR-27
 pickleball-booking	hardening	main-content-speed	2	fail	evidence:evidence/rows/main-content-speed.json missing: pure or server or script or live	NFR-4
-pickleball-booking	hardening	licences-and-credits	2	fail	evidence:evidence/rows/licences-and-credits.json missing: pure or server or script or live	NFR-22,NFR-14
+pickleball-booking	hardening	licences-and-credits	2	pass	evidence:evidence/rows/licences-and-credits.json	NFR-22,NFR-14
 pickleball-booking	data	data-workload-pinned	2	fail	evidence:evidence/rows/data-workload-pinned.json missing: pure or server or script or live	NFR-1,data:workload
 pickleball-booking	data	data-slo-open-load	2	fail	evidence:evidence/rows/data-slo-open-load.json missing: pure or server or script or live	NFR-2,data:slo
 pickleball-booking	data	data-hot-paths-indexed	2	fail	evidence:evidence/rows/data-hot-paths-indexed.json missing: pure or server or script or live	NFR-3,data:model

@@ -1,7 +1,163 @@
-//! Copies outside Railway, and the checks that compare every copy with the database.
+//! Copies outside Railway (NFR-8 to NFR-10) and the download of everything (FR-62).
+//!
+//! Every hour: all tables except payment pictures and invoice files. Every night: the same with the invoice files of
+//! months that have no archive yet. After the end of a month, once: its tax archive. All are encrypted with the owner's
+//! public key; the key that opens them is never here. How to open one: ops/restore.sh and docs/RUNBOOK.md.
 
-use crate::routes::Routes;
+pub mod archive;
+pub mod check;
+pub mod seal;
+mod store;
+#[cfg(test)]
+mod tests;
+
+use std::io::Write;
+
+use axum::http::Method;
+use futures_util::TryStreamExt;
+use jiff::ToSpan;
+use jiff::civil::DateTime;
+use sqlx::PgConnection;
+
+use crate::observe::watcher;
+use crate::routes::{Routes, Who};
+use crate::{App, Problem};
+use seal::Sealing;
+use store::{Store, Table, Tables};
+
+pub const HOURLY: &str = "hourly";
+pub const NIGHTLY: &str = "nightly";
+pub const TAX_ARCHIVE: &str = "tax_archive";
+
+/// After the clean-up of 3 AM, so that what was deleted is not in the copy.
+const NIGHT_ENDS: i8 = 4;
+const KEPT_HOURS: i64 = 48;
+const KEPT_NIGHTS: i64 = 14;
+const KEPT_YEARS: i16 = 10;
+
+/// Invoice files of months without an archive. No values from outside go into this text.
+const FILES: &str = "from document_file f join sales_document d on d.id = f.document_id
+    where not exists (select from copy_made c
+      where c.kind = 'tax_archive' and c.period = to_char(d.issued_on, 'YYYY-MM'))";
 
 pub fn routes(routes: Routes) -> Routes {
-    routes
+    routes.on(
+        Who::Owner,
+        Method::GET,
+        "/api/staff/downloads/everything.zip",
+        archive::everything,
+    )
+}
+
+/// Every minute: makes what is due, one after the other.
+pub async fn make(app: &App) -> Result<(), Problem> {
+    // During an update two copies of the app run side by side. Only one of them does this.
+    let mut one = app.db.begin().await?;
+    let mine =
+        sqlx::query_scalar!(r#"select pg_try_advisory_xact_lock(hashtext('copies')) as "mine!""#)
+            .fetch_one(&mut *one)
+            .await?;
+    let done = if mine { due(app).await } else { Ok(()) };
+    // Lets go of the lock now, not some time after this function has returned.
+    one.rollback().await?;
+    done
+}
+
+async fn due(app: &App) -> Result<(), Problem> {
+    let now = jiff::tz::offset(8).to_datetime(app.clock.now());
+    let hour = |at: DateTime| at.strftime("%Y-%m-%dT%H").to_string();
+    let store = Store::open(app)?;
+    if !made(app, HOURLY, &hour(now)).await? {
+        tables(app, &store, HOURLY, &hour(now)).await?;
+        store
+            .forget(app, HOURLY, &hour(now - KEPT_HOURS.hours()))
+            .await?;
+        watcher::tell(app, &app.settings.watch_hourly_copy_url, true).await;
+    }
+    if now.hour() < NIGHT_ENDS {
+        return Ok(());
+    }
+    let today = now.date();
+    if !made(app, NIGHTLY, &today.to_string()).await? {
+        tables(app, &store, NIGHTLY, &today.to_string()).await?;
+        let first_kept = today - (KEPT_NIGHTS - 1).days();
+        store.forget(app, NIGHTLY, &first_kept.to_string()).await?;
+    }
+    if archive::next_month(app, today).await?.is_some() {
+        archive::month(app, &store, today).await?;
+        let first_kept = format!("{}-01", today.year() - KEPT_YEARS);
+        store.forget(app, TAX_ARCHIVE, &first_kept).await?;
+    }
+    check::nightly(app, today).await
+}
+
+async fn made(app: &App, kind: &str, period: &str) -> Result<bool, Problem> {
+    let there = sqlx::query_scalar!(
+        r#"select exists (select from copy_made where kind = $1 and period = $2) as "there!""#,
+        kind,
+        period
+    );
+    Ok(there.fetch_one(&app.db).await?)
+}
+
+/// The hourly or the nightly copy. Everything in it, and the count next to it, is from the same moment.
+async fn tables(app: &App, store: &Store, kind: &str, period: &str) -> Result<(), Problem> {
+    let mut tx = app
+        .db
+        .begin_with("begin isolation level repeatable read")
+        .await?;
+    let snapshot = sqlx::query_scalar!(r#"select pg_export_snapshot() as "name!""#)
+        .fetch_one(&mut *tx)
+        .await?;
+    let mut counts = summary(&mut tx).await?;
+    counts.remove("document_file");
+    let empty = ["screenshot", "document_file"];
+    let dump = seal::dump(app, &snapshot, &empty, Sealing::start(app)?).await?;
+    let mut files = vec![("tables.dump", dump.finish()?)];
+    if kind == NIGHTLY {
+        counts.insert("document_file".into(), files_count(&mut tx).await?);
+        let mut sealing = Sealing::start(app)?;
+        let rows = format!("copy (select f.* {FILES}) to stdout (format binary)");
+        copy_out(&mut tx, &rows, &mut sealing).await?;
+        files.push(("document_file.copy", sealing.finish()?));
+    }
+    store.keep(app, (kind, period), counts, files).await
+}
+
+async fn summary(db: &mut PgConnection) -> Result<Tables, Problem> {
+    let lines = sqlx::query_file!("src/copies/summary.sql")
+        .fetch_all(db)
+        .await?;
+    let table = |rows, digest| Table { rows, digest };
+    Ok(lines
+        .into_iter()
+        .map(|l| (l.name, table(l.rows, l.digest)))
+        .collect())
+}
+
+/// The same count as in summary.sql, for the files that the nightly copy holds.
+async fn files_count(db: &mut PgConnection) -> Result<Table, Problem> {
+    let sql = format!("select f.document_id, f.sha256, f.made_at {FILES}");
+    count(db, &sql).await
+}
+
+/// How many rows a question gives, and a number that changes when anything in them does.
+async fn count(db: &mut PgConnection, sql: &str) -> Result<Table, Problem> {
+    let sql = format!(
+        "select count(*), coalesce(sum(hashtextextended(t::text, 0)), 0)::text from ({sql}) t"
+    );
+    let (rows, digest) = sqlx::query_as(sqlx::AssertSqlSafe(sql))
+        .fetch_one(db)
+        .await?;
+    Ok(Table { rows, digest })
+}
+
+/// Streams what PostgreSQL gives for a `copy … to stdout` into a file.
+async fn copy_out(db: &mut PgConnection, sql: &str, into: &mut impl Write) -> Result<(), Problem> {
+    let mut parts = db.copy_out_raw(sql).await?;
+    while let Some(part) = parts.try_next().await? {
+        // ponytail: short writes to a local file on the shared thread; a thread of its own if copies pass 1 GB
+        into.write_all(&part)?;
+    }
+    Ok(())
 }
