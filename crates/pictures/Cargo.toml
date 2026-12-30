@@ -14,3 +14,6 @@ workspace = true
 image.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+ab_glyph.workspace = true

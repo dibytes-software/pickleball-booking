@@ -6,6 +6,7 @@
 # Returns when the app answers. The process numbers are in <log folder>/app.pid and <log folder>/stand-ins.pid.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
+chmod +x "$1" # an artifact of GitHub loses it
 program=$(realpath "$1") logs=${2:-results/app}
 mkdir -p "$logs"
 set -a
