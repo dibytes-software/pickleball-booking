@@ -310,7 +310,7 @@ impl Writer<'_> {
                 "Your proof has arrived. We check that the money is there, and the court stays yours meanwhile. Your QR code comes with the next email.",
             ],
             "slot_gone" if no_court => vec![
-                "Your proof has arrived, but only after the 15 minutes were over, and we could not keep the court for you.",
+                "Your proof has arrived, but we could not keep the court for you, and we are sorry about that.",
                 "We check that the money is there. Then you choose: a new time, or your money back.",
             ],
             "taken_back" if court_is_theirs => vec![
@@ -377,7 +377,7 @@ impl Writer<'_> {
         let reason = reason.sentence(note.as_deref()).to_owned();
         let pieces = vec![
             say(
-                "We could not accept the proof for this booking, so its hours are free for everyone again.",
+                "We could not accept the proof for this booking, so its hours are no longer kept for you.",
             ),
             b.facts([("Reason", reason), b.code()]),
             self.reach(
