@@ -46,7 +46,7 @@ async fn fr_6_the_database_refuses_double_bookings(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn nfr_5_one_court_hour_has_one_owner(db: PgPool) {
+async fn gv_26_one_court_hour_has_one_owner(db: PgPool) {
     rounds(db, 50..75).await;
 }
 

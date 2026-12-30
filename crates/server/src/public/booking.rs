@@ -14,7 +14,7 @@ use crate::auth::Linked;
 use crate::bookings::{self, DocumentLine, Slot};
 use crate::error::At;
 use crate::venue::{self, PaymentAccount};
-use crate::{App, Problem};
+use crate::{App, Problem, sales};
 
 /// `PlayerBooking` in web/src/lib/api.ts.
 #[derive(Serialize)]
@@ -122,8 +122,8 @@ pub async fn document(
     At(id): At<Uuid>,
 ) -> Result<impl IntoResponse, Problem> {
     let row = sqlx::query!(
-        r#"select f.pdf as "pdf?" from sales_document d left join document_file f on f.document_id = d.id
-           where d.id = $1 and d.booking_id = $2"#,
+        r#"select d.kind as "kind!", d.number as "number?", f.pdf as "pdf?"
+           from sales_document d left join document_file f on f.document_id = d.id where d.id = $1 and d.booking_id = $2"#,
         id,
         booking
     )
@@ -134,7 +134,8 @@ pub async fn document(
         let message = "This paper is being printed. Please try again in a minute.";
         Problem::new(StatusCode::NOT_FOUND, "not_ready", message)
     })?;
-    Ok(([(header::CONTENT_TYPE, "application/pdf")], pdf))
+    let name = sales::file_name(&row.kind, row.number);
+    Ok(sales::pdf_answer(&name, pdf))
 }
 
 /// The code for the door, as long as the booking is confirmed.

@@ -11,10 +11,9 @@ use uuid::Uuid;
 use super::proofs::prove;
 use super::{held, link, refusal};
 use crate::testkit::{As, Kit};
-use crate::{App, bookings, website};
+use crate::{App, bookings, sales, website};
 
 const SEVEN: &[&str] = &["2027-03-03 19:00"];
-const PDF: &[u8] = b"%PDF-1.7 made up";
 
 /// What an approval leaves behind.
 async fn approve(kit: &Kit, code: &Value) {
@@ -89,20 +88,21 @@ async fn fr_12_private_booking_page(db: PgPool) {
 
     let id = booking["documents"][0]["id"].as_str().expect("a document");
     let path = format!("/api/booking/documents/{id}");
-    sqlx::query("delete from document_file")
-        .execute(&kit.admin)
-        .await
-        .expect("not printed yet");
     let early = kit.get(&path, &ana).await;
     assert_eq!(refusal(&early), (404, "not_ready"));
-    print(&kit).await;
+    sales::make_files(&kit.app).await.expect("printed");
     let (status, kind, keep, pdf) = fetch(&kit, &path, &ana).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         (kind.as_str(), keep.as_str()),
         ("application/pdf", "no-store")
     );
-    assert_eq!(pdf, PDF);
+    let saved: Vec<u8> = sqlx::query_scalar("select pdf from document_file")
+        .fetch_one(&kit.admin)
+        .await
+        .expect("a file");
+    assert!(saved.starts_with(b"%PDF"));
+    assert!(pdf == saved, "the player gets the saved file");
 
     // A reversed approval takes the code for the door away.
     sqlx::query("update booking set state = 'to_check'")
@@ -111,16 +111,6 @@ async fn fr_12_private_booking_page(db: PgPool) {
         .expect("reversed");
     let qr = kit.get("/api/booking/qr.png", &ana).await;
     assert_eq!(refusal(&qr), (404, "not_found"));
-}
-
-async fn print(kit: &Kit) {
-    sqlx::query(
-        "insert into document_file (document_id, pdf, sha256, made_at) select id, $1, '', issued_at from sales_document",
-    )
-    .bind(PDF)
-    .execute(&kit.admin)
-    .await
-    .expect("printed");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -151,11 +141,7 @@ async fn threat_other_booking_opens_for_nobody(db: PgPool) {
     let leo = link(&held(&kit, 2, 3, SEVEN).await);
     prove(&kit, &ana).await;
     approve(&kit, &answer["booking"]["code"]).await;
-    sqlx::query("delete from document_file")
-        .execute(&kit.admin)
-        .await
-        .expect("none printed");
-    print(&kit).await;
+    sales::make_files(&kit.app).await.expect("printed");
     let (_, booking) = kit.get("/api/booking", &ana).await;
     let id = booking["documents"][0]["id"].as_str().expect("a document");
     let document = format!("/api/booking/documents/{id}");
