@@ -31,11 +31,11 @@ export const Message = ({ title, first, on = 'cream', children }: {
   )
 }
 
-/** For a query that brought nothing: says why and tries again. */
-export const Problem = ({ query, first }: { query: UseQueryResult<unknown>; first?: boolean }) => (
+/** For a query that brought nothing: says why and tries again. `quiet` where the page has another main button. */
+export const Problem = ({ query, first, quiet }: { query: UseQueryResult<unknown>; first?: boolean; quiet?: boolean }) => (
   <Message title="We could not load this" first={first}>
     <p role="alert">{query.error?.message}</p>
-    <Button look="main-on-paper" busy={query.isFetching && 'Trying again'} onClick={() => query.refetch()}>
+    <Button look={quiet ? 'quiet' : 'main-on-paper'} busy={query.isFetching && 'Trying again'} onClick={() => query.refetch()}>
       Try again
     </Button>
   </Message>

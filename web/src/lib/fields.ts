@@ -4,8 +4,9 @@ import { z } from 'zod'
 
 z.config({ jitless: true }) // zod would try to build code from text, which our content policy refuses
 
-const between = (least: number, most: number, say: string) => z.string().trim().min(least, say).max(most, say)
-const plain = (text: string) => text.replace(/[\s-]/g, '')
+export const between = (least: number, most: number, say: string) => z.string().trim().min(least, say).max(most, say)
+/** Without the spaces and dashes that people type into numbers. */
+export const plain = (text: string) => text.replace(/[\s-]/g, '')
 
 export const personName = between(2, 80, 'Type your name, 2 to 80 characters.')
 export const email = z
@@ -31,6 +32,12 @@ export const tin = z
   .string()
   .transform(plain)
   .pipe(z.string().regex(/^\d{9,14}$/, 'The TIN is needed for a company invoice: 9 to 14 digits.'))
+/** "400", "400.5" and "₱1,200.00" become "400.00", "400.50" and "1200.00". "400,00" is refused: it is not 40,000. */
+export const amount = z
+  .string()
+  .transform((typed) => typed.replace(/[₱\s]/g, '').replace(/,(?=\d{3}(\D|$))/g, ''))
+  .pipe(z.string().regex(/^\d{1,7}(\.\d{1,2})?$/, 'Type an amount such as 400.00.'))
+  .transform((digits) => Number(digits).toFixed(2))
 export const reason = between(5, 300, 'Write the reason, 5 to 300 characters.')
 export const picture = z
   .file()
