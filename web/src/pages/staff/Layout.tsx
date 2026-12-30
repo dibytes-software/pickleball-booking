@@ -1,11 +1,13 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation, useOutletContext } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, useOutletContext } from 'react-router'
 import type { Me } from '@/lib/api'
 import type { ApiError } from '@/lib/http'
 import { meQuery, venueQuery } from '@/lib/queries'
+import { useSend } from '@/lib/send'
 import { Page, TestCopy } from '@/ui/Page'
 import { Problem } from '@/ui/states'
+import '@/styles/desk.css'
 import { Waiting } from '../Layout'
 
 /** Every page behind the sign-in. Whoever is not signed in goes to the sign-in page, which finds the way back in
@@ -53,9 +55,10 @@ export function StaffPage({ title, beside, children }: { title: string; beside?:
       <NavLink to="/staff/to-settle">To settle</NavLink>
       <NavLink to="/staff/money">Money</NavLink>
       {me.role === 'owner' && <NavLink to="/staff/settings">Settings</NavLink>}
-      <span className="flex items-center gap-3">
+      <span className="flex items-center gap-frame">
         {beside}
         {me.name}
+        <SignOut />
       </span>
     </nav>
   )
@@ -63,5 +66,21 @@ export function StaffPage({ title, beside, children }: { title: string; beside?:
     <Page title={title} className="staff" bar={bar}>
       {children}
     </Page>
+  )
+}
+
+function SignOut() {
+  const navigate = useNavigate()
+  const client = useQueryClient()
+  const send = useSend<void>({
+    onSuccess: async () => {
+      await navigate('/staff/sign-in', { replace: true })
+      client.clear() // nothing that this person has seen stays
+    },
+  })
+  return (
+    <button type="button" className="bz-link" onClick={() => send.mutate({ path: '/api/staff/sign-out' })}>
+      {send.isPending ? 'Signing out' : send.isError ? 'Not signed out, try again' : 'Sign out'}
+    </button>
   )
 }
