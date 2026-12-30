@@ -1,0 +1,33 @@
+//! Signals to the service outside Railway that tells the owner about trouble (NFR-24). It knows when a signal is due and
+//! writes to the owner itself when one is missing or bad, so trouble is reported even when this app and its emails are
+//! down. Any service works that takes a call to `<address>` as "all right" and one to `<address>/fail` as "trouble".
+
+use std::time::Duration;
+
+use jiff::SignedDuration;
+
+use crate::{App, Problem, mail};
+
+/// Longer than this and an email counts as stuck.
+const EMAIL_MAY_WAIT: SignedDuration = SignedDuration::from_mins(30);
+
+/// One signal. If it cannot be delivered the watcher misses it, which is what it is there for.
+pub async fn tell(app: &App, address: &str, all_right: bool) {
+    let address = format!("{address}{}", if all_right { "" } else { "/fail" });
+    for pause in [1, 5, 0] {
+        let sent = app.http.post(&address).send().await;
+        if sent.is_ok_and(|answer| answer.status().is_success()) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_secs(pause)).await;
+    }
+    tracing::warn!("the watcher did not take a signal");
+}
+
+/// Every two minutes: is an email stuck?
+pub async fn emails(app: &App) -> Result<(), Problem> {
+    let oldest = mail::oldest_waiting(&app.db, app.clock.now()).await?;
+    let stuck = oldest.is_some_and(|waited| waited > EMAIL_MAY_WAIT);
+    tell(app, &app.settings.watch_emails_url, !stuck).await;
+    Ok(())
+}
