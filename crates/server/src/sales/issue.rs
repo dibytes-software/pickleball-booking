@@ -74,7 +74,8 @@ pub async fn credit_memo(
     }
     let venue = venue(db).await?;
     let lines = lines_given_back(db, booking, &invoice, back.listed).await?;
-    let next = next_number(db, PaperKind::CreditMemo).await?;
+    let next = next_number(db, now, PaperKind::CreditMemo).await?;
+    let now = next.at;
     let sold = invoice.paper;
     let paper = Paper {
         number: Some(six_digits(next.number)),
@@ -125,11 +126,12 @@ pub(super) async fn sale(
     let lines = lines_sold(db, booking, amounts.listed).await?;
     let payments = payments(db, booking).await?;
     let (kind, next) = if is_invoice {
-        let next = next_number(db, PaperKind::Invoice).await?;
+        let next = next_number(db, now, PaperKind::Invoice).await?;
         (PaperKind::Invoice, Some(next))
     } else {
         (PaperKind::PaymentReceipt, None)
     };
+    let now = next.as_ref().map_or(now, |next| next.at);
     let paper = Paper {
         number: next.as_ref().map(|n| six_digits(n.number)),
         discount: sold.discount,
@@ -392,11 +394,14 @@ async fn venue(db: &mut PgConnection) -> Result<Venue, Problem> {
     })
 }
 
-/// The money of this sale: what was due and arrived, not an extra that stands on the To settle list.
+/// The money of this sale: what was due, arrived and was not sent back, not an extra that stands on the To settle list.
 async fn payments(db: &mut PgConnection, booking: Uuid) -> Result<Vec<Payment>, Problem> {
     let rows = sqlx::query!(
-        "select method, reference_number, amount_due, arrived_on from payment
-         where booking_id = $1 and decision = 'approved' order by sent_at, id",
+        r#"select method, reference_number, arrived_on,
+             least(amount_due, coalesce(amount_arrived, amount_due) - refunded_total) as "kept!"
+           from payment where booking_id = $1 and decision = 'approved'
+             and coalesce(amount_arrived, amount_due) > refunded_total
+           order by sent_at, id"#,
         booking
     )
     .fetch_all(db)
@@ -405,7 +410,7 @@ async fn payments(db: &mut PgConnection, booking: Uuid) -> Result<Vec<Payment>, 
         method: method(&p.method).to_owned(),
         date: words::long_date(p.arrived_on.to_jiff()),
         reference: p.reference_number,
-        amount: p.amount_due,
+        amount: p.kept,
     });
     Ok(line.collect())
 }
@@ -500,20 +505,29 @@ async fn lines_given_back(
     Ok(that_add_up(new.collect(), listed, &part))
 }
 
+/// No request waits this long for the number series: its time limit is 30 seconds (people/access/outside.rs).
+const LONGEST_WAIT: SignedDuration = SignedDuration::from_mins(1);
+
 struct Next {
     number: i32,
+    /// The moment of the paper: `now`, or a little later.
+    at: Timestamp,
     /// "000001 to 100000"
     range: String,
 }
 
 /// No gap and no number twice: the row stays locked until the commit, and a failed step gives the number back.
-async fn next_number(db: &mut PgConnection, kind: PaperKind) -> Result<Next, Problem> {
+async fn next_number(
+    db: &mut PgConnection,
+    now: Timestamp,
+    kind: PaperKind,
+) -> Result<Next, Problem> {
     let row = sqlx::query!(
         "update number_series set last_number = greatest(last_number + 1, range_from) where kind = $1
          returning last_number, range_from, range_to",
         word(kind)
     )
-    .fetch_one(db)
+    .fetch_one(&mut *db)
     .await
     .map_err(|e| {
         if broke_rule(&e, "number_series_range") {
@@ -522,8 +536,20 @@ async fn next_number(db: &mut PgConnection, kind: PaperKind) -> Result<Next, Pro
         }
         e.into()
     })?;
+    // A higher number has no earlier date. `now` may be from before the wait for that row, and then the paper this one
+    // waited for is a little later.
+    let last = sqlx::query_scalar!(
+        "select issued_at from sales_document where kind = $1 order by number desc limit 1",
+        word(kind)
+    )
+    .fetch_optional(db)
+    .await?;
+    // A paper from further ahead was dated by a clock that was wrong. Its date must not spread.
+    let last = last.map(|at| at.to_jiff());
+    let last = last.filter(|at| at.duration_since(now) <= LONGEST_WAIT);
     Ok(Next {
         number: row.last_number,
+        at: last.map_or(now, |at| at.max(now)),
         range: format!(
             "{} to {}",
             six_digits(row.range_from),

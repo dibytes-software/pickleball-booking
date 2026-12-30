@@ -245,6 +245,30 @@ async fn data_no_lost_update_of_two_decisions_at_once(db: PgPool) {
     assert_eq!(last, 41 + approved);
 }
 
+/// Leo held the hour after the rejection and never paid. Nobody has cleared his hold away yet.
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_hold_that_ran_out_does_not_keep_the_hour_from_a_rejection_taken_back(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-02 17:12:00");
+    let ben = kit.sign_in("Ben").await;
+    let ana = proof(&kit, Proof::default()).await;
+    reject(&kit, &ben, &ana, "no_money", "0.00").await;
+    let mut form = kit.ana(&["2027-03-03 19:00"]);
+    form["name"] = json!("Leo");
+    form["email"] = json!("leo@example.com");
+    let (status, answer) = kit.post("/api/bookings", &As::Player, form).await;
+    assert!(status.is_success(), "{answer}");
+    kit.at("2027-03-02 17:27:30");
+    let leo = "select count(*) from booking b join court_hour h on h.booking_id = b.id where b.state = 'held'";
+    assert_eq!(kit.count(leo).await, 1, "his hold is still in its place");
+    let (status, answer) = step(&kit, &ben, &ana, "take-back", Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(state(&kit, &ana).await, "to_check");
+    assert!(to_settle(&kit, &ben).await.is_empty());
+    assert_eq!(kit.count(leo).await, 0);
+    assert_eq!(kit.count("select count(*) from court_hour").await, 1);
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn gv_37_reject_and_take_it_back(db: PgPool) {
     let kit = Kit::venue(db).await;
