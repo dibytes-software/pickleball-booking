@@ -12,7 +12,7 @@ const path = require('node:path')
 const ROOT = path.join(__dirname, '..')
 const SPEC = 'pickleball-booking'
 const CHECKS = path.join(ROOT, 'evals/fullstack/pickleball-booking.checks.json')
-const PLAIN = path.join(__dirname, 'proof-rows.json') // { traces, serverToo, waiting }
+const PLAIN = path.join(__dirname, 'proof-rows.json') // { traces, serverToo, waiting, claims }
 
 const files = (dir) =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]))
@@ -70,6 +70,8 @@ function judge(check, all, plan) {
   const proves = PROVES[check.dimension] ?? PROVES.other
   const missing = [
     ...(has(proves) ? [] : [proves.join(' or ')]),
+    // A row that speaks of several pages or things needs a test for each, found by a pattern in its name.
+    ...(plan.claims[check.id] ?? []).filter((c) => !mine.some((t) => t.ok && new RegExp(c).test(t.name))).map((c) => `a test named /${c}/`),
     ...(plan.serverToo.includes(check.id) && !has(['server', 'live']) ? ['server or live'] : []),
   ]
   const waiting = plan.waiting[check.id]
@@ -86,7 +88,7 @@ function collect(run, results, note = '') {
   const lines = checks.map((c) => {
     const row = judge(c, all, plan)
     fs.writeFileSync(path.join(out, `${c.id}.json`), JSON.stringify({ note, ...row }, null, 1) + '\n')
-    const why = row.waiting && row.status === 'blocked' ? ` waits: ${row.waiting}` : row.missing.length ? ` no test of the kind: ${row.missing.join(', ')}` : ''
+    const why = row.waiting && row.status === 'blocked' ? ` waits: ${row.waiting}` : row.missing.length ? ` missing: ${row.missing.join(', ')}` : ''
     return [SPEC, c.dimension, c.id, c.weight, row.status, `evidence:evidence/rows/${c.id}.json${why}`, plan.traces[c.id]].join('\t')
   })
   fs.writeFileSync(path.join(run, 'build-results.tsv'), lines.join('\n') + '\n')
@@ -107,7 +109,7 @@ function row(run, id) {
 /** node ops/proof.cjs check: the few things that would make this list lie. */
 function check() {
   const assert = require('node:assert')
-  const plan = { serverToo: ['GV-13'], waiting: { 'NFR-28': 'the owner' } }
+  const plan = { serverToo: ['GV-13'], waiting: { 'NFR-28': 'the owner' }, claims: { 'NFR-12': ['\\] home(-|$)', '\\] book(-|$)'] } }
   const t = (level, name, ok = true) => ({ level, name, ok })
   const status = (id, dimension, ...all) => judge({ id, dimension }, all, plan).status
   assert.equal(status('GV-1', 'logic', t('pure', 'gv_10_other')), 'fail', 'GV-1 is not GV-10')
@@ -117,7 +119,9 @@ function check() {
   assert.equal(status('FR-9', 'functional', t('screens', '[FR-9] copies')), 'fail', 'typed-in answers prove no feature')
   assert.equal(status('FR-9', 'functional', t('live', '[FR-9] copies')), 'pass')
   assert.equal(status('FR-9', 'functional', t('live', '[FR-9] copies'), t('server', 'fr_9_x', false)), 'fail', 'one red test is enough')
-  assert.equal(status('NFR-12', 'ux', t('screens', '[NFR-12, NFR-13] fits')), 'pass')
+  assert.equal(status('NFR-13', 'ux', t('screens', '[NFR-12, NFR-13] fits')), 'pass')
+  assert.equal(status('NFR-12', 'ux', t('screens', '[NFR-12] home'), t('screens', '[NFR-12] booking-late')), 'fail', 'one page is not every page')
+  assert.equal(status('NFR-12', 'ux', t('screens', '[NFR-12] home-late'), t('screens', '[NFR-12] book')), 'pass')
   assert.equal(status('NFR-21', 'hardening', t('unit', '[NFR-21] x')), 'fail')
   assert.equal(status('NFR-28', 'devops', t('script', 'nfr_28_x')), 'blocked', 'waiting is never passed')
   assert.equal(levelOf('tests-live-1/results.xml', ''), 'live')

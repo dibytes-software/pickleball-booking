@@ -62,6 +62,12 @@ export const tonight = (changes: Partial<DayView> = {}) =>
 export const fullDay = (changes: Partial<DayView> = {}) =>
   dayView(TODAY, Object.fromEntries(Array.from({ length: 24 }, (_, hour) => [hour, []])), { next_free_day: '2027-03-06', ...changes })
 
+/** The same day after somebody else took this court. */
+export const without = (view: DayView, court: number): DayView => ({
+  ...view,
+  hours: view.hours.map((hour) => ({ ...hour, free_courts: hour.free_courts.filter((free) => free !== court) })),
+})
+
 export const amounts = (listed: string, changes: Partial<Amounts> = {}): Amounts => ({
   listed, before_vat: '357.14', discount: '0.00', vat: '42.86', total: listed, vatable_sales: '357.14', vat_exempt_sales: '0.00', ...changes,
 })

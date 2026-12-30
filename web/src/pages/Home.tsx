@@ -13,7 +13,7 @@ import { Field } from '@/ui/Field'
 import { Page } from '@/ui/Page'
 import { Card } from '@/ui/pieces'
 import { Problem, Stale } from '@/ui/states'
-import { useVenue } from './Layout'
+import { Phone, useVenue } from './Layout'
 
 export default function Home() {
   const venue = useVenue()
@@ -226,11 +226,7 @@ function Full({ view, word, over, now, onShow }: { view: DayView; word: string; 
         </>
       ) : (
         <p>
-          There is no free hour until {shortDay(venue.last_day)}. Call us at{' '}
-          <a className="bz-link" href={`tel:${venue.phone}`}>
-            {venue.phone}
-          </a>
-          .
+          There is no free hour until {shortDay(venue.last_day)}. Call us at <Phone />.
         </p>
       )}
     </>
