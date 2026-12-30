@@ -186,7 +186,7 @@ async fn booking(app: &App, db: &mut PgConnection, id: Uuid) -> Result<Option<Bo
            from booking b where b.id = $1"#,
         id
     )
-    .fetch_one(db)
+    .fetch_one(&mut *db)
     .await?;
     let card = b.discount_kind.and_then(|kind| kind.parse().ok());
     let without_card = rules::to_pay_without_card(&bookings::paid_for(db, id).await?);
