@@ -92,7 +92,7 @@ Find them under **Bookings**: part of the name, the mobile number, the booking c
 
 ### To settle
 
-Each entry is money we hold for somebody without a court. The oldest is on top. It leaves the list in one of three ways: **New time**, **Refund**, or **Reason** if no money arrived or nothing has to happen. Look here every evening.
+Each entry is money we hold for somebody without a court. The oldest is on top. It leaves the list in one of three ways: **New time**, **Refund**, or a written reason. The button for the reason says **No money arrived** when the court is lost, and **Reason** otherwise. Look here every evening.
 
 ### Close the day
 
