@@ -58,7 +58,7 @@ database_away() {
   docker stop "$postgres" > /dev/null
   [ "$(status "$PUBLIC_URL/healthz") $(status "$PUBLIC_URL/readyz")" = "200 503" ]
   docker start "$postgres" > /dev/null
-  wait_for curl -sf "$PUBLIC_URL/readyz"
+  wait_for curl -sfo /dev/null "$PUBLIC_URL/readyz"
 }
 
 # As Railway does it: stop, bring the tables up to date, start. usage: change_to <program>
