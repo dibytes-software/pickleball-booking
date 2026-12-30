@@ -61,7 +61,7 @@ A leak is any case in which personal data was seen, changed, lost or taken by so
 
 ### In the first hour
 
-1. **Switch off** the accounts involved: **Settings**, **Staff**, switch off. The person is out at once, on every device.
+1. Switch off the accounts involved: **Settings**, **Staff**, open the person, take away the tick at **This person can sign in**, save. The person is out at once, on every device.
 2. **Replace the secrets** that may have been seen, starting with the database and the mail key: [RUNBOOK, part 6](RUNBOOK.md#6-replace-a-secret). If you do not know which, replace all.
 3. **Keep the traces.** Download the activity log. At Railway, service `app`, tab **Logs**, download the last days; they are only kept for 30. Take pictures of everything unusual. Do not delete or "clean up" anything.
 
