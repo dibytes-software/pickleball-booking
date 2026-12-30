@@ -170,7 +170,7 @@ It must be on at 6 AM or start later the same day. It gets no key that opens the
    ```
 
 4. Run it once: `powershell -ExecutionPolicy Bypass -File fetch-nightly.ps1`. It must say "is here and complete".
-5. Then once with `-Install` at the end. From now on it runs every day at 6 AM.
+5. Then once with `-Install` at the end, in a PowerShell that you open with a right click and **Run as administrator**, signed in as the same person as in step 2. From now on it runs every day at 6 AM, also when nobody is signed in. The computer has to be on, or asleep and plugged in.
 
 ### J. Before you open
 
@@ -215,7 +215,13 @@ First: tell staff to use the paper booklet, and write down the time.
 
 1. Railway, service `postgres`, **Backups**. Choose the last minute when all was well, then **Restore to this moment**. Railway makes a new service named `postgres-restored-…`. The old one stays as it is.
 2. Wait until the new service is "Active".
-3. Service `app`, **Variables**. In `DATABASE_OWNER_URL` and `DATABASE_URL`, put the new service's name in place of `postgres`. **Deploy**.
+3. Service `app`, **Variables**. `DATABASE_URL` is sealed and cannot be read, so type both values whole, with the name of the new service. Make up a new password as in [2 G](#g-the-settings), then seal it again and **Deploy**. The app gives its own login the new password when it starts.
+
+   | Name | Value |
+   |---|---|
+   | `DATABASE_OWNER_URL` | `${{postgres-restored-….DATABASE_URL}}` |
+   | `DATABASE_URL` | `postgresql://booking_app:<a new password>@${{postgres-restored-….RAILWAY_PRIVATE_DOMAIN}}:5432/railway` |
+
 4. `https://<your address>/readyz` must say `ready`. Look at the last bookings.
 5. Do [After every restore](#after-every-restore).
 6. On the new service, **Backups**, **Enable PITR** again. Tell the person who changes the code the new name, so that `.railway/railway.ts` gets it too.
@@ -225,40 +231,55 @@ First: tell staff to use the paper booklet, and write down the time.
 
 You need `copies-key.txt` from the safe, and Git Bash, which came with Git.
 
-1. Get the copy. From the storage, with a key that can read:
-
-   ```bash
-   rclone lsf copies:pickleball-live/hourly                                  # the newest is the last line
-   rclone copy copies:pickleball-live/hourly/2027-03-03T19 copy              # that one, into the folder "copy"
-   ```
-
-   Or take the newest folder in `nightly` on the computer in the Philippines. Nightly copies also hold the invoice files of this month.
-2. Get an empty database. At Railway: **Create**, **Database**, **PostgreSQL**. Then **Settings**, **Networking**, **Public access**, for this hour only. Its address is in `DATABASE_PUBLIC_URL`. For practice, the PostgreSQL on your own computer is enough: `createdb -U postgres practice`.
-3. Run:
+1. Open Git Bash and run this. Keep the window open, because every command below goes into it.
 
    ```bash
    cd /c/booking && export PATH="/c/Program Files/PostgreSQL/18/bin:$PATH"
+   ```
+2. Let this computer read the storage. At Cloudflare, R2, **Manage API tokens**, make a token with "Object Read only" for this bucket. Then run `rclone config` as in [2 I](#i-the-computer-in-the-philippines), step 2, with the same name `copies`. Until you have done that, this computer does not know the name `copies`.
+3. Get the copy into the folder `copy` in your own folder:
+
+   ```bash
+   rclone lsf copies:pickleball-live/hourly                              # the newest is the last line
+   rclone copy copies:pickleball-live/hourly/2027-03-03T19 ~/copy        # that one
+   ```
+
+   Or leave out steps 2 and 3 and take the newest folder in `nightly` from the computer in the Philippines. Nightly copies also hold the invoice files of this month.
+4. Get an empty database. At Railway: **Create**, **Database**, **PostgreSQL**. Then **Settings**, **Networking**, **Public access**, for this hour only. Its address is in `DATABASE_PUBLIC_URL`. For practice, the PostgreSQL on your own computer is enough: `createdb -U postgres practice`.
+5. Run:
+
+   ```bash
    bash ops/restore.sh ~/copy /path/to/copies-key.txt "postgresql://…"
    ```
 
    It checks that each file is complete and undamaged, loads it, and compares every table with what was counted when the copy was made. It ends with `RESTORED` and the numbers of bookings, payments and invoices. If it says `STOPPED`, it also says why. It never writes over a database that has anything in it.
-4. Take the public access away again. Delete `copies-key.txt` from this computer.
-5. Point the app to it, as in A, steps 3 and 4. The app makes missing invoice files again by itself.
-6. **At another company:** any host that can build a `Dockerfile` can run the app. It needs a PostgreSQL 18, the settings in `.env.example` with new values, `pickleball-booking migrate` before each start and `pickleball-booking serve` as the start. Moving to another hosting company has to be filed with the BIR: call your accountant before the first emailed invoice from there.
+6. Take the public access away again. Delete `copies-key.txt` and the folder `copy` from this computer, run `rclone config delete copies`, and delete the token at Cloudflare.
+7. Point the app to it, as in A, steps 3 and 4. The app makes missing invoice files again by itself.
+8. Do [After every restore](#after-every-restore).
+
+**At another company:** any host that can build a `Dockerfile` can run the app. It needs a PostgreSQL 18, the settings in `.env.example` with new values, `pickleball-booking migrate` before each start and `pickleball-booking serve` as the start. A move to another hosting company has to be filed with the BIR first, so until the answer is there no invoice may be emailed from the new place. Add `--back-to-paper` to the command below. From then on each sale gets a payment receipt, and staff write the invoice on paper, as before the first permit. Wait with refunds and corrections of older emailed invoices until the accountant agrees, because those still make a credit memo. When the new certificate and permit are there, type them under **BIR papers and numbers** and press **Start emailed invoices** again.
 
 ### After every restore
 
-1. **Invoice numbers.** Invoices emailed after the restored moment are gone from the database, but the players have them. Their numbers must not be used again. In Resend, **Emails**, look at those sent after that moment and note the highest invoice number and the highest credit memo number. Do this before staff approve anything. Then, at Railway, in the new database, tab **Data**, **Query**, with your numbers:
+1. **Numbers that people already have.** Invoices and credit memos from after the restored moment are gone from the database, but people have them. The same number must not go out twice. Do this before staff approve or sell anything. Look in both places, because somebody who walked in without an email saw the number only at the counter:
+   - Resend, **Emails**: those sent after that moment. Note the highest invoice number and the highest credit memo number.
+   - Everybody who worked after that moment: pages that are still open on a screen, papers that were printed, files on the counter's computer. Note the highest numbers there too.
 
-   ```sql
-   update number_series set last_number = greatest(last_number, 1234) where kind = 'invoice';
-   update number_series set last_number = greatest(last_number, 12) where kind = 'credit_memo';
+   Take the higher one of each. Then `railway link`, choose the environment and `app`, `railway ssh`, and with your numbers:
+
+   ```bash
+   pickleball-booking after-restore --last-invoice 1234 --last-credit-memo 12
    ```
 
-   Keep those emails as PDF and give them to your accountant together with a note about the gap.
-2. **Lost bookings.** Enter each booking from those emails again as a walk-in.
-3. **Payments.** Compare the wallets with the closing totals of the day.
-4. Write down: when it broke, which moment you went back to, what was missing, how long it took.
+   It answers up to which number everything counts as used, and writes that into the activity log. A number that is too low changes nothing. One that would skip more than 1000 is refused as a slip of the finger.
+
+   **Nobody is sure?** Then take a number that is certainly too high: the highest one you found, and 100 more. Numbers that were skipped can be explained in a note. A number on two invoices cannot be put right.
+
+   Keep what you found as PDF or photo. Give it to your accountant with a note: which numbers went out before the restore, which were skipped, and why.
+2. **Lost bookings.** Enter each one that is still to come again: **Desk**, **Add a walk-in**, with the email. The player gets a new QR code and a new invoice. Write the old number beside the new one in that note, because the player now has both. Hours that are over can only be entered as a sale on paper: write a paper invoice, and tick **It was sold on paper while the app was down**.
+3. **Payments.** Compare the wallets with the closing totals of the day. After way B the pictures of payments are missing, because no copy holds them. Find those payments in the wallet by their reference number.
+4. **The nightly check.** Copies that were made between that moment and the restore know entries of the activity log that are gone now. Until those copies are deleted, `nightly-check` turns red each night: for 2 days, or for 14 nights if a 4 AM lies in between. During that time look at the line "the nightly check found a difference" in the log of service `app`. Only `activity_log` may be wrong in it.
+5. Write down: when it broke, which moment you went back to, what was missing, how long it took.
 
 ## 6. Replace a secret
 
@@ -346,6 +367,9 @@ These can only be shown on a real test copy. Everything for them is prepared; no
 | NFR-29 | Look at the times on GitHub and Railway for that change | On the test copy within 15 minutes | |
 | NFR-31 | Follow [Undo](#4-undo) and [Restore](#5-restore) without help | Both work | |
 | NFR-8 | During that restore, compare the bookings and the invoice total before and after | Same to the centavo, within 4 hours | |
+| NFR-8 | Restore a copy once at a company whose database login is not named `postgres`. CI shows it with a stand-in | `RESTORED`, and `pickleball-booking migrate` works there | |
+| NFR-31 | During the restore of way A: enter both lines of step 3 with the new service's name | `/readyz` says `ready`, and the password is sealed again | |
+| data-copy-philippines | Restart the computer in the Philippines in the evening and let nobody sign in | After 6 AM the new night is in the folder, and `nightly-copy` is green | |
 | NFR-21 | Replace every secret in the table of part 6 | Within 1 hour, the app works, the old ones are refused | |
 | NFR-21 | `psql` with the address of `postgres` from your own computer | No connection | |
 | NFR-30 | Let the test copy run for 7 days with some bookings each day, then open **Usage** | 20 dollars a month or less | |

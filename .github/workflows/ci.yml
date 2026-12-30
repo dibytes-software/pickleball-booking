@@ -203,6 +203,17 @@ jobs:
         if: always()
         with: { name: tests-load-short, path: results/, retention-days: 30 }
 
+  # The computer in the Philippines runs Windows, and its task at 6 AM has to run while nobody is signed in.
+  manila:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: powershell -NoProfile -ExecutionPolicy Bypass -File ops/test/manila.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: tests-manila, path: results/, retention-days: 30 }
+
   # What happens when something breaks. drills.sh: the copies outside, and the way back from them. outages.sh: emails, the
   # database or the program stop, every secret is replaced, an update is undone.
   drills:
@@ -274,7 +285,7 @@ jobs:
 
   # Railway builds the test copy from the branch "test-copy". It moves only when every job above is green.
   test-copy:
-    needs: [lint, test, web, screens, parts, app, live, load, drills, changes, image]
+    needs: [lint, test, web, screens, parts, app, live, load, manila, drills, changes, image]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
