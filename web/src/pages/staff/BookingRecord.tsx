@@ -6,7 +6,7 @@ import { useNow } from '@/lib/clock'
 import { peso, when } from '@/lib/format'
 import { Button } from '@/ui/Button'
 import { Card, Mark } from '@/ui/pieces'
-import { Loading, Message, Problem, Stale, Warning } from '@/ui/states'
+import { Loading, Message, Off, Problem, Stale, Warning } from '@/ui/states'
 import { SHUT, useAddress } from './desk/address'
 import { momentIn, stateOf, WHY } from './desk/words'
 import { StaffPage } from './Layout'
@@ -87,7 +87,7 @@ function Known({ record, off, stale }: { record: Record; off: boolean; stale: Re
         <h1 className="heading">{booking.name}</h1>
         <Mark>{stateOf(booking)}</Mark>
         <p>
-          {booking.code}, {slot.court}, {when(slot.starts_at, slot.ends_at)}, {peso(booking.total)}
+          {booking.code}, {slot.court}, <span className="whitespace-nowrap">{when(slot.starts_at, slot.ends_at)}</span>, {peso(booking.total)}
         </p>
       </header>
       {stale}
@@ -116,6 +116,7 @@ function Known({ record, off, stale }: { record: Record; off: boolean; stale: Re
                 )}
                 {may.includes('reverse') && <Button {...opener('reverse')}>Reverse the approval</Button>}
               </div>
+              {off && <Off />}
               <p className="small">
                 {MADE[record.channel]}
                 {record.made_by && ` by ${record.made_by}`}, {momentIn(record.made_at, now)}
