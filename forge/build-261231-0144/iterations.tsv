@@ -2,3 +2,4 @@
 1	e4bc753	rules with golden examples, server frame, papers, CI with scans (#1 to #5)	0.10	+0.10	green	keep	6110	skipped: a ledger per pull request, add when merges stop overlapping
 # Iteration 2 was first logged as 0.17 with 30 rows. Ten of them spoke of every page or of several things and passed on one. Counted right, the same run gives 0.09 with 20 rows. Iteration 1 holds two such rows (configuration, data-migrations-safe).
 2	b3d6f94	papers and pictures, page foundation with the first page, stricter proof list (#6 to #11)	0.09	-0.01	green	keep	5345	skipped: a font for Chinese, Japanese and Korean names, add when a guest needs it (#13)
+3	717eccf	player's side, payments, counter, invoices, emails, signing in, live tests, release image (#12 to #30)	0.30	+0.21	green	keep	16995	skipped: thin LTO in the release build, add when a measured answer time needs it
