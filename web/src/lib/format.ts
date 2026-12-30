@@ -9,14 +9,16 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 // ---- money: strings with two decimals, added up in centavos, never as floats
 
 const centavos = (money: Money) => Math.round(Number(money) * 100)
-export const add = (amounts: Money[]): Money => {
-  const sum = amounts.reduce((total, amount) => total + centavos(amount), 0)
-  return `${Math.trunc(sum / 100)}.${String(sum % 100).padStart(2, '0')}`
+const inPesos = (sum: number): Money => {
+  const digits = String(Math.abs(sum)).padStart(3, '0')
+  return `${sum < 0 ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`
 }
-/** "₱1,200.00", wherever money is paid or recorded. */
+export const add = (amounts: Money[]): Money => inPesos(amounts.reduce((total, amount) => total + centavos(amount), 0))
+export const minus = (one: Money, other: Money): Money => inPesos(centavos(one) - centavos(other))
+/** "₱1,200.00", wherever money is paid or recorded. "-₱400.00" when more went out than came in. */
 export const peso = (money: Money) => {
-  const [whole, cents = '00'] = money.split('.')
-  return `₱${whole.replace(/\B(?=(\d{3})+$)/g, ',')}.${cents}`
+  const [whole, cents = '00'] = money.replace('-', '').split('.')
+  return `${money.startsWith('-') ? '-' : ''}₱${whole.replace(/\B(?=(\d{3})+$)/g, ',')}.${cents}`
 }
 /** "₱400", only for hour pieces and totals of whole pesos before anything is paid. */
 export const shortPeso = (money: Money) => peso(money).replace(/\.00$/, '')
@@ -41,6 +43,8 @@ export const shortDay = (day: Day) => {
   const date = onDay(day)
   return `${WEEKDAYS[date.getUTCDay()].slice(0, 3)} ${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`
 }
+/** "Sat 6 Mar 2027", where the year matters. */
+export const dayWithYear = (day: Day) => `${shortDay(day)} ${day.slice(0, 4)}`
 /** "7 PM", for opening hours; 24 is "12 midnight". */
 export const clockHour = (hour: number) =>
   hour === 24 ? '12 midnight' : `${hour % 12 || 12} ${hour % 24 < 12 ? 'AM' : 'PM'}`

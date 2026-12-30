@@ -41,7 +41,8 @@ export function useFocusOnPart<Box extends HTMLElement>(part: string | null) {
   useEffect(() => {
     if (before.current === part) return
     before.current = part
-    box.current?.querySelector<HTMLElement>('section:not([hidden]) h2')?.focus()
+    const headings = [...(box.current?.querySelectorAll('h2') ?? [])]
+    headings.find((heading) => heading.checkVisibility())?.focus()
   }, [part])
   return box
 }

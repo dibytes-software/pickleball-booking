@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import type { Settings } from '../src/lib/api'
 import { me, problem, venue } from './fixtures'
@@ -17,8 +18,7 @@ const part = (name: string, says: State['says'], more: Partial<State> = {}): Sta
   says,
   ...more,
 })
-/** A picture of one pixel. */
-const PICTURE = { name: 'certificate.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64') }
+const PICTURE = { name: 'certificate.svg', mimeType: 'image/svg+xml', buffer: readFileSync(new URL('./qr.svg', import.meta.url)) }
 
 const parts: State[] = [
   { name: 'settings', path: '/staff/settings', prepare: owner(), says: 'Activity log' },
@@ -95,14 +95,14 @@ const parts: State[] = [
   part('opening_hours', 'Tuesday has to close after it opens.', {
     name: 'settings-opening-hours-wrong',
     open: async (page) => {
-      await page.getByLabel('Monday', { exact: true }).uncheck()
+      await page.getByRole('checkbox', { name: 'Monday' }).uncheck()
       await page.getByLabel('Tuesday opens at').selectOption('11 PM')
       await press('Save changes')(page)
     },
   }),
 
   part('prices', 'Bookings that exist keep their price.'),
-  part('prices', 'Type an amount such as 400.00.', {
+  part('prices', 'A price is ₱1.00 to ₱100,000.00.', {
     name: 'settings-prices-wrong',
     open: async (page) => {
       await page.getByLabel('Weekdays from 7 AM, price in pesos').fill('')
@@ -160,7 +160,7 @@ const setup: State[] = [
   step('opening-hours', 'courts', 'Use Monday for every day'),
   step('prices-too-early', 'courts', 'Set the opening hours first.', { path: '/staff/setup?step=prices' }),
   step('prices', 'opening_hours', 'Fill in several hours at once'),
-  step('prices-missing', 'opening_hours', 'Type an amount such as 400.00.', { open: press('Continue') }),
+  step('prices-missing', 'opening_hours', 'Type a price.', { open: press('Continue') }),
   step('accounts', 'prices', 'Add account'),
   step('staff', 'accounts', 'Add at least one more person'),
   step('staff-done', 'staff', 'Continue', { path: '/staff/setup?step=staff' }),

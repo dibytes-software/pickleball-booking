@@ -65,7 +65,7 @@ const InTheWay = ({ bookings }: { bookings: BookingLine[] }) => (
         <span>
           {name}, {when(slot.starts_at, slot.ends_at)}
         </span>
-        <Link className="bz-link" to={`/staff/bookings/${code}`} aria-label={`Open the booking of ${name}`}>
+        <Link className="bz-link tap" to={`/staff/bookings/${code}`} aria-label={`Open the booking of ${name}`}>
           Open
         </Link>
       </li>

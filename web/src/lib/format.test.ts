@@ -8,6 +8,8 @@ test('[NFR-15] pesos have two decimals and are added without floats', () => {
   expect(f.shortPeso('285.71')).toBe('₱285.71')
   expect(f.add(['300.00', '400.00'])).toBe('700.00')
   expect(f.add(['0.10', '0.20', '1.05'])).toBe('1.35')
+  expect([f.minus('685.71', '400.00'), f.minus('0.10', '0.15'), f.minus('0.00', '1200.00')]).toEqual(['285.71', '-0.05', '-1200.00'])
+  expect(f.peso('-1200.00')).toBe('-₱1,200.00')
 })
 
 test('[NFR-15] days and hours read like "Sat 6 Mar, 7 to 8 PM", in Manila time', () => {

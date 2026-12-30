@@ -130,10 +130,10 @@ const BookingIsOpen = () => (
         <Button asChild look="main-on-paper" wide>
           <Link to="/staff">Go to the desk</Link>
         </Button>
-        <Link className="bz-link" to="/">
+        <Link className="bz-link tap" to="/">
           See what players see
         </Link>
-        <Link className="bz-link" to="/staff/settings">
+        <Link className="bz-link tap" to="/staff/settings">
           Settings
         </Link>
       </Letter>

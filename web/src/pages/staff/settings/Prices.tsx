@@ -125,7 +125,7 @@ function Fill({ fill, from, to }: { fill: (kinds: string, from: number, to: numb
   ))
   return (
     <fieldset ref={box} className="fill">
-      <legend className="label">Fill in several hours at once</legend>
+      <legend className="sub">Fill in several hours at once</legend>
       <Field as="select" label="Days" name="fill.kinds" defaultValue="weekday">
         <option value="weekday">Weekdays</option>
         <option value="weekend">Weekends</option>

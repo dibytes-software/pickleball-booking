@@ -57,7 +57,7 @@ function Parts({ settings }: { settings: Settings }) {
           </Link>
         </p>
       )}
-      <nav aria-label="Settings" className="grid content-start gap-2">
+      <nav aria-label="Settings">
         {STEPS.map(({ step, name }) => (
           <Button key={step} asChild look={step === open ? 'up' : 'quiet'} className="part">
             <Link to={`?part=${step}`} aria-current={step === open || undefined}>
@@ -74,7 +74,7 @@ function Parts({ settings }: { settings: Settings }) {
       </nav>
       {open && (
         <div>
-          <Link to="/staff/settings" className="bz-link back">
+          <Link to="/staff/settings" className="bz-link tap">
             All settings
           </Link>
           <Part key={open} step={open} settings={settings} />

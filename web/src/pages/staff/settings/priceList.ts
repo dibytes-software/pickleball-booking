@@ -23,7 +23,7 @@ export const pricesSchema = (now: Prices, needed: PricedHour[]) =>
         if (!(name in typed)) return now[kind][need.hour]
         if (!need[kind] && typed[name].trim() === '') return null
         const read = price.safeParse(typed[name])
-        if (!read.success) context.addIssue({ code: 'custom', path: [name], message: read.error.issues[0].message })
+        if (!read.success) context.addIssue({ code: 'custom', path: [name], message: typed[name].trim() ? read.error.issues[0].message : 'Type a price.' })
         return read.data ?? null
       })
     return { weekday: list('weekday'), weekend: list('weekend') }

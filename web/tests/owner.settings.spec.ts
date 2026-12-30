@@ -45,9 +45,10 @@ test('[screen-setup] it goes on at the first step that is missing and ends with 
   await page.goto('/staff/setup')
   await expect(heading(page)).toHaveText('Staff')
   await press(page, 'Add a person')
-  await expect(page.getByLabel('Name')).toBeFocused()
-  await page.getByLabel('Name').fill('Ben')
-  await page.getByLabel('Email').fill('ben@example.com')
+  const typed = page.getByRole('textbox') // the fields of the other steps are hidden
+  await expect(typed.and(page.getByLabel('Name', { exact: true }))).toBeFocused()
+  await typed.and(page.getByLabel('Name', { exact: true })).fill('Ben')
+  await typed.and(page.getByLabel('Email', { exact: true })).fill('ben@example.com')
   await press(page, 'Send invitation')
   await expect(page.getByText('The invitation is on its way.')).toBeVisible()
   await press(page, 'Continue')

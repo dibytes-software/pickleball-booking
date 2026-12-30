@@ -4,43 +4,74 @@
   /* ---- a list of parts at the left, the open part at the right. A phone shows one of the two ---- */
   .parts { display: grid; gap: var(--space-frame) }
   .parts > * { min-width: 0 }
+  .parts > nav { display: grid; align-content: start; gap: var(--space-2) }
   .parts > .warn { grid-column: 1 / -1; justify-self: start }
   .bz-btn.part { justify-content: space-between; text-align: left; padding: 0 var(--space-frame) }
-  .back { display: inline-block; padding: var(--space-frame) 0; font-weight: 500 }
+  .tap { display: inline-block; padding: var(--space-frame) 0; font-weight: 500 } /* a link by itself, high enough to press */
+  .sub { font: 600 16px/1.45 var(--font-sans) } /* the name of a group of fields or lines */
   @media (max-width: 767px) {
     .parts[data-open] > nav { display: none }
     .steps > nav { order: 1 }
   }
   @media (min-width: 768px) {
     .parts { grid-template-columns: 252px minmax(0, 1fr); column-gap: var(--space-3) }
-    .parts .back { display: none }
+    .parts > div > .tap { display: none }
   }
-  @media (min-width: 1024px) { .parts .bz-card { max-width: 860px } }
 
   /* ---- lines of a list on a card, each with its button ---- */
   .lines > li { padding: var(--space-frame) 0; border-bottom: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
   .lines > li:first-child { border-top: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
   .lines .line-up { align-items: center }
+  .lines .bz-btn { flex: none }
+  .lines .tap { margin: calc(-1 * var(--space-frame)) 0 }
   .lines .email { overflow-wrap: anywhere }
+  @media (max-width: 600px) { .lines .line-up:has(.email) { flex-direction: column; align-items: start } }
 
   /* ---- forms ---- */
   .halves { display: grid; gap: var(--space-3) var(--space-4) }
-  .fill { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-frame); align-items: start }
+  .fill, .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-frame); align-items: start }
   .fill > :is(legend, p, .bz-btn) { grid-column: 1 / -1 }
   .fill > .bz-btn { justify-self: start }
   .fill > legend { margin-bottom: var(--space-2) }
   .added { max-width: 100%; max-height: 240px; border: 1px solid var(--edge); border-radius: var(--radius-stock) }
-  @media (min-width: 1024px) {
-    .halves { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-    .fill { grid-template-columns: repeat(4, minmax(0, 1fr)) }
+  @media (min-width: 1024px) { .halves { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+
+  /* ---- money: the day and its missing numbers, then the goals and the lists ---- */
+  .money { display: grid; gap: var(--space-4) var(--space-frame) }
+  .money > * { min-width: 0 }
+  .money > section > .line-up { align-items: center }
+  .money .all > * { border-top: 2px solid var(--edge) }
+  .paper-date { max-width: 220px }
+  .paper-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-frame) }
+  .paper-line > .amount { text-align: right }
+  .paper-line > .wrong { grid-column: 1 / -1 }
+  .goals { display: grid; gap: var(--space-3) }
+  .goals > li { display: grid; gap: var(--space-1); align-content: start }
+  @media (max-width: 600px) {
+    .money .sheet { padding-inline: var(--space-frame) }
+    .money .sheet td.num { font: 500 16px/1.45 var(--font-sans) }
+    .money .sheet :is(th, td) { padding-right: var(--space-2) }
+  }
+  @media (min-width: 600px) {
+    .goals { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+    .paper-line { grid-template-columns: minmax(0, 1fr) 110px 190px 84px }
+  }
+  @media (min-width: 1024px) { .money { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start } }
+
+  /* ---- the log, and long reading ---- */
+  .log > li { display: grid; gap: var(--space-1) }
+  .log > li > span:empty { display: none }
+  .dots { display: grid; gap: var(--space-2); list-style: disc; padding-left: var(--space-3) }
+  @media (min-width: 768px) {
+    .log > li { grid-template-columns: 200px 120px minmax(0, 1fr) auto; column-gap: var(--space-frame); align-items: baseline }
   }
 
   /* ---- opening hours: one line for each day ---- */
-  .days { display: grid; gap: var(--space-2) }
+  .days { display: grid; gap: var(--space-2); container-type: inline-size }
   .day { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-1) var(--space-2) }
   .day > :is(:first-child, .wrong) { grid-column: 1 / -1 }
   .day:has([type="checkbox"]:checked) > .when-closed, .day:not(:has([type="checkbox"]:checked)) > .when-open { display: none }
-  @media (min-width: 600px) {
+  @container (min-width: 520px) {
     .day { grid-template-columns: 160px 150px auto 150px; justify-content: start }
     .day > :first-child { grid-column: auto }
     .day > .wrong { grid-column: 2 / -1 }

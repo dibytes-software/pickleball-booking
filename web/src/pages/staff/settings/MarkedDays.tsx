@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { z } from 'zod'
 import type { Day, MarkedDatesRequest, Settings } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
-import { addDays, dayOf, shortDay } from '@/lib/format'
+import { addDays, dayOf, dayWithYear, shortDay } from '@/lib/format'
 import { useSend } from '@/lib/send'
 import { Button } from '@/ui/Button'
 import { Field, useForm } from '@/ui/Field'
@@ -10,7 +10,7 @@ import { Warning } from '@/ui/states'
 import { useUnsaved } from '../LeaveGuard'
 import { useSettingsSaved } from './settings'
 
-const longDay = (day: Day, today: Day) => (day.slice(0, 4) === today.slice(0, 4) ? shortDay(day) : `${shortDay(day)} ${day.slice(0, 4)}`)
+const longDay = (day: Day, today: Day) => (day.slice(0, 4) === today.slice(0, 4) ? shortDay(day) : dayWithYear(day))
 
 /** Days that cost as much as a weekend, such as holidays. Adding one and taking one away is saved at once. */
 export function MarkedDays({ dates }: { dates: Settings['marked_dates'] }) {

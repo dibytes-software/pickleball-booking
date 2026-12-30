@@ -28,7 +28,7 @@ test('typed prices land on their hour, and hours without a field keep their pric
 test('each wrong price is named by its own field', () => {
   const read = pricesSchema({ weekday: none, weekend: none }, NEEDED).safeParse({ 'weekday.8': '', 'weekday.9': '0.50', 'weekend.7': '100000' })
   expect(read.error?.issues.map(({ path, message }) => [path.join('.'), message])).toEqual([
-    ['weekday.8', 'Type an amount such as 400.00.'],
+    ['weekday.8', 'Type a price.'],
     ['weekday.9', 'A price is ₱1.00 to ₱100,000.00.'],
   ])
 })
