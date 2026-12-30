@@ -1,17 +1,17 @@
 import { randomInt } from 'node:crypto'
-import { expect, test as base, type Page } from '@playwright/test'
+import { expect, test as base, type BrowserContextOptions, type Page } from '@playwright/test'
 import { momentIn, programTime } from './program'
 
 /** `visit()` opens the site as somebody new: a browser of their own, on an internet connection of their own as the host
  *  reports it, with a clock that agrees with the program's. So set the program's clock first.
  *  The test fails when a page logs an error or breaks the content policy. */
-export const test = base.extend<{ visit: (address?: string) => Promise<Page> }>({
+export const test = base.extend<{ visit: (address?: string, more?: BrowserContextOptions) => Promise<Page> }>({
   visit: async ({ browser }, give) => {
     const contexts: { close: () => Promise<void> }[] = []
     const errors: string[] = []
-    await give(async (address = '/') => {
+    await give(async (address = '/', more = {}) => {
       const connection = `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}`
-      const context = await browser.newContext({ extraHTTPHeaders: { 'x-real-ip': connection } })
+      const context = await browser.newContext({ extraHTTPHeaders: { 'x-real-ip': connection }, ...more })
       contexts.push(context)
       const page = await context.newPage()
       page.on('pageerror', (error) => errors.push(String(error)))
