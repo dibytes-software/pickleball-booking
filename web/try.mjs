@@ -29,11 +29,11 @@ async function watch(name, act) {
 const service = run('docker', 'ps', '-q', '--filter', 'publish=5432')
 for (let i = 0; i < 4; i++) {
   await watch('nothing      ', () => {})
-  await watch('own network  ', () => run('docker', 'run', '-d', '--name', 'a', '-e', 'POSTGRES_PASSWORD=x', '-p', '5434:5432', 'postgres:18'))
-  await watch('  its removal', () => run('docker', 'rm', '-f', 'a'))
-  await watch('host network ', () => run('docker', 'run', '-d', '--name', 'b', '--network', 'host', '-e', 'PGPORT=5434', '-e', 'POSTGRES_PASSWORD=x', 'postgres:18'))
+  await watch('own network  ', () => run('docker', 'run', '-d', '--name', 'bridged', '-e', 'POSTGRES_PASSWORD=x', '-p', '5434:5432', 'postgres:18'))
+  await watch('  its removal', () => run('docker', 'rm', '-f', 'bridged'))
+  await watch('host network ', () => run('docker', 'run', '-d', '--name', 'hosted', '--network', 'host', '-e', 'PGPORT=5434', '-e', 'POSTGRES_PASSWORD=x', 'postgres:18'))
   console.log('  answers:', run('psql', 'postgres://postgres:x@localhost:5434/postgres', '-qAt', '-c', 'show port'))
-  await watch('  its removal', () => run('docker', 'rm', '-f', 'b'))
+  await watch('  its removal', () => run('docker', 'rm', '-f', 'hosted'))
   await watch('restart      ', () => run('docker', 'restart', service))
 }
 await browser.close()
