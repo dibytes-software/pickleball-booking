@@ -1,7 +1,8 @@
 //! Invoices, credit memos, payment receipts, totals and lists.
 //!
 //! `issue` writes documents, `files` makes their PDFs, `correct` replaces an invoice with a wrong name. `by_hand`
-//! is about invoices on paper, `bir` about the two approvals. `totals` and `success` count, `lists` makes spreadsheets.
+//! is about invoices on paper, `bir` about the two approvals. `totals` and `success` count, `lists` makes spreadsheets,
+//! and the sales list to print.
 
 use axum::extract::State;
 use axum::http::Method;
@@ -81,6 +82,12 @@ pub fn routes(routes: Routes) -> Routes {
         let sample = move |State(app): State<App>| bir::sample(app, kind);
         routes.on(Who::Owner, Method::GET, path, sample)
     });
+    let routes = routes.on(
+        Who::Owner,
+        Method::GET,
+        "/api/staff/downloads/sales.pdf",
+        lists::print_sales,
+    );
     let files = [
         ("/api/staff/downloads/sales.csv", List::Sales),
         ("/api/staff/downloads/discounts.csv", List::Discounts),

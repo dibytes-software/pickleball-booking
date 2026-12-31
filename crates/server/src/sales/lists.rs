@@ -1,4 +1,4 @@
-//! Spreadsheet files for the bookkeeper, for any period.
+//! Spreadsheet files for the bookkeeper, for any period, and the sales list on paper.
 //!
 //! A file is read and sent a few days at a time, so it never stands in memory as a whole, and no connection to the
 //! database waits for a slow reader.
@@ -18,7 +18,8 @@ use rules::{Money, RejectReason, words};
 use serde::Deserialize;
 use sqlx::PgConnection;
 
-use super::issue::{card, method, six_digits};
+use super::files::pdf_answer;
+use super::issue::{card, method, seller, six_digits};
 use crate::error::Asked;
 use crate::{App, Problem, activity, bookings};
 
@@ -147,19 +148,30 @@ pub(super) struct Period {
     to: Date,
 }
 
+fn wrong_end(fix: &str) -> Problem {
+    Problem::fields([("to", fix.to_owned())].into())
+}
+
+impl Period {
+    fn checked(self) -> Result<(Date, Date), Problem> {
+        let Self { from, to } = self;
+        if to < from {
+            return Err(wrong_end("The last day comes before the first one"));
+        }
+        if to > from.saturating_add(11.years()) {
+            return Err(wrong_end("Choose 11 years or less at a time"));
+        }
+        Ok((from, to))
+    }
+}
+
 /// GET /api/staff/downloads/{list}.csv?from=&to=
 pub(super) async fn download(
     list: List,
     State(app): State<App>,
-    Asked(Period { from, to }): Asked<Period>,
+    Asked(period): Asked<Period>,
 ) -> Result<Response, Problem> {
-    let wrong = |fix: &str| Err(Problem::fields([("to", fix.to_owned())].into()));
-    if to < from {
-        return wrong("The last day comes before the first one");
-    }
-    if to > from.saturating_add(11.years()) {
-        return wrong("Choose 11 years or less at a time");
-    }
+    let (from, to) = period.checked()?;
     let days = try_unfold(Some(from), move |day| {
         let app = app.clone();
         async move {
@@ -181,6 +193,72 @@ pub(super) async fn download(
         (header::CONTENT_DISPOSITION, name),
     ];
     Ok((headers, Body::from_stream(file)).into_response())
+}
+
+/// Rows on one print. Five courts sold hour by hour, fifteen hours a day, make 2325 in the longest month.
+// ponytail: laid out in one go and in memory. For more, cut the print into parts of a month each.
+const MOST_PRINTED: usize = 4000;
+
+/// How much of the page's width each column of the sales list gets.
+const WIDTHS: [u32; 18] = [
+    29, 26, 24, 24, 26, 29, 40, 35, 40, 52, 32, 26, 32, 32, 26, 28, 32, 26,
+];
+
+/// "Price before VAT" to "Total".
+const AMOUNTS: std::ops::Range<usize> = 10..17;
+
+/// GET /api/staff/downloads/sales.pdf?from=&to= The rows of sales.csv and what they add up to, on A4 (FR-42).
+pub(super) async fn print_sales(
+    State(app): State<App>,
+    Asked(period): Asked<Period>,
+) -> Result<Response, Problem> {
+    let (from, to) = period.checked()?;
+    let mut db = app.db.acquire().await?;
+    let no_venue = "Save the details of the venue under Settings first.";
+    let seller = seller(&mut db).await?;
+    let seller = seller.ok_or_else(|| Problem::conflict("no_venue", no_venue))?;
+    let (mut rows, mut day) = (Vec::new(), Some(from));
+    while let Some(today) = day {
+        rows.extend(sales(&mut db, List::Sales, today).await?);
+        if rows.len() > MOST_PRINTED {
+            return Err(wrong_end(
+                "This is too much for one print. Choose fewer days",
+            ));
+        }
+        day = today.tomorrow().ok().filter(|next| *next <= to);
+    }
+    drop(db);
+    let columns = List::Sales.columns().iter().map(ToString::to_string);
+    let list = papers::List {
+        seller,
+        title: format!(
+            "Sales list, {} to {}",
+            words::long_date(from),
+            words::long_date(to)
+        ),
+        made_at: app.clock.now(),
+        totals: (0..WIDTHS.len())
+            .map(|column| total(&rows, column))
+            .collect::<Result<_, _>>()?,
+        columns: columns.zip(WIDTHS).collect(),
+        rows,
+    };
+    // Laying out pages takes the processor for a while, so it stays away from the threads that answer requests.
+    match tokio::task::spawn_blocking(move || papers::list_pdf(&list)).await {
+        Ok(Ok(pdf)) => Ok(pdf_answer(&format!("sales-{from}-to-{to}.pdf"), pdf)),
+        _ => Err(Problem::broken("the sales list on paper")),
+    }
+}
+
+/// Nothing for a column that holds no amounts.
+fn total(rows: &[Row], column: usize) -> Result<String, Problem> {
+    if !AMOUNTS.contains(&column) {
+        return Ok(String::new());
+    }
+    let amounts = rows.iter().map(|row| row[column].parse::<Money>());
+    let sum: Result<Money, _> = amounts.sum();
+    sum.map(money)
+        .map_err(|_| Problem::broken("an amount of the sales list"))
 }
 
 /// Writes one whole list, for example into the zip with everything.

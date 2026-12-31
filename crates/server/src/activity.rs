@@ -289,7 +289,6 @@ fn said_text(text: &str) -> String {
 const STORED: &[(&str, &str)] = &[
     ("to_check", "payment to check"),
     ("no_money", "no money arrived"),
-    ("slot_gone", "court taken"),
     ("checking", "payment being checked"),
     ("yours", "booking confirmed"),
     ("invite", "invitation"),

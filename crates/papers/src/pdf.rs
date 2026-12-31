@@ -6,7 +6,7 @@ use typst::foundations::{Datetime, Dict, IntoValue};
 use typst_as_lib::{TypstEngine, TypstTemplateMainFile};
 use typst_pdf::{PdfOptions, Timestamp};
 
-use crate::{Money, Paper, PaperError, PaperKind};
+use crate::{List, Money, Paper, PaperError, PaperKind};
 
 /// Montserrat and Newsreader, cut from the variable fonts at github.com/google/fonts. Both hold the ₱.
 static FONTS: [&[u8]; 3] = [
@@ -15,24 +15,35 @@ static FONTS: [&[u8]; 3] = [
     include_bytes!("../fonts/Newsreader-Medium.ttf"),
 ];
 
-static ENGINE: LazyLock<TypstEngine<TypstTemplateMainFile>> = LazyLock::new(|| {
-    TypstEngine::builder()
-        .main_file(include_str!("paper.typ"))
-        .fonts(FONTS)
-        .build()
-});
+type Engine = TypstEngine<TypstTemplateMainFile>;
+
+static PAPER: LazyLock<Engine> = LazyLock::new(|| engine(include_str!("paper.typ")));
+static LIST: LazyLock<Engine> = LazyLock::new(|| engine(include_str!("list.typ")));
+
+fn engine(page: &'static str) -> Engine {
+    TypstEngine::builder().main_file(page).fonts(FONTS).build()
+}
 
 /// Lays the paper out on A4 and returns the PDF file. The same input gives the same bytes.
 pub fn pdf(paper: &Paper) -> Result<Vec<u8>, PaperError> {
     check(paper)?;
+    laid_out(&PAPER, &view(paper), paper.made_at)
+}
+
+/// Lays a list out on as many pages as it needs.
+pub fn list_pdf(list: &List) -> Result<Vec<u8>, PaperError> {
+    laid_out(&LIST, &json!(list), list.made_at)
+}
+
+fn laid_out(engine: &Engine, view: &Value, at: jiff::Timestamp) -> Result<Vec<u8>, PaperError> {
     // The data goes in as one JSON value, so nothing in it can be read as markup.
-    let inputs = Dict::from_iter([("paper".into(), view(paper).to_string().into_value())]);
-    let page = ENGINE
+    let inputs = Dict::from_iter([("paper".into(), view.to_string().into_value())]);
+    let page = engine
         .compile_with_input(inputs)
         .output
         .map_err(|e| PaperError::Layout(e.to_string()))?;
     let options = PdfOptions {
-        timestamp: made_at(paper),
+        timestamp: made_at(at),
         ..Default::default()
     };
     typst_pdf::pdf(&page, &options).map_err(|e| PaperError::Layout(format!("{e:?}")))
@@ -72,8 +83,8 @@ fn less(paper: &Paper) -> Money {
     paper.discount.as_ref().map_or(Money::ZERO, |d| d.amount)
 }
 
-fn made_at(paper: &Paper) -> Option<Timestamp> {
-    let t = TimeZone::UTC.to_datetime(paper.made_at);
+fn made_at(at: jiff::Timestamp) -> Option<Timestamp> {
+    let t = TimeZone::UTC.to_datetime(at);
     Datetime::from_ymd_hms(
         t.year().into(),
         t.month() as u8,
