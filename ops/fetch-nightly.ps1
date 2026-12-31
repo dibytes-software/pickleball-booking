@@ -60,8 +60,10 @@ try {
         $firstYear = [int]$lastNight.Substring(0, 4) - 10
         Get-ChildItem -Directory $archives | Where-Object { [int]$_.Name.Substring(0, 4) -lt $firstYear } | Remove-Item -Recurse
     }
-    # Only now, with a good new copy here, may an old one go.
-    Get-ChildItem -Directory $nights | Sort-Object Name -Descending | Select-Object -Skip $nightsKept | Remove-Item -Recurse
+    # Only now, with a good new copy here, may an old one go. By its date: after missed nights the newest 14 folders reach
+    # back further than 14 nights, and hold data of people who have been deleted since.
+    $firstNight = ([DateTime]$lastNight).AddDays(1 - $nightsKept).ToString('yyyy-MM-dd')
+    Get-ChildItem -Directory $nights | Where-Object { $_.Name -match '^\d{4}-\d\d-\d\d$' -and $_.Name -lt $firstNight } | Remove-Item -Recurse
     $address = $my.watcher
     $result = "The copy of $lastNight is here and complete."
 } catch {

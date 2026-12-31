@@ -59,6 +59,31 @@ async fn gv_28_blocked_court(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn data_idempotent_retry_of_a_block(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 17:00:00");
+    booked(&kit, "confirmed", "Ana", 2, &["2027-03-03 19:00"], None).await;
+    let ben = kit.sign_in("Ben").await;
+    let mut form = area(&[1, 2], "2027-03-03 19:00", "2027-03-03 21:00");
+    form["seen"] = look_at(&kit, &ben, &form).await["seen"].clone();
+    form["reason"] = json!("rain");
+    let key = Uuid::now_v7();
+    let send = || kit.send(Method::POST, "/api/staff/blocks", &ben, key, form.clone());
+    let answers = join_all((0..8).map(|_| send())).await;
+    assert_eq!(answers[0].0, StatusCode::OK, "{}", answers[0].1);
+    assert!(answers.iter().all(|answer| *answer == answers[0]));
+    for rows in [
+        "select count(*) from block",
+        "select count(*) from to_settle",
+        "select count(*) from email where kind = 'closed_court'",
+        "select count(*) from activity_log where action = 'block.made'",
+        "select count(*) from activity_log where action = 'court.closed'",
+    ] {
+        assert_eq!(kit.count(rows).await, 1, "{rows}");
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn gv_30_a_block_over_existing_bookings(db: PgPool) {
     let kit = Kit::venue(db).await;
     kit.at("2027-03-03 17:00:00");

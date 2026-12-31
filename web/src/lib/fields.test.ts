@@ -9,6 +9,7 @@ test('[FR-4] a name, an email and a mobile number are taken as people type them'
   expect(accepts(fields.personName, 'x'.repeat(81))).toBe(false)
   expect(fields.personName.parse('  Ana Reyes ')).toBe('Ana Reyes')
   expect(accepts(fields.email, 'ana@')).toBe(false)
+  expect(fields.email.safeParse(' ').error?.issues.map(({ message }) => message)).toEqual(['Type an email address.'])
   expect(fields.email.parse(' ANA@example.com ')).toBe('ANA@example.com')
   expect(accepts(fields.email, `${'a'.repeat(250)}@example.com`)).toBe(false)
   expect(fields.mobile.parse('0917 000-0001')).toBe('09170000001')

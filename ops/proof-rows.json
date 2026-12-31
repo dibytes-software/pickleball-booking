@@ -94,6 +94,23 @@
    "_log_booking_in_",
    "_log_day_in_"
   ],
+  "data-idempotent-retry": [
+   "any:fr_5_a_double_tap_makes_one_hold$",
+   "any:fr_10_exactly_one_proof_is_stored$",
+   "_retry_of_every_decision$",
+   "_retry_of_a_walk_in$",
+   "_retry_of_a_block$",
+   "_retry_of_sending_an_email_again$",
+   "_retry_email_after_a_crash_",
+   "_app_killed_during_an_approval$"
+  ],
+  "data-retention-purge": [
+   "_purge_takes_what_is_past_and_nothing_else$",
+   "any:gv_57_an_invoice_stays_to_the_end_of_the_tenth_year$",
+   "any:a_booking_with_money_goes_ten_years_after_the_last_thing$",
+   "any:nfr_9_one_copy_an_hour_and_old_ones_go$",
+   "_purge_of_a_tax_archive_after_ten_years$"
+  ],
   "data-no-lost-update": ["_one_of_64_gets_the_hour_", "_no_hold_is_lost$", "_no_hour_has_two_bookings$"],
   "FR-6": [
    "two browsers press",

@@ -74,8 +74,9 @@ test('[screen-pay] the countdown runs on the time of the server and is not read 
 test('[FR-10] after a lost connection "Send proof" goes out again with the same key, and the clock stops when it has arrived', async ({ page, api }) => {
   shows(api, held()).on(PROOF, noConnection)
   await page.goto(path)
-  await page.getByLabel('Add your screenshot').setInputFiles(screenshot)
+  await page.getByLabel('Add your screenshot').setInputFiles({ ...screenshot, buffer: await page.screenshot() })
   await expect(page.getByText('screenshot.png')).toBeVisible()
+  await expect(page.locator('.file canvas')).toBeVisible()
   await page.getByLabel('Reference number').fill('5021 334 771209')
   await page.getByRole('button', { name: 'Send proof' }).click()
   await expect(page.getByRole('alert')).toHaveText('No connection. Check it and try again.')

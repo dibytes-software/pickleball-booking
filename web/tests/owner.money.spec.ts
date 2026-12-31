@@ -69,11 +69,11 @@ test('a clerk gets no goals and no lists, and the page does not ask for them', a
 test('a list for the bookkeeper is asked for with its days and named after them', async ({ page, api }) => {
   clerk(api).on('GET /api/staff/me', carla()).on('GET /api/staff/success', { from: '2027-03-01', to: '2027-03-03', numbers: [] }).on('GET /api/staff/downloads/discounts.csv', { made: 'up' })
   await page.goto('/staff/money')
-  await page.getByLabel('From', { exact: true }).fill('2027-02-01')
+  await page.getByLabel('From', { exact: true }).fill('2027-02-03')
   await page.getByLabel('To', { exact: true }).fill('2027-01-31')
   await expect(page.getByText('The last day comes before the first one.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Download Discount sales' })).toBeDisabled()
-  await page.getByLabel('To', { exact: true }).fill('2027-02-28')
+  await page.getByRole('button', { name: 'Last month' }).click()
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download Discount sales' }).click()])
   expect(download.suggestedFilename()).toBe('discounts-2027-02-01-to-2027-02-28.csv')
   expect(await readFile(await download.path(), 'utf8')).toBe('{"made":"up"}')

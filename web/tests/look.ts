@@ -107,7 +107,7 @@ function faults({ colors, avoid, touch }: { colors: string[]; avoid: string[]; t
     if (touch && box.height < 44) say(`${Math.round(box.height)}px high to press`, el)
   }
   for (const link of root.querySelectorAll<HTMLAnchorElement>('nav a')) {
-    if (link.pathname + link.search === location.pathname + location.search && !link.ariaCurrent) say('leads to this very page, without aria-current', link)
+    if (link.pathname + link.search === location.pathname + location.search && [null, 'false'].includes(link.ariaCurrent)) say('leads to this very page, without aria-current', link)
   }
   const text = document.body.innerText.replaceAll('\u00a0', ' ')
   const never = (what: string, pattern: string, flags = 'gi') => {
