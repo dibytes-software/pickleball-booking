@@ -61,6 +61,13 @@ async function timed(what, request) {
 let slowest = 0;
 for (const [what, q] of Object.entries(needles)) slowest = Math.max(slowest, await timed(`search by ${what}`, () => find(q)));
 await timed('one payment, its picture compared with all of the same amount', () => ask(`/api/staff/payments/${payment}`));
+const queue = sql(`select p.id || '|' || p.amount_due from booking b join payment p on p.booking_id = b.id where b.state = 'to_check'
+  and p.purpose = 'booking' order by b.proof_at limit ${TIMES + 5}`).split('\n').map((line) => line.split('|'));
+const approve = () => {
+  const [id, due] = queue.pop();
+  return ask(`/api/staff/payments/${id}/approve`, { amount_arrived: due });
+};
+await timed('approving a payment', approve);
 const regular = sql(`select email from booking where code = '${code}'`);
 await timed(`everything about a player with ${sql(`select count(*) from booking where mobile = '${mobile}'`)} bookings`, () => ask('/api/staff/privacy/find', { email: regular, mobile }));
 lines.push(`searched ${sql('select count(*) from booking')} bookings, slowest answer ${Math.round(slowest)} ms`);
@@ -110,9 +117,7 @@ await section('find_reference', () => find(reference));
 await section('find_day', () => ask(`/api/staff/bookings?day=${today}`));
 await section('record', () => ask(`/api/staff/bookings/${code}`));
 await section('payment', () => ask(`/api/staff/payments/${payment}`));
-const queue = sql(`select p.id || '|' || p.amount_due from booking b join payment p on p.booking_id = b.id where b.state = 'to_check'
-  and p.purpose = 'booking' order by b.proof_at desc limit ${TIMES}`).split('\n').map((line) => line.split('|'));
-await section('approve', (n) => ask(`/api/staff/payments/${queue[n][0]}/approve`, { amount_arrived: queue[n][1] }));
+await section('approve', approve);
 await section('desk_many', () => ask(`/api/staff/desk?day=${today}`));
 await section('to_settle_many', () => ask('/api/staff/to-settle'));
 await section('money', () => ask(`/api/staff/money/${dayAfter(today, -1)}`));
