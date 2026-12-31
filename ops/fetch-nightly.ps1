@@ -42,7 +42,9 @@ function Test-Copy([string]$Folder) {
 }
 
 try {
-    Copy-FromStorage 'nightly' @()
+    # A night that is here already stays as it is, so whoever has the keys of the storage cannot spoil it. Not --immutable:
+    # after a restore the app may write a night again, and that is no reason to report every morning that nothing is done.
+    Copy-FromStorage 'nightly' @('--ignore-existing')
     # An archive that is here already is never written over, even if the one in the storage changed.
     if (& rclone lsf $my.storage --dirs-only | Where-Object { $_ -eq 'tax_archive/' }) {
         Copy-FromStorage 'tax_archive' @('--immutable')
