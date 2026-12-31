@@ -161,12 +161,12 @@
   .lanes { overflow-x: auto; container-type: inline-size }
   /* eight hours fill the counter's screen; on a smaller one an hour keeps room for a name
      and for "Did not come" with the letters set as wide as WCAG 1.4.12 asks */
-  .track { position: relative; width: max(100cqw, calc(var(--hours) * max(146px, 12.5cqw))) }
+  .track { position: relative; width: max(100cqw, calc(var(--hours) * max(145px, 12.5cqw))) }
   .lane { display: grid; grid-template-columns: repeat(var(--hours), minmax(0, 1fr)); align-items: center }
   .lane.hrs { height: 22px; border: 0; font: 500 14px/1 var(--font-sans); color: var(--ink-soft) }
   .hrs > .at { font-weight: 600; color: var(--ink) }
   .lane > li { grid-row: 1; padding-right: var(--space-1) }
-  .lane .bz-btn { width: 100%; height: 44px; min-height: 44px; padding: 0 var(--space-2); flex-direction: column; align-items: flex-start; justify-content: space-evenly; gap: 0; font: 600 14px/1 var(--font-sans); --tool: #0000 }
+  .lane .bz-btn { width: 100%; height: 44px; min-height: 44px; padding: 0 var(--space-1) 0 var(--space-2); flex-direction: column; align-items: flex-start; justify-content: space-evenly; gap: 0; font: 600 14px/1 var(--font-sans); --tool: #0000 }
   /* a booking that began earlier keeps its name in view */
   .lane .bz-btn > :not(.sr-only) { position: sticky; left: var(--space-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15 }
   .lane .bz-btn small { font: 500 14px/1.15 var(--font-sans); color: var(--ink-soft) }
