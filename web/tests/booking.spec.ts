@@ -1,4 +1,4 @@
-import type { Page, Request } from '@playwright/test'
+import type { Locator, Page, Request } from '@playwright/test'
 import type { PlayerBooking, QuoteRequest } from '../src/lib/api'
 import { confirmed, held, problem, quote, ranOut, SECRET, TODAY, toCheck, tonight, venue } from './fixtures'
 import { expect, never, noConnection, refuse, test, type Api } from './harness'
@@ -26,6 +26,18 @@ test('[screen-pay] at 360 pixels the time left, the amount and the account numbe
   await expect(page.getByText('in the name of Sample Venue')).toBeVisible()
   await expect(page.getByText('Keep this page open until you have sent your proof.')).toBeVisible()
   await expect(page.getByText('If you do not pay, the court is free for everyone again when the time is over.')).toBeVisible()
+})
+
+test('[screen-pay] the account number stays on one line at 320 pixels too, and Copy stands under it only there', async ({ page, api }) => {
+  shows(api, held())
+  await page.goto(path)
+  const box = async (what: Locator) => (await what.boundingBox())!
+  for (const [width, under] of [[320, true], [360, false]] as const) {
+    await page.setViewportSize({ width, height: 740 })
+    const number = await box(page.getByText('0917 000 0000', { exact: true }))
+    expect(number.height).toBeLessThan(40)
+    expect((await box(page.getByRole('button', { name: 'Copy the GCash number' }))).y > number.y + number.height).toBe(under)
+  }
 })
 
 test('[screen-pay] [FR-9] Copy puts 400.00 on the clipboard and says so for 2 seconds, also to a screen reader', async ({ page, api }) => {
@@ -93,7 +105,7 @@ test('[FR-10] after a lost connection "Send proof" goes out again with the same 
   await expect(h1(page)).toHaveText("We're checking your payment")
   await expect(h1(page)).toBeFocused()
   await expect(page.getByRole('timer')).toHaveCount(0)
-  await expect(page.locator('.bz-ledger')).toHaveText(/Tonight7 to 8 PMYou sent₱400\.00Sent at5:09 PM/)
+  await expect(page.locator('.bz-ledger')).toHaveText(/Tonight7\sto\s8\sPMYou sent₱400\.00Sent at5:09 PM/)
 
   const [first, second] = api.called(PROOF)
   expect(keyOf(second)).toBe(keyOf(first))

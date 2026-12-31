@@ -1,0 +1,383 @@
+{
+  "version": "3.3.0",
+  "source": "security",
+  "status": "BLOCKED",
+  "status_reason": "Not run or blocked: NFR-21, NFR-23, threat-database-attack, printed-sales-list",
+  "timestamp": "2026-12-31T12:41:04+08:00",
+  "host": "github",
+  "role": "contributor",
+  "results_tsv": "security-results.tsv",
+  "config": {
+    "scope": "the whole repository",
+    "focus": "all",
+    "depth": "deep",
+    "fail_on": "high",
+    "commit": "607fc1058b3ac9397d7c89093066833b170cc780",
+    "ci_run": "52900701218",
+    "environment": "GitHub's runners, made-up data"
+  },
+  "findings": [
+    "M1 (medium): One connection can take a whole day with invented proofs",
+    "M2-rest (low): database.dump still holds private links that work",
+    "M3 (medium): main, test-copy and live are not protected at GitHub",
+    "L6 (low): A few connections can keep the one place for pictures busy",
+    "L8 (low): A copy does not prove who made it",
+    "L9 (low): The list of discounts with ID numbers needs no fresh code",
+    "I1 (info): Later tables would be open to update and delete by the app",
+    "I2 (info): The link of a hold stays in the browser until the next visit",
+    "I3 (info): A clerk can change a reused number and is then not asked",
+    "I4 (info): Entries of the log that vanish between two copies are not seen"
+  ],
+  "security": {
+    "verdict": "BLOCKED",
+    "fail_on": "high",
+    "checks": [
+      {
+        "id": "licences-and-credits",
+        "status": "pass",
+        "evidence": "evidence/rows/licences-and-credits.json"
+      },
+      {
+        "id": "logs-without-personal-data",
+        "status": "pass",
+        "evidence": "evidence/rows/logs-without-personal-data.json"
+      },
+      {
+        "id": "main-content-speed",
+        "status": "pass",
+        "evidence": "evidence/rows/main-content-speed.json"
+      },
+      {
+        "id": "NFR-16",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-16.json"
+      },
+      {
+        "id": "NFR-17",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-17.json"
+      },
+      {
+        "id": "NFR-18",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-18.json"
+      },
+      {
+        "id": "NFR-19",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-19.json"
+      },
+      {
+        "id": "NFR-20",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-20.json"
+      },
+      {
+        "id": "NFR-21",
+        "status": "blocked",
+        "evidence": "evidence/rows/NFR-21.json",
+        "waits_for": "secrets replaced on the test copy"
+      },
+      {
+        "id": "NFR-22",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-22.json"
+      },
+      {
+        "id": "NFR-23",
+        "status": "blocked",
+        "evidence": "evidence/rows/NFR-23.json",
+        "waits_for": "the step lists walked through on the test copy"
+      },
+      {
+        "id": "SC-11",
+        "status": "pass",
+        "evidence": "evidence/rows/SC-11.json"
+      },
+      {
+        "id": "threat-approve-without-money",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-approve-without-money.json"
+      },
+      {
+        "id": "threat-database-attack",
+        "status": "blocked",
+        "evidence": "evidence/rows/threat-database-attack.json",
+        "waits_for": "a connection from the internet can only be tried on the test copy at Railway"
+      },
+      {
+        "id": "threat-false-delivery-report",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-false-delivery-report.json"
+      },
+      {
+        "id": "threat-former-clerk",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-former-clerk.json"
+      },
+      {
+        "id": "threat-guess-password",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-guess-password.json"
+      },
+      {
+        "id": "threat-leak-in-logs",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-leak-in-logs.json"
+      },
+      {
+        "id": "threat-listen-or-frame",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-listen-or-frame.json"
+      },
+      {
+        "id": "threat-other-booking",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-other-booking.json"
+      },
+      {
+        "id": "threat-other-website",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-other-website.json"
+      },
+      {
+        "id": "threat-own-price",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-own-price.json"
+      },
+      {
+        "id": "threat-payment-account",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-payment-account.json"
+      },
+      {
+        "id": "threat-race-for-court",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-race-for-court.json"
+      },
+      {
+        "id": "threat-reset-link",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-reset-link.json"
+      },
+      {
+        "id": "threat-stolen-session",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-stolen-session.json"
+      },
+      {
+        "id": "threat-text-as-code",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-text-as-code.json"
+      },
+      {
+        "id": "runner-scan-of-packages",
+        "status": "pass",
+        "evidence": "evidence/packages.txt"
+      },
+      {
+        "id": "runner-scan-for-secrets",
+        "status": "pass",
+        "evidence": "evidence/secrets.txt"
+      },
+      {
+        "id": "runner-image",
+        "status": "pass",
+        "evidence": "evidence/image.txt"
+      },
+      {
+        "id": "runner-release-script-refuses-red-commits",
+        "status": "pass",
+        "evidence": "evidence/release-path.txt"
+      },
+      {
+        "id": "runner-copies-and-restore",
+        "status": "pass",
+        "evidence": "evidence/copies.txt"
+      },
+      {
+        "id": "runner-all-secrets-replaced",
+        "status": "pass",
+        "evidence": "evidence/secrets-replaced.txt"
+      },
+      {
+        "id": "printed-sales-list",
+        "status": "not_run",
+        "evidence": "evidence/printed-sales-list.txt",
+        "waits_for": "part/print-sales is not on main yet"
+      }
+    ],
+    "findings": [
+      {
+        "id": "M1",
+        "severity": "medium",
+        "status": "open",
+        "evidence": "evidence/attack-tests.txt"
+      },
+      {
+        "id": "M2",
+        "severity": "medium",
+        "status": "resolved",
+        "evidence": "evidence/attack-tests.txt"
+      },
+      {
+        "id": "M2-rest",
+        "severity": "low",
+        "status": "open",
+        "evidence": "evidence/attack-tests.txt"
+      },
+      {
+        "id": "M3",
+        "severity": "medium",
+        "status": "open",
+        "evidence": "evidence/github-settings.txt"
+      },
+      {
+        "id": "M4",
+        "severity": "medium",
+        "status": "resolved",
+        "evidence": "evidence/attack-tests.txt"
+      },
+      {
+        "id": "L1",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/attack-tests.txt"
+      },
+      {
+        "id": "L2",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/attack-tests.txt"
+      },
+      {
+        "id": "L3",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/attack-tests.txt"
+      },
+      {
+        "id": "L4",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/attack-tests.txt"
+      },
+      {
+        "id": "L5",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "L6",
+        "severity": "low",
+        "status": "open",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "L7",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/image.txt"
+      },
+      {
+        "id": "L8",
+        "severity": "low",
+        "status": "open",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "L9",
+        "severity": "low",
+        "status": "open",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "I1",
+        "severity": "info",
+        "status": "open",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "I2",
+        "severity": "info",
+        "status": "open",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "I3",
+        "severity": "info",
+        "status": "open",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "I4",
+        "severity": "info",
+        "status": "open",
+        "evidence": "findings.md"
+      }
+    ]
+  },
+  "untested_production_assumptions": [
+    {
+      "id": "database-not-reachable-from-the-internet",
+      "status": "not_run",
+      "needs": "Railway",
+      "owner": "the owner of the venue"
+    },
+    {
+      "id": "secrets-replaced-on-the-test-copy",
+      "status": "not_run",
+      "needs": "Railway, Resend, second storage",
+      "owner": "the owner of the venue"
+    },
+    {
+      "id": "step-lists-followed-by-the-owner-on-the-test-copy",
+      "status": "not_run",
+      "needs": "Railway",
+      "owner": "the owner of the venue"
+    },
+    {
+      "id": "https-certificate-and-redirect-at-the-real-address",
+      "status": "not_run",
+      "needs": "Railway",
+      "owner": "the owner of the venue"
+    },
+    {
+      "id": "visitor-cannot-set-the-header-with-the-connection-address",
+      "status": "not_run",
+      "needs": "Railway",
+      "owner": "the owner of the venue"
+    },
+    {
+      "id": "railway-request-log-holds-no-personal-data",
+      "status": "not_run",
+      "needs": "Railway",
+      "owner": "the owner of the venue"
+    },
+    {
+      "id": "delivery-reports-signed-by-the-real-mail-service",
+      "status": "not_run",
+      "needs": "Resend",
+      "owner": "the owner of the venue"
+    },
+    {
+      "id": "rights-of-the-real-storage-keys",
+      "status": "not_run",
+      "needs": "second storage",
+      "owner": "the owner of the venue"
+    },
+    {
+      "id": "alerts-reach-the-owner",
+      "status": "not_run",
+      "needs": "watching service",
+      "owner": "the owner of the venue"
+    },
+    {
+      "id": "copy-on-the-computer-in-the-philippines",
+      "status": "not_run",
+      "needs": "the computer in the Philippines",
+      "owner": "the owner of the venue"
+    }
+  ]
+}

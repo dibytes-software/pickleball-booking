@@ -13,10 +13,10 @@ test('[NFR-15] pesos have two decimals and are added without floats', () => {
 })
 
 test('[NFR-15] days and hours read like "Sat 6 Mar, 7 to 8 PM", in Manila time', () => {
-  expect(f.when('2027-03-06T11:00:00Z', '2027-03-06T12:00:00Z')).toBe('Sat 6 Mar, 7 to 8 PM')
-  expect(f.hoursLabel('2027-03-06T03:00:00Z', '2027-03-06T05:00:00Z')).toBe('11 AM to 1 PM')
-  expect(f.hoursLabel('2027-03-06T15:00:00Z', '2027-03-06T16:00:00Z')).toBe('11 PM to 12 midnight')
-  expect(f.hoursLabel('2027-03-06T03:00:00Z', '2027-03-06T04:00:00Z')).toBe('11 AM to 12 PM')
+  expect(f.when('2027-03-06T11:00:00Z', '2027-03-06T12:00:00Z')).toBe('Sat 6 Mar, 7\u00a0to\u00a08\u00a0PM')
+  expect(f.hoursLabel('2027-03-06T03:00:00Z', '2027-03-06T05:00:00Z')).toBe('11\u00a0AM to 1\u00a0PM')
+  expect(f.hoursLabel('2027-03-06T15:00:00Z', '2027-03-06T16:00:00Z')).toBe('11\u00a0PM to 12\u00a0midnight')
+  expect(f.hoursLabel('2027-03-06T03:00:00Z', '2027-03-06T04:00:00Z')).toBe('11\u00a0AM to 12\u00a0PM')
   expect(f.time('2027-03-03T09:12:59Z')).toBe('5:12 PM')
   expect(f.time('2027-03-02T16:05:00Z')).toBe('12:05 AM')
 })
@@ -46,9 +46,8 @@ test('a mobile number stands in groups, and one that we do not know stays as it 
   for (const other of ['0917 000 0000', '+6591234567', '+14155550123', '(02) 8123 4567']) expect(f.grouped(other)).toBe(other)
 })
 
-test('the last word of a court or of the hours never stands alone on the next line', () => {
+test('the last word of a court never stands alone on the next line', () => {
   expect(f.tied('Center Court 2')).toBe('Center Court\u00a02')
-  expect(f.tied('7 to 8 PM')).toBe('7 to 8\u00a0PM')
   expect(f.tied('Annex')).toBe('Annex')
 })
 

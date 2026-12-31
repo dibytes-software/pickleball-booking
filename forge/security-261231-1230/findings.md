@@ -1,0 +1,82 @@
+# Findings
+
+At commit `607fc10`. Severity means the harm to this one venue. "Read" means that the code path was read from end to end, without a test. The attack tests are on `part/security` and never come to `main`; their results are in `evidence/attack-tests.txt`.
+
+## Open
+
+### M1. One connection can take a whole day with invented proofs (medium)
+
+- **Class:** OWASP A06:2025 Insecure Design; ASVS 2.4.1; STRIDE denial of service
+- **Where:** `crates/server/src/public/hold.rs:202`, in `refuse_too_many`. It counts bookings with `state = 'held'` only.
+- **Attack:** hold four hours with an invented name, send any picture as proof, repeat. With the proof the booking becomes `to_check`. It no longer counts for the limit, and its hours stay taken until a clerk rejects it.
+- **Result:** 80 of the 85 court hours of the next day were gone after 20 minutes, with the real limits and one connection. Each proof also sends an email to an address that the attacker chooses.
+- **Proof:** `audit_invented_proofs_do_not_take_a_whole_day`, red
+- **Why not high:** clerks see every such booking in their queue and free the hours by rejecting it. No money and no data is lost.
+- **Smallest repair:** also count bookings in `to_check` that nobody has decided, with their own limit for each connection and person. GV-22 says that a proof makes room for the next hold, so **the owner has to decide**. There is no issue for it yet.
+
+### M3. main, test-copy and live are not protected at GitHub (medium)
+
+- **Class:** OWASP A08:2025 Software or Data Integrity Failures; ASVS 15.2.1; STRIDE tampering
+- **Where:** settings of the repository, `evidence/github-settings.txt`; the workflow `.github/workflows/live.yml`
+- **Attack:** whoever can write to the repository pushes to `live` directly, or starts `live.yml` from another branch with that branch's version of the file. The release script, which refuses commits that are not green, is walked around.
+- **Why not high:** one person can write today, and there is no live site yet.
+- **Smallest repair, by the owner:** rules for `main`, `test-copy` and `live`, and an environment `live` that the owner approves. Known as issue 68. It has to be done before the live site opens or a second person can write.
+
+### M2-rest. database.dump still holds private links that work (low)
+
+- **Class:** OWASP A04:2025 Cryptographic Failures; ASVS 14.2.1; STRIDE information disclosure
+- **Where:** `crates/server/src/copies/archive.rs:37`. The list of tables without rows leaves the columns `booking.link_secret`, `staff.password_hash` and `staff.totp_secret` in.
+- **Attack:** find the downloaded file later, on a disk or in a mailbox. The links in it open the pages of the players. The password hashes can be tried out offline; the authenticator secrets are sealed.
+- **Proof:** `audit_everything_holds_no_link_that_still_works`, red
+- **Why low:** the file already holds the data behind those links, making it needs a fresh code, and its `read-me.txt` says what is in it.
+- **Smallest repair:** empty the three columns in this download, or keep it as it is and accept it.
+
+### L6. A few connections can keep the one place for pictures busy (low)
+
+- **Class:** OWASP A06:2025; ASVS 15.3.4; STRIDE denial of service
+- **Where:** `crates/server/src/public/proof.rs:35`
+- **Attack:** the slowest file takes about 4 seconds, and one connection may send ten in ten minutes. About 15 connections could fill the whole time. Players then wait 45 seconds and are asked to try again. Read and calculated, not measured.
+- **Also:** tests wait 5 seconds and the real program 45, so no test shows the real wait.
+- **Smallest repair:** a place in the line for each connection. The comment in the code already names it. It can wait until it happens.
+
+### L8. A copy does not prove who made it (low)
+
+- **Class:** OWASP A08:2025; ASVS 13.2.2; STRIDE tampering
+- **Where:** `ops/restore.sh:33`. The check sums come from `about.json`, which lies in the same folder as the files.
+- **Attack:** whoever has the key for the second storage makes a false copy, encrypts it with the public key and writes fitting check sums. `restore.sh` loads it without a word. Read, not tried.
+- **Smallest repair:** a step in the runbook that compares the check sums with the copy on the computer in the Philippines before a restore.
+
+### L9. The list of discounts with ID numbers needs no fresh code (low, new)
+
+- **Class:** OWASP A01:2025 Broken Access Control; ASVS 7.5.3; STRIDE information disclosure
+- **Where:** `crates/server/src/sales/mod.rs:86`, columns in `crates/server/src/sales/lists.rs:86`
+- **Attack:** with the owner's open session, for example on an unattended computer, load `discounts.csv` for up to 11 years. It holds the names and government ID numbers of seniors and persons with disability. Read, not tried.
+- **Why low:** it needs the owner's session. The other lists leave emails and mobile numbers out on purpose.
+- **Smallest repair:** the same fresh code as "Download everything". The approved rules do not ask for one here, so the owner may also accept it.
+
+### For information
+
+- **I1.** `migrations/0005_rights.sql:58` gives the app update and delete on every table that is added later. No table was added since. A new table with records for the tax office has to take these rights away itself.
+- **I2.** `web/src/lib/link.ts:24` keeps the private link of a running hold in the browser. After the hold ends it goes at the next visit, not before. A search on the page Bookings stays in the history of its tab until the tab is closed.
+- **I3.** `crates/server/src/desk/payments/decide.rs:85`: a clerk can change a used reference number to an unused one and is then not asked for a reason. The rules allow the correction, and the log keeps both numbers.
+- **I4.** The check of the log compares it with the newest copies, which are made every 55 minutes. Entries that are written and removed between two copies are not noticed. The app's login cannot remove any; this needs the owner of the database.
+
+## Repaired and checked again
+
+| Finding | Repair | Test on `main` |
+|---|---|---|
+| M2. "Download everything" needed no fresh code (medium) | `crates/server/src/copies/mod.rs:52`, `pass.rs` | `threat_stolen_session_does_not_open_the_data_of_everybody` |
+| M4. A used reference number gave no warning at the counter (medium) | `crates/server/src/desk/counter/walk_in.rs:220` | `fr_17_a_used_number_at_the_counter_needs_a_reason`, `fr_17_one_number_at_two_counters_at_once` |
+| L1. A new password left the old cookie alive (low) | `crates/server/src/people/access/sign_in.rs:271` | `threat_stolen_session_ends_with_a_new_password` |
+| L2. The reset link took the password that was due (low) | `crates/server/src/people/access/links.rs:250` | `fr_54_a_reset_link_refuses_the_password_that_is_due` |
+| L3. The lock told who works here (low) | `crates/server/src/people/access/limits.rs:98` | `threat_guess_password_the_lock_does_not_tell_who_works_here` |
+| L4. The tax archive could hold formulas (low) | `crates/server/src/copies/archive.rs:138` | `threat_text_as_code_in_the_tax_archive` |
+| L5. Names and mobile numbers stood in web addresses (low) | `web/src/pages/staff/record/queries.ts:15` sends them in the body | Read |
+| L7. Nothing proved that the image has no clock for tests (low) | `ops/test/image.sh:104` | `image_has_no_clock_for_tests` |
+
+Five repairs that others had under way during part 1 were read again and hold: jobs that die silently, saved invoice files, deleted entries at the end of the log, the hourly copy, and "Download everything".
+
+## Known and decided, so not findings
+
+- An old private link still opens the booking after a mistyped email address is corrected (issue 37, waits for the owner).
+- Wrong sign-in tries do not age out by themselves before a right one or the lock.

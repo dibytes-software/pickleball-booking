@@ -1,0 +1,11 @@
+# Settings of the repository, read with `gh api` on 2026-12-31 at 12:39 Manila time. Nothing was changed.
+
+branch main: protected=false
+branch test-copy: protected=false
+branch live: does not exist yet
+rulesets: 0
+environments: 0
+actions allowed=all, full commit required=false
+default right of a workflow=read
+
+# Known to the owner: issue 68, "Protect main, test-copy and live before a second person can write here".

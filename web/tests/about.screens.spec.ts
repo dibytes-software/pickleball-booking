@@ -1,5 +1,5 @@
 import { venue } from './fixtures'
-import { noConnection } from './harness'
+import { never, noConnection } from './harness'
 import { screens } from './look'
 
 screens([
@@ -15,5 +15,6 @@ screens([
       })),
     says: 'Number OCN-0000-SAMPLE',
   },
+  { name: 'about-loading', path: '/about', prepare: (api) => api.on('GET /api/venue', never), says: 'Loading' },
   { name: 'about-no-connection', path: '/about', prepare: (api) => api.on('GET /api/venue', noConnection), says: 'We could not load this' },
 ])

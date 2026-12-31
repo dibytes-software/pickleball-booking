@@ -59,6 +59,8 @@ test('at 360 pixels the three days stand in one row and the main button in the f
   await expect(page.getByRole('link', { name: 'Book Court 2' })).toBeInViewport({ ratio: 1 })
   const days = await Promise.all(['Today', 'Tomorrow', 'Another day'].map((name) => box('button', name)))
   expect(new Set(days.map(({ y }) => y)).size).toBe(1)
+  await page.setViewportSize({ width: 360, height: 640 }) // what a browser leaves of a phone
+  await expect(page.getByRole('link', { name: 'Book Court 2' })).toBeInViewport({ ratio: 1 })
 
   await page.setViewportSize({ width: 1280, height: 800 })
   const [main, mine, more] = [await box('main'), await box('link', 'My booking'), await box('link', 'Prices, rules and privacy')]
@@ -172,6 +174,19 @@ test('players never download the pages of the staff', async ({ page, api }) => {
   await page.goto('/')
   await page.getByText('Book Court 2').waitFor()
   expect(scripts.filter((url) => /\/(Desk|CheckIn|Bookings|Money|Settings|Setup|Log|Bir|Privacy|SignIn|ToSettle)-/.test(url))).toEqual([])
+})
+
+test('a phone that loses the net while the page loads is told to reload, not left on an empty page', async ({ page, api }) => {
+  evening(api)
+  await page.route('**/assets/*.js', (route) => route.abort('connectionfailed'))
+  await page.goto('/')
+  const slow = page.getByText('Still loading. If nothing shows up soon, please reload this page.')
+  await expect(slow).toBeHidden() // a quick phone never sees it
+  await expect(slow).toBeVisible({ timeout: 8000 })
+  await page.unroute('**/assets/*.js')
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Play tonight')
+  await expect(slow).toHaveCount(0)
 })
 
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {

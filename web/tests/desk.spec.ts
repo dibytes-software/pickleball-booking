@@ -97,6 +97,52 @@ test('[screen-desk] approving sends what arrived once, and the next oldest opens
   expect(sent[0].headers()['idempotency-key']).toMatch(/^[0-9a-f-]{36}$/)
 })
 
+test('[screen-desk] a double press approves one payment: the next one, in the same place, waits a second', async ({ page, api }) => {
+  const NEXT = 'POST /api/staff/payments/p2/approve'
+  counter(api)
+    .on(APPROVE, () => {
+      api.on(DESK, desk([MIA, ANA, RAMON]))
+      return decided(LEO, 'approved')
+    })
+    .on(NEXT, decided(MIA, 'approved'))
+  await page.goto('/staff')
+  await approve(page).click()
+  await expect(card(page).getByRole('heading', { name: 'Mia Cruz' })).toBeFocused()
+  const { x, y, width, height } = (await approve(page).boundingBox())!
+  await page.mouse.click(x + width / 2, y + height / 2)
+  await expect(approve(page)).toBeEnabled()
+  expect(api.called(NEXT)).toEqual([])
+  await page.mouse.click(x + width / 2, y + height / 2)
+  await expect.poll(() => api.called(NEXT).length).toBe(1)
+})
+
+test('[screen-desk] six courts are in view, also after a decision, and the next screenshot is as large as the last', async ({ page, api }) => {
+  const day = deskDay()
+  const six = (queue = [LEO, MIA, ANA, RAMON]) => desk(queue, { day: { ...day, courts: [...day.courts, { id: 6, name: 'Court 6' }] } })
+  counter(api).on(DESK, six())
+  for (const [what, end] of [['approve', 'approved'], ['reject', 'rejected']] as const) {
+    api.on(`POST /api/staff/payments/p1/${what}`, () => {
+      api.on(DESK, six([MIA, ANA, RAMON]))
+      return { ...decided(LEO, end), paper_invoice: true }
+    })
+    api.on(DESK, six())
+    await page.goto('/staff')
+    await expect(card(page).getByRole('heading', { name: 'Leo Santos' })).toBeVisible()
+    const shot = async () => (await card(page).locator('.shot').boundingBox())!.height
+    const before = await shot()
+    if (what === 'approve') await approve(page).click()
+    else {
+      await page.getByRole('button', { name: 'Reject with a reason' }).click()
+      await page.getByLabel('Why it is rejected').selectOption('Used before')
+      await page.getByRole('button', { name: 'Reject and tell the player' }).click()
+    }
+    await expect(card(page).getByRole('heading', { name: 'Mia Cruz' })).toBeFocused()
+    expect(await shot(), end).toBeGreaterThanOrEqual(before)
+    const last = (await page.getByRole('list', { name: 'Court 6' }).boundingBox())!
+    expect(last.y + last.height, end).toBeLessThanOrEqual(800)
+  }
+})
+
 test('[screen-desk] a number that was used before names the booking and its date, and approving asks why', async ({ page, api }) => {
   counter(api).on('GET /api/staff/payments/p1', reused()).on(APPROVE, decided(LEO, 'approved'))
   await page.goto('/staff')
@@ -381,7 +427,10 @@ test('[screen-desk] a walk-in: the queue stays in view, the price comes from the
   await expect(lines(page).first()).toBeInViewport()
   await expect(approve(page)).toBeHidden()
   // the running hour is free on court 3 only
-  await expect(panel.getByRole('button', { name: '₱400.00 is paid, book Court 3, 5 to 6 PM' })).toBeVisible()
+  // in view from the start, because Enter in the name books it
+  await expect(panel.getByLabel('Name', { exact: true })).toBeFocused()
+  await expect(panel.getByRole('button', { name: '₱400.00 is paid, book Court 3, 5 to 6 PM' })).toBeInViewport({ ratio: 1 })
+  await expect(panel.getByText('To collect, Cash')).toBeInViewport({ ratio: 1 })
   await panel.getByRole('button', { name: /^7 ?PM/ }).click()
   await panel.getByRole('button', { name: 'Court 5', exact: true }).click()
   await panel.getByLabel('Name', { exact: true }).fill('Ramon')
@@ -448,7 +497,7 @@ test('[screen-desk] a sale on paper from an earlier day carries its number and i
   await panel.getByLabel('Number on the paper invoice').fill('0042')
   await panel.getByLabel('Date on it').fill('2027-03-02')
   await panel.getByLabel('Name', { exact: true }).fill('Ana')
-  await panel.getByRole('button', { name: /is paid, book Court 1, 9 to 11 AM/ }).click()
+  await panel.getByRole('button', { name: /is paid, book Court 1, 9\sto\s11\sAM/ }).click()
   await expect.poll(() => api.called('POST /api/staff/walk-ins').length).toBe(1)
   const sent = api.called('POST /api/staff/walk-ins')[0].postDataJSON() as WalkInRequest
   expect(sent.paper).toEqual({ number: '0042', date: '2027-03-02' })
@@ -471,7 +520,7 @@ test('[screen-desk] a block shows what it hits before it asks for the yes, and s
   await panel.getByLabel('Reason').fill('Rain')
   await panel.getByRole('button', { name: 'Court 2' }).click()
   await panel.getByRole('button', { name: 'Show what it hits' }).click()
-  await expect(panel).toContainText('3 bookings lose their hours.')
+  await expect(panel).toContainText('3 bookings lose their hours. Everybody who paid and gave an email hears about it at once.')
   await expect(panel).toContainText('Joy Lim')
   await expect(panel).toContainText('Goes to To settle₱800.00')
   expect(api.called('POST /api/staff/blocks')).toEqual([])

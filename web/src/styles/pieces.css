@@ -12,6 +12,10 @@ html:has(dialog:modal) { overflow: hidden }
 .bz-cream .bz-btn.bz-cream:enabled { border: 2px solid var(--green) } /* paper on paper: the chosen piece needs an edge */
 .bz-btn.wide { width: 100%; min-height: 54px }
 .hairline { border-top: 1px solid color-mix(in srgb, var(--edge) 45%, #0000) }
+/* in index.html, until the program is there: a phone that loses the net while it loads must not stay on an empty page */
+.slow { padding: var(--space-4); animation: not-yet 5s }
+@keyframes not-yet { from, to { visibility: hidden } }
+@media (scripting: none) { .slow { display: none } }
 
 /* ---- pages ---- */
 .player { width: 100%; max-width: 480px; margin: 0 auto; padding: var(--space-frame) var(--space-frame) var(--space-4); display: grid; gap: var(--space-frame) }
@@ -41,6 +45,15 @@ main { grid-template-columns: minmax(0, 1fr) } /* nothing inside makes the page 
   .home .name .wordmark { font-size: 44px }
   .home .name .wordmark.long { font-size: 30px }
 }
+/* a low phone, 360 by 640: everything a little lower, so that an evening's hours, courts and main button are in the first view */
+@media (max-width: 1023px) and (max-height: 700px) {
+  .who { min-height: 102px; padding: 0 }
+  .print { top: 40px; height: 60px }
+  .name { min-height: 86px; padding: var(--space-2) var(--space-frame); gap: var(--space-2) }
+  .name .wordmark { font-size: 24px } /* a name on two lines fits as well */
+  .home > main > .bz-card { padding-top: var(--space-frame) }
+  .home .bz-btn.hour { min-height: 52px; gap: 0 }
+}
 
 /* ---- pieces to choose from ---- */
 .choice { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap }
@@ -57,11 +70,12 @@ main { grid-template-columns: minmax(0, 1fr) } /* nothing inside makes the page 
 .hour span { font: 500 14px/1 var(--font-sans) }
 .line-up { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-frame) }
 
-/* a figure with its label over it and a Copy button beside it */
-.copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-frame) }
-.copy > .bz-btn { grid-area: 1 / 2 / span 3; min-width: 92px; padding: 0 var(--space-frame) }
-.copy > .figure, .copy > .heading { overflow-wrap: anywhere }
-.copy > .label + .figure { margin-top: var(--space-1) }
+/* a figure with its label over it and a Copy button beside it, or under it where a number in one piece needs the room */
+.copy { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-frame) }
+.copy > div { flex: 1; max-width: 100%; overflow-wrap: break-word }
+.copy > div > * { display: block }
+.copy > .bz-btn { min-width: 92px; padding: 0 var(--space-frame) }
+.copy .label + .figure { margin-top: var(--space-1) }
 /* codes to keep: one line each, also on a small phone */
 .codes { display: grid; gap: var(--space-2); font: 550 16px/1.45 var(--font-sans); white-space: nowrap }
 
@@ -90,6 +104,7 @@ main { grid-template-columns: minmax(0, 1fr) } /* nothing inside makes the page 
 .in-envelope .letter-paper { height: 150px; border-radius: var(--radius-inset) var(--radius-inset) 0 0 }
 .in-envelope .bz-envelope { margin-top: calc(-1 * var(--space-5)); position: relative; padding: var(--space-4) 21%; display: grid; gap: var(--space-frame) }
 .under-letter { margin: calc(-1 * var(--space-5)) var(--space-frame) 0; padding: calc(var(--space-5) + var(--space-3)) 18% var(--space-3) }
+.under-letter > .bz-btn { margin-inline: calc(-1 * var(--space-4)) } /* "Save payment receipt" on one line, also at 320 pixels */
 .under-letter + *, .bz-letter:has(+ .under-letter) { position: relative; z-index: 1 }
 .qr { width: 232px; height: 232px; padding: var(--space-frame); background: var(--cream-lit); border-radius: var(--radius-stock); image-rendering: pixelated }
 
@@ -108,6 +123,11 @@ dialog.panel { position: fixed; inset: 0 0 0 auto; margin: 0; border: 0; width: 
 .sheet .num { text-align: right; white-space: nowrap }
 .sheet td.num { font: 500 24px/1.1 var(--font-serif) }
 .sheet tr:last-child > td { border-bottom: 0 }
+
+/* the opening hours: on a narrow phone the hours stand under "Mon to Sun", not beside three short lines */
+.week .bz-ledger > div { flex-wrap: wrap }
+.week .bz-ledger dt { flex-basis: auto }
+.week .bz-ledger dd { margin-left: auto }
 
 /* ---- long reading on cream ---- */
 .bz-card > .bz-rule:first-child { display: none }

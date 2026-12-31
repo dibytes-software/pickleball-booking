@@ -72,7 +72,11 @@ function Contact({ venue }: { venue: Venue }) {
         <br />
         <Mail to={venue.email} />
       </p>
-      {venue.opening_hours.length > 0 && <Ledger lines={openingLines(venue.opening_hours)} />}
+      {venue.opening_hours.length > 0 && (
+        <div className="week">
+          <Ledger lines={openingLines(venue.opening_hours)} />
+        </div>
+      )}
       <Button look="main" wide asChild>
         <a href={`tel:${venue.phone.replace(/\s/g, '')}`}>Call the venue, {whole(venue.phone)}</a>
       </Button>
