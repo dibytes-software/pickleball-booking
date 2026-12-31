@@ -1,0 +1,36 @@
+{
+ "commit": "607fc1058b3ac9397d7c89093066833b170cc780",
+ "run": "52900701218",
+ "note": "security audit",
+ "id": "NFR-21",
+ "dimension": "hardening",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "secrets replaced on the test copy",
+ "tests": [
+  {
+   "level": "script",
+   "name": "nfr_21_a_locked_out_owner_comes_back",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_21_links_and_authenticators_work_with_new_secrets",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_21_the_new_secrets_are_enough_from_then_on",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_21_the_old_secrets_are_refused",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  }
+ ]
+}

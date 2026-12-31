@@ -1,0 +1,23 @@
+{
+ "commit": "607fc1058b3ac9397d7c89093066833b170cc780",
+ "run": "52900701218",
+ "note": "security audit",
+ "id": "NFR-20",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[NFR-20, threat-listen-or-frame] headers on every answer, nothing from other companies, a cookie that no script and no other site can use, no page inside another site, and a forged approval that changes nothing",
+   "ok": true,
+   "from": "tests-live-clerk/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::nfr_20_headers_on_every_answer",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}
