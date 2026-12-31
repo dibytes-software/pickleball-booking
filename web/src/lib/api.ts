@@ -256,7 +256,7 @@ export type DeskHour = {
   reason: string | null
 }
 
-/** GET /api/staff/payments/:id. The picture: GET /api/staff/payments/:id/picture */
+/** GET /api/staff/payments/:id. The picture: GET /api/staff/payments/:id/picture, 404 also for whoever is not signed in. */
 export type PaymentRecord = {
   now: Moment
   id: Id
@@ -442,7 +442,7 @@ export type PaperNumberRequest = { number: string; date: Day }
 /** POST /api/staff/bookings/:code/correct-invoice — owner: credit memo and a new invoice with these details. */
 export type CorrectInvoiceRequest = { name: string; company: Company | null; reason: string }
 
-/** GET /api/staff/documents/:id — the PDF, marked REPRINT. */
+/** GET /api/staff/documents/:id — the PDF, marked REPRINT. 404 also for whoever is not signed in. */
 
 // ---------------------------------------------------------------- to settle
 
