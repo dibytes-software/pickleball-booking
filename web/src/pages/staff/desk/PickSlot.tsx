@@ -46,7 +46,9 @@ export function useSlot({ start, paper = false, count, own }: { start: Day; pape
   // a new time needs all of its hours in a row, so an hour that is too close to the next booking counts as full
   const hours = view ? (paper ? view.hours : notOver(view, now)).map((hour) => ({ ...hour, free_courts: free(run(hour.starts_at)).map(({ id }) => id) })) : []
   const stands = free(picked.hours).length > 0
-  const first = hours.find((hour) => hour.free_courts.length > 0)
+  const open = hours.filter((hour) => hour.free_courts.length > 0)
+  // a walk-in plays at once; who moves comes later, so the hour that is running is only the last resort
+  const first = (count && open.find((hour) => Date.parse(hour.starts_at) > now)) || open[0]
   const chosen = stands ? picked.hours : first ? run(first.starts_at) : []
   const courts = free(chosen)
   const court = courts.find(({ id }) => id === wanted) ?? courts[0]

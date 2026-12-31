@@ -6,6 +6,7 @@ import { heldLink } from '@/lib/link'
 import { venueQuery } from '@/lib/queries'
 import { Button } from '@/ui/Button'
 import { Page, TestCopy } from '@/ui/Page'
+import { Call } from '@/ui/pieces'
 import { Loading, Message, Problem } from '@/ui/states'
 
 /** Everything a player sees needs the venue, so it is asked for here, once. */
@@ -52,14 +53,7 @@ const NotOpen = ({ name }: { name: string }) => (
 )
 
 /** The venue's number, to press. */
-export function Phone() {
-  const { phone } = useVenue()
-  return (
-    <a className="bz-link whitespace-nowrap" href={`tel:${phone.replace(/\s/g, '')}`}>
-      {phone}
-    </a>
-  )
-}
+export const Phone = () => <Call number={useVenue().phone} />
 
 /** The head of every player's page but the first: the venue's name leads home. */
 export const Bar = ({ children }: { children?: ReactNode }) => (

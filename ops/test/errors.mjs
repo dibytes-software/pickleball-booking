@@ -58,7 +58,7 @@ await cause('a picture that is none', 400, '/api/booking/proof', proof('77776665
 await cause('a reference number that is refused', 400, '/api/booking/proof', proof('7777666555 zebedeo!'))
 await cause('an address that does not exist', 404, `/api/zebedeo?mobile=${encodeURIComponent(MOBILE)}`)
 await cause('a page that does not exist', [200, 404], `/zebedeo/${encodeURIComponent(EMAIL)}`)
-await cause('a search by somebody who is not signed in', 401, `/api/staff/bookings?q=${encodeURIComponent(NAME)}`)
+await cause('a search by somebody who is not signed in', 401, '/api/staff/bookings/find', json({ q: NAME }))
 
 // Every one of these requests has to be in the log, or the search below would prove nothing.
 let log = ''

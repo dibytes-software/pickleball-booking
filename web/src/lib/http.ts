@@ -24,7 +24,7 @@ export type Asking = {
   body?: unknown
   /** "Booking <secret>" or "Link <token>". */
   as?: string
-  /** Idempotency-Key; useSend makes it. */
+  /** Idempotency-Key; useSend makes it. Without one, a request changes nothing. */
   key?: string
   secondStep?: string
   /** The page asks by itself, nobody pressed anything. */
@@ -67,7 +67,7 @@ function early(path: string) {
 
 /** Sends one request and reads the whole answer. Nothing is ever kept in the browser's cache. */
 async function ask(path: string, asking: Asking) {
-  const { method = 'GET', body } = asking
+  const { method = 'GET', body, key } = asking
   let answer: Response
   let content: Blob
   try {
@@ -78,7 +78,7 @@ async function ask(path: string, asking: Asking) {
         headers: headersOf(asking),
         body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
         cache: 'no-store',
-        signal: AbortSignal.timeout(method === 'GET' ? 15_000 : 120_000),
+        signal: AbortSignal.timeout(key ? 120_000 : 15_000), // what only asks is soon asked again
       }))
     content = await answer.blob()
   } catch {
