@@ -50,10 +50,10 @@ with all_of_them as (
   select *, case
       when not has_court and extra >= 0.03 then 'ran_out' when not has_court and extra >= 0.02 then 'rejected'
       when not has_court then case when lost <= 100 then 'no_court' else 'refunded' end
-      when starts_at > :'five_pm' and coming <= 10 then 'held' when starts_at > :'five_pm' and coming <= 110 then 'to_check'
+      when starts_at > :'five_pm' and coming <= 10 then 'held' when starts_at > :'five_pm' and coming <= 130 then 'to_check'
       else 'confirmed' end as state,
     case when starts_at > :'five_pm' and coming <= 10 then :'five_pm'::timestamptz - coming * interval '1 minute'
-      when starts_at > :'five_pm' and coming <= 110 then :'five_pm'::timestamptz - interval '5 minutes' - coming * interval '14 seconds'
+      when starts_at > :'five_pm' and coming <= 130 then :'five_pm'::timestamptz - interval '5 minutes' - coming * interval '12 seconds'
       when channel = 'online' then online_at else starts_at + interval '2 minutes' end as made_at
   from ranked
 ), priced as (

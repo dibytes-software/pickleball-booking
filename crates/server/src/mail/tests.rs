@@ -1,6 +1,6 @@
 //! The words, the look and the rules of the emails, as a person gets them.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use axum::http::StatusCode;
 use base64::Engine;
@@ -12,7 +12,7 @@ use uuid::Uuid;
 use super::look::escaped;
 use super::testing::{Fake, Kind, Sent, approve, booked, files, letter, queued};
 use super::{Letter, oldest_waiting, send_due};
-use crate::testkit::{As, Kit, manila};
+use crate::testkit::{As, Kit, manila, written_in};
 
 async fn sql(kit: &Kit, sql: &'static str) {
     sqlx::raw_sql(sql).execute(&kit.admin).await.expect(sql);
@@ -320,18 +320,6 @@ async fn threat_text_as_code_in_emails(db: PgPool) {
     assert_eq!(holding.count(), 3 + 3, "shown as it was typed");
 }
 
-fn sources(folder: &Path, found: &mut Vec<(PathBuf, String)>) {
-    for entry in std::fs::read_dir(folder).expect("folder") {
-        let path = entry.expect("entry").path();
-        if path.is_dir() {
-            sources(&path, found);
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            let text = std::fs::read_to_string(&path).expect("source");
-            found.push((path, text));
-        }
-    }
-}
-
 #[sqlx::test(migrations = "../../migrations")]
 async fn data_derived_single_writer_emails(db: PgPool) {
     let mut kit = Kit::venue(db).await;
@@ -347,21 +335,11 @@ async fn data_derived_single_writer_emails(db: PgPool) {
     send_all(&kit).await;
     assert_eq!(fake.sent().len(), 2);
 
-    // Only one file knows the way to Resend, and only one puts an email into the table.
-    let mut all = Vec::new();
-    sources(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
-    let holding = |words: &str| -> Vec<String> {
-        let files = all.iter().filter(|(_, text)| text.contains(words));
-        let names = files.map(|(path, _)| path.file_name().expect("name").display().to_string());
-        let mut names: Vec<_> = names.collect();
-        names.sort();
-        names
-    };
-    let way = concat!("settings.resend", "_api_key");
-    assert_eq!(holding(way), Vec::<String>::new());
-    let way = concat!("s.resend", "_api_key");
-    assert_eq!(holding(way), ["send.rs"]);
-    assert_eq!(holding(concat!("insert into ", "email ")), ["mod.rs"]);
+    // Only one file knows the way to Resend, only one puts an email into the table, and only the worker sends.
+    assert_eq!(written_in("resend_api_key"), ["config.rs", "mail/send.rs"]);
+    assert_eq!(written_in("insert into email "), ["mail/mod.rs"]);
+    let sending = ["mail/mod.rs", "mail/send.rs", "worker.rs"];
+    assert_eq!(written_in("send_due"), sending);
 }
 
 /// Kind, data, and the state the booking has by the time the email is due. Does it still go out?

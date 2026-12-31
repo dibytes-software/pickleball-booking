@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
+use jiff::SignedDuration;
 use papers::{Buyer, Line, Money, Paper, PaperKind, Seller};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -11,12 +12,12 @@ use tempfile::TempDir;
 use uuid::Uuid;
 
 use super::check::{What, compare};
-use super::make;
 use super::restored::{Seen, after_restore};
+use super::{HOURLY, NIGHTLY, TAX_ARCHIVE, make};
 use crate::activity::{self, By, Entry};
 use crate::mail::{self, Letter};
 use crate::observe::tests::watcher_for;
-use crate::testkit::{As, Kit, manila};
+use crate::testkit::{As, Kit, manila, written_in};
 
 /// The test venue with a folder of its own as the storage outside, and the owner's key.
 struct Outside {
@@ -177,6 +178,138 @@ async fn data_derived_reconciles_a_damaged_invoice_file_and_a_missing_email_are_
     assert_eq!(paper.wrong(), ["00000000-0000-7000-8000-0000000000d1"]);
     let email = compare(&kit.app, What::Emails).await.expect("compared");
     assert_eq!(email.wrong(), ["00000000-0000-7000-8000-0000000000b1"]);
+}
+
+/// Runs the job as the worker does, a round of one second and then a pause of 60, from the first to the second moment of
+/// each pair. Gives the greatest age in seconds that the newest copy of this kind reached.
+async fn greatest_age(outside: &Outside, kind: &str, times: &[(&str, &str)]) -> i64 {
+    let app = &outside.kit.app;
+    let mut greatest = 0;
+    for (from, to) in times {
+        let (mut now, end) = (manila(from), manila(to));
+        while now <= end {
+            app.clock.freeze(now);
+            // Right before a round the copy is as old as it gets.
+            let age = "select extract(epoch from $1 - max(made_at))::bigint from copy_made where kind = $2";
+            let age: Option<i64> = sqlx::query_scalar(age)
+                .bind(jiff_sqlx::ToSqlx::to_sqlx(now))
+                .bind(kind)
+                .fetch_one(&outside.kit.admin)
+                .await
+                .expect("age");
+            greatest = greatest.max(age.unwrap_or(0));
+            make(app).await.expect("copies");
+            now += SignedDuration::from_secs(61);
+        }
+    }
+    greatest
+}
+
+/// If all of Railway is down, at most an hour of work is missing (NFR-8).
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_derived_reconciles_the_hourly_copy_is_never_older_than_an_hour(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let evening = [("2027-03-03 18:00", "2027-03-03 22:00")];
+    let age = greatest_age(&outside, HOURLY, &evening).await;
+    assert!((3000..=3600).contains(&age), "{age} seconds");
+}
+
+/// These are made in the first round after 4 AM. So the newest is a day old, or a month of 31 days, and one round more.
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_derived_reconciles_the_night_and_the_month_are_at_most_a_round_late(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2026-12-31").await;
+    let nights = [
+        ("2027-01-01 03:58:59", "2027-01-01 04:00:00"),
+        ("2027-01-02 03:59:59", "2027-01-02 04:01:00"),
+    ];
+    let night = greatest_age(&outside, NIGHTLY, &nights).await;
+    assert_eq!(night, 86_400 + 60);
+    let next_month = [("2027-02-01 03:59:59", "2027-02-01 04:01:00")];
+    let month = greatest_age(&outside, TAX_ARCHIVE, &next_month).await;
+    assert_eq!(month, 2_678_400 + 60);
+    assert_eq!(outside.periods("tax_archive"), ["2026-12", "2027-01"]);
+}
+
+/// When the nightly check calls somebody: at the first moment it is still right, one second later it is late. The
+/// watcher outside has the same 90 minutes for the hourly copy.
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_derived_reconciles_the_limits_of_the_alarm(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
+    sale(kit, "2027-02-28").await;
+    outside.make_at("2027-03-01 04:00").await;
+    let waiting = Letter {
+        kind: "trouble",
+        to: "carla@example.com",
+        ..Default::default()
+    };
+    let mut db = kit.app.db.acquire().await.expect("db");
+    mail::queue(&mut db, manila("2027-03-01 19:00"), waiting)
+        .await
+        .expect("queued");
+    // The invoice is from 9:10 AM.
+    let gone =
+        "begin; set local session_replication_role = replica; delete from document_file; commit";
+    let limits = [
+        (What::HourlyCopy, "2027-03-01 05:30:00", "05:30:01"),
+        (What::NightlyCopy, "2027-03-02 06:00:00", "06:00:01"),
+        (What::Emails, "2027-03-01 19:01:00", "19:01:01"),
+        (What::DocumentFiles, "2027-02-28 09:11:00", "09:11:01"),
+    ];
+    for (what, right, late) in limits {
+        if what == What::DocumentFiles {
+            sqlx::raw_sql(gone).execute(&kit.admin).await.expect("gone");
+        }
+        for (time, is_right) in [(right, true), (&*format!("{} {late}", &right[..10]), false)] {
+            kit.at(time);
+            let compared = compare(&kit.app, what).await.expect("compared");
+            assert_eq!(
+                compared.is_right(),
+                is_right,
+                "{what:?} at {time}: {compared:?}"
+            );
+        }
+    }
+    // A month waits for its last PDF, so its archive has until the end of the second day.
+    for (time, late) in [
+        ("2027-04-02 23:59:59", false),
+        ("2027-04-03 00:00:00", true),
+    ] {
+        kit.at(time);
+        let compared = compare(&kit.app, What::TaxArchive).await.expect("compared");
+        assert_eq!(compared.late, late, "{time}");
+    }
+}
+
+/// People ask for all kinds of things, and no copy is made. The job makes them, and nothing else can.
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_derived_single_writer_for_copies(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
+    kit.at("2027-03-03 18:00");
+    walk_in(kit, 1).await;
+    crate::sales::make_files(&kit.app).await.expect("files");
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let pass = pass(kit, &carla).await;
+    assert_eq!(everything(kit, &carla, &pass).await.0, StatusCode::OK);
+    let there = || {
+        std::fs::read_dir(outside.folder.path())
+            .expect("folder")
+            .count()
+    };
+    let noted = "select count(*) from copy_made";
+    assert_eq!((there(), kit.count(noted).await), (0, 0));
+    make(&kit.app).await.expect("copies");
+    assert_eq!(
+        (there(), kit.count(noted).await),
+        (2, 2),
+        "hourly and nightly"
+    );
+
+    assert_eq!(written_in("into copy_made"), ["copies/store.rs"]);
+    assert_eq!(written_in(".keep("), ["copies/archive.rs", "copies/mod.rs"]);
+    assert_eq!(written_in("copies::make"), ["worker.rs"]);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -615,7 +748,7 @@ async fn fr_62_no_paper_is_left_out_without_a_word(db: PgPool) {
     let (status, _) = everything(&kit, &carla, &before).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
 
-    // It is only late: the download draws it, and asking for the download saves it.
+    // It is only late: the download draws it, and once the worker has saved it, the owner may ask again.
     sqlx::query("update sales_document set content = $1")
         .bind(serde_json::to_value(drawable(&kit)).expect("content"))
         .execute(&mut *admin)
@@ -632,6 +765,7 @@ async fn fr_62_no_paper_is_left_out_without_a_word(db: PgPool) {
     assert!(file.starts_with(b"%PDF"));
     let saved = "select count(*) from document_file";
     assert_eq!(kit.count(saved).await, 0);
-    pass(&kit, &carla).await;
+    crate::sales::make_files(&kit.app).await.expect("files");
     assert_eq!(kit.count(saved).await, 1);
+    pass(&kit, &carla).await;
 }
