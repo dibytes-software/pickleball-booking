@@ -177,3 +177,9 @@ export async function invoicesOn(visit: Visit) {
   await setClock('2027-03-02 10:00')
   await startInvoices(await asOwner(visit))
 }
+
+/** Looks under Bookings. The words are typed, because no address holds them. */
+export async function look(page: Page, words: string) {
+  await page.goto('/staff/bookings')
+  await page.getByLabel('Find a booking').fill(words)
+}

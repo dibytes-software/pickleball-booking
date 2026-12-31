@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { BookingLine } from '@/lib/api'
 import { useNow } from '@/lib/clock'
 import { dayOf, hoursLabel, peso, shortDay } from '@/lib/format'
@@ -18,13 +18,15 @@ const PAUSE = 250 // while somebody types
 
 export default function Bookings() {
   const { asked, go } = useAddress()
-  const { q = '', day = '' } = asked
+  const { day = '' } = asked
+  const q = (useLocation().state as { q?: string } | null)?.q ?? ''
+  const search = (next: { q: string; day?: string }) => go({ day: next.day }, { q: next.q })
   const query = useInfiniteQuery({ ...listQuery<BookingLine>('bookings', '/api/staff/bookings', { q, day }), placeholderData: keepPreviousData })
   const rows = query.data?.pages.flatMap((page) => page.rows) ?? []
   return (
     <StaffPage title="Bookings">
       <h1 className="heading">Bookings</h1>
-      <Search q={q} day={day} onSearch={go} />
+      <Search q={q} day={day} onSearch={search} />
       <Stale query={query} />
       {query.isPending && <Loading on="cream" />}
       {!query.data && query.isError && <Problem query={query} />}
@@ -33,7 +35,7 @@ export default function Bookings() {
           {counted(rows.length, query.hasNextPage, q, day)}
         </p>
       )}
-      {query.data && rows.length === 0 && <Nothing q={q} day={day} onEveryDay={() => go({ day: undefined })} />}
+      {query.data && rows.length === 0 && <Nothing q={q} day={day} onEveryDay={() => search({ q })} />}
       {rows.length > 0 && (
         <Card on="cream">
           <Found rows={rows} />
@@ -50,7 +52,7 @@ const counted = (count: number, more: boolean, q: string, day: string) => {
   return `${more ? `The first ${count}` : count} ${count === 1 ? 'booking' : 'bookings'}${day ? ` on ${shortDay(day)}` : ''}.`
 }
 
-function Search({ q, day, onSearch }: { q: string; day: string; onSearch: (asked: { q?: string; day?: string }) => void }) {
+function Search({ q, day, onSearch }: { q: string; day: string; onSearch: (asked: { q: string; day: string }) => void }) {
   const form = useRef<HTMLFormElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])

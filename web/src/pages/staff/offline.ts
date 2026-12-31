@@ -23,12 +23,14 @@ export function restoreLast(client: QueryClient) {
   const last = JSON.parse(sessionStorage.getItem(LAST) ?? 'null') as Last | null
   if (!last) return
   setServerTime(last.desk.now, last.at)
-  if (Date.parse(last.me.signed_in_until) < serverNow()) return forget()
+  if (Date.parse(last.me.signed_in_until) < serverNow()) return forget(client)
   client.setQueryData(meQuery.queryKey, last.me, { updatedAt: last.at })
   client.setQueryData(deskQuery().queryKey, last.desk, { updatedAt: last.at })
 }
 
-export function forget() {
+/** Nothing that this person has seen stays, neither in memory nor on the device. */
+export function forget(client: QueryClient) {
+  client.clear()
   sessionStorage.removeItem(LAST)
   stop()
   if ('caches' in window) void caches.delete(SHELL)
