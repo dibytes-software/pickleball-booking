@@ -23,5 +23,6 @@ export async function reach(page: Page, name: string | RegExp, key: 'Tab' | 'Shi
 /** Goes there and presses Enter. */
 export async function enter(page: Page, name: string | RegExp, key?: 'Tab' | 'Shift+Tab') {
   await reach(page, name, key)
+  await expect(page.locator(':focus')).toBeEnabled() // a payment that has just opened cannot be approved for a second
   await page.keyboard.press('Enter')
 }
