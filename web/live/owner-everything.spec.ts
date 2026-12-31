@@ -16,6 +16,8 @@ test('[FR-62] the owner downloads everything, and it loads into an empty Postgre
   const ben = await atDesk(visit)
   await approve(ben, 'Ana Dela Torre')
   await expect(payment(ben)).toContainText('Approved: Ana Dela Torre')
+  // the PDF is made up to 2 seconds later
+  await expect.poll(() => sql('select count(*) from document_file')).not.toBe('0')
 
   const withoutFile = 'select count(*) from sales_document d where not exists (select from document_file f where f.document_id = d.id)'
   await expect.poll(() => sql(withoutFile), 'the program makes the PDF of each paper').toBe('0')

@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 
 mod fingerprint;
 
-pub use fingerprint::{SAME_PICTURE_LIMIT, difference};
+pub use fingerprint::{SAME_PICTURE_LIMIT, difference, is_same};
 
 /// Exactly this many bytes are taken, one more is refused.
 pub const MAX_BYTES: usize = 10 * 1024 * 1024;

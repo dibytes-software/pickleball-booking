@@ -599,6 +599,18 @@ async fn fr_37_before_the_permit_a_payment_receipt(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn a_clock_that_is_set_back_leaves_no_paper_without_its_file(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-20 17:00:00");
+    make_files(&kit.app).await.expect("nothing to draw");
+    kit.at("2027-03-02 17:00:00");
+    ana().sold(&kit).await;
+    make_files(&kit.app).await.expect("files");
+    let files = "select count(*) from document_file";
+    assert_eq!(kit.count(files).await, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn data_derived_single_writer_for_invoice_files(db: PgPool) {
     let kit = Kit::venue(db).await;
     kit.permit(41).await;
