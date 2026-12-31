@@ -79,8 +79,6 @@ test(slowest <= 1000, 'nfr_3_search_within_a_second');
 
 // ---- from here on the plan of every question of the app goes to the log of PostgreSQL
 
-const before = sql(`select max(issued_at) + interval '1 second' from sales_document`); // the restart below may hold up what belongs to these
-
 sql(`load 'auto_explain'`);
 for (const [name, value] of Object.entries({ 'session_preload_libraries': 'auto_explain', 'auto_explain.log_min_duration': '0', 'auto_explain.log_analyze': 'on',
   // Without the last one a new invoice file stands in the log as text, and Docker cuts an entry above 64 KB into pieces.
@@ -100,6 +98,8 @@ for (let tries = 1; ; tries++) {
     if (tries === 60) throw e;
   }
 }
+// The restart may have cut off an email that was just being sent. Its next try comes after a minute, as it should.
+const before = sql('select greatest((select max(issued_at) from sales_document), (select max(created_at) from email))');
 
 async function section(name, request) {
   for (let n = 0; n < TIMES; n++) {
@@ -149,11 +149,12 @@ await section('to_settle_one', () => ask('/api/staff/to-settle'));
 await wait(1000);
 
 // How far the emails and files of the approvals above were behind. One that is still missing is behind for ever.
-const [made, behind] = sql(`select count(*) || '|' || extract(epoch from max(behind)) from (
-    select coalesce(sent_at, 'infinity') - created_at as behind from email where created_at > '${before}'
-    union all select coalesce(f.made_at, 'infinity') - d.issued_at from sales_document d
+const [made, behind, late] = sql(`select count(*) || '|' || extract(epoch from max(behind)) || '|' ||
+    coalesce(string_agg(what, ', ') filter (where behind > interval '1 minute'), 'none') from (
+    select 'email ' || kind || ' ' || state as what, coalesce(sent_at, 'infinity') - created_at as behind from email where created_at > '${before}'
+    union all select 'file', coalesce(f.made_at, 'infinity') - d.issued_at from sales_document d
       left join document_file f on f.document_id = d.id where d.issued_at > '${before}') made`).split('|');
-lines.push(`${made} emails and invoice files, the slowest was there after ${behind} s`);
+lines.push(`${made} emails and invoice files, the slowest was there after ${behind} s, later than a minute: ${late}`);
 test(Number(made) >= 2 * TIMES && Number(behind) <= 60, 'data_derived_reconciles_emails_and_files_within_60_seconds');
 
 // ---- what PostgreSQL wrote down
