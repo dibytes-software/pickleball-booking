@@ -1,4 +1,4 @@
-//! Invoices, credit memos, payment receipts and lists as PDF, and QR codes.
+//! Invoices, credit memos and payment receipts as PDF, and QR codes.
 //!
 //! Everything is printed as given: the caller works out amounts and writes dates the way people read them.
 
@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 mod pdf;
 mod qr;
 
-pub use pdf::{check, list_pdf, pdf};
+pub use pdf::{check, pdf};
 pub use qr::qr_png;
 pub use rust_decimal::Decimal as Money;
 
@@ -123,21 +123,6 @@ pub struct Corrects {
     pub number: String,
     pub date: String,
     pub reason: String,
-}
-
-/// A list on A4, lying on its side. The heading stands on every page, with the number of the page.
-#[derive(Debug, Clone, Serialize)]
-pub struct List {
-    pub seller: Seller,
-    /// "Sales list, 1 March 2027 to 31 March 2027"
-    pub title: String,
-    /// Only written into the file's properties.
-    pub made_at: Timestamp,
-    /// The name of each column, and its share of the width.
-    pub columns: Vec<(String, u32)>,
-    pub rows: Vec<Vec<String>>,
-    /// One for each column, empty where nothing can be added up.
-    pub totals: Vec<String>,
 }
 
 #[derive(Debug, thiserror::Error)]

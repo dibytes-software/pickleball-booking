@@ -93,3 +93,21 @@
   .prices td { padding: var(--space-1) var(--space-2) var(--space-1) 0; width: 38%; vertical-align: baseline }
   .prices input { text-align: right }
 }
+
+/* ---- the sales list on paper: A4 on its side, and the heading on every page. Browsers that do not know the words in
+   @page (Safari, Firefox) still print everything; there the number of the page comes from their own print window ---- */
+@page sales {
+  size: A4 landscape;
+  margin: 12mm 8mm 8mm;
+  @top-right { content: "Page " counter(page) " of " counter(pages); font: 500 9pt Newsreader, serif; color: #1f3633; vertical-align: bottom }
+}
+@media not print { .on-paper { display: none } }
+@media print {
+  body:has(> .on-paper) { display: block; min-height: 0 }
+  body:has(> .on-paper) > :not(.on-paper) { display: none }
+}
+.on-paper { page: sales; width: 100%; table-layout: fixed; border-collapse: collapse; font: 500 7.5pt/1.25 var(--font-serif); color: var(--green) }
+.on-paper :is(th, td) { padding: 1mm .8mm; border-bottom: .5pt solid; text-align: left; vertical-align: top; overflow-wrap: anywhere }
+.on-paper th { font-weight: 600 }
+.on-paper th[colspan] { font-size: 9.5pt }
+.on-paper :is(th, td):nth-child(n + 11):nth-child(-n + 17) { text-align: right }
