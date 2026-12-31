@@ -58,7 +58,7 @@ test('[FR-9] Copy puts 400.00 on the clipboard; GCash, Maya and bank show name a
 
   await ana.getByRole('button', { name: 'GCash', exact: true }).click()
   const download = ana.waitForEvent('download')
-  await ana.getByRole('button', { name: 'Save the QR code to my photos' }).click()
+  await ana.getByRole('button', { name: 'Save the GCash QR code' }).click()
   const picture = await download
   expect(readFileSync(await picture.path())).toEqual(readFileSync(new URL('./qr.jpg', import.meta.url)))
   expect(picture.suggestedFilename()).toBe('GCash-qr.jpg') // the name says what is in it

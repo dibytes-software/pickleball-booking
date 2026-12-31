@@ -52,6 +52,17 @@ test('[screen-desk] oldest first, and an urgent payment is marked where it stand
   await expect(page.locator('.queue li a').last()).toHaveAccessibleName('Ana Reyes ₱400.00 GCash, Court 2, 7 to 8 PM waits 6 min')
 })
 
+test('with forced colours the open payment and the page one is on still differ from the others', async ({ page, api }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  counter(api).on(DESK, desk([MIA, ANA]))
+  await page.goto('/staff')
+  await expect(card(page).getByRole('heading', { name: 'Mia Cruz' })).toBeVisible()
+  const [open, waiting] = await page.locator('.queue li a').evaluateAll((all) => all.map((link) => getComputedStyle(link).backgroundColor))
+  expect(open).not.toBe(waiting)
+  const foot = (name: string) => page.getByRole('link', { name, exact: true }).evaluate((link) => getComputedStyle(link).borderBottomColor)
+  expect(await foot('Desk')).not.toBe(await foot('Money'))
+})
+
 test('[screen-desk] a new proof appears by itself and moves nothing that the clerk is reading', async ({ page, api }) => {
   counter(api).on(DESK, desk([MIA, ANA]))
   await page.goto('/staff')
