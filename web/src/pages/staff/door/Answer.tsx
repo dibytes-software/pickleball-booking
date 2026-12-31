@@ -15,7 +15,7 @@ import { Reused, type Used } from '../Reused'
 /** What to do about a no. The reason itself comes from the server. */
 const NEXT: Partial<Record<DoorAnswer['answer'], string>> = {
   not_found: 'Read the code again, or look for the name under Bookings.',
-  replaced: 'The booking has a new time or a corrected email address. The right code is in the latest email.',
+  replaced: 'The booking has a new time or a corrected email address. The right code is in the latest email. Without one, type the booking code.',
   not_approved: 'Its payment is not approved. Look at the desk whether it still waits there.',
 }
 

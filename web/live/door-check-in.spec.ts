@@ -125,6 +125,14 @@ test('[FR-28] Ben corrects the address of a paid booking: the old private link s
   await setClock('2027-06-02 14:50', false)
   await expect(await scan(ben, old)).toContainText('This code was replaced')
   await expect(await scan(ben, now)).toContainText('Court 1, 3 to 4 PM, Ana Neu, paid')
+
+  // that address was wrong too, and she has no other
+  await ben.goto(`/staff/bookings/${code}`)
+  await ben.getByRole('button', { name: 'Correct the details' }).click()
+  await ben.getByLabel('Email, if any').fill('')
+  await ben.getByRole('button', { name: 'Save the details' }).click()
+  await expect(ben.getByText('The contact details are corrected.')).toContainText('The old link and QR code stop working.')
+  await expect(h1(await visit(linkIn((await outbox(right))[0])))).toHaveText('This link was replaced')
 })
 
 test('[FR-17] the transfer that paid for Ramon is shown again: a walk-in with its number is refused until Ben writes why, and so is the difference when Ramon has no card', async ({ visit }) => {
