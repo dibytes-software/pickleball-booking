@@ -177,6 +177,17 @@ async fn threat_other_booking_opens_for_nobody(db: PgPool) {
             (StatusCode::NOT_FOUND, nothing.clone())
         );
     }
+    // The screenshot opens for staff alone, not even for the link of the player who sent it.
+    let payment: Uuid = sqlx::query_scalar("select payment_id from screenshot")
+        .fetch_one(&kit.admin)
+        .await
+        .expect("a screenshot");
+    let picture = format!("/api/staff/payments/{payment}/picture");
+    let [others @ .., _ben] = &strangers;
+    for who in others.iter().chain([&leo, &ana]) {
+        let answer = kit.get(&picture, who).await;
+        assert_eq!(answer, (StatusCode::NOT_FOUND, nothing.clone()));
+    }
     // Leo with his own good link, asking for what is Ana's.
     for path in ["/api/booking/qr.png", &document] {
         let answer = kit.get(path, &leo).await;

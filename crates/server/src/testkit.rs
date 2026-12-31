@@ -9,6 +9,7 @@
 //! }
 //! ```
 
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -53,6 +54,35 @@ pub enum As {
 pub fn manila(text: &str) -> Timestamp {
     let time: jiff::civil::DateTime = text.parse().expect("a moment");
     jiff::tz::offset(8).to_timestamp(time).expect("a moment")
+}
+
+/// The files of the program that hold these words, without tests and comments: for "only one part does this".
+pub fn written_in(words: &str) -> Vec<String> {
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut found = Vec::new();
+    let mut folders = vec![src.clone()];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(folder).expect("folder") {
+            let path = entry.expect("entry").path();
+            let of_tests = ["tests", "tests.rs", "testing.rs", "testkit.rs"];
+            if of_tests.iter().any(|end| path.ends_with(end)) {
+                continue;
+            }
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                let text = std::fs::read_to_string(&path).expect("source");
+                let code = text.split("#[cfg(test)]\nmod tests {").next();
+                let mut lines = code.unwrap_or_default().lines();
+                if lines.any(|l| l.contains(words) && !l.trim_start().starts_with("//")) {
+                    let name = path.strip_prefix(&src).expect("inside");
+                    found.push(name.display().to_string());
+                }
+            }
+        }
+    }
+    found.sort();
+    found
 }
 
 impl Kit {

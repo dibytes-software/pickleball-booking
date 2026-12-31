@@ -259,7 +259,7 @@ async fn stays(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<Vec<String>>
     .await?;
     let mut stays = Vec::new();
     if let Some(day) = kept.last_sale {
-        let until = words::long_date(keep_until(Kept::TaxRecord, day.to_jiff()));
+        let until = words::day_with_year(keep_until(Kept::TaxRecord, day.to_jiff()));
         let bookings = counted(kept.sold, "paid booking");
         stays.push(format!(
             "The name on {bookings}, with invoices and receipts, until {until}. The tax rules ask for it."

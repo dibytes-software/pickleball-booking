@@ -1,4 +1,5 @@
 // NFR-3: every question of DATA.md uses its index, and a list of 100 rows takes as many questions as a list of 1.
+// NFR-9: the emails and invoice files of the payments that are approved here are ready within a minute.
 // The app itself is asked, and PostgreSQL writes down the plan of every question the app sends (auto_explain).
 // usage, after start.sh: node ops/load/plans.mjs <container of PostgreSQL>
 import { execFileSync } from 'node:child_process';
@@ -78,6 +79,8 @@ test(slowest <= 1000, 'nfr_3_search_within_a_second');
 
 // ---- from here on the plan of every question of the app goes to the log of PostgreSQL
 
+const before = sql(`select max(issued_at) + interval '1 second' from sales_document`); // the restart below may hold up what belongs to these
+
 sql(`load 'auto_explain'`);
 for (const [name, value] of Object.entries({ 'session_preload_libraries': 'auto_explain', 'auto_explain.log_min_duration': '0', 'auto_explain.log_analyze': 'on',
   // Without the last one a new invoice file stands in the log as text, and Docker cuts an entry above 64 KB into pieces.
@@ -137,13 +140,21 @@ await section('log', () => ask(`/api/staff/log?from=${dayAfter(today, -900)}&to=
 await section('person', () => ask('/api/staff/privacy/find', { email: regular, mobile }));
 
 // The same lists with a single row left. Which rows go does not matter to the plans.
-const rows = { many: { queue: sql(`select count(*) from booking where state = 'to_check'`), to_settle: sql('select count(*) from to_settle where closed_at is null') } };
+const long = { queue: sql(`select count(*) from booking where state = 'to_check'`), to_settle: sql('select count(*) from to_settle where closed_at is null') };
 sql(`update to_settle set closed_at = created_at, closed_by = 1, closed_how = 'other', note = 'settled by hand' where closed_at is null
   and id <> (select id from to_settle where closed_at is null order by created_at limit 1)`);
 sql(`update booking set state = 'confirmed' where state = 'to_check' and id <> (select id from booking where state = 'to_check' order by proof_at limit 1)`);
 await section('desk_one', () => ask(`/api/staff/desk?day=${today}`));
 await section('to_settle_one', () => ask('/api/staff/to-settle'));
 await wait(1000);
+
+// How far the emails and files of the approvals above were behind. One that is still missing is behind for ever.
+const [made, behind] = sql(`select count(*) || '|' || extract(epoch from max(behind)) from (
+    select coalesce(sent_at, 'infinity') - created_at as behind from email where created_at > '${before}'
+    union all select coalesce(f.made_at, 'infinity') - d.issued_at from sales_document d
+      left join document_file f on f.document_id = d.id where d.issued_at > '${before}') made`).split('|');
+lines.push(`${made} emails and invoice files, the slowest was there after ${behind} s`);
+test(Number(made) >= 2 * TIMES && Number(behind) <= 60, 'data_derived_reconciles_emails_and_files_within_60_seconds');
 
 // ---- what PostgreSQL wrote down
 
@@ -219,19 +230,24 @@ const oneNumber = refused.includes('"document_number"') && of('approve').length 
 test(oneNumber, 'data_hot_paths_indexed_document_number_in_approve', 'nfr_3_index_document_number_in_approve');
 
 const inDataMd = [...readFileSync('DATA.md', 'utf8').matchAll(/^ {4}(\w+): \{ columns: /gm)].map((m) => m[1]);
-lines.push(`without a question so far: ${inDataMd.filter((i) => i !== 'document_number' && !PROOF[i] && !PROOF[`${i}_key`]).join(', ') || 'none'}`);
+const unasked = inDataMd.filter((i) => i !== 'document_number' && !PROOF[i] && !PROOF[`${i}_key`]);
+lines.push(`${inDataMd.length} indexes in DATA.md, without a question here: ${unasked.join(', ') || 'none'}`);
+test(inDataMd.length > 0 && !unasked.length, 'data_hot_paths_indexed_every_index_of_the_record_is_asked');
 
 // A job of the worker may fall into one of the twelve, so the smallest number counts.
 const count = (name) => Math.min(...Array.from({ length: TIMES }, (_, n) => of(name).filter((a) => a.n === String(n)).length));
-for (const [list, few, many, size] of [
-  ['day_view', 'day_one', 'day_many', `1 and ${sql(`select count(*) from court_hour where starts_at >= '${tomorrow} 00:00+08' and starts_at < '${tomorrow} 24:00+08'`)} hours`],
-  ['queue', 'desk_one', 'desk_many', `1 and ${rows.many.queue} payments`],
-  ['search', 'find_one', 'find_many', `1 and ${sql(`select count(*) from booking where name = '${often}'`)} bookings`],
-  ['to_settle', 'to_settle_one', 'to_settle_many', `1 and ${rows.many.to_settle} entries`],
-  ['sales_list', 'sales_one', 'sales_many', '1 and 100 invoices'],
+// A day has 5 courts and 17 hours, so its view never has 100 rows. Every other list is measured with that many.
+const hours = sql(`select count(*) from court_hour where starts_at >= '${tomorrow} 00:00+08' and starts_at < '${tomorrow} 24:00+08'`);
+for (const [list, few, many, rows, what, least = 100] of [
+  ['day_view', 'day_one', 'day_many', hours, 'hours', 50],
+  ['queue', 'desk_one', 'desk_many', long.queue, 'payments'],
+  ['search', 'find_one', 'find_many', sql(`select count(*) from booking where name = '${often}'`), 'bookings'],
+  ['to_settle', 'to_settle_one', 'to_settle_many', long.to_settle, 'entries'],
+  ['sales_list', 'sales_one', 'sales_many', 100, 'invoices'],
 ]) {
-  lines.push(`${list}: ${count(few)} and ${count(many)} questions for ${size}`);
-  test(count(few) > 0 && count(few) === count(many), `data_hot_paths_indexed_same_questions_${list}`, `nfr_3_same_questions_${list}`);
+  lines.push(`${list}: ${count(few)} and ${count(many)} questions for 1 and ${rows} ${what}`);
+  const same = count(few) > 0 && count(few) === count(many) && Number(rows) >= least;
+  test(same, `data_hot_paths_indexed_same_questions_${list}`, `nfr_3_same_questions_${list}`);
 }
 lines.push(`day view without a free hour: ${count('day_full')} questions, one more for all the days after it`);
 // The jobs that ran in those 6 seconds run all day long. Whatever they read, they read tens of thousands of times a day.
