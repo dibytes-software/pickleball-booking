@@ -141,7 +141,8 @@ pub fn tin(typed: &str) -> Checked<String> {
     }
 }
 
-/// The number on a paper invoice, such as 000124. The zeros in front belong to it.
+/// The number on a paper invoice, such as 000124, as it was typed. The database compares it without the zeros in front
+/// and without letter case (`paper_key`).
 pub fn paper_number(typed: &str) -> Checked<String> {
     let value = typed.trim();
     let allowed = |sign: u8| sign.is_ascii_alphanumeric() || sign == b'-';
