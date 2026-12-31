@@ -48,7 +48,7 @@ test('[FR-4] with "ana@" as the email nothing is held, and the field says what t
   await expect(timer(ana)).toBeVisible()
 })
 
-test('[FR-5] a double tap whose requests both arrive makes one hold and one countdown', async ({ visit }) => {
+test('[FR-5, SC-1] a double tap whose requests both arrive makes one hold and one countdown', async ({ visit }) => {
   await setClock('2027-04-08 19:00')
   // Any court: a second hold would find another one, so nothing but the app itself can stop it
   const ana = await visit(bookAddress('2027-04-08 21:00'))
@@ -67,7 +67,7 @@ test('[FR-5] a double tap whose requests both arrive makes one hold and one coun
   await expect(hour(await visit(), '9 PM')).toContainText('4 free')
 })
 
-test('[FR-6] two browsers press "Hold" for the same hour: one gets the countdown, the other sees "Someone was faster" and free times', async ({ visit }) => {
+test('[FR-6, SC-1] two browsers press "Hold" for the same hour: one gets the countdown, the other sees "Someone was faster" and free times', async ({ visit }) => {
   await setClock('2027-04-09 17:00')
   const seven = '2027-04-09 19:00'
   for (const court of [1, 3, 4, 5]) await hold(await visit(bookAddress(seven, court)))

@@ -155,7 +155,7 @@ test('[NFR-13] keyboard only: SC-1', async ({ visit }) => {
   await expect.poll(() => subjects(person.email)).toEqual(['We are checking your payment', 'Court 2 is yours'])
 })
 
-test('[SC-13] a senior books: ₱400.00 drops to ₱285.71 before he pays; at the door Ben looks at the card, and without it he pays ₱114.29 more', async ({ visit }) => {
+test('[SC-13] a senior books: ₱400.00 drops to ₱285.71 before he pays; at the door Ben looks at the card, no other ID counts, and without it he pays ₱114.29 more', async ({ visit }) => {
   await setClock('2027-04-23 17:00')
   const ben = await atDesk(visit)
   const codes: string[] = []
@@ -187,6 +187,7 @@ test('[SC-13] a senior books: ₱400.00 drops to ₱285.71 before he pays; at th
   // with the card
   await comes(codes[0])
   await expect(ben.getByRole('status')).toContainText('CardSenior citizenName on itRamon ReyesID numberSC-12345')
+  await expect(ben.getByRole('status')).toContainText('Only the senior citizen card counts, no other ID.')
   await ben.getByRole('button', { name: 'The card is right, check in' }).click()
   await expect(ben.getByRole('heading', { name: 'Checked in' })).toBeVisible()
   await expect(ben.getByText('Court 3, 6 to 7 PM, Ramon Reyes, paid')).toBeVisible()

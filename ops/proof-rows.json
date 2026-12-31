@@ -51,8 +51,17 @@
   "logs-without-personal-data": ["_after_sc_1$", "_after_sc_2$", "_after_sc_3$", "_after_sc_4$", "_after_sc_5$", "_after_sc_6$"],
   "SC-1": [
    "until the BIR permit is there",
-   "with the BIR invoice"
+   "with the BIR invoice",
+   "two browsers press",
+   "a double tap",
+   "the connection drops during the upload"
   ],
+  "SC-13": ["no other ID counts", "the discount sales with names, ID numbers, full prices"],
+  "GV-30": ["gv_30_a_block_over_existing_bookings", "its page says the venue closed the court"],
+  "GV-41": ["gv_41_before_the_permit", "payment receipts with the required words"],
+  "GV-43": ["gv_43_a_paper_sale_gets_an_invoice_that_cites_it", "belongs to somebody else is refused"],
+  "GV-47": ["gv_47_not_valid", "the code is refused at the door"],
+  "GV-50": ["gv_50_a_new_time", "gv_50_settled_by_a_refund", "gv_50_no_money_had_arrived", "a week later Leo's entry is still there"],
   "NFR-1": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
   "NFR-2": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
   "data-workload-pinned": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
