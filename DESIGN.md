@@ -147,7 +147,7 @@ Two faces. **Newsreader** is engraved: titles, headings, times, amounts, codes. 
 ## Layout
 
 - Breakpoints 360, 768, 1024, 1440. Player pages stay one column of at most 480 pixels. From 1024 pixels the photo and the visiting card lie beside it.
-- Desk: at 1280 by 800 pixels the queue, the open payment and tonight's courts are in view without scrolling, with up to six courts. At 768 and below the open payment covers the list and has a way back. On a phone everything stands in one column, and only the table of tonight's courts scrolls sideways, inside its own box, never the page.
+- Desk: at 1280 by 800 pixels the queue, the open payment and tonight's courts are in view without scrolling, with up to six courts, also after a decision and with a warning open; only the line about a lost connection moves them down. What is said about the last decision stands beside the next screenshot, never above it. At 768 and below the open payment covers the list and has a way back. On a phone everything stands in one column, and only the table of tonight's courts scrolls sideways, inside its own box, never the page.
 - `space-4` inside a card (`space-3` on phones), `space-3` between things of a kind, `space-5` between groups. The desk is tighter: `space-3` around and `space-frame` inside, because everything must be in view.
 - Buttons are 48 pixels high or more. Bookings on the courts are 44. Nothing to press is lower.
 - No card inside a card. Inside a card, use space or a `bz-rule`.
@@ -162,7 +162,7 @@ Everything is cut with a blade: 3 pixels. Only the paper inside a gilt frame is 
 
 ## Imagery
 
-- On the first page the venue's photo lies on the felt as a print with a cream edge, a few degrees askew, with the visiting card over its corner. No words and no texture lie on it.
+- On the first page the venue's photo lies on the felt as a print with a cream edge, a few degrees askew, with the visiting card over its corner. No words and no texture lie on it. On a screen up to 700 pixels high both are lower, and the card with the hours is tighter, so that its main button is in the first view.
 - WebP or AVIF of at most 100 KB, cropped so that the courts can be seen in a small print. Until the owner sends one, a public-domain photo stands in, with its credit.
 - No photo on the other pages. No generated pictures of people or of courts that are not the venue.
 - QR codes are `green` on plain `cream-lit` with their white space kept: no texture and never askew. Payment screenshots lie straight and without texture, as the player sent them.
@@ -232,7 +232,7 @@ Baize's own classes carry the look. shadcn gives the behaviour: focus, keyboard,
 | `/staff/log` | list | Activity log | owner | settings | Filter | SC-6, SC-11, SC-14 | /staff/bookings/:code |
 | `/staff/privacy` | tool | One person's data, full download | owner | settings | Delete personal data | SC-12 | /staff/settings |
 
-Walk-ins and blocks open as a panel on the desk, so the queue stays in view.
+Walk-ins and blocks open as a panel on the desk, so the queue stays in view. Its price, its way of paying and its main button stay at the lower edge of the screen, because Enter books them. A payment that has just opened cannot be approved for one second, so a double press never reaches the next one.
 
 ## Voice & terms
 

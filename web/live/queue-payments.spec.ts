@@ -27,7 +27,7 @@ test('[FR-15] the proofs of 5:01, 5:02 and 5:03 PM stand in this order, the urge
   await ben.evaluate(() => Object.assign(window, { sameDocument: true }))
   await paysOnline(visit, 'Mia Uno', '2027-05-03 22:00', { court: 5 })
   await ben.waitForFunction(() => document.querySelector('.queue')?.textContent?.includes('Mia Uno'), undefined, { timeout: 5000 })
-  await expect(inQueue(ben, 'Uno')).toHaveText([...before, 'Mia Uno₱400.00GCash, Court 5, 10 to 11 PMsent just now'])
+  await expect(inQueue(ben, 'Uno')).toHaveText([...before, 'Mia Uno₱400.00GCash, Court 5, 10 to 11 PMjust now'])
   expect(await ben.evaluate(() => 'sameDocument' in window)).toBe(true)
 })
 
@@ -151,9 +151,9 @@ test('[SC-3, FR-28, NFR-13] Ben clears the queue: oldest first with urgent ones 
   await setClock('2027-12-07 17:05', false)
   const ben = await atDeskByKeys(visit)
   await expect(inQueue(ben, 'Reihe')).toHaveText([
-    /^Ana Reihe₱400\.00GCash, Court 2, 8 to 9 PMUrgent, 1[45] min$/,
-    /^Leo Reihe₱400\.00GCash, Court 3, 6 to 7 PMUrgent, [34] min$/,
-    /^Mia Reihe₱400\.00GCash, Court 4, 9 to 10 PMwaits [12] min$/,
+    /^Ana Reihe₱400\.00GCash, Court 2, 8\sto\s9\sPMUrgent, 1[45] min$/,
+    /^Leo Reihe₱400\.00GCash, Court 3, 6\sto\s7\sPMUrgent, [34] min$/,
+    /^Mia Reihe₱400\.00GCash, Court 4, 9\sto\s10\sPMwaits [12] min$/,
   ])
 
   // 2. the screenshot beside the amount due and the reference number, and how soon play starts

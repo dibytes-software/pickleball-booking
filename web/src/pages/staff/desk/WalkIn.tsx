@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { z } from 'zod'
 import type { Day, DiscountKind, Method, Quote, StaffQuoteRequest, WalkInAnswer, WalkInRequest } from '@/lib/api'
 import * as fields from '@/lib/fields'
-import { dayOf, peso } from '@/lib/format'
+import { dayOf, METHODS, peso } from '@/lib/format'
 import { api } from '@/lib/http'
 import { serverNow } from '@/lib/clock'
 import { useSend } from '@/lib/send'
@@ -103,7 +103,7 @@ function Enter({ day, off, onClose, onDone }: Props & { onDone: (answer: WalkInA
         onDiscount={setDiscount}
         errors={form.errors}
         amounts={amounts}
-        total="To collect"
+        total="With the discount"
         hint="Look at the card first: it has to be in this player's name."
       />
       <PaidWith
@@ -123,12 +123,15 @@ function Enter({ day, off, onClose, onDone }: Props & { onDone: (answer: WalkInA
           <Field label="Date on it" name="paper.date" type="date" defaultValue={day} max={dayOf(serverNow())} error={form.errors['paper.date']} />
         </div>
       )}
-      {amounts && !discount && <Ledger lines={[['To collect', peso(amounts.total)]]} />}
-      {problem && <Warning>{problem.message}</Warning>}
-      {off && <p className="small">No connection. Write the sale on paper and add it here later.</p>}
-      <Button type="submit" look="main-on-paper" wide disabled={off || !slot} busy={send.isPending ? 'Booking' : slot && !ready && !quote.error && 'Asking for the price'}>
-        {slot && amounts ? `${peso(amounts.total)} is paid, book ${slot.label}` : 'Book'}
-      </Button>
+      {/* stays in view, because Enter in any field books what stands here */}
+      <div className="foot bz-cream">
+        {amounts && <Ledger lines={[[`To collect, ${METHODS[method]}`, peso(amounts.total)]]} />}
+        {problem && <Warning>{problem.message}</Warning>}
+        {off && <p className="small">No connection. Write the sale on paper and add it here later.</p>}
+        <Button type="submit" look="main-on-paper" wide disabled={off || !slot} busy={send.isPending ? 'Booking' : slot && !ready && !quote.error && 'Asking for the price'}>
+          {slot && amounts ? `${peso(amounts.total)} is paid, book ${slot.label}` : 'Book'}
+        </Button>
+      </div>
       <Button wide onClick={onClose}>
         Cancel
       </Button>

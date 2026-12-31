@@ -43,7 +43,7 @@ export function Field({ label, name, error, hint, as = 'input', children, ...con
 /** A picture to add. The browser's own file button cannot take our look, so its label is the button and the name of the
  *  chosen file stands under it, with `preview` also the picture. A file that
  *  the browser cannot read has none; the form says what is wrong with it. */
-export function FileField({ label, name, error, preview, accept = 'image/jpeg,image/png,image/webp', onChange, ...input }: Omit<FieldProps, 'hint' | 'as'> & { preview?: true }) {
+export function FileField({ label, name, error, preview, onChange, ...input }: Omit<FieldProps, 'hint' | 'as' | 'accept'> & { preview?: true }) {
   const id = useId()
   const [chosen, setChosen] = useState('')
   const [picture, setPicture] = useState<ImageBitmap>()
@@ -64,7 +64,7 @@ export function FileField({ label, name, error, preview, accept = 'image/jpeg,im
         type="file"
         id={id}
         name={name}
-        accept={accept}
+        accept="image/jpeg,image/png,image/webp"
         className="sr-only"
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-note`}

@@ -4,11 +4,8 @@ import { cn } from '@/lib/utils'
 
 /** A piece of stock on the felt. green: what matters most. navy: what goes with it. cream: to read or write at length.
  *  Never a card inside a card: use space, a <hr className="bz-rule"/> or a <fieldset>. */
-export function Card({ on = 'green', as: Tag = 'section', className, ...rest }: ComponentProps<'section'> & {
-  on?: 'green' | 'navy' | 'cream'
-  as?: 'section' | 'article' | 'aside'
-}) {
-  return <Tag className={cn('bz-card', `bz-${on}`, className)} {...rest} />
+export function Card({ on = 'green', className, ...rest }: ComponentProps<'section'> & { on?: 'green' | 'navy' | 'cream' }) {
+  return <section className={cn('bz-card', `bz-${on}`, className)} {...rest} />
 }
 
 /** A phone number, to press. */
@@ -31,9 +28,9 @@ export const Ledger = ({ lines }: { lines: [name: string, figure: ReactNode][] }
 )
 
 /** The one message that counts. One to a view. */
-export const Letter = ({ children, className }: { children: ReactNode; className?: string }) => (
+export const Letter = ({ children }: { children: ReactNode }) => (
   <article className="bz-letter bz-gold">
-    <figure className={cn('bz-cream letter-paper middle', className)}>{children}</figure>
+    <figure className="bz-cream letter-paper middle">{children}</figure>
   </article>
 )
 

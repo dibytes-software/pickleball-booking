@@ -35,7 +35,9 @@
   .pay { padding: var(--space-frame); gap: var(--space-frame) var(--space-3); align-content: stretch }
   .said { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-frame) }
   .said:empty { position: absolute }
-  .paper, .paper > .bz-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-frame) }
+  .said > p, .paper .label { flex: 1 1 180px }
+  .paper, .paper > .bz-field { flex: 1 1 340px; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-frame) }
+  .said > .paper { flex-basis: 100% }
   .paper input { width: 140px }
   .paper .wrong { flex-basis: 100% }
   .facts { display: grid; gap: var(--space-2); align-content: space-between; container-type: inline-size }
@@ -72,7 +74,12 @@
   dialog.bz-letter:has(.shot-large) { width: min(720px, 100% - 28px) }
 
   /* a panel takes a column of its own beside the queue and the courts, instead of lying over them */
-  .desk > dialog.panel { position: static; width: auto; height: auto; min-width: 0 }
+  .desk > dialog.panel { position: static; width: auto; height: auto; min-width: 0; overflow: visible }
+  .foot { display: grid; gap: var(--space-frame); margin-inline: calc(-1 * var(--space-2)); padding: var(--space-frame) var(--space-2); border-top: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
+  @media (min-height: 640px) {
+    .foot { position: sticky; bottom: 0; z-index: 1 }
+    html:has(.foot) { scroll-padding-bottom: 150px } /* so nothing that has the focus lies under it */
+  }
   .area { display: grid; gap: var(--space-frame); align-items: start }
   @media (min-width: 480px) { .area { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) } }
   .panel .choice > .bz-btn { flex-grow: 0; padding: 0 var(--space-frame) }
@@ -87,19 +94,18 @@
     .desk:not([data-open]) > .pay, .desk:not([data-open]) > .queue .back, .desk[data-open] > .queue > ul, .desk[data-open] > .queue > .small { display: none }
   }
   @media (min-width: 640px) {
-    .pay:has(.shot) { grid-template-columns: 220px minmax(0, 1fr) }
-    .said { grid-column: 1 / -1 }
-    .pay .shot { height: auto; min-height: 315px; contain: size }
+    /* what is said about the last decision stands beside the next screenshot and takes nothing from it */
+    .pay:has(.shot) { grid-template: auto 1fr / 220px minmax(0, 1fr) }
+    .pay > .shot { grid-area: 1 / 1 / span 2; height: auto; min-height: 308px; contain: size }
+    .shot ~ .facts, .said:has(~ .shot) { grid-column: 2 }
+    .said:empty ~ .facts { grid-row: 1 / span 2 }
   }
   @media (min-width: 1024px) {
     .desk { grid-template-columns: 300px minmax(0, 1fr); column-gap: var(--space-3) }
     .desk > .warn, .courts, .desk:not(:has(> .pay)) > .queue { grid-column: 1 / -1 }
     /* the queue is as high as the open payment; a longer one scrolls in itself */
-    .desk:has(> .pay) > .queue { contain: size; min-height: 347px; grid-template-rows: auto minmax(0, 1fr) }
+    .desk:has(> .pay) > .queue { contain: size; min-height: 340px; grid-template-rows: auto minmax(0, 1fr) }
     .queue > ul { overflow-y: auto }
-    /* what is said about the last decision takes its room from the next screenshot, and the courts stay where they are */
-    .pay:has(> .said:not(:empty)) { grid-template-rows: auto 1fr }
-    .pay:has(> .said:not(:empty)) .shot { min-height: 225px }
     .queue .back { display: none }
   }
   @media (min-width: 1024px) {
@@ -165,7 +171,7 @@
   .rest { margin-left: auto }
   .board { display: grid; grid-template-columns: fit-content(110px) minmax(0, 1fr); gap: 0 var(--space-frame) }
   .names { padding-top: 22px }
-  .names > b, .lane { height: 48px; border-top: 1px solid color-mix(in srgb, var(--edge) 32%, #0000) }
+  .names > b, .lane { height: 46px; border-top: 1px solid color-mix(in srgb, var(--edge) 32%, #0000) }
   .names > b { display: grid; align-items: center; font: 500 16px/1.1 var(--font-serif) }
   .lanes { overflow-x: auto; container-type: inline-size }
   /* eight hours fill the counter's screen; on a smaller one an hour keeps room for a name
@@ -182,7 +188,6 @@
   .lane .bz-btn:focus-visible { outline-offset: -3px; outline-color: var(--ink) }
   .lane .bz-green { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, #0000), var(--shadow-low) }
   .lane .held { border: 1px dashed var(--ink) }
-  .lane span.bz-btn { cursor: default }
   /* the hairline for now runs behind the pieces */
   .now { position: absolute; top: 22px; bottom: 0; border-left: 2px solid var(--gold) }
 }
