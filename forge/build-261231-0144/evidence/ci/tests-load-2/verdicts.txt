@@ -1,0 +1,2 @@
+DATA_SLO: PASS p50=2.47 p95=4.98 p99=8.32 n=27018 errors=0.0000 dropped=0 model=open source=k6
+test data_slo_open_load_verdict_run_2 ... ok

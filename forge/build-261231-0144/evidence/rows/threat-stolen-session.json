@@ -1,0 +1,27 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "threat-stolen-session",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "copies::tests::threat_stolen_session_does_not_open_the_data_of_everybody",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::threat_stolen_session_ends_with_a_new_password",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::threat_stolen_session",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

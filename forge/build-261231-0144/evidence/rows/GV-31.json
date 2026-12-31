@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "GV-31",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "desk::payments::tests::decide::gv_31_exact_amount",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "gv_31_exact_amount",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

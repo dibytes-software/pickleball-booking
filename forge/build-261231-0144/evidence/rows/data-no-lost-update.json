@@ -1,0 +1,177 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "data-no-lost-update",
+ "dimension": "data",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "data_no_lost_update_one_of_64_gets_the_hour_in_100_rounds",
+   "ok": true,
+   "from": "tests-load-1/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hold_is_lost",
+   "ok": true,
+   "from": "tests-load-1/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hour_has_two_bookings",
+   "ok": true,
+   "from": "tests-load-1/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_nothing_is_left_of_the_others",
+   "ok": true,
+   "from": "tests-load-1/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_one_of_64_gets_the_hour_in_100_rounds",
+   "ok": true,
+   "from": "tests-load-2/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hold_is_lost",
+   "ok": true,
+   "from": "tests-load-2/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hour_has_two_bookings",
+   "ok": true,
+   "from": "tests-load-2/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_nothing_is_left_of_the_others",
+   "ok": true,
+   "from": "tests-load-2/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_one_of_64_gets_the_hour_in_100_rounds",
+   "ok": true,
+   "from": "tests-load-3/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hold_is_lost",
+   "ok": true,
+   "from": "tests-load-3/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hour_has_two_bookings",
+   "ok": true,
+   "from": "tests-load-3/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_nothing_is_left_of_the_others",
+   "ok": true,
+   "from": "tests-load-3/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_one_of_64_gets_the_hour_in_100_rounds",
+   "ok": true,
+   "from": "tests-load-4/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hold_is_lost",
+   "ok": true,
+   "from": "tests-load-4/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hour_has_two_bookings",
+   "ok": true,
+   "from": "tests-load-4/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_nothing_is_left_of_the_others",
+   "ok": true,
+   "from": "tests-load-4/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_one_of_64_gets_the_hour_in_100_rounds",
+   "ok": true,
+   "from": "tests-load-5/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hold_is_lost",
+   "ok": true,
+   "from": "tests-load-5/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hour_has_two_bookings",
+   "ok": true,
+   "from": "tests-load-5/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_nothing_is_left_of_the_others",
+   "ok": true,
+   "from": "tests-load-5/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_one_of_64_gets_the_hour_in_20_rounds",
+   "ok": true,
+   "from": "tests-load-short/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hold_is_lost",
+   "ok": true,
+   "from": "tests-load-short/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_no_hour_has_two_bookings",
+   "ok": true,
+   "from": "tests-load-short/race.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_no_lost_update_nothing_is_left_of_the_others",
+   "ok": true,
+   "from": "tests-load-short/race.txt"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::race::data_no_lost_update_court_hour",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::check_in::data_no_lost_update_two_scans_at_once",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::decide::data_no_lost_update_of_two_decisions_at_once",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::money_back::data_no_lost_update_of_two_refunds_at_once",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

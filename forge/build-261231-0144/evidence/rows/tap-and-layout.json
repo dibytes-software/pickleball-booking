@@ -1,0 +1,45 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "tap-and-layout",
+ "dimension": "ux",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[tap-and-layout] [NFR-4] home-nothing-jumps, and a tap is answered within 200 ms",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[tap-and-layout] [NFR-4] book-nothing-jumps, and a tap is answered within 200 ms",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[tap-and-layout] [NFR-4] booking-nothing-jumps, and a tap is answered within 200 ms",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[tap-and-layout] [NFR-4] home-nothing-jumps, and a tap is answered within 200 ms",
+   "ok": true,
+   "from": "tests-screens-speed/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[tap-and-layout] [NFR-4] book-nothing-jumps, and a tap is answered within 200 ms",
+   "ok": true,
+   "from": "tests-screens-speed/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[tap-and-layout] [NFR-4] booking-nothing-jumps, and a tap is answered within 200 ms",
+   "ok": true,
+   "from": "tests-screens-speed/screens.xml"
+  }
+ ]
+}

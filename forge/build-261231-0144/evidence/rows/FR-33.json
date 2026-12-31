@@ -1,0 +1,27 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-33",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-15, FR-33] rain closes Courts 1 to 4: Ben sees who is hit before he saves, everybody may choose, Ana gets Saturday and a new code, Leo gets ₱400.00 back and not a centavo more, with a credit memo and an email, and Ramon, who never answers, stays on To settle",
+   "ok": true,
+   "from": "tests-live-changes/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::money_back::fr_33_what_a_refund_needs",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::money_back::fr_33_extra_money_goes_back_without_a_credit_memo",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

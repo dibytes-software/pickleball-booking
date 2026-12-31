@@ -1,0 +1,34 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "NFR-21",
+ "dimension": "hardening",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "secrets replaced on the test copy",
+ "tests": [
+  {
+   "level": "script",
+   "name": "nfr_21_a_locked_out_owner_comes_back",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_21_links_and_authenticators_work_with_new_secrets",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_21_the_new_secrets_are_enough_from_then_on",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_21_the_old_secrets_are_refused",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  }
+ ]
+}

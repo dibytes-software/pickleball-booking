@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "screen-setup",
+ "dimension": "ux",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "screens",
+   "name": "[screen-setup] one step at a time: a step that is saved leads to the next, going back loses nothing",
+   "ok": true,
+   "from": "tests-screens-4/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-setup] it goes on at the first step that is missing and ends with booking open",
+   "ok": true,
+   "from": "tests-screens-4/screens.xml"
+  }
+ ]
+}

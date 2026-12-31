@@ -1,0 +1,15 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "threat-reset-link",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "people::access::tests::threat_reset_link",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

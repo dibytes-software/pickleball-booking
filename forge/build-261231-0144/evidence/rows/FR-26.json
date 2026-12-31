@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-26",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-5, FR-25, FR-26] at the door: Ana's code is good once and can be undone; without a camera her booking code or her name do the same; a wrong day, a replaced code and a payment not approved each say so; a senior has to show the senior citizen card or pays ₱114.29 for a new invoice",
+   "ok": true,
+   "from": "tests-live-door/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::check_in::fr_26_the_card_is_seen_once",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

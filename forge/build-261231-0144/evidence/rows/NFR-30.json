@@ -1,0 +1,11 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "NFR-30",
+ "dimension": "devops",
+ "status": "fail",
+ "missing": [
+  "pure or server or script or live"
+ ],
+ "waiting": "seven days of test traffic at Railway",
+ "tests": []
+}

@@ -1,0 +1,34 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "data-restore-drill",
+ "dimension": "data",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "Railway's own restore to a chosen minute, with at most 300 seconds missing",
+ "tests": [
+  {
+   "level": "script",
+   "name": "data_restore_drill_hourly_copy_gives_the_same_books",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_restore_drill_app_starts_from_the_hourly_copy",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_restore_drill_loads_at_a_company_with_another_login",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_restore_drill_never_writes_over_a_database",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  }
+ ]
+}

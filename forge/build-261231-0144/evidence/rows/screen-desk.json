@@ -1,0 +1,159 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "screen-desk",
+ "dimension": "ux",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "screens",
+   "name": "[screen-desk] the queue, the open payment with its screenshot and five courts are in view at 1280 by 800",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] on a phone the courts open at the present hour",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] oldest first, and an urgent payment is marked where it stands",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] a new proof appears by itself and moves nothing that the clerk is reading",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] approving sends what arrived once, and the next oldest opens with the focus on it",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] a double press approves one payment: the next one, in the same place, waits a second",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] six courts are in view, also after a decision, and the next screenshot is as large as the last",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] a number that was used before names the booking and its date, and approving asks why",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk, screen-offline-desk] before the permit the paper number is asked after the approval, waits for the connection, and says when it belongs to another booking",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] what somebody has typed is not lost without a question, and what stays or is saved asks nothing",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] rejecting shows what the player reads, and can be taken back",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] somebody else was first: the decision is shown, nothing changes, the next one opens",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] decided elsewhere while it lies open: it stays until the clerk goes on",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] a wrong reference number is corrected in place",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] at 768 the open payment covers the list and has a way back",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] the scan field takes a code to the door page, and never through the address",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] a walk-in: the queue stays in view, the price comes from the server, and the link stands there as a QR code",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] a walk-in with a number that was used before asks why, until the number changes",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] at 1280 by 800 the foot of a walk-in stays in view and never covers what has the focus, also with a message in it",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] at 1280 by 600 the foot of a walk-in stays in view and never covers what has the focus, also with a message in it",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] at 390 by 844 the foot of a walk-in stays in view and never covers what has the focus, also with a message in it",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] at 360 by 640 the foot of a walk-in stays in view and never covers what has the focus, also with a message in it",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] a sale on paper from an earlier day carries its number and its date",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] a block shows what it hits before it asks for the yes, and shows the new list when that has changed",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk] a block that stands is made shorter, never longer, or removed",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  }
+ ]
+}

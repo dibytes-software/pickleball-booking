@@ -1,0 +1,4 @@
+test configuration_no_secret_reaches_the_browser ... ok
+test threat_leak_in_logs_errors_repeat_nothing_that_was_typed ... ok
+test nfr_27_every_log_line_has_time_level_and_request_number ... ok
+test nfr_27_nothing_about_people_or_keys_in_the_logs ... ok

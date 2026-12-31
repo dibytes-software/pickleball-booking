@@ -1,0 +1,39 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "GV-40",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "pure",
+   "name": "gv_40_date_at_midnight",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::waiting::gv_40_a_higher_number_never_has_an_earlier_date",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::tests::gv_40_the_day_of_the_approval_at_midnight",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::waiting::gv_40_a_clock_that_jumped_ahead_dates_only_one_paper",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::waiting::gv_40_an_approval_that_waits_over_midnight",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

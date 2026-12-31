@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-19",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-19] rejected with \"Money did not arrive\": the hour is free at once and Ana reads why; taken back, the payment is in the queue again with the same hour",
+   "ok": true,
+   "from": "tests-live-queue/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::decide::fr_19_no_peso_is_lost_or_listed_twice",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

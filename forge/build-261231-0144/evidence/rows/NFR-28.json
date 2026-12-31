@@ -1,0 +1,16 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "NFR-28",
+ "dimension": "devops",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "the test copy at Railway, which only the owner can start",
+ "tests": [
+  {
+   "level": "server",
+   "name": "mail::send::tests::nfr_28_the_test_copy_writes_only_to_the_owner",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

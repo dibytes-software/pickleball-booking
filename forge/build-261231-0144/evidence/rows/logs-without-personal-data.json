@@ -1,0 +1,51 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "logs-without-personal-data",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "logs_without_personal_data_after_sc_6",
+   "ok": true,
+   "from": "tests-live-books/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "logs_without_personal_data_after_sc_4",
+   "ok": true,
+   "from": "tests-live-clerk/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "logs_without_personal_data_after_sc_5",
+   "ok": true,
+   "from": "tests-live-door/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "logs_without_personal_data_after_sc_1",
+   "ok": true,
+   "from": "tests-live-player/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "logs_without_personal_data_after_sc_3",
+   "ok": true,
+   "from": "tests-live-queue/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "logs_without_personal_data_after_sc_1",
+   "ok": true,
+   "from": "tests-live-scenarios/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "logs_without_personal_data_after_sc_2",
+   "ok": true,
+   "from": "tests-live-scenarios/logs.txt"
+  }
+ ]
+}

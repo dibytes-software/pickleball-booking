@@ -1,0 +1,15 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "SC-14",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-14] getting the BIR approvals: Carla prints the samples and the log, types the certificate and weeks later the permit, and invoices with both numbers go out by email; until then, and when the papers come back, Ben writes paper invoices, which stay valid; before a major change she files again",
+   "ok": true,
+   "from": "tests-live-month/live.xml"
+  }
+ ]
+}

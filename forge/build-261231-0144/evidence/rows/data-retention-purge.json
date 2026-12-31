@@ -1,0 +1,39 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "data-retention-purge",
+ "dimension": "data",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "copies::tests::data_retention_purge_of_a_tax_archive_after_ten_years",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::settings::tests::keeping::data_retention_purge_takes_what_is_past_and_nothing_else",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::nfr_9_one_copy_an_hour_and_old_ones_go",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::settings::tests::keeping::a_booking_with_money_goes_ten_years_after_the_last_thing",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::settings::tests::keeping::gv_57_an_invoice_stays_to_the_end_of_the_tenth_year",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

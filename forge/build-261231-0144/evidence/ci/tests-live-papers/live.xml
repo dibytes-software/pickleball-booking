@@ -1,0 +1,18 @@
+<testsuites id="" name="" tests="6" failures="0" skipped="0" errors="0" time="76.734502">
+<testsuite name="papers-before-permit.spec.ts" timestamp="2026-12-31T10:36:16.487Z" hostname="" tests="2" failures="0" skipped="0" time="33.96" errors="0">
+<testcase name="[FR-37, FR-40, GV-41] three approvals before the permit: the emails hold payment receipts with the required words; a paper number takes a booking off the missing list and counts only once; with two numbers typed exactly one booking is left" classname="papers-before-permit.spec.ts" time="27.051">
+</testcase>
+<testcase name="[FR-48] the closing totals of 3 March: cash ₱1,500.00, GCash ₱685.71 in and ₱400.00 out, Maya ₱320.00, bank ₱0.00, net ₱2,105.71" classname="papers-before-permit.spec.ts" time="6.909">
+</testcase>
+</testsuite>
+<testsuite name="papers-invoices.spec.ts" timestamp="2026-12-31T10:36:16.487Z" hostname="" tests="4" failures="0" skipped="0" time="41.792" errors="0">
+<testcase name="[FR-39, GV-43] on 4 March a sale of 3 March with paper invoice 000124 gets an invoice that cites it; an hour that belongs to somebody else is refused" classname="papers-invoices.spec.ts" time="9.087">
+</testcase>
+<testcase name="[FR-34] Ben approves ₱400.00: the PDF in Ana&apos;s email has every item of &quot;What the invoice shows&quot;, ₱357.14 before VAT, ₱42.86 VAT and ₱400.00 in all; walk-ins get theirs the same way, for a company and for a senior; a copy says REPRINT" classname="papers-invoices.spec.ts" time="16.204">
+</testcase>
+<testcase name="[FR-35] two clerks approve at the same moment and a third approval is stopped halfway: the sales list has every invoice number once and none is missing, and credit memos count in their own series" classname="papers-invoices.spec.ts" time="9.952">
+</testcase>
+<testcase name="[FR-20] Ben and Mia have the same payment open: Ben approves, Mia&apos;s rejection is refused with &quot;Already approved by Ben, 5:12 PM&quot;, and there is one invoice and one email" classname="papers-invoices.spec.ts" time="6.549">
+</testcase>
+</testsuite>
+</testsuites>

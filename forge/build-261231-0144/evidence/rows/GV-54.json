@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "GV-54",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "sales::totals::tests::gv_54_closing_totals",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "gv_54_closing_totals",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

@@ -1,0 +1,15 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "threat-other-booking",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "public::tests::private::threat_other_booking_opens_for_nobody",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

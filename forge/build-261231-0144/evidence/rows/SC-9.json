@@ -1,0 +1,70 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "SC-9",
+ "dimension": "devops",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "the drill on the test copy: the restore to a chosen minute, and the messages of the watching service",
+ "tests": [
+  {
+   "level": "script",
+   "name": "sc_9_a_lost_database_comes_back_from_the_hourly_copy",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "script",
+   "name": "sc_9_the_night_arrives_and_can_be_restored",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "script",
+   "name": "sc_9_a_night_without_a_copy_is_reported",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "live",
+   "name": "[FR-30, screen-offline-desk] the network is cut at 5:12 PM: the desk says so and still shows tonight's courts, also after a reload, and its buttons are off until the connection is back",
+   "ok": true,
+   "from": "tests-live-clerk/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[FR-39, GV-43] on 4 March a sale of 3 March with paper invoice 000124 gets an invoice that cites it; an hour that belongs to somebody else is refused",
+   "ok": true,
+   "from": "tests-live-papers/live.xml"
+  },
+  {
+   "level": "script",
+   "name": "sc_9_all_staff_have_the_list_of_the_day_when_everything_is_down",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "sc_9_bookings_go_on_without_emails_and_the_owner_is_told",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "sc_9_waiting_emails_go_out_once_when_the_mail_service_is_back",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "sc_9_after_a_bad_update_the_version_before_runs_again",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "sc_9_undo_brings_the_version_before_back",
+   "ok": true,
+   "from": "tests-parts/put-live.txt"
+  }
+ ]
+}

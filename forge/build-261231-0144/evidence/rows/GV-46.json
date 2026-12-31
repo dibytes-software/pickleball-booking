@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "GV-46",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "pure",
+   "name": "gv_46_counts_once",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::check_in::gv_46_counts_once",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-41",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-41] one month of sales, with discounts, a refund and a reversal: the file adds up to all invoices minus all credit memos, to the centavo, and the days before and after are not in it",
+   "ok": true,
+   "from": "tests-live-month/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::lists::tests::fr_41_a_month_adds_up_to_the_centavo",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

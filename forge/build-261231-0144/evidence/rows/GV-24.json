@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "GV-24",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "pure",
+   "name": "gv_24_thirty_minute_alert",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::alerts::tests::gv_24_thirty_minute_alert",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

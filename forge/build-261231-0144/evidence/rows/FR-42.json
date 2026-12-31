@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-42",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-42] on the test copy Carla prints a sample invoice and a sample credit memo, both marked SAMPLE and without a real number, the activity log and the sales list; the process chart and the system description come with the delivery",
+   "ok": true,
+   "from": "tests-live-month/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::bir::tests::fr_42_samples_without_a_real_number",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

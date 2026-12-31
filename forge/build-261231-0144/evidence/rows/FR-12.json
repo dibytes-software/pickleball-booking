@@ -1,0 +1,51 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-12",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-12] a link that cannot be guessed opens one booking; within 10 seconds of the approval it says \"Court 2 is yours\" without a reload",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::private::fr_12_private_booking_page",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-pay] [FR-12] when the clerk approves, the page says so within 10 seconds, without a reload",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-12] the private link goes to the server in a header only, and \"My booking\" finds the way back",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-12] an invoice that is refused says so and goes on saying it, and the next press saves it",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-12] an invoice that is lost on the way says so and goes on saying it, and the next press saves it",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-12] a wrong link shows nothing and is forgotten",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+<testsuites id="" name="" tests="3" failures="0" skipped="0" errors="0" time="73.280073">
+<testsuite name="changes-booking.spec.ts" timestamp="2026-12-31T10:36:08.153Z" hostname="" tests="3" failures="0" skipped="0" time="72.443" errors="0">
+<testcase name="[FR-27] among more than 5,000 bookings Ben types part of &quot;Ana Cruz&quot;, her mobile number, her code or her reference number, and her booking is there within 1 second" classname="changes-booking.spec.ts" time="17.159">
+</testcase>
+<testcase name="[FR-32] a paid booking moves to Saturday, 7 to 8 PM: a taken hour is refused and the old place stays; then there is nothing more to pay, Ana gets a new code by email, and the old one was replaced" classname="changes-booking.spec.ts" time="20.076">
+</testcase>
+<testcase name="[SC-15, FR-33] rain closes Courts 1 to 4: Ben sees who is hit before he saves, everybody may choose, Ana gets Saturday and a new code, Leo gets ₱400.00 back and not a centavo more, with a credit memo and an email, and Ramon, who never answers, stays on To settle" classname="changes-booking.spec.ts" time="35.208">
+</testcase>
+</testsuite>
+</testsuites>

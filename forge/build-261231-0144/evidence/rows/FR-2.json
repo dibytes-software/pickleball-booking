@@ -1,0 +1,45 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-2",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-2] day 30, Court 2 and 4 hours in a row lead to the details; day 31, a fifth hour, a gap and an hour past closing do not, and the server refuses them too",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "unit",
+   "name": "[FR-2] hours are chosen in a row: the next one is added, any other starts over",
+   "ok": true,
+   "from": "tests-pages/pages.xml"
+  },
+  {
+   "level": "unit",
+   "name": "[FR-2] a fifth hour cannot be chosen, and the page says so",
+   "ok": true,
+   "from": "tests-pages/pages.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::fr_2_any_court_picks_a_free_one",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-2] day 30, Court 2 and four hours in a row lead to the details; a fifth hour and a gap do not",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-2] \"Any\" leaves the court to the venue",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  }
+ ]
+}

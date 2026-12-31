@@ -1,0 +1,15 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "data-durable-ack",
+ "dimension": "data",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "data_durable_ack_nothing_answered_is_lost_in_a_hard_stop",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  }
+ ]
+}

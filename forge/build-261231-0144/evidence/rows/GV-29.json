@@ -1,0 +1,15 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "GV-29",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "bookings::tests::gv_29_neighbours_and_overlaps",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

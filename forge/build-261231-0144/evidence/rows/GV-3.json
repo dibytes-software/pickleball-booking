@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "GV-3",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "pure",
+   "name": "gv_03_senior_citizen_or_pwd",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::choose::gv_03_senior_citizen_or_pwd",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

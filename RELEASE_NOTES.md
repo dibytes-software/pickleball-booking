@@ -2,6 +2,10 @@
 
 For the owner, in plain words, the newest version on top. Read it before you press "Put live". A version that needs new papers first says **File with the BIR first**; then go to [docs/BIR-FILING.md](docs/BIR-FILING.md#before-a-major-change) and wait with it.
 
+## v1.0.2, not live yet
+
+**File with the BIR first:** nothing beyond the first filing below. Nothing that you, your staff or the players see has changed. A new version is now built in about 5 minutes instead of 22, so a repair reaches the test copy sooner. There is no v1.0.1 on the test copy: one of its checks was red.
+
 ## v1.0.0, the first version, not live yet
 
 **File with the BIR first:** yes, this is the first filing.
