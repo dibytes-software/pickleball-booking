@@ -108,7 +108,7 @@ test('[screen-check-in] no card: a paper invoice noted after the code was read i
 })
 
 test('[screen-check-in] what was typed instead of a code is looked up under Bookings, and stays out of the address', async ({ page, api }) => {
-  staff(api).on(CHECK_IN, door('not_found', 'Not found', null)).on('GET /api/staff/bookings', { rows: [], next: null })
+  staff(api).on(CHECK_IN, door('not_found', 'Not found', null)).on('POST /api/staff/bookings/find', { rows: [], next: null })
   await noCamera(page, 'NotFoundError')
   await page.goto('/staff/check-in')
   await page.getByLabel('Booking code').fill('Ana Cruz')

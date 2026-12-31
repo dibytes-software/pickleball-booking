@@ -371,7 +371,8 @@ export type BookingLine = {
   missed_at: Moment | null
 }
 
-/** GET /api/staff/bookings?q=&day=&after= — q: part of a name, mobile number, booking code or reference number. Page<BookingLine> */
+/** POST /api/staff/bookings/find { q, day, after }, each only if asked for — changes nothing. q: part of a name, mobile number,
+ *  booking code or reference number. Page<BookingLine> */
 
 /** GET /api/staff/bookings/:code */
 export type BookingRecord = {
