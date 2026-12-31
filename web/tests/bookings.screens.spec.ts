@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { momentOf } from '../src/lib/format'
 import { bookingLine, deskDay, desk } from './desk.fixtures'
 import { problem, slot, TODAY } from './fixtures'
-import { never, noConnection, refuse, type Api } from './harness'
+import { never, noConnection, nothing, refuse, type Api } from './harness'
 import { screens } from './look'
 import { after, ANAS, anas, INVOICE, leos, LEOS, MIAS, page as pageOf, paid, RAMONS, signedIn } from './record.fixtures'
 
@@ -229,5 +229,21 @@ screens([
     prepare: (api) => signedIn(api).on(SETTLE, pageOf([LEOS, RAMONS])),
     open: press('Take it off the list'),
     says: 'Write the reason, 5 to 300 characters.',
+  },
+  {
+    name: 'to-settle-done',
+    path: '/staff/to-settle?entry=s2&panel=close',
+    prepare: (api) => {
+      let left = [LEOS, RAMONS]
+      signedIn(api).on(SETTLE, () => pageOf(left)).on('POST /api/staff/to-settle/s2/close', () => {
+        left = [LEOS]
+        return nothing()
+      })
+    },
+    open: async (page) => {
+      await page.getByLabel('Reason').fill('The bank took it back')
+      await press('Take it off the list')(page)
+    },
+    says: 'Ramon Lim is off the list, with your reason.',
   },
 ])

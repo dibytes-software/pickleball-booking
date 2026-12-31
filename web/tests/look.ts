@@ -50,12 +50,19 @@ function faults({ colors, avoid, touch }: { colors: string[]; avoid: string[]; t
 
   const sizes = new Set(['14px', '15px', '16px', '24px', '30px', '36px', '44px', '56px'])
   const spaces = [0, 4, 8, 14, 22, 40, 64]
+  const pesoFaces = new Set([...document.fonts].filter((face) => face.status === 'loaded' && face.unicodeRange === 'U+20B1').map((face) => face.family.replaceAll('"', '')))
   // these carry measures of Baize's own, which baize.test.ts compares word for word
   const ownMeasures = '.bz-letter, .bz-ledger, .bz-ledger *, .bz-envelope, .bz-field :is(input, select, textarea), .sr-only, option'
   for (const el of all) {
     const style = getComputedStyle(el)
     const back = rgba(style.backgroundColor)
     if (back[3] === 255 && !isToken(back)) say(`background ${style.backgroundColor} is not a token`, el)
+    for (const part of [undefined, '::before', '::after']) {
+      const { transitionProperty, transitionDuration, animationName } = getComputedStyle(el, part)
+      const lasts = transitionDuration.split(', ').filter((time) => time !== '0s')
+      if (lasts.length > 0 && (transitionProperty !== 'transform' || lasts.some((time) => time !== '0.08s'))) say(`${transitionProperty} moves for ${transitionDuration}, not only the press`, el)
+      if (animationName !== 'none') say(`the animation ${animationName}`, el)
+    }
     const corner = parseFloat(style.borderTopLeftRadius)
     if (![0, 3, 10].includes(corner) && !el.matches('.bz-check input')) say(`corner of ${corner}px`, el)
     if (!el.matches(ownMeasures)) {
@@ -68,6 +75,8 @@ function faults({ colors, avoid, touch }: { colors: string[]; avoid: string[]; t
     if (words.length === 0) continue
     if (!/^"?(Newsreader|Montserrat)/.test(style.fontFamily)) say(`typeface ${style.fontFamily}`, el)
     if (!sizes.has(style.fontSize)) say(`letters of ${style.fontSize}`, el)
+    const [face] = style.fontFamily.replaceAll('"', '').split(',')
+    if (words.some((node) => node.textContent!.includes('₱')) && !pesoFaces.has(face)) say(`the peso sign does not come from our file of ${face}`, el)
     const ink = rgba(style.color)
     if (!el.matches('.bz-foil')) {
       if (isGold(ink)) say('words in gold', el)
@@ -75,29 +84,45 @@ function faults({ colors, avoid, touch }: { colors: string[]; avoid: string[]; t
     }
     if (el.matches('option')) continue
     // covered or cut off: what lies at the middle of the words has to be the words
-    const range = document.createRange()
-    range.selectNodeContents(words[0])
     el.scrollIntoView({ block: 'center' })
-    const box = range.getClientRects()[0]
-    const top = box && document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
-    if (top && !el.contains(top) && !top.contains(el)) say(`covered by ${name(top)}`, el)
-    if (box && (box.left < 0 || (box.right > innerWidth && !el.closest('.sheet, [data-scrolls]')))) say('words reach over the edge', el)
+    const range = document.createRange()
+    for (const node of words) {
+      range.selectNodeContents(node)
+      for (let line = 0; line < range.getClientRects().length; line++) {
+        let box = range.getClientRects()[line]
+        if (box.top < 0 || box.bottom > innerHeight) {
+          scrollBy(0, box.top - innerHeight / 2) // a text taller than the window
+          box = range.getClientRects()[line]
+        }
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+        if (top && !el.contains(top) && !top.contains(el)) say(`covered by ${name(top)}`, el)
+        if (box.left < 0 || (box.right > innerWidth && !el.closest('.sheet, [data-scrolls]'))) say('words reach over the edge', el)
+      }
+    }
   }
 
   for (const el of root.querySelectorAll('a, button, input, select, textarea, summary, [tabindex="0"]')) {
     if (!shown(el) || (el.matches('a') && el.closest('p'))) continue
     const box = (el.matches('input[type=checkbox]') ? (el.closest('label') ?? el) : el).getBoundingClientRect()
     if (touch && box.height < 44) say(`${Math.round(box.height)}px high to press`, el)
-    const { transitionDuration, transitionProperty } = getComputedStyle(el)
-    if (parseFloat(transitionDuration) > 0 && transitionProperty !== 'transform') say(`${transitionProperty} moves, not only the press`, el)
-  }
-  for (const el of root.querySelectorAll('button, label, th, nav a, legend, summary')) {
-    for (const word of avoid) if (new RegExp(`\\b${word}\\b`, 'i').test(el.textContent ?? '')) say(`"${word}" is not a word of the glossary`, el)
   }
   for (const link of root.querySelectorAll<HTMLAnchorElement>('nav a')) {
     if (link.pathname + link.search === location.pathname + location.search && !link.ariaCurrent) say('leads to this very page, without aria-current', link)
   }
-  const text = document.body.innerText
+  const text = document.body.innerText.replaceAll('\u00a0', ' ')
+  const never = (what: string, pattern: string, flags = 'gi') => {
+    for (const [said] of text.matchAll(new RegExp(`.{0,20}(?:${pattern}).{0,15}`, flags))) say(`${what} in "${said}"`)
+  }
+  for (const word of avoid) never(`"${word}" is not a word of the glossary`, `\\b${word}s?\\b`)
+  // "₱1,200.00". Whole pesos only where hours are chosen, before anything is paid (DESIGN.md, Voice & terms).
+  never('pesos not like ₱1,200.00', `₱(?!\\d{1,3}(,\\d{3})*${location.pathname === '/' ? '(\\.\\d\\d)?' : '\\.\\d\\d'}(?![\\d,.]*\\d))`)
+  never('an amount without the peso sign', '(?<![₱\\d.,])\\d[\\d,]*\\.\\d\\d(?![\\d.])')
+  // "Sat 6 Mar, 7 to 8 PM" and "5:12 PM". SC-3 itself writes "used on 3 Dec".
+  const short = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec'
+  const long = 'january|february|march|april|june|july|august|september|october|november|december'
+  never('a date not like Sat 6 Mar', `(?<!\\b(?:sun|mon|tue|wed|thu|fri|sat) |used on )\\b\\d{1,2} (?:${short})\\b|\\b\\d{1,2}(?:st|nd|rd|th)? (?:${long})\\b|\\b(?:${short}|${long}) \\d{1,2}\\b|\\d{4}-\\d\\d-\\d\\d|\\d{1,2}/\\d{1,2}/\\d{2,4}`)
+  never('a time not like 5:12 PM', '\\d ?(?:[ap]m\\b|[ap]\\.m\\.)|\\d ?[AP]M ?- ?\\d', 'g')
+  if (!document.querySelector('[role=timer]')) never('a time without AM or PM', '\\b\\d{1,2}:\\d\\d\\b(?! [AP]M)')
   for (const [sign] of text.matchAll(/.{0,20}(?:[!–—]|\p{Extended_Pictographic}).{0,10}/gu)) say(`sign that we do not use in "${sign}"`)
   if (/\b(undefined|null|NaN|Invalid Date|\[object)\b/.test(text)) say('a raw value of the program is on the page')
   const moving = document.getAnimations().filter((animation) => animation.playState === 'running')
@@ -143,7 +168,7 @@ export function screens(states: State[]) {
 
 function screen({ name, path, prepare, before, open, says }: State, size: (typeof WIDTHS)[number]) {
   const picture = `${name}-${size.width}`
-  test(`[design-conformance] [design-floor] [NFR-12] [NFR-13] [NFR-15] ${picture}`, async ({ page, api }) => {
+  test(`[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] ${picture}`, async ({ page, api }) => {
     await prepare(api)
     await before?.(page)
     await page.goto(path)
@@ -155,5 +180,8 @@ function screen({ name, path, prepare, before, open, says }: State, size: (typeo
     await page.screenshot({ path: new URL(`${picture}.png`, PICTURES).pathname, fullPage: true })
     expect.soft(await lookAt(page)).toEqual([])
     await usable(page)
+    // the rules above looked with motion allowed
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    expect(await page.evaluate(() => [...document.querySelectorAll('*')].filter((el) => /[1-9]/.test(getComputedStyle(el).transitionDuration)).length)).toBe(0)
   })
 }

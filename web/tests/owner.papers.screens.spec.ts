@@ -88,6 +88,7 @@ const find = async (page: Page) => {
 const privacyStates: State[] = [
   { name: 'privacy', path: '/staff/privacy', prepare: owner({}), says: 'Find one person' },
   { name: 'privacy-nothing-typed', path: '/staff/privacy', prepare: owner({}), open: press('Find'), says: 'Type an email address or a mobile number.' },
+  { name: 'privacy-looking', path: '/staff/privacy', prepare: owner({ 'POST /api/staff/privacy/find': never }), open: find, says: 'Looking' },
   { name: 'privacy-found', path: '/staff/privacy', prepare: owner({ 'POST /api/staff/privacy/find': found }), open: find, says: 'What the app keeps' },
   { name: 'privacy-nothing-found', path: '/staff/privacy', prepare: owner({ 'POST /api/staff/privacy/find': { bookings: [], pictures: 0, emails: 0, stays: [] } satisfies PersonFound }), open: find, says: 'The app keeps nothing under this address or number.' },
   { name: 'privacy-no-connection', path: '/staff/privacy', prepare: owner({ 'POST /api/staff/privacy/find': noConnection }), open: find, says: 'No connection. Check it and try again.' },

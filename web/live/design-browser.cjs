@@ -8,6 +8,7 @@ const launch = chromium.launch.bind(chromium)
 chromium.launch = async (options) => {
   const browser = await launch(options)
   const newContext = browser.newContext.bind(browser)
-  browser.newContext = (more) => newContext({ ...more, bypassCSP: true })
+  // The scanner always asks for reduced motion. MOTION=no-preference scans the pages as most people have them.
+  browser.newContext = (more) => newContext({ ...more, bypassCSP: true, ...(process.env.MOTION && { reducedMotion: process.env.MOTION }) })
   return browser
 }
