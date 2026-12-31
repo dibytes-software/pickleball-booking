@@ -26,13 +26,15 @@ fn screenshot(format: ImageFormat) -> Vec<u8> {
     file.into_inner()
 }
 
+fn texts(fields: &[(&str, &str)]) -> Vec<u8> {
+    let part = |(name, value): &(&str, &str)| {
+        format!("--edge\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n")
+    };
+    fields.iter().map(part).collect::<String>().into_bytes()
+}
+
 fn form(method: &str, reference: &str, picture: &[u8]) -> Vec<u8> {
-    let mut body = Vec::new();
-    for (name, value) in [("method", method), ("reference_number", reference)] {
-        let part =
-            format!("--edge\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n");
-        body.extend(part.bytes());
-    }
+    let mut body = texts(&[("method", method), ("reference_number", reference)]);
     // What a browser says about a file is never believed.
     body.extend(
         b"--edge\r\nContent-Disposition: form-data; name=\"picture\"; filename=\"proof.jpg\"\r\n",
@@ -333,6 +335,27 @@ async fn a_proof_that_is_refused_anyway_does_not_take_a_turn(db: PgPool) {
         let fields = answer.1["fields"].as_object().expect("fields");
         assert_eq!(fields.keys().collect::<Vec<_>>(), [wrong]);
     }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_own_price_or_state_in_a_proof_is_ignored(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let ana = link(&held(&kit, 1, 2, NINE).await);
+    let mut body = texts(&[
+        ("decision", "approved"),
+        ("state", "confirmed"),
+        ("amount_due", "1.00"),
+        ("amount_arrived", "400.00"),
+        ("role", "owner"),
+    ]);
+    body.extend(form("gcash", REFERENCE, &screenshot(ImageFormat::Png)));
+    let (status, booking) = send(&kit, &ana, Uuid::now_v7(), body).await;
+    assert_eq!(status, StatusCode::OK, "{booking}");
+    assert_eq!(booking["state"], "to_check");
+    assert_eq!(booking["amounts"]["total"], "400.00");
+    let saved = "select count(*) from payment
+                 where decision is null and amount_arrived is null and amount_due = 400";
+    assert_eq!(kit.count(saved).await, 1);
 }
 
 /// The three steps of the scenario. What stands behind each of them has tests of its own.
