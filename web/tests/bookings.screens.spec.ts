@@ -49,7 +49,10 @@ screens([
     path: '/staff/bookings',
     prepare: (api) => signedIn(api).on(LIST, pageOf(found)),
     open: async (page) => {
+      // Until the answer is here the page counts the list before it, also as "3 bookings.", and would not ask again.
+      const answer = page.waitForResponse(/[?&]q=ana/)
       await search('ana')(page)
+      await (await answer).finished()
       await cut(page, '3 bookings.')
     },
     says: /^No connection\. Last updated 5:15 PM\./,
