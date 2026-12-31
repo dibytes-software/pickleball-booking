@@ -22,17 +22,6 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Why not high:** one person can write today, and there is no live site yet.
 - **Smallest repair, by the owner:** rules for `main`, `test-copy` and `live`, and an environment `live` that the owner approves. Known as issue 68. It has to be done before the live site opens or a second person can write.
 
-### M5. A night that was changed in the storage replaces the good one in the Philippines (medium, new)
-
-- **Class:** OWASP A08:2025 Software or Data Integrity Failures; ASVS 13.2.2; STRIDE tampering
-- **Where:** `ops/fetch-nightly.ps1:45`. The tax archives are fetched with `--immutable`, the nights are not.
-- **Attack:** whoever has the key for the second storage, for example after a break-in at the host, writes over the older nights there, with check sums that fit. At 6 AM the computer in the Philippines fetches them and writes over its own good ones, up to 14 nights. The script says "is here and complete" and the watcher stays green, because only the newest night is looked at, here and in the app's own nightly check.
-- **Result:** the copies outside and in the Philippines are lost together, without an alarm. `DATA.md` counts on the copy in the Philippines when Railway and Cloudflare are lost. The tax archives stay as they are.
-- **Proof:** `audit_a_changed_older_night_does_not_replace_the_one_here`, red
-- **Why not high:** the attacker needs the storage key first, and harm comes only when the database is lost as well.
-- **Repair, in work (pull request 146):** `--ignore-existing`, so a night that is here stays. `--immutable` would report "NOT DONE" for up to 14 mornings after a restore. A changed `about.json` and added files are kept out (run 52916243262).
-- **A gap in the first form of that repair:** a night with a date to come could be planted in advance, and the real one no longer replaced it. Proof: `nfr_10_a_planted_night_of_tomorrow_makes_way_for_the_real_one`, red in the same run. Nights later than tonight have to go straight after the fetch.
-
 ### M2-rest. database.dump still holds private links that work (low)
 
 - **Class:** OWASP A04:2025 Cryptographic Failures; ASVS 14.2.1; STRIDE information disclosure
@@ -55,8 +44,8 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Class:** OWASP A08:2025; ASVS 13.2.2; STRIDE tampering
 - **Where:** `ops/restore.sh:33`. The check sums come from `about.json`, which lies in the same folder as the files.
 - **Attack:** whoever has the key for the second storage makes a false copy, encrypts it with the public key and writes fitting check sums. `restore.sh` loads it without a word. Read, not tried.
-- **Since then:** the runbook (part 5, B, step 3) says to take a night from the Philippines from before the theft. That is the right step, but it holds only when M5 is repaired. After that, L8 needs nothing more than this step.
-- **Two rests that stay with L8:** nobody hears that an older night in the storage was changed, because only the newest is compared. And a run between midnight and 4 AM takes a planted folder of that day for the real night. Both need the storage key first.
+- **Since then:** the runbook (part 5, B, step 3) says to take a night from the Philippines from before the theft. That is the right step, and it holds since M5 is repaired. L8 needs nothing more than this step.
+- **Rests that stay with L8:** nobody hears that an older night in the storage was changed, because only the newest is compared. And a run between midnight and 4 AM takes a planted folder of that day for the real night. And a tax archive planted before its month is over keeps its place, for ten years under the bucket lock; the nightly check then turns red, because its invoices and log do not agree with the database, and the real archive lies beside it. All of this needs the storage key first, and was read, not tried.
 
 ### L9. The list of discounts with ID numbers needs no fresh code (low)
 
@@ -87,6 +76,7 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 | Finding | Repair | Test on `main` |
 |---|---|---|
 | M2. "Download everything" needed no fresh code (medium) | `crates/server/src/copies/mod.rs:52`, `pass.rs` | `threat_stolen_session_does_not_open_the_data_of_everybody` |
+| M5. A night that was changed or planted in the storage took the place of the good one in the Philippines, without an alarm (medium, found and repaired in the second round) | `ops/fetch-nightly.ps1:47` and `:56`, pull request 146 | `nfr_10_a_changed_older_night_does_not_replace_the_one_here`, `nfr_10_a_file_added_to_an_older_night_is_not_named_there`, `nfr_10_a_planted_night_of_tomorrow_makes_way_for_the_real_one` |
 | M4. A used reference number gave no warning at the counter (medium) | `crates/server/src/desk/counter/walk_in.rs:220` | `fr_17_a_used_number_at_the_counter_needs_a_reason`, `fr_17_one_number_at_two_counters_at_once` |
 | L1. A new password left the old cookie alive (low) | `crates/server/src/people/access/sign_in.rs:271` | `threat_stolen_session_ends_with_a_new_password` |
 | L2. The reset link took the password that was due (low) | `crates/server/src/people/access/links.rs:250` | `fr_54_a_reset_link_refuses_the_password_that_is_due` |
