@@ -10,7 +10,7 @@ mod qr;
 
 pub use pdf::{check, pdf};
 pub use qr::qr_png;
-pub use rust_decimal::Decimal as Money;
+pub use rules::Money;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
