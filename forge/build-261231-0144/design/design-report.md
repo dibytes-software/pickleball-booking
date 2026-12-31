@@ -1,114 +1,146 @@
-# Design review
+# Design review, second look
 
-**Verdict: FIX** (31 December 2026, main at ec81338). No real user has tested the app: not tested with users. Every score
-below is one reviewer's judgment, made from pictures and a scripted walk.
+**Verdict: FIX** (31 December 2026). No real user has tested the app: not tested with users. Every score below is one
+reviewer's judgment, made from pictures and a scripted walk.
 
-The look keeps to Baize on all pages and reads as one hand's work. What holds the verdict back are three high findings
-and the open rows of the mechanical scan. All three high findings have a small repair.
+20 of the 26 findings that were open are repaired and seen again, all three high ones among them. The look keeps to Baize on
+every page. What holds the verdict back is one high finding, which the first look missed: **a double press on "Money
+arrived, approve" approves two payments.**
 
-| Criterion | Measured | |
-|---|---|---|
-| Open findings, critical or high | 0 critical, 3 high | fails |
-| Mechanical scan | SLOP 208, SLOP_GATE FAIL | fails |
-| Motion | not checked by the scan any more, see its limit below | two tests |
-| DESIGN.md | valid | passes |
-| Expert score | 26 of 40, Acceptable | passes |
-| Pictures and fonts of the app | valid | passes |
+| Criterion | First look | Now | |
+|---|---|---|---|
+| Open findings, critical or high | 3 high | 1 high | fails |
+| Mechanical scan | SLOP 208, FAIL | SLOP 0, PASS | passes |
+| DESIGN.md | valid | valid | passes |
+| Expert score | 26 of 40, Acceptable | 29 of 40, Good | passes |
+| Pictures and fonts of the app | valid | valid | passes |
+
+The script's last line: `DESIGN_VERDICT: FIX`.
+
+## Not judged yet
+
+- **The printed sales list** (#126) and its new row under Money. It came to main while this look was going on. Its code was
+  read, no picture of it was seen. On BIR papers only the new line in the first view was seen.
+- The list of bookings when nothing is found: the walk asked with a wrong address and got the full list.
+- Everything that came to main after f30d9a2.
+- Real phones, a real screen reader, the counter's printer and scanner, sunlight, and any real person.
+
+The printed list cannot turn this verdict: one open high finding is enough for FIX.
 
 ## What was looked at
 
-Mode: operate. 21 addresses on all 17 routes, at 1280x800, 390x844, 360x740 and 320x640, filled like an evening at the
-counter: 84 pictures, every contact sheet opened, no wrong or half-loaded page among them. CI run 52879430946, artifact
-`design-scan`, which GitHub deletes after 3 days.
+- **Every page at four sizes**, 104 pictures of main at d669cf9 (CI run 52902500050). All 13 contact sheets were opened, no
+  wrong or half-loaded page among them. The scan ran again at f30d9a2 (run 52905396953, clean); of those pictures only the
+  owner's two sheets were opened, because only the owner's pages had changed.
+- **A new walk** through every finding, at the page and not in the code: 129 files in the same first run. It covered phones
+  from 320 up, a tablet, forced colours, 400% zoom, wider text, no connection, four payments and six courts.
+- **A short walk for the double press**, run 52904469136.
 
-The walk went through booking, paying, rejection, check-in, desk, walk-in, block, move, refund, money, settings and the
-log, with errors made on purpose, a lost connection, a second person who was faster, and people who leave in the middle.
-CI runs 52876656420, 52878205693 and 52879199590 of the branch `part/design-walk`, which is never merged. Pictures with
-forced colours from the first two rounds were wrong (the browser drops the setting when it enlarges the window). They were
-taken again and only the new ones are judged.
+The walks are on the branch `part/design-walk-2`, which is never merged. `pictures/` holds only new pictures, made smaller.
 
-The pictures cited are in `pictures/`, made smaller.
+**A correction to the first report.** It said that every contact sheet had been opened. That was not so: player, clerk and
+owner were opened for it, `first-day` and `invited` only in an earlier scan. This time it is true for the 13 sheets of
+d669cf9.
 
-## Findings
+## The open findings
 
-All 28 are in `design-defects.tsv`, each with its page, the repair and the picture. Open: 3 high (P1), 12 medium (P2),
-11 low (P3). Closed: D-04 and D-28, repaired on main and seen again.
+All 34 rows with proof, picture and repair are in `design-defects.tsv`. 12 are open: 1 high, 5 medium, 6 low.
 
-The three high ones:
+**High**
 
-1. **D-01** Whoever paid and lost the tab cannot send the proof. The email with the private link goes out only after it.
-2. **D-02** Errors stay on a form after they are mended, so people who did everything right are told to do it again.
-3. **D-03** With forced colours nothing shows which hour, court or payment is chosen, or which page is open.
+1. **D-29, desk: a double press approves two payments.** The next payment opens by itself, and its button stands where the
+   last one was. Four tries, 150 to 1000 ms between the presses, two approvals each time. Nobody looked at the second
+   payment, its email goes out, and only Carla can reverse it. Enter twice and a double tap on a phone are safe.
+   `web/src/pages/staff/desk/Decide.tsx:60`: a payment that opened by itself takes no decision in its first second.
+
+**Medium**
+
+2. **D-30, walk-in: a name and Enter book at once**, in cash, while price, way to pay and button lie below the screen.
+   `web/src/pages/staff/desk/WalkIn.tsx:93`.
+3. **D-13, walk-in: the main button lies 200 pixels below the screen** at 1280 by 800. `WalkIn.tsx:126` to `131`. One repair
+   for both: "To collect" and the button in a foot that stays at the lower edge of the panel.
+4. **D-31, desk: after each decision the screenshot shrinks** from 295 to 223 pixels and is cut through the reference number.
+   `web/src/pages/staff/Desk.tsx:117`, `web/src/styles/desk.css:102`. The repair of D-11 brought it.
+5. **D-10, desk: the sixth court is not in view.** `web/src/styles/desk.css:92` and `:98`.
+6. **D-32, Money: the bookkeeper's lists start 1390 pixels down** beside an empty half. `web/src/styles/owner.css:69`.
+
+**Low:** D-08 main button on phones 640 high, D-17 the owner's third row, D-18 the queue's last line is still cut, D-21 the
+account number breaks inside its digits at 320, D-33 short words that break badly on narrow phones, D-34 words left over.
+
+## The five questions
+
+**The main button of the walk-in at 1280 by 800.** It still matters, and more than before. Since the cursor starts in the
+name, Enter is the natural next key, and it records a sale whose price and way to pay nobody has seen. It is medium and not
+high because the panel says at once what it booked, and Ben can move it and correct the name. Repair it before the first
+evening at the counter. A foot that stays in view is enough, the order of the fields can stay.
+
+**The sixth court.** The promise in DESIGN.md is not kept: 816 of 800 pixels on a quiet desk, 849 with a warning, 839 after an
+approval. Sixteen pixels alone would be a small thing. But the state after a decision is the usual one while Ben works
+through the queue, and there even five courts end at 816 or, with a warning open, at 920. Repair D-31 first. If warning and
+decision together still do not fit, DESIGN.md should name that exception, and that is the owner's to decide.
+
+**The screenshot after a decision.** Not good enough. It is so for each payment but the first, and the cut goes through the
+number that Ben compares. That is D-31.
+
+**The owner's three rows on a phone.** Acceptable. They cost 46 pixels on pages that Carla reads in peace, and Settings is in
+view instead of hidden at the side. It looks left over, because Settings stands alone, so D-17 stays open as low.
+
+**"Press" and the empty motion list.** Right as it is. The press is real: one element, one pixel, 80 ms, and nothing with
+reduced motion, measured again in this walk. The scanner knows no trigger that holds a button, so an entry would say
+something it cannot check. The price is that scan and verdict say nothing about motion. For that part only the two tests
+named in the first look stand as proof: `[design-motion]` in `web/tests/home.spec.ts` and `web/tests/keyboard.spec.ts`.
 
 ## Ten heuristics
 
-Notes with the key issue of each are in `design-critique.tsv`.
+The key issue of each is in `design-critique.tsv`.
 
-| Nielsen's heuristic | of 4 |
-|---|---|
-| 1 Visibility of status | 3 |
-| 2 The words of the people | 2 |
-| 3 Control and freedom | 2 |
-| 4 Consistency | 3 |
-| 5 Preventing errors | 3 |
-| 6 Recognition, not recall | 3 |
-| 7 Speed for the practised | 3 |
-| 8 Only what is needed | 3 |
-| 9 Help with errors | 2 |
-| 10 Hints and help | 2 |
-| **Together** | **26 of 40, Acceptable** |
+| Nielsen's heuristic | First look | Now |
+|---|---|---|
+| 1 Visibility of status | 3 | 3 |
+| 2 The words of the people | 2 | 3 |
+| 3 Control and freedom | 2 | 3 |
+| 4 Consistency | 3 | 3 |
+| 5 Preventing errors | 3 | 2 |
+| 6 Recognition, not recall | 3 | 3 |
+| 7 Speed for the practised | 3 | 3 |
+| 8 Only what is needed | 3 | 3 |
+| 9 Help with errors | 2 | 3 |
+| 10 Hints and help | 2 | 3 |
+| **Together, of 40** | **26** | **29, Good** |
 
-Cognitive load: 3 of 8 checks fail (hierarchy, memory, showing things step by step), which is moderate.
+Preventing errors went down, not because the app got worse there, but because the first look did not try a double press.
+
+Cognitive load: 2 of 8 checks fail. After a decision one card holds two payments, and the first view of the walk-in has no
+main button.
 
 ## Five people
 
-| Who | Red flags | Findings |
-|---|---|---|
-| First-time player on a cheap phone, from a Facebook link | 6 | D-01 D-02 D-05 D-06 D-07 D-08 |
-| Ben, clerk, people waiting at the counter | 6 | D-10 D-11 D-12 D-13 D-14 D-19 |
-| Carla, owner, Sunday evening with the bookkeeper's lists | 3 | D-15 D-16 D-26 |
-| Screen reader and keyboard only | 1 | D-13 |
-| Low vision, 400% zoom, forced colours | 2 open, 1 repaired | D-03, D-04 |
+| Who | Red flags before | Now | Open |
+|---|---|---|---|
+| First-time player on a cheap phone | 6 | 2 | D-08 D-21 |
+| Ben, clerk, people waiting at the counter | 6 | 6 | D-29 D-30 D-31 D-13 D-18 D-10 |
+| Carla, owner, Sunday evening with the bookkeeper's lists | 3 | 2 | D-32 D-17 |
+| Screen reader and keyboard only | 1 | 1 | D-30 |
+| Low vision, 400% zoom, forced colours | 3 | 1 | D-21 |
 
-The fourth was walked with the accessibility tree and the Tab key, not with a real screen reader.
+The player's side is nearly done. What is left is almost all at the counter. The fourth person was walked with the
+accessibility tree and the Tab key, not with a real screen reader.
 
 ## What works
 
-- The next free hour and court are already chosen, and each main button says what it will do: "Book Court 1".
-- When something goes wrong the way on is there: "Someone was faster" offers the next court, a lost connection says why the
-  buttons are off, and a rejection can be taken back.
-- At 400% zoom nothing runs out sideways, and the focus ring shows at every stop.
+- Whoever loses the tab after paying finds the way back to the pay page with its countdown.
+- Errors go away when they are mended, and leaving with something typed asks first.
+- With forced colours, at 400% zoom and with wider text nothing is lost but the one number of D-21.
+- What is chosen looks the same on felt and on cream.
 
 ## The scan
 
-| Rule | Count | What it is |
-|---|---|---|
-| clipped-text | 96 | words only for screen readers, invisible on purpose |
-| no-focus-style | 84 | the scanner does not read rules inside a cascade layer; the ring is there, seen in the walk |
-| nested-cards | 16 | rows of a list with a hairline, on Bookings, Money, BIR and the log |
-| nav-no-current | 8 | links that differ only in `?part=`, on Settings and Setup |
-| motion-missing | 4 | the press lasts as long as the button is held; the scanner clicks and lets go at once |
+Clean, and binding now: `web/live/design-scan.spec.ts` fails when it is not. It also runs once with motion allowed. Its 67
+notes do not count and are explained in `scan.txt`. Two limits from the first look remain, each met with a small change that
+repairs no defect: `nav-no-current` ignores what follows the "?" in an address, so the parts of Settings carry
+`aria-current="false"`, and `clipped-text` takes words for screen readers for cut-off words, so `.sr-only` has an ellipsis.
 
-The only exception in use is `--ignore gradient-text`, as the row `design-floor` allows. The page's content policy is off
-in the scanner's browser only, because it refuses the scanner's own style. Every row with its pages is in `scan.txt`.
-Until the scan is clean the test `design_scan` is skipped and proves no row.
+## What comes next
 
-**A limit of the scan: it checks no motion.** The one motion of the app is the press of a button. It is real: the test
-`[design-motion]` in `web/tests/home.spec.ts` (line 103) holds the button down and sees one pixel in 80 ms, and nothing with
-reduced motion. `web/tests/keyboard.spec.ts` books with the keyboard under reduced motion. The scanner knows the triggers
-click, hover, focus and load, and none that holds, so it reported the press as missing (the 4 above). For that reason the
-entry was taken out of `web/assets/manifest.json` after this scan. With an empty list the scanner and the verdict say
-nothing about motion. The row `design-motion` names the scanner too; for that part only the two tests stand as proof.
-
-**Two more limits, each met with a small change after this scan. Neither change repairs a defect.**
-
-- `nav-no-current` compares only the path of a link and drops what follows the "?". On Settings and Setup every part has the
-  same path, so the parts that are not open looked like the open page without a mark. They now carry `aria-current="false"`,
-  which is what a screen reader took for granted before. Styles and tests ask for the value, never for the attribute alone.
-- `clipped-text` takes words that only a screen reader reads for words that are cut off. `.sr-only` in
-  `web/src/styles/index.css` now has an ellipsis, which nobody sees. A visible text that is cut off is still reported.
-
-## What is open
-
-- The repairs of the 26 open findings, then a second look with new pictures only and a new verdict.
-- Not judged: real phones, a real screen reader, printing on the counter's printer, sunlight, and any real person.
+The repair of D-29, best together with D-30, D-13 and D-31, which touch the same three files. Then a look at those places and
+at the printed sales list, and a new verdict.
