@@ -44,9 +44,11 @@
   "watch-5": "the test copy at Railway, which only the owner can start",
   "data-copy-philippines": "the computer in the Philippines",
   "SC-9": "the drill on the test copy",
+  "threat-database-attack": "a connection from the internet can only be tried on the test copy at Railway",
   "rollback-keeps-data": "the test copy at Railway, which only the owner can start"
  },
  "claims": {
+  "logs-without-personal-data": ["_after_sc_1$", "_after_sc_2$", "_after_sc_3$", "_after_sc_4$", "_after_sc_5$", "_after_sc_6$"],
   "SC-1": [
    "until the BIR permit is there",
    "with the BIR invoice"

@@ -2,7 +2,8 @@ use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use axum::http::{Method, StatusCode};
+use axum::body::Body;
+use axum::http::{Method, StatusCode, header};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tempfile::TempDir;
@@ -444,22 +445,92 @@ async fn nfr_10_the_archive_of_a_month_is_written_once(db: PgPool) {
     assert!(compared.expect("compared").is_right());
 }
 
+/// The list of a month is opened in a spreadsheet too. The player's name is =1+1.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_text_as_code_in_the_tax_archive(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2027-02-28").await;
+    outside.make_at("2027-03-01 04:00").await;
+    let path = outside.file("tax_archive/2027-02", "archive.zip.age");
+    let mut zip = zip::ZipArchive::new(Cursor::new(outside.open(&path))).expect("zip");
+    let mut list = String::new();
+    zip.by_name("sales_document.csv")
+        .expect("list")
+        .read_to_string(&mut list)
+        .expect("read");
+    assert!(!list.contains(",=1+1"), "a formula runs: {list}");
+    assert!(list.contains(",'=1+1,"), "the name is there: {list}");
+}
+
+const EVERYTHING: &str = "/api/staff/downloads/everything.zip";
+
+/// The cookie that an owner gets for a fresh code.
+async fn pass(kit: &Kit, owner: &As) -> String {
+    let address = "/api/staff/downloads/everything";
+    let request = kit.request(Method::POST, address, owner, Uuid::now_v7());
+    let answer = kit
+        .answer(request.body(Body::empty()).expect("request"))
+        .await;
+    assert_eq!(answer.status(), StatusCode::NO_CONTENT);
+    let cookie = answer.headers()[header::SET_COOKIE].to_str().expect("text");
+    cookie.split(';').next().expect("cookie").to_owned()
+}
+
+async fn everything(kit: &Kit, who: &As, pass: &str) -> (StatusCode, Vec<u8>) {
+    let request = kit.request(Method::GET, EVERYTHING, who, Uuid::now_v7());
+    let request = request.header(header::COOKIE, pass).body(Body::empty());
+    kit.raw(request.expect("request")).await
+}
+
+/// Carla's computer stands open, or somebody has copied her cookie.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_stolen_session_does_not_open_the_data_of_everybody(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:00");
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let As::Codes(token, _) = &carla else {
+        panic!("a session with codes")
+    };
+    let stolen = As::Staff(token.clone());
+    for (method, address) in [
+        (Method::GET, EVERYTHING),
+        (Method::POST, "/api/staff/downloads/everything"),
+    ] {
+        let answer = kit.send(method, address, &stolen, Uuid::now_v7(), Value::Null);
+        let (status, body) = answer.await;
+        assert_eq!(
+            (status, &body["code"]),
+            (StatusCode::FORBIDDEN, &json!("code_needed"))
+        );
+    }
+
+    let real = pass(&kit, &carla).await;
+    let (name, value) = real.split_once('=').expect("cookie");
+    let (ends, sign) = value.split_once('.').expect("two parts");
+    let later = ends.parse::<i64>().expect("seconds") + 3600;
+    let refused = StatusCode::FORBIDDEN;
+    for made_up in [format!("{name}={later}.{sign}"), format!("{name}={ends}.")] {
+        assert_eq!(everything(&kit, &stolen, &made_up).await.0, refused);
+    }
+    assert_eq!(everything(&kit, &stolen, &real).await.0, StatusCode::OK);
+    kit.at("2027-03-03 18:01");
+    assert_eq!(everything(&kit, &stolen, &real).await.0, refused);
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_62_the_owner_downloads_everything(db: PgPool) {
     let kit = Kit::venue(db).await;
     sale(&kit, "2027-03-01").await;
-    let address = "/api/staff/downloads/everything.zip";
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let pass = pass(&kit, &carla).await;
     let ben = kit.sign_in("Ben").await;
-    assert_eq!(kit.get(address, &ben).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(everything(&kit, &ben, &pass).await.0, StatusCode::FORBIDDEN);
     assert_eq!(
-        kit.get(address, &As::Player).await.0,
+        everything(&kit, &As::Player, &pass).await.0,
         StatusCode::UNAUTHORIZED
     );
 
-    let carla = kit.sign_in("Carla").await;
-    let request = kit.request(Method::GET, address, &carla, Uuid::now_v7());
-    let request = request.body(axum::body::Body::empty()).expect("request");
-    let (status, bytes) = kit.raw(request).await;
+    let (status, bytes) = everything(&kit, &carla, &pass).await;
     assert_eq!(status, StatusCode::OK);
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip");
     let mut read = |name: &str| {

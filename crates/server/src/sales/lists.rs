@@ -242,7 +242,7 @@ fn csv_of(rows: &[Row]) -> Result<Vec<u8>, Problem> {
 }
 
 /// Text from people. One that a spreadsheet would run as a formula gets an apostrophe in front and stays text (FR-50).
-fn text(typed: &str) -> String {
+pub fn text(typed: &str) -> String {
     if typed.starts_with(|c: char| c.is_control() || "=+-@".contains(c)) {
         format!("'{typed}")
     } else {
