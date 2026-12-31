@@ -8,8 +8,7 @@ const WIDTHS = [5.4, 4.9, 4, 4, 4.4, 5.4, 6.5, 8, 6.2, 10.3, 5.4, 4.7, 5.4, 5.4,
 /** "Price before VAT" to "Total". owner.css puts the same columns on the right. */
 const isAmount = (column: number) => column >= 10 && column <= 16
 
-/** Rows in one table; the next begins on a new page. Chromium needed 6.6 GB for 6,250 rows in a single table, and 1.5 GB
- *  in tables of 500. */
+/** Rows in one table; the next begins on a new page. With a single table a full month needs twice the memory. */
 const TOGETHER = 500
 /** The kind and the numbers of a document. */
 const nameOf = (row: string[] | undefined) => String(row?.slice(1, 5))

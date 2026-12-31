@@ -110,6 +110,7 @@
 .on-paper table { width: 100%; table-layout: fixed; border-collapse: collapse }
 .on-paper table + table { break-before: page }
 .on-paper :is(th, td) { padding: 1mm .8mm; border-bottom: .5pt solid; text-align: left; vertical-align: top; overflow-wrap: anywhere }
-.on-paper th { font-weight: 600 }
+.on-paper th { font-weight: 500 }
+.on-paper thead th { font-weight: 600 }
 .on-paper th[colspan] { font-size: 9.5pt }
 .on-paper :is(th, td):nth-child(n + 11):nth-child(-n + 17) { text-align: right }

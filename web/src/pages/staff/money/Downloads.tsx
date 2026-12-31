@@ -11,11 +11,12 @@ import { Warning } from '@/ui/states'
 import { settingsQuery } from '../settings/settings'
 import { SalesOnPaper, type Paper } from './SalesOnPaper'
 
-/** The longest quarter. A year of a full venue is more than a browser can print at once: half a year fails. */
-const MOST_DAYS = 92
+/** The longest month. When all courts are full it has 2,500 rows, for which Chromium needs 4 s and 0.9 GB; a quarter
+ *  would need 9 s and 1.9 GB. */
+const MOST_DAYS = 31
 const LISTS = [
   { file: 'sales', name: 'Sales', what: 'Every invoice and credit memo' },
-  { file: 'print', name: 'Sales list on paper', what: 'The same rows and their total, to print on A4. Up to 3 months at a time' },
+  { file: 'print', name: 'Sales list on paper', what: 'The same rows and their total, to print on A4. One month at a time' },
   { file: 'discounts', name: 'Discount sales', what: 'Names and ID numbers, as the tax rules ask' },
   { file: 'bookings', name: 'Bookings', what: 'By the day of play' },
   { file: 'payments', name: 'Payments', what: 'Money that came in and refunds' },
