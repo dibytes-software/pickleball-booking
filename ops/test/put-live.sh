@@ -112,6 +112,6 @@ only_what_was_checked() {
   runs live v1.2.0
 }
 check nfr_29_the_test_copy_gets_a_version_also_when_main_has_other_workflows test_copy_follows
-check nfr_31_undo_with_put_live_brings_the_version_before_back there_and_back
+check "nfr_31_undo_with_put_live_brings_the_version_before_back sc_9_undo_brings_the_version_before_back" there_and_back
 check nfr_29_put_live_takes_only_a_version_that_passed_on_the_test_copy only_what_was_checked
 exit $failed
