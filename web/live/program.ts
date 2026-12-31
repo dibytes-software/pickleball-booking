@@ -96,8 +96,7 @@ export async function restart({ database = false } = {}) {
     execFileSync('docker', ['restart', container], { stdio: 'ignore' })
     await answers()
     // Its network card is new, and its address counts only after 2 seconds. At that moment a browser drops what it loads.
-    const waiting = () => execFileSync('ip', ['-6', 'addr', 'show', 'tentative'], { encoding: 'utf8' })
-    await expect.poll(waiting, 'the network is as it stays').toBe('')
+    await expect.poll(() => execFileSync('ip', ['-6', 'addr', 'show', 'tentative']).toString(), 'the network is as it stays').toBe('')
   }
   start(program, at, { MIGRATE: 'no' })
 }
