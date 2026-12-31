@@ -111,17 +111,23 @@ night_missing_is_reported() {
   rclone moveto "copies:pickleball/elsewhere" "copies:pickleball/nightly/$today"
   [ "$(signals nightly-copy false)" = 1 ]
 }
+# Gives one byte of a file another value. A letter written over it would change nothing where that letter already is.
+damage() { # usage: damage <file> <place>
+  local old
+  old=$(od -An -tu1 -j "$2" -N 1 "$1")
+  printf "\\x$(printf %02x $((old ^ 1)))" | dd of="$1" bs=1 seek="$2" conv=notrunc status=none
+}
 changed_archive_is_reported() {
   local file
   file=$(ls -d "$tmp"/manila/tax_archive/*/*.age | tail -1)
-  printf 'x' | dd of="$file" bs=1 seek=100 conv=notrunc status=none
+  damage "$file" 100
   refuses 'NOT DONE' fetch "$tmp/manila"
 }
 damaged_copy_is_found() {
   local file
   file=$(rclone lsf -R "copies:pickleball/nightly/$today" | grep tables)
   rclone copyto "copies:pickleball/nightly/$today/$file" "$tmp/damaged"
-  printf 'x' | dd of="$tmp/damaged" bs=1 seek=5000 conv=notrunc status=none
+  damage "$tmp/damaged" 5000
   rclone copyto "$tmp/damaged" "copies:pickleball/nightly/$today/$file" --ignore-times
   refuses '1 wrong' "$program" check nightly-copy
   rclone copy "copies:pickleball/nightly/$today" "$tmp/broken"
