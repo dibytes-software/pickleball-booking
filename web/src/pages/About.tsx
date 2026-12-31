@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from 'react'
-import { useLocation } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import type { Venue } from '@/lib/api'
-import { clockHour, peso, WEEKDAYS } from '@/lib/format'
+import { clockHour, peso, WEEKDAYS, whole } from '@/lib/format'
 import { priceRanges } from '@/lib/slots'
 import { Button } from '@/ui/Button'
 import { Page } from '@/ui/Page'
@@ -20,8 +20,14 @@ export default function About() {
     <Page title="About us" bar={<Bar />}>
       <h1 className="title">About us</h1>
       <Contact venue={venue} />
-      <h2 className="heading">Prices</h2>
+      <div>
+        <h2 className="heading">Prices</h2>
+        <p>One court, one hour, VAT included.</p>
+      </div>
       <Prices venue={venue} />
+      <Button wide asChild>
+        <Link to="/">See free courts</Link>
+      </Button>
       <Card on="cream">
         <Rules />
         <Part id="complaints" title="How to complain">
@@ -40,11 +46,22 @@ const Mail = ({ to }: { to: string }) => (
   </a>
 )
 
+/** Days in a row with the same hours are one line. */
+const openingLines = (week: Venue['opening_hours']) =>
+  [1, 2, 3, 4, 5, 6, 7]
+    .reduce<{ days: number[]; hours: string }[]>((lines, weekday) => {
+      const open = week.find((one) => one.weekday === weekday)
+      const hours = open ? `${clockHour(open.opens)} to ${clockHour(open.closes)}` : 'Closed'
+      const last = lines.at(-1)
+      if (last?.hours !== hours) return [...lines, { days: [weekday], hours }]
+      return [...lines.slice(0, -1), { hours, days: [...last.days, weekday] }]
+    }, [])
+    .map(({ days, hours }): [string, string] => {
+      const [first, last] = [days[0], days[days.length - 1]].map((weekday) => WEEKDAYS[weekday % 7].slice(0, 3))
+      return [first === last ? first : `${first} to ${last}`, hours]
+    })
+
 function Contact({ venue }: { venue: Venue }) {
-  const lines = venue.opening_hours.length > 0 && [1, 2, 3, 4, 5, 6, 7].map((weekday): [string, string] => {
-    const open = venue.opening_hours.find((one) => one.weekday === weekday)
-    return [WEEKDAYS[weekday % 7].slice(0, 3), open ? `${clockHour(open.opens)} to ${clockHour(open.closes)}` : 'Closed']
-  })
   return (
     <Card>
       <h2 className="heading">{venue.trade_name}</h2>
@@ -55,16 +72,16 @@ function Contact({ venue }: { venue: Venue }) {
         <br />
         <Mail to={venue.email} />
       </p>
-      {lines && <Ledger lines={lines} />}
+      {venue.opening_hours.length > 0 && <Ledger lines={openingLines(venue.opening_hours)} />}
       <Button look="main" wide asChild>
-        <a href={`tel:${venue.phone.replace(/\s/g, '')}`}>Call the venue, {venue.phone.replaceAll(' ', '\u00a0')}</a>
+        <a href={`tel:${venue.phone.replace(/\s/g, '')}`}>Call the venue, {whole(venue.phone)}</a>
       </Button>
     </Card>
   )
 }
 
 const Prices = ({ venue: { prices } }: { venue: Venue }) => (
-  <Table caption="Prices for one court and one hour, VAT included">
+  <Table caption="Prices">
     <thead>
       <tr>
         <th scope="col">When</th>

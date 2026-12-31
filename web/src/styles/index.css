@@ -17,11 +17,18 @@
 /* Forced colours: the reader's own few colours take the place of ours, and the materials say nothing any more. What is
    chosen or open stays marked. Outside the layers, because Baize gives each material its own background. */
 @media (forced-colors: active) {
-  :is([aria-pressed="true"], .waiting[aria-current], .part[aria-current]),
-  :is([aria-pressed="true"], .waiting[aria-current], .part[aria-current]) * { forced-color-adjust: none; color: HighlightText; border-color: HighlightText; text-shadow: none }
-  :is([aria-pressed="true"], .waiting[aria-current], .part[aria-current]) { background: Highlight; box-shadow: none; outline-color: CanvasText }
+  :is([aria-pressed="true"], .waiting[aria-current="true"], .part:is([aria-current="page"], [aria-current="step"])),
+  :is([aria-pressed="true"], .waiting[aria-current="true"], .part:is([aria-current="page"], [aria-current="step"])) * { forced-color-adjust: none; color: HighlightText; border-color: HighlightText; text-shadow: none }
+  :is([aria-pressed="true"], .waiting[aria-current="true"], .part:is([aria-current="page"], [aria-current="step"])) { background: Highlight; box-shadow: none; outline-color: CanvasText }
   .top :is(a:not([aria-current]), .wordmark) { border-color: Canvas }
 }
+
+/* Outside the layers, so that no component can take the focus ring away. Colour and distance stay with the components.
+   Headings that take the focus after a change of page carry tabindex -1 and show none. */
+:focus-visible:not([tabindex="-1"]) { outline-style: solid }
+
+/* Words only for a screen reader. They are invisible on purpose; the design scan would take them for words cut off. */
+.sr-only { text-overflow: ellipsis }
 
 /* Tailwind knows only the tokens. p-3 is space-3 (22px); a class such as p-5 or text-sm from elsewhere does nothing
    or gives a token, so no measure can slip in by accident. */

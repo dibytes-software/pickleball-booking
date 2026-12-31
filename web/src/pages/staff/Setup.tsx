@@ -62,7 +62,7 @@ function Steps({ settings }: { settings: Settings }) {
           {ORDER.map((step, count) => (
             <li key={step} className="grid">
               <Button asChild look={step === now ? 'up' : 'quiet'} className="part">
-                <Link to={`?step=${step}`} aria-current={step === now ? 'step' : undefined}>
+                <Link to={`?step=${step}`} aria-current={step === now ? 'step' : false}>
                   <span>
                     {count + 1}. {step === LAST ? 'Open booking' : stepName(step)}
                   </span>
