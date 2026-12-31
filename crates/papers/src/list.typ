@@ -4,12 +4,15 @@
 
 #let ink = rgb("#1f3633")
 #let caption = text.with(font: ("Montserrat", "Newsreader"), weight: 600)
-// A long word may go on in the next line, so that it never runs into the next column. Numbers and codes stand alone
-// in their cell, and some of those cells are narrow.
+// A long word may go on in the next line, after a dash if it has one, so that it never runs into the next column.
+// A number or a code stands alone in its cell, and some of those cells are narrow.
 #let loose(cell) = {
-  let long = if cell.contains(" ") { regex("\S{12}") } else { regex("\S{6}") }
-  [#cell.replace(long, part => part.text + "\u{200b}")]
+  let part = if cell.contains(" ") { regex("[^-\u{200b}]{10}") } else { regex("[^-\u{200b}]{5}") }
+  let split(word) = word.text.replace("-", "-\u{200b}").replace(part, some => some.text + "\u{200b}")
+  cell.replace(regex("\S{11,}"), split)
 }
+// Amounts stand on the right and stay whole.
+#let is-amount(x) = p.totals.at(x) != ""
 
 #set document(title: p.title, author: p.seller.registered_name)
 #set text(font: ("Newsreader", "Montserrat"), weight: 500, size: 7.5pt, fill: ink, lang: "en", hyphenate: false)
@@ -35,11 +38,11 @@
 
 #table(
   columns: p.columns.map(((_, width)) => width * 1fr),
-  align: (x, _) => if p.totals.at(x) == "" { left } else { right },
+  align: (x, _) => if is-amount(x) { right } else { left },
   inset: (x: 0.8mm, y: 1mm),
   stroke: (_, y) => (bottom: if y == 0 { 1pt + ink } else { 0.5pt + ink.lighten(60%) }),
   table.header(..p.columns.map(((name, _)) => [#name])),
-  ..p.rows.flatten().map(loose),
+  ..p.rows.map(row => row.enumerate().map(((x, cell)) => if is-amount(x) { cell } else { loose(cell) })).flatten(),
   table.hline(stroke: 1pt + ink),
-  [Total], ..p.totals.slice(1).map(loose),
+  [Total], ..p.totals.slice(1),
 )

@@ -201,7 +201,7 @@ const MOST_PRINTED: usize = 4000;
 
 /// How much of the page's width each column of the sales list gets.
 const WIDTHS: [u32; 18] = [
-    29, 26, 24, 24, 26, 29, 40, 35, 40, 52, 32, 26, 32, 32, 26, 28, 32, 26,
+    33, 28, 24, 24, 27, 33, 38, 36, 40, 57, 32, 26, 32, 32, 26, 28, 32, 27,
 ];
 
 /// "Price before VAT" to "Total".

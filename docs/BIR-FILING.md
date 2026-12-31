@@ -21,7 +21,7 @@ Until this is finished, the app sends payment receipts and staff write paper inv
 |---|---|---|---|
 | 1 | Owner | Fill in the venue's tax details on the **test copy**: **Settings**, **Venue** and **Certificate** | 10 minutes |
 | 2 | Owner | On the test copy open **Settings**, **BIR papers and numbers**. Print the three samples. Each says SAMPLE and uses no real number | 10 minutes |
-| 3 | Owner | Still on the test copy: save made-up numbers there, such as TEST-1 with today's date, and **Start emailed invoices**. Without that there is no invoice to refund or correct. Make a few bookings, approve them, refund one and correct one. Then **Money**, **Lists for the bookkeeper**: choose that day, download **Printable sales list** and print it. Then **BIR papers and numbers**, **Open the log**, **Print this page** | 30 minutes |
+| 3 | Owner | Still on the test copy: save made-up numbers there, such as TEST-1 with today's date, and **Start emailed invoices**. Without that there is no invoice to refund or correct. Make a few bookings, approve them, refund one and correct one. Then **Money**, **Lists for the bookkeeper**: choose that day, download **Printable sales list** and print it. Then **BIR papers and numbers**, **Open the log**, choose the same day and **Print this page** | 30 minutes |
 | 4 | Owner | Print the [process chart](#process-chart) and fill in and print the [system description](#system-description). On GitHub this page shows the charts as pictures | 15 minutes |
 | 5 | Accountant | Prepare the sworn statement. The owner signs it before a notary | 1 day |
 | 6 | Owner | File everything for the **acknowledgement certificate** at your revenue district office, or as it says today | About 3 working days |
