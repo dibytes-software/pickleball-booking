@@ -118,7 +118,7 @@ dialog.panel { position: fixed; inset: 0 0 0 auto; margin: 0; border: 0; width: 
 .top { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); font-weight: 500 }
 .top .wordmark { font-size: 30px; margin-right: var(--space-2) }
 .top a { padding: var(--space-frame) 0 var(--space-2); border-bottom: 3px solid #0000 }
-.top a[aria-current] { font-weight: 600; border-color: var(--gold) }
+.top a[aria-current]:not(.wordmark) { font-weight: 600; border-color: var(--gold) }
 .top > :last-child { margin-left: auto }
 .staff { padding: var(--space-1) var(--space-3) var(--space-3); display: grid; gap: var(--space-frame) }
 @media (max-width: 600px) { .top, .staff { padding-inline: var(--space-frame) } }
