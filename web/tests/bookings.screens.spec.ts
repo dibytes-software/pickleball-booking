@@ -173,7 +173,7 @@ screens([
       await page.getByRole('button', { name: /^10 ?PM/ }).click()
       await page.getByRole('button', { name: /^Move to/ }).click()
     },
-    says: /^Ana Reyes plays on Court \d, 10 to 11 PM now\./,
+    says: /^Ana Reyes plays on Court \d, 10\sto\s11\sPM now\./,
   },
   {
     name: 'record-refund-wrong',

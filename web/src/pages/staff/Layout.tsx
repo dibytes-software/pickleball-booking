@@ -67,15 +67,16 @@ export function StaffPage({ title, beside, inSettings, children }: { title: stri
         <NavLink to="/staff/bookings">Bookings</NavLink>
         <NavLink to="/staff/to-settle">To settle</NavLink>
         <NavLink to="/staff/money">Money</NavLink>
-        {me.role === 'owner' && (
-          <Link to="/staff/settings" aria-current={pathname === '/staff/settings' ? 'page' : inSettings}>
-            Settings
-          </Link>
-        )}
       </div>
+      {/* outside the links: on a phone it stands in the first row, in the place of the name, and the pages fit into one more */}
+      {me.role === 'owner' && (
+        <Link to="/staff/settings" aria-current={pathname === '/staff/settings' ? 'page' : inSettings}>
+          Settings
+        </Link>
+      )}
       <span className="flex items-center gap-frame">
         {beside}
-        {me.name}
+        <span className={me.role === 'owner' ? 'max-[600px]:hidden' : undefined}>{me.name}</span>
         <SignOut />
       </span>
     </nav>
