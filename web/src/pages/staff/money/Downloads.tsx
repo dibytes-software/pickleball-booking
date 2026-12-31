@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Day } from '@/lib/api'
+import { addDays } from '@/lib/format'
 import { file } from '@/lib/http'
 import { save } from '@/lib/save'
 import { Button } from '@/ui/Button'
@@ -27,6 +28,7 @@ export function Downloads({ today }: { today: Day }) {
     get.reset()
     setDays((before) => ({ ...before, ...part }))
   }
+  const lastMonth = addDays(`${today.slice(0, 7)}-01`, -1) // its last day
   const wrong = days.from && days.to ? (days.from > days.to ? 'The last day comes before the first one.' : get.error?.fields.to) : 'Choose both days.'
   return (
     <Card on="cream">
@@ -36,6 +38,9 @@ export function Downloads({ today }: { today: Day }) {
         <Field label="From" name="from" type="date" value={days.from} max={today} onChange={(event) => change({ from: event.target.value })} />
         <Field label="To" name="to" type="date" value={days.to} max={today} onChange={(event) => change({ to: event.target.value })} error={wrong} />
       </div>
+      <Button className="justify-self-start" onClick={() => change({ from: `${lastMonth.slice(0, 7)}-01`, to: lastMonth })}>
+        Last month
+      </Button>
       <ul className="lines">
         {LISTS.map(({ file: list, name, what }) => (
           <li key={list} className="line-up">

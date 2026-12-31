@@ -148,7 +148,7 @@ test('[SC-6] fixing a mistake: a wrong approval is reversed and the log keeps bo
   await (await moneyBack(ben, 'Ana Reyes', { amount: '150', day: '2027-07-19', reference: '9001223344' })).click()
   await expect(ben.getByText('The refund of ₱150.00 to Ana Reyes is recorded.')).toBeVisible()
   await expect(card(ben, 'Money')).toContainText('Sent back₱150.00')
-  for (const part of ['Refund recorded', '₱150.00', '19 July 2027', '9001223344']) await expect(card(ben, 'History')).toContainText(part)
+  for (const part of ['Refund recorded', '₱150.00', 'Mon 19 Jul 2027', '9001223344']) await expect(card(ben, 'History')).toContainText(part)
   expect((await salesOf(carla)).at(-1)).toEqual(['Credit memo', '000002', '000002', 'Ana Reyes', '-150.00'])
 
   // 4.
