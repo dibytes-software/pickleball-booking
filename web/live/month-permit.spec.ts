@@ -113,7 +113,9 @@ test('[SC-14] getting the BIR approvals: Carla prints the samples and the log, t
     expect(await printed(trial, 'Print this page')).toContain(code)
   }
   await print()
-  // The BIR may return the papers. Then she prints them again; the page asks for nothing that would stand in the way.
+  // The BIR may return the papers. The paper that she files by says how long she has. Then she prints them again; the page
+  // asks for nothing that would stand in the way.
+  expect(filing).toContain('correct them within 30 days and file again. The 20 working days start again')
   await print()
 
   // Thursday 8 July, on the live site: the certificate is here. Opening day comes before the permit.
