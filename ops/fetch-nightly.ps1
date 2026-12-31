@@ -52,6 +52,8 @@ try {
     # The Philippines are 8 hours ahead of world time all year.
     $lastNight = [DateTime]::UtcNow.AddHours(8).ToString('yyyy-MM-dd')
     $nights = Join-Path $my.folder 'nightly'
+    # Somebody may have put nights that are still to come into the storage. If they stayed, the real ones would not be fetched.
+    Get-ChildItem -Directory $nights | Where-Object { $_.Name -match '^\d{4}-\d\d-\d\d$' -and $_.Name -gt $lastNight } | Remove-Item -Recurse
     Test-Copy (Join-Path $nights $lastNight)
     $archives = Join-Path $my.folder 'tax_archive'
     if (Test-Path $archives) {
