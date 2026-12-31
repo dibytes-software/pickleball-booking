@@ -1,7 +1,8 @@
-// The job that moves the branch "test-copy" forward has to wait for every other job of ci.yml. usage: node ops/test/workflow.mjs
+// ci.yml runs on every change and every week, and its job that moves the branch "test-copy" forward waits for every other job.
+// usage: node ops/test/workflow.mjs [another file than ci.yml]
 import { readFileSync } from 'node:fs';
 
-const text = readFileSync('.github/workflows/ci.yml', 'utf8');
+const text = readFileSync(process.argv[2] ?? '.github/workflows/ci.yml', 'utf8');
 const jobs = [...text.slice(text.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):\s*$/gm)].map((m) => m[1]);
 const last = text.slice(text.indexOf('\n  test-copy:'));
 const needs = /^ {4}needs: \[([^\]]*)\]/m.exec(last)?.[1].split(',').map((s) => s.trim()) ?? [];
@@ -12,8 +13,14 @@ if (!needs.length || forgotten.length) {
   console.error(`test-copy does not wait for: ${forgotten.join(', ') || 'anything'}. Add it to "needs".`);
   process.exitCode = 1;
 }
-// "if: always()" or "continue-on-error" would let a red job through.
-if (/if:.*(always|failure|cancelled)\(\)/.test(last) || /^ {4}continue-on-error/m.test(text)) {
+// Every branch and every path, and once a week for flaws that became known since.
+const start = text.slice(text.indexOf('\non:'), text.indexOf('\njobs:'));
+if (!/^ {2}push:\s*$/m.test(start) || !/^ {2}schedule: \[\{ cron: '\d+ \d+ \* \* \d' \}\]/m.test(start) || /paths|branches/.test(start)) {
+  console.error('ci.yml has to run on every push and once a week');
+  process.exitCode = 1;
+}
+// "if: always()" at the end, or "continue-on-error" at any job or step, would let something red through.
+if (/if:.*(always|failure|cancelled)\(\)/.test(last) || /^\s*(- )?continue-on-error/m.test(text)) {
   console.error('test-copy must not run after a job that failed');
   process.exitCode = 1;
 }

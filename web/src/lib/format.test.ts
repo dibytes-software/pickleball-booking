@@ -28,6 +28,8 @@ test('the day changes at midnight in Manila, not in London', () => {
   expect(f.momentOf('2027-03-03', 6)).toBe('2027-03-02T22:00:00Z')
   expect(f.addDays('2027-03-01', 30)).toBe('2027-03-31')
   expect(f.weekday('2027-03-07')).toBe(7)
+  for (const typed of ['2027-03-1x', '2027-02-31', '2027-3-1', '1', '']) expect(f.isDay(typed)).toBe(false)
+  expect(f.isDay('2028-02-29')).toBe(true)
 })
 
 test('a day is called by the word people use', () => {

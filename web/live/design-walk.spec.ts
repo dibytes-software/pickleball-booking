@@ -34,7 +34,7 @@ const step = async (name: string, act: () => Promise<unknown>) => {
   }
 }
 const box = async (what: Locator) => {
-  const at = await what.first().boundingBox()
+  const at = await what.first().boundingBox({ timeout: 1000 }).catch(() => null) // null: it is not there
   return at && { top: Math.round(at.y), bottom: Math.round(at.y + at.height), left: Math.round(at.x), right: Math.round(at.x + at.width) }
 }
 const size = (page: Page) => page.evaluate(() => ({ wide: document.documentElement.scrollWidth, high: document.documentElement.scrollHeight }))
@@ -45,6 +45,7 @@ const focused = (page: Page) =>
     const el = document.activeElement as HTMLInputElement | null
     return `${el?.tagName} ${el?.getAttribute('aria-label') ?? el?.labels?.[0]?.textContent ?? el?.textContent ?? ''}`.slice(0, 90)
   })
+test.use({ actionTimeout: 10_000 })
 const PHONE = { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true }
 
 async function stops(page: Page, most = 60) {
@@ -301,12 +302,17 @@ test('walk: staff', async ({ visit }) => {
     await expect(ben.getByRole('dialog', { name: 'Leave without saving?' })).toBeVisible()
     await see(ben, 'walk-in-leave-question')
     await ben.getByRole('button', { name: 'Stay here' }).click()
+    await calm(ben)
     note('walk-in after Stay here', { name: await panel.getByLabel('Name', { exact: true }).inputValue(), focus: await focused(ben) })
     // people in a hurry: the name and Enter, without looking down
     await panel.getByLabel('Name', { exact: true }).press('Enter')
     await ben.waitForTimeout(1500)
     await see(ben, 'walk-in-after-enter')
     note('walk-in after Enter', { panel: (await panel.innerText()).slice(0, 400) })
+    // it was a mistake: what can Ben do about it?
+    await panel.getByRole('link', { name: 'Open the booking' }).click()
+    await whole(ben, 'walk-in-by-mistake')
+    note('ways out of a walk-in booked by mistake', await ben.locator('main').getByRole('button').or(ben.locator('main').getByRole('link')).allInnerTexts())
   })
   await step('walk-in stops', async () => {
     await ben.goto('/staff?panel=walk-in')

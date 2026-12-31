@@ -15,13 +15,12 @@ use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
 use crate::auth::Me;
-use crate::sales::make_files;
 use crate::{App, Problem};
 
 const PASS: &str = "__Host-everything";
 const SECONDS: i64 = 60;
-/// How long the page waits for papers that have no PDF yet.
-const PATIENCE: Duration = Duration::from_secs(20);
+/// How often this looks, twice a second, whether the worker has made the last PDFs. It comes round every 2 seconds.
+const LOOKS: u32 = 12;
 
 /// POST /api/staff/downloads/everything
 pub async fn give(
@@ -39,18 +38,20 @@ pub async fn give(
 
 /// Asked here, because a browser shows no sentence when a download fails.
 async fn all_papers_are_there(app: &App) -> Result<(), Problem> {
-    // After a move to a new system there may be thousands to draw. The worker goes on with those.
-    if let Ok(made) = tokio::time::timeout(PATIENCE, make_files(app)).await {
-        made?;
-    }
-    let missing = sqlx::query_scalar!(
-        r#"select count(*) as "n!" from sales_document d
-           where not exists (select from document_file f where f.document_id = d.id)"#
-    )
-    .fetch_one(&app.db)
-    .await?;
-    if missing == 0 {
-        return Ok(());
+    let mut missing = 0;
+    for look in 0..LOOKS {
+        if look > 0 {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+        }
+        missing = sqlx::query_scalar!(
+            r#"select count(*) as "n!" from sales_document d
+               where not exists (select from document_file f where f.document_id = d.id)"#
+        )
+        .fetch_one(&app.db)
+        .await?;
+        if missing == 0 {
+            return Ok(());
+        }
     }
     let message = format!(
         "PDFs still missing: {missing}. The file would not hold every invoice, so there is none yet. Try again in a few minutes."
