@@ -294,7 +294,7 @@ test('[screen-desk] a walk-in with a number that was used before asks why, until
   counter(api).on(WALK_IN, () => refuse(400, REASON_NEEDED))
   await page.goto('/staff?panel=walk-in')
   const panel = page.getByRole('dialog', { name: 'Add a walk-in' })
-  const [number, book] = [panel.getByLabel('Reference number'), panel.getByRole('button', { name: /is paid, book/ })]
+  const [number, book] = [panel.getByRole('textbox', { name: 'Reference number' }), panel.getByRole('button', { name: /is paid, book/ })]
   await panel.getByLabel('Name', { exact: true }).fill('Ramon')
   await panel.getByRole('button', { name: 'GCash' }).click()
   await number.fill('5021 334 771 209')

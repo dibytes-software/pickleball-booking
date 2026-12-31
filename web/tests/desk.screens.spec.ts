@@ -302,7 +302,7 @@ screens([
     open: async (page) => {
       await page.getByLabel('Name', { exact: true }).fill('Ramon')
       await page.getByRole('button', { name: 'GCash' }).click()
-      await page.getByLabel('Reference number').fill('5021 334 771 209')
+      await page.getByRole('textbox', { name: 'Reference number' }).fill('5021 334 771 209')
       await book(page)
     },
     says: 'This reference number was used on 3 Dec.',
