@@ -1,6 +1,7 @@
-use std::io::{Cursor, Read};
+use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::process::Command;
+use std::sync::{Arc, Mutex};
 
 use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
@@ -10,12 +11,12 @@ use sqlx::PgPool;
 use tempfile::TempDir;
 use uuid::Uuid;
 
-use super::check::{What, compare};
+use super::check::{self, What, compare};
 use super::make;
 use super::restored::{Seen, after_restore};
 use crate::activity::{self, By, Entry};
 use crate::mail::{self, Letter};
-use crate::observe::tests::watcher_for;
+use crate::observe::tests::{heard, watcher_for};
 use crate::testkit::{As, Kit, manila};
 
 /// The test venue with a folder of its own as the storage outside, and the owner's key.
@@ -23,18 +24,25 @@ struct Outside {
     kit: Kit,
     folder: TempDir,
     key: age::pq::Identity,
+    /// What the watcher has heard.
+    told: Arc<Mutex<Vec<String>>>,
 }
 
 impl Outside {
     async fn new(db: PgPool) -> Self {
         let mut kit = Kit::venue(db).await;
-        watcher_for(&mut kit).await; // one that answers, or each copy tries again for 6 seconds
+        let told = watcher_for(&mut kit).await; // one that answers, or each copy tries again for 6 seconds
         let folder = tempfile::tempdir().expect("folder");
         let key = age::pq::Identity::generate();
         let settings = Arc::make_mut(&mut kit.app.settings);
         settings.copy_endpoint = format!("file://{}", folder.path().display());
         settings.copy_public_key = key.to_public();
-        Self { kit, folder, key }
+        Self {
+            kit,
+            folder,
+            key,
+            told,
+        }
     }
 
     async fn make_at(&self, time: &str) {
@@ -79,6 +87,54 @@ impl Outside {
         age::decrypt(&self.key, &std::fs::read(path).expect("file"))
             .expect("the owner's key opens it")
     }
+
+    /// All that the copies still say, opened with the owner's key and unpacked.
+    fn readable(&self) -> String {
+        let mut said = Vec::new();
+        for path in files(self.folder.path()) {
+            if path.extension().is_none_or(|e| e != "age") {
+                said.extend(std::fs::read(&path).expect("file"));
+                continue;
+            }
+            let bytes = self.open(&path);
+            if bytes.starts_with(b"PGDMP") {
+                said.extend(as_sql(&bytes));
+            } else if bytes.starts_with(b"PK") {
+                let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip");
+                for i in 0..zip.len() {
+                    let mut file = zip.by_index(i).expect("file");
+                    file.read_to_end(&mut said).expect("read");
+                }
+            } else {
+                said.extend(bytes);
+            }
+        }
+        String::from_utf8_lossy(&said).into_owned()
+    }
+}
+
+fn files(folder: &Path) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(folder).expect("folder");
+    entries
+        .map(|entry| entry.expect("entry").path())
+        .flat_map(|path| match path.is_dir() {
+            true => files(&path),
+            false => vec![path],
+        })
+        .collect()
+}
+
+/// A copy of the database as the commands that would fill an empty one. In the file itself the rows are packed.
+fn as_sql(dump: &[u8]) -> Vec<u8> {
+    let mut file = tempfile::NamedTempFile::new().expect("file");
+    file.write_all(dump).expect("written");
+    let made = Command::new("pg_restore")
+        .arg("--file=-")
+        .arg(file.path())
+        .output()
+        .expect("pg_restore");
+    assert!(made.status.success());
+    made.stdout
 }
 
 /// Ana's booking for 7 PM, approved, with invoice 1 and its PDF.
@@ -179,6 +235,38 @@ async fn data_derived_reconciles_a_damaged_invoice_file_and_a_missing_email_are_
     assert_eq!(email.wrong(), ["00000000-0000-7000-8000-0000000000b1"]);
 }
 
+/// One night all is well, before the next one byte of a copy changes, and before the last one Ana's email with the QR code
+/// is gone. The clock stands still, so that no copy is late.
+#[sqlx::test(migrations = "../../migrations")]
+async fn watch_5_the_nightly_check_reports_a_damaged_copy_and_a_missing_email(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2027-03-03").await;
+    outside.make_at("2027-03-03 19:30").await;
+    heard(&outside.told);
+    let night = async |day: i8| {
+        let day = jiff::civil::date(2027, 3, day);
+        let checked = check::nightly(&outside.kit.app, day).await;
+        checked.expect("checked");
+        heard(&outside.told)
+    };
+    assert_eq!(night(4).await, ["/nightly-check"]);
+
+    let copy = outside.file("nightly/2027-03-03", "tables.dump.age");
+    let good = std::fs::read(&copy).expect("file");
+    let mut bad = good.clone();
+    bad[good.len() / 2] ^= 1;
+    std::fs::write(&copy, bad).expect("damaged");
+    assert_eq!(night(5).await, ["/nightly-check/fail"]);
+
+    std::fs::write(&copy, good).expect("repaired");
+    assert_eq!(night(6).await, ["/nightly-check"]);
+    sqlx::raw_sql("delete from email")
+        .execute(&outside.kit.admin)
+        .await
+        .expect("no email");
+    assert_eq!(night(7).await, ["/nightly-check/fail"]);
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn nfr_9_one_copy_an_hour_and_old_ones_go(db: PgPool) {
     let outside = Outside::new(db).await;
@@ -209,6 +297,44 @@ async fn nfr_9_one_copy_an_hour_and_old_ones_go(db: PgPool) {
         ["2027-03-16", "2027-03-17"],
         "14 nights"
     );
+}
+
+/// Ana asks to be forgotten on the evening of her game. The copies from before still name her, the last one for 14 nights.
+/// The same for the computer in the Philippines is in ops/test/manila.ps1.
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_erasure_complete_in_every_copy_30_days_later(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2027-03-03").await;
+    outside.make_at("2027-03-03 19:30").await;
+    let carla = outside.kit.sign_in_with_codes("Carla").await;
+    let ana = json!({"email": "ana@example.com"});
+    let path = "/api/staff/privacy/delete";
+    let (status, deleted) = outside.kit.post(path, &carla, ana).await;
+    assert_eq!(status, StatusCode::OK, "{deleted}");
+
+    // The last one is her screenshot, in the way PostgreSQL writes bytes.
+    let marks = [
+        "ana@example.com",
+        "0917 123 4567",
+        "639171234567",
+        "70696374757265",
+    ];
+    for (night, still_there) in [
+        ("2027-03-04", [true, true, true, false]),
+        ("2027-03-16", [true, true, true, false]),
+        ("2027-03-17", [false; 4]),
+        ("2027-04-02", [false; 4]),
+    ] {
+        outside.make_at(&format!("{night} 04:00")).await;
+        let said = outside.readable();
+        assert_eq!(
+            marks.map(|mark| said.contains(mark)),
+            still_there,
+            "{night}"
+        );
+        assert!(said.contains("=1+1"), "the sale itself stays");
+    }
+    assert_eq!(outside.periods("tax_archive"), ["2027-03"]);
 }
 
 /// Entries with nothing special in them.

@@ -372,7 +372,7 @@ These can only be shown on a real test copy. Everything for them is prepared; no
 | rollback-keeps-data | Book once between "put live" and undo | The booking is still there | |
 | NFR-29 | Look at the times on GitHub and Railway for that change | On the test copy within 15 minutes | |
 | NFR-31 | Follow [Undo](#4-undo) and [Restore](#5-restore) without help | Both work | |
-| NFR-8 | During that restore, compare the bookings and the invoice total before and after | Same to the centavo, within 4 hours | |
+| NFR-8, data-restore-drill, SC-9 | Before that restore book once, wait 5 minutes, book again, and start way A at once. Choose the minute before the second booking. Compare the other bookings and the invoice total before and after | Railway offers that minute, so at most 5 minutes can be missing. The first booking is there, the second is not. Same to the centavo, within 4 hours | |
 | NFR-8 | Restore a copy once at a company whose database login is not named `postgres`. CI shows it with a stand-in | `RESTORED`, and `pickleball-booking migrate` works there | |
 | NFR-31 | During the restore of way A: enter both lines of step 3 with the new service's name | `/readyz` says `ready`, and the password is sealed again | |
 | data-copy-philippines | Restart the computer in the Philippines in the evening and let nobody sign in | After 6 AM the new night is in the folder, and `nightly-copy` is green | |

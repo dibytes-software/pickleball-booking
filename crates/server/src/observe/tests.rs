@@ -26,7 +26,7 @@ pub async fn watcher_for(kit: &mut Kit) -> Arc<Mutex<Vec<String>>> {
     told
 }
 
-fn heard(told: &Mutex<Vec<String>>) -> Vec<String> {
+pub fn heard(told: &Mutex<Vec<String>>) -> Vec<String> {
     std::mem::take(&mut *told.lock().expect("book"))
 }
 
