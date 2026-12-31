@@ -385,6 +385,7 @@ async fn recheck_164_the_papers_and_the_money_agree(db: PgPool) {
             let (status, r) = act(&kit, &ben, &code, "refund", back(amount)).await;
             assert_eq!(status, StatusCode::OK, "{kind:?} {amount}: {r}");
             kit.at(&format!("{hour}:30"));
+            let ben = kit.sign_in("Ben").await;
             let (status, r) = act(&kit, &ben, &code, "no-card", json!({"method": "cash"})).await;
             assert_eq!(status, StatusCode::OK, "{kind:?} {amount}: {r}");
             let sums = "select
