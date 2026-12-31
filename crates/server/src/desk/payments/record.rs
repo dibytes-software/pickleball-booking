@@ -174,8 +174,9 @@ pub async fn used_before(app: &App, db: &mut PgConnection, id: Uuid) -> sqlx::Re
     let Some(print) = p.picture_print else {
         return Ok(used);
     };
-    // ponytail: compares with every earlier picture of the same method and amount, about 1 KB each; when opening a
-    // payment gets slow after years, keep a coarse key of the picture in an index.
+    // ponytail: reads every picture of the same method and amount, about 2 KB each. After five years that is 48 MB for
+    // the most common amount; the job "load" in CI prints how long it takes. When that is too slow, compare once when
+    // the proof arrives and keep the result.
     let mut same = Vec::new();
     {
         let mut others = sqlx::query!(
