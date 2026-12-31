@@ -120,4 +120,3 @@
 .on-paper th[colspan] { font-size: 9.5pt }
 .on-paper :is(th, td):nth-child(n + 11):nth-child(-n + 17) { text-align: right }
 .on-paper :is(th, td):nth-child(18) { padding-left: 3mm }
-.on-paper td:nth-child(18) { white-space: nowrap }
