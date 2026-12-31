@@ -37,6 +37,7 @@ Reading a package's source is free: `~/.cargo/registry/src/*/<name>-<version>/`.
 - You own the files named in your task. Need a change elsewhere? Make it if it is a few obvious lines, otherwise ask in your report.
 - Commit small and often: `feat: …`, `fix: …`, `test: …`, `docs: …`, `ci: …`. No signature lines from tools.
 - When a piece works: `git fetch && git merge origin/main`, push, wait for green, then `gh pr create` with a title such as `feat: holds and proof` and `gh pr merge --squash`. Then go on from the new `origin/main`. Merge early, at the latest after each finished group of features, because others build on it.
+- The title decides the version: `fix:` gives v1.0.1, `feat:` gives v1.1.0, `feat!:` gives v2.0.0, and `docs:`, `test:` or `ci:` give none. After the green run of `main`, `release.yml` writes the version and `CHANGELOG.md` and starts the checks once more for that commit. Only then can the owner put that version live.
 - Is `main` red after your merge? Repair it before anything else.
 - Never force-push, never rewrite `main`, never skip a check, never weaken a test to get it green.
 
