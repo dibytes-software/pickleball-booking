@@ -161,6 +161,22 @@ fn gv_11_no_card_at_the_door() {
     }
 }
 
+/// The example of issue #38: the player pays the discount back and keeps the goodwill.
+#[test]
+fn gv_11_no_card_after_goodwill() {
+    let senior = amounts(peso("400.00"), Some(DiscountKind::Senior));
+    let left = senior.total - peso("50.00");
+    assert_eq!(left, peso("235.71"));
+    assert_eq!(to_pay_without_card(&senior), peso("114.29"));
+    assert_eq!(
+        figures(invoice_without_card(&senior, left)),
+        ["312.50", "0.00", "37.50", "350.00"]
+    );
+    // without goodwill it is the full price
+    let full = amounts(peso("400.00"), None);
+    assert_eq!(invoice_without_card(&senior, senior.total), full);
+}
+
 #[test]
 fn gv_12_part_of_a_booking_is_lost() {
     let lost = |kind| {
