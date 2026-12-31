@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.2](https://github.com/dibytes-software/pickleball-booking/compare/v1.0.1...v1.0.2) (2026-12-31)
+
+### Bug Fixes
+
+* a version reaches the test copy also when its packages come from the cache ([#159](https://github.com/dibytes-software/pickleball-booking/issues/159)) ([3d4d3a6](https://github.com/dibytes-software/pickleball-booking/commit/3d4d3a6c389ec77cfbe71c7aceb17db0c4be25fa))
+
 ## [1.0.1](https://github.com/dibytes-software/pickleball-booking/compare/v1.0.0...v1.0.1) (2026-12-31)
 
 ### Bug Fixes
