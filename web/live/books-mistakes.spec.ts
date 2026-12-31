@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { buysOnline, card, emailedCode, moneyBack, papers, sells, subjects, typeCode } from './desk'
+import { buysOnline, card, emailedCode, moneyBack, papers, reverse, sells, subjects, typeCode } from './desk'
 import { bookAddress, expect, h1, hold, hour, sendProof, someone, test } from './players'
 import { newSystem, refusalOf, rowsOf, sql, sqlAsApp } from './program'
 import { approve, asOwner, atDesk, chooseReason, download, inQueue, rejectButton, startInvoices, type Owner } from './staff'
@@ -13,15 +13,6 @@ async function begin(visit: Parameters<typeof asOwner>[0], { firstNumber = 1 } =
   const carla = await asOwner(visit)
   await startInvoices(carla)
   return { carla, ben: await atDesk(visit) }
-}
-
-async function reverse({ page }: Owner, code: string, reason: string) {
-  await page.goto(`/staff/bookings/${code}`)
-  await page.getByRole('button', { name: 'Reverse the approval' }).click()
-  const panel = page.getByRole('dialog', { name: 'Reverse the approval' })
-  await panel.getByLabel('Reason').fill(reason)
-  await panel.getByRole('button', { name: 'Reverse the approval' }).click()
-  await expect(page.getByText('The approval is reversed. The payment waits at the desk again.')).toBeVisible()
 }
 
 /** What the server says when somebody with this page's session sends it a request that no button sends. */
