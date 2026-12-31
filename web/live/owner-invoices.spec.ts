@@ -1,8 +1,8 @@
 import { expect, test, type Person } from './players'
-import { outbox, rowsOf, setClock, textOf } from './program'
+import { newSystem, outbox, rowsOf, textOf } from './program'
 import { approve, approveButton, asOwner, atDesk, CERTIFICATE, download, openPayment, payment, paysOnline, PERMIT, pressWithCode, startInvoices } from './staff'
 
-// Monday 5 July 2027. After this test emailed invoices are on, and there is no way back.
+// Monday 5 July 2027, on a new system with the test venue.
 
 /** The paper in the email that tells the player about the approval. */
 async function paperOf({ email }: Person) {
@@ -14,7 +14,7 @@ async function paperOf({ email }: Person) {
 }
 
 test('[FR-38] with certificate and permit typed and confirmed, the next approval emails an invoice with both numbers; the sale before keeps its paper invoice; one number alone changes nothing', async ({ visit }) => {
-  await setClock('2027-07-05 10:00')
+  await newSystem('2027-07-05 10:00')
   const { person: ana } = await paysOnline(visit, 'Ana Una', '2027-07-05 19:00', { court: 2 })
   const { person: leo } = await paysOnline(visit, 'Leo Una', '2027-07-05 20:00', { court: 2 })
   const { person: ramon } = await paysOnline(visit, 'Ramon Una', '2027-07-05 21:00', { court: 2 })

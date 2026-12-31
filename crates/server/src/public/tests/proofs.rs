@@ -332,3 +332,50 @@ async fn a_proof_that_is_refused_anyway_does_not_take_a_turn(db: PgPool) {
         assert_eq!(fields.keys().collect::<Vec<_>>(), [wrong]);
     }
 }
+
+/// The three steps of the scenario. What stands behind each of them has tests of its own.
+#[sqlx::test(migrations = "../../migrations")]
+async fn sc_11_someone_pokes_around(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let hers = link(&held(&kit, 1, 2, NINE).await);
+    proven(&kit, &hers).await;
+    let payment: Uuid = sqlx::query_scalar("select payment_id from screenshot")
+        .fetch_one(&kit.admin)
+        .await
+        .expect("a screenshot");
+    let As::Link(text) = &hers else {
+        panic!("a link")
+    };
+    let (code, secret) = text.split_once('.').expect("code and secret");
+    let other = if secret.starts_with('A') { 'B' } else { 'A' };
+    let edited = As::Link(format!("{code}.{other}{}", &secret[1..]));
+    let picture = |id: Uuid| format!("/api/staff/payments/{id}/picture");
+    for (path, who) in [
+        ("/api/booking".to_owned(), &edited),
+        (picture(payment), &As::Player),
+        (picture(payment), &edited),
+        (picture(Uuid::now_v7()), &As::Player),
+    ] {
+        let answer = kit.get(&path, who).await;
+        let nothing = json!({"code": "not_found", "message": "Not found"});
+        assert_eq!(answer, (StatusCode::NOT_FOUND, nothing), "{path}");
+    }
+
+    let mia = link(&held(&kit, 2, 3, NINE).await);
+    let program = [b"MZ\x90\x00".as_slice(), &[0; 4000]].concat();
+    for file in [program, vec![0xff; 50 * 1024 * 1024]] {
+        let body = form("gcash", REFERENCE, &file);
+        let answer = send(&kit, &mia, Uuid::now_v7(), body).await;
+        assert_eq!(refusal(&answer), (400, "check_fields"));
+    }
+
+    let mut taken = 0;
+    for n in 0..20 {
+        let hour = format!("2027-03-04 {}:00", 10 + n / 5);
+        let form = player(&kit, 10 + n, n as i32 % 5 + 1, &[&hour]);
+        if hold_from(&kit, "192.0.2.1", &form).await.0 == StatusCode::OK {
+            taken += 1;
+        }
+    }
+    assert_eq!(taken, 6, "of 20 courts without paying");
+}

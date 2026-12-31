@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import { expect, test as base, type BrowserContextOptions, type Locator, type Page } from '@playwright/test'
-import { momentIn, programTime } from './program'
+import { decodeQR } from 'qr/decode.js'
+import { momentIn, outbox, programTime, type Mail } from './program'
 
 /** `visit()` opens the site as somebody new: a browser of their own, on an internet connection of their own as the host
  *  reports it, with a clock that agrees with the program's. So set the program's clock first.
@@ -91,4 +92,24 @@ export async function sendProof(page: Page) {
   await fillProof(page)
   await proofButton(page).click()
   await expect(h1(page)).toHaveText("We're checking your payment")
+}
+
+/** The code on the page of a confirmed booking. */
+export const bookingCode = async (page: Page) => (await page.getByText(/^[A-Z0-9]{3}-[A-Z0-9]{3}$/).textContent())!
+export const subjects = async (to: string) => (await outbox(to)).map((mail) => mail.subject)
+/** The private link in an email: "Open your booking", or "Set your password" for staff. */
+export const linkIn = (mail: Mail) => mail.html!.match(/href="([^"]+\/(?:booking|staff\/password)#[^"]+)"/)![1]
+
+/** What a scanner reads in a picture of a QR code. */
+export async function readQr(page: Page, picture: Buffer) {
+  const blank = await page.context().newPage()
+  const { width, height, data } = await blank.evaluate(async (base64) => {
+    const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob())
+    const paper = new OffscreenCanvas(image.width, image.height).getContext('2d')!
+    paper.drawImage(image, 0, 0)
+    const dots = paper.getImageData(0, 0, image.width, image.height).data
+    return { width: image.width, height: image.height, data: [...dots] }
+  }, picture.toString('base64'))
+  await blank.close()
+  return decodeQR({ width, height, data: Uint8Array.from(data) })
 }

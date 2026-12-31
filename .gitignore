@@ -14,4 +14,7 @@ node_modules
 /web/screens
 /web/test-results
 /web/playwright-report
+/web/design-scan
+# the design scanner of forge, which CI fetches: it belongs to others and never comes into this repository
+/scanner
 /results

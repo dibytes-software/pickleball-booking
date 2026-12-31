@@ -88,8 +88,9 @@ async fn fr_12_private_booking_page(db: PgPool) {
 
     let id = booking["documents"][0]["id"].as_str().expect("a document");
     let path = format!("/api/booking/documents/{id}");
-    let early = kit.get(&path, &ana).await;
-    assert_eq!(refusal(&early), (404, "not_ready"));
+    // She may press the moment the approval shows, before the worker has saved the file.
+    let early = fetch(&kit, &path, &ana).await;
+    assert_eq!(early.0, StatusCode::OK);
     sales::make_files(&kit.app).await.expect("printed");
     let (status, kind, keep, pdf) = fetch(&kit, &path, &ana).await;
     assert_eq!(status, StatusCode::OK);
@@ -103,6 +104,7 @@ async fn fr_12_private_booking_page(db: PgPool) {
         .expect("a file");
     assert!(saved.starts_with(b"%PDF"));
     assert!(pdf == saved, "the player gets the saved file");
+    assert!(early.3 == saved, "and the same bytes before it is saved");
 
     // A reversed approval takes the code for the door away.
     sqlx::query("update booking set state = 'to_check'")

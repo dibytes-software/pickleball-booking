@@ -149,7 +149,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
-    strategy: { fail-fast: false, matrix: { part: [player, clerk, door, papers, owner] } }
+    strategy: { fail-fast: false, matrix: { part: [player, clerk, door, papers, owner, access, design, privacy] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -165,14 +165,30 @@ jobs:
       - run: npx playwright install chromium --only-shell
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: app, path: program }
-      - if: matrix.part == 'owner' # the program makes "Download everything" with them
+      - if: matrix.part == 'privacy' # the program makes "Download everything" with them
         run: bash ops/test/postgres-tools.sh
         working-directory: .
       - run: bash ops/test/start-app.sh program/pickleball-booking results/app
         working-directory: .
         env: { VENUE_SQL: web/live/venue.sql }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils > /dev/null # pdftotext
+      # To put a new version in place of the one before, as in the drills.
+      - if: matrix.part == 'privacy'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: before, key: program-none, restore-keys: program- }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.part == 'design' # the scanner of forge, only for this run: it is not ours to keep here
+        with:
+          repository: Jss-on/autoforge
+          ref: 114b91361c272d445364c6659382470b1f1db521
+          path: scanner
+          sparse-checkout: /scripts/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - run: npx playwright test --config live "live/${{ matrix.part }}-"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.part == 'design'
+        with: { name: design-scan, path: web/design-scan, retention-days: 3 } # findings, pictures, contact sheets
       - run: bash ops/test/logs.sh results/app/app.log
         if: always()
         working-directory: .
@@ -293,11 +309,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: write }
-    env: { GH_TOKEN: "${{ github.token }}", REFS: "repos/${{ github.repository }}/git/refs" }
+    env: { GH_TOKEN: "${{ github.token }}" }
     steps:
-      - run: |
-          gh api -X PATCH "$REFS/heads/test-copy" -f sha="$GITHUB_SHA" -F force=true --silent ||
-            gh api "$REFS" -f ref=refs/heads/test-copy -f sha="$GITHUB_SHA" --silent
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash ops/move-branch.sh test-copy "$GITHUB_SHA"
 
   # GitHub keeps 10 GB of caches and throws out the rest. Of each kind only the newest stays, so that the ones in use fit.
   old-caches:

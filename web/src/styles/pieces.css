@@ -6,7 +6,7 @@ html:has(dialog:modal) { overflow: hidden }
 .figure { font: 500 24px/1.1 var(--font-serif) }
 .bz-link { text-decoration-line: underline } /* Tailwind's reset takes it away */
 .bz-card, .letter-paper { display: grid; gap: var(--space-frame); align-content: start }
-.bz-btn { text-align: center }
+.bz-btn { text-align: center; transition-property: transform } /* only the press moves, no shadow when an answer arrives (DESIGN.md, Motion) */
 @media (prefers-reduced-motion: reduce) { .bz-btn:not(:disabled):active { transform: none } }
 .bz-btn[aria-disabled="true"] { cursor: progress }
 .bz-btn.wide { width: 100%; min-height: 54px }
@@ -118,7 +118,7 @@ dialog.panel { position: fixed; inset: 0 0 0 auto; margin: 0; border: 0; width: 
 .top { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); font-weight: 500 }
 .top .wordmark { font-size: 30px; margin-right: var(--space-2) }
 .top a { padding: var(--space-frame) 0 var(--space-2); border-bottom: 3px solid #0000 }
-.top a[aria-current] { font-weight: 600; border-color: var(--gold) }
+.top a[aria-current]:not(.wordmark) { font-weight: 600; border-color: var(--gold) }
 .top > :last-child { margin-left: auto }
 .staff { padding: var(--space-1) var(--space-3) var(--space-3); display: grid; gap: var(--space-frame) }
 @media (max-width: 600px) { .top, .staff { padding-inline: var(--space-frame) } }

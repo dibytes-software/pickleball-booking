@@ -23,6 +23,7 @@ test('[FR-47] one tap from the first page: name, address, phone, email, prices, 
   await expect(page.getByRole('heading', { name: 'How to complain' })).toBeAttached()
   await expect(page.getByText('Tell the counter, call us or write to us. We answer within 7 days.')).toBeAttached()
   await expect(page.getByRole('heading', { name: 'How we use your details' })).toBeAttached()
+  await expect(page.getByText('If we corrected your name, the old and the new one stand in it')).toBeAttached()
 })
 
 test('[FR-4] "How we use your details" leads right to that part', async ({ page, api }) => {

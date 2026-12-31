@@ -408,7 +408,7 @@ async fn fr_34_an_invoice_with_every_item_of_the_table(db: PgPool) {
         );
     }
     for (path, who, status) in [
-        (path.as_str(), &As::Player, StatusCode::UNAUTHORIZED),
+        (path.as_str(), &As::Player, StatusCode::NOT_FOUND),
         ("/api/staff/documents/x", &ben, StatusCode::NOT_FOUND),
         (
             "/api/staff/documents/00000000-0000-7000-8000-000000000009",
@@ -596,6 +596,18 @@ async fn fr_37_before_the_permit_a_payment_receipt(db: PgPool) {
             .expect("nothing")
             .is_none()
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_clock_that_is_set_back_leaves_no_paper_without_its_file(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-20 17:00:00");
+    make_files(&kit.app).await.expect("nothing to draw");
+    kit.at("2027-03-02 17:00:00");
+    ana().sold(&kit).await;
+    make_files(&kit.app).await.expect("files");
+    let files = "select count(*) from document_file";
+    assert_eq!(kit.count(files).await, 1);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

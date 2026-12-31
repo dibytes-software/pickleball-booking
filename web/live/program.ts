@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHmac, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, readlinkSync } from 'node:fs'
 import { expect, type Page } from '@playwright/test'
 
@@ -11,6 +12,7 @@ export type Mail = {
   at: string
   to: string[]
   subject: string
+  reply_to?: string
   html?: string
   text?: string
   attachments?: { filename: string; content: string }[]
@@ -18,9 +20,10 @@ export type Mail = {
 export type Signal = { name: string; ok: boolean; at: string }
 
 async function ask(url: string, body?: object) {
-  // The program takes changes only from its own pages, and knows them by this address.
-  const headers = { 'content-type': 'application/json', origin: app }
-  const answer = await fetch(url, body && { method: 'POST', headers, body: JSON.stringify(body) })
+  // The program takes changes only from its own pages, and knows them by this address. A kept connection would end with
+  // the program at a restart(), and Node may not hear of it before the next request.
+  const headers = { 'content-type': 'application/json', origin: app, connection: 'close' }
+  const answer = await fetch(url, { headers, ...(body && { method: 'POST', body: JSON.stringify(body) }) })
   if (!answer.ok) throw new Error(`${url} answered ${answer.status}`)
   return answer
 }
@@ -41,6 +44,17 @@ export const outbox = async (to = ''): Promise<Mail[]> => (await ask(`${standIns
 
 /** From now on Resend refuses every email, or takes them again. */
 export const switchMail = (on: boolean) => ask(`${standIns}/${on ? 'up' : 'down'}`, {})
+
+/** What Resend tells the program about an email later, with its signature. The key is the one in ops/test/settings.sh. */
+export async function report(mail: Mail, type: 'email.delivered' | 'email.bounced') {
+  const id = randomUUID()
+  const at = String(Math.floor(Date.parse(await programTime()) / 1000))
+  const body = JSON.stringify({ type, data: { email_id: mail.id } })
+  const signature = createHmac('sha256', Buffer.from('bWFkZS11cC1mb3ItdGVzdHM=', 'base64')).update(`${id}.${at}.${body}`).digest('base64')
+  const headers = { 'content-type': 'application/json', 'svix-id': id, 'svix-timestamp': at, 'svix-signature': `v1,${signature}` }
+  const answer = await fetch(`${app}/hooks/resend`, { method: 'POST', headers, body })
+  if (!answer.ok) throw new Error(`the report was refused: ${answer.status}`)
+}
 
 /** What the program told the watcher, oldest first. */
 export const signals = async (): Promise<Signal[]> => (await ask(`${standIns}/signals`)).json()
@@ -73,26 +87,54 @@ async function stop() {
 const start = (program: string, at: string, how: object) =>
   execFileSync('bash', ['ops/test/start-app.sh', program], { cwd: root, env: { ...process.env, TEST_CLOCK: at, ...how }, stdio: 'ignore' })
 
-/** Stops the program and starts it again on the same database. Its clock goes on. */
-export async function restart() {
+/** Stops the program and starts it again on the same database. Its clock goes on. `database`: PostgreSQL restarts too. */
+export async function restart({ database = false } = {}) {
   const at = await programTime()
-  start(await stop(), at, { MIGRATE: 'no' })
+  const program = await stop()
+  if (database) {
+    const container = execFileSync('docker', ['ps', '-q', '--filter', 'publish=5432'], { encoding: 'utf8' }).trim()
+    execFileSync('docker', ['restart', container], { stdio: 'ignore' })
+    await answers()
+  }
+  start(program, at, { MIGRATE: 'no' })
+}
+
+/** Puts another version of the program in place as Railway does: stop, bring the tables up to date, start. Gives the
+ *  version that ran before. */
+export async function putInPlace(version: string) {
+  const at = await programTime()
+  const before = await stop()
+  start(version, at, {})
+  return before
+}
+
+/** The clean-up of this night, which is due from 3 AM on. The program looks for it when it starts, and then once a minute. */
+export async function cleanUp(day: string) {
+  await setClock(`${day} 03:01`)
+  await restart()
+  const done = `select count(*) from job_run where name = 'clean_up' and period = '${day}' and done_at is not null`
+  await expect.poll(() => sql(done), `the clean-up of ${day}`).toBe('1')
 }
 
 const DATABASE = process.env.DATABASE_OWNER_URL ?? 'postgres://postgres:ci-only@localhost:5432/booking'
 const psql = (database: string, ...what: string[]) => execFileSync('psql', [database, '-qAt', '-v', 'ON_ERROR_STOP=1', ...what], { encoding: 'utf8' }).trim()
 
 /** Runs SQL as the owner of the tables, for what no page can do, and gives what psql prints: values apart by |. */
-export const sql = (text: string) => psql(DATABASE, '-c', text)
+export const sql = (text: string, database = DATABASE) => psql(database, '-c', text)
+/** Waits until PostgreSQL takes questions, after a start. */
+export const answers = (database = DATABASE) => expect(() => sql('select 1', database)).toPass({ timeout: 30_000 })
+/** Every row of every table as text. */
+export const allRows = () => execFileSync('pg_dump', ['--data-only', DATABASE], { encoding: 'utf8', maxBuffer: 2 ** 28 })
 
 /** The program on a new database, at this moment in Manila, with the test venue of venue.sql, or with nothing at all as
- *  on the first day. Everything from before is gone, so a test that calls it does so first. */
-export async function newSystem(manila: string, { venue = true } = {}) {
+ *  on the first day. Everything from before is gone, so a test that calls it does so first. `limits: 1` gives each
+ *  internet connection the limits of the live site; the usual hundredfold lets many tests share a runner. */
+export async function newSystem(manila: string, { venue = true, limits = 100 } = {}) {
   const program = await stop()
   const name = new URL(DATABASE).pathname.slice(1)
   psql(DATABASE.replace(/[^/]+$/, 'postgres'), '-c', `drop database ${name} with (force)`, '-c', `create database ${name}`)
   await forget()
-  start(program, momentIn(manila), venue ? { VENUE_SQL: 'web/live/venue.sql' } : {})
+  start(program, momentIn(manila), { LIMIT_FACTOR: String(limits), ...(venue && { VENUE_SQL: 'web/live/venue.sql' }) })
 }
 
 /** The rows of a list for the bookkeeper. Each value has the name of its column. */
