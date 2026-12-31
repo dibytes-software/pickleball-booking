@@ -77,7 +77,7 @@ const logStates: State[] = [
 ]
 
 const stays = [
-  'The name on 2 bookings, with invoices and receipts, until Fri 31 Dec 2037. The tax rules ask for it.',
+  'The name on 2 bookings, with invoices and receipts, until Thu 31 Dec 2037. The tax rules ask for it.',
   'The activity log for 10 years, with email addresses and mobile numbers shortened.',
 ]
 const found: PersonFound = { bookings: [line('Ana Reyes', '2027-03-06', 19), line('Ana Reyes', '2027-02-10', 8, { code: 'AR2-7HN' })], pictures: 2, emails: 5, stays }
