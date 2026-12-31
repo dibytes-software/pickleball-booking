@@ -2,7 +2,7 @@
 //! it only in memory: internet addresses are never written down.
 
 use std::collections::HashMap;
-use std::hash::Hash;
+use std::hash::{BuildHasher, Hash};
 use std::net::{IpAddr, Ipv6Addr};
 use std::num::NonZeroU32;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -55,8 +55,9 @@ pub struct Limits {
 }
 
 const MINUTE: Duration = Duration::from_secs(60);
-// ponytail: after this many unknown emails the count starts anew. A flood could then tell which emails exist, but
-// never open an account; count them in the database if that ever matters.
+// ponytail: after this many unknown emails, and after a restart, their count starts anew, and that of staff does not.
+// And only the lock of a real person ends early, by a reset link. Someone who watches for that could learn which
+// emails exist, but never open an account; count strangers in the database if that ever matters.
 const MOST: usize = 50_000;
 
 /// Wrong tries: the fifth locks for 15 minutes.
@@ -88,6 +89,18 @@ impl<K: Eq + Hash> Tries<K> {
         if let Some((tries, _)) = self.all().get_mut(who) {
             *tries = (*tries - 1).max(0);
         }
+    }
+
+    /// Somebody signed in, so that one count began anew. The same has to happen to unknown emails now and then, or
+    /// only those of people who work here would ever do it. So each unknown email follows one person, by a hash that
+    /// is different after each start: nobody outside can work out whom. A lock stays, because behind one nobody
+    /// could have signed in.
+    pub fn follow(&self, place: u64, people: u64) {
+        let mut all = self.all();
+        let hasher = all.hasher().clone();
+        all.retain(|who, (tries, _)| {
+            *tries >= WRONG_PASSWORDS || hasher.hash_one(who) % people.max(1) != place
+        });
     }
 
     /// Everything was right: the count starts anew.
