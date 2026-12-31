@@ -1,7 +1,7 @@
 // Stands in for Resend and for the watcher in tests. Nothing leaves the computer it runs on.
 // usage: node ops/test/stand-ins.mjs [port, 8025]
 //
-// Resend    POST /emails               keeps the email and answers {"id"}, as Resend does
+// Resend    POST /emails               keeps the email and answers {"id"}, as Resend does; 409 for a used key with another email
 //           GET  /outbox?to=<address>  the emails so far, oldest first, as they were sent: subject, html, text, attachments
 //           POST /down, POST /up       from now on every email is refused with 503, or taken again
 // Watcher   any  /watch/<name>[/fail]  keeps the signal
@@ -25,14 +25,17 @@ const read = async (request) => {
 const take = async (request) => {
   if (down) return [503, { name: 'service_unavailable', message: 'Switched off by the test' }]
   if (!/^Bearer .+/.test(request.headers.authorization ?? '')) return [401, { name: 'missing_api_key', message: 'No key' }]
-  const mail = JSON.parse(await read(request))
+  const text = await read(request)
+  const mail = JSON.parse(text)
   if (!mail.from || !mail.to || !mail.subject || !(mail.html || mail.text)) {
     return [422, { name: 'validation_error', message: 'from, to, subject and html or text are needed' }]
   }
   const key = request.headers['idempotency-key']
-  if (key && sent.has(key)) return [200, { id: sent.get(key) }]
+  const first = sent.get(key)
+  if (first && first.text !== text) return [409, { name: 'invalid_idempotent_request', message: 'This key came with another email' }]
+  if (first) return [200, { id: first.id }]
   const id = randomUUID()
-  if (key) sent.set(key, id)
+  if (key) sent.set(key, { id, text })
   outbox = [...outbox, { ...mail, id, at: new Date().toISOString(), to: [mail.to].flat() }]
   return [200, { id }]
 }

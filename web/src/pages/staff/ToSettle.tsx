@@ -11,7 +11,7 @@ import { Choice } from '@/ui/Choice'
 import { Panel } from '@/ui/Dialog'
 import { Field } from '@/ui/Field'
 import { Card } from '@/ui/pieces'
-import { Loading, Message, Problem, Stale } from '@/ui/states'
+import { Loading, Message, Off, Problem, Stale } from '@/ui/states'
 import { SHUT, useAddress } from './desk/address'
 import { waited, WHY } from './desk/words'
 import { StaffPage } from './Layout'
@@ -52,6 +52,7 @@ export default function ToSettle() {
           ) : (
             <Card on="cream">
               <p>Money without a court for it, the oldest first. Give each entry a new time, a refund, or a written reason.</p>
+              {off && <Off />}
               <ul className="entries" aria-label="To settle">
                 {entries.map((line) => (
                   <Entry
@@ -86,25 +87,25 @@ function Entry({ entry, off, onOpen }: {
   const { id, booking, why, amount, method, purpose, created_at, mobile, email } = entry
   const { code, name, slot } = booking
   const lost = lostCourt(entry)
+  const about = `${METHODS[method]}${purpose === 'difference' ? ', the difference paid at the door' : ''}. ${WHY[why]}`
   const way = (panel: string) => ({ 'data-opens': `${panel} ${id}`, disabled: off, onClick: () => onOpen(panel) })
   return (
     <li>
       <div className="grid gap-1 [overflow-wrap:anywhere]">
-        <div className="over">
-          <h2 className="heading">{peso(amount)}</h2>
+        <h2 className="over">
+          <span className="heading">{peso(amount)}</span>{' '}
           <Link to={`/staff/bookings/${code}`} className="bz-link">
             {name}, {code}
           </Link>
-        </div>
+        </h2>
         <p>
-          {METHODS[method]}
-          {purpose === 'difference' && ', the difference paid at the door'}. {WHY[why]} It was {slot.court}, {when(slot.starts_at, slot.ends_at)}.
+          {about} It was {slot.court}, <span className="whitespace-nowrap">{when(slot.starts_at, slot.ends_at)}</span>.
         </p>
         <p className="small">
           Waits {waited(created_at, now).replace('just now', 'since a moment ago')}. {[mobile, email].filter(Boolean).join(', ') || 'No mobile number and no email address.'}
         </p>
       </div>
-      <div className="act" role="group" aria-label={`Ways out for ${name}, ${code}, ${peso(amount)}`}>
+      <div className="act" role="group" aria-label={`Ways out for ${name}, ${code}, ${peso(amount)}, ${about}`}>
         {lost && <Button {...way('move')}>New time</Button>}
         <Button {...way('refund')}>Refund</Button>
         {/* staff took the difference at the door themselves, so the server refuses "no money" for it */}

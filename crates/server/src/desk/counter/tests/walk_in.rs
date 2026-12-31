@@ -230,3 +230,94 @@ async fn data_idempotent_retry_of_a_walk_in(db: PgPool) {
     assert_eq!(kit.count("select count(*) from payment").await, 1);
     assert_eq!(kit.count("select count(*) from activity_log").await, 1);
 }
+
+/// Ben forgot the discount. The owner reverses, Ben rejects and enters the same paper again (FR-39).
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_38_a_rejected_sale_gives_its_paper_back(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    kit.at("2027-03-03 18:00:00");
+    let (ben, carla) = (kit.sign_in("Ben").await, kit.sign_in("Carla").await);
+    let mut sale = cash(1, "2027-03-03 19:00", "Ramon");
+    sale["paper"] = json!({"number": "000124", "date": "2027-03-03"});
+    let (status, first) = enter(&kit, &ben, &sale).await;
+    assert_eq!(status, StatusCode::OK, "{first}");
+    let text = |value: &Value| value.as_str().expect("text").to_owned();
+    let code = text(&first["booking"]["booking"]["code"]);
+    let payment = text(&first["booking"]["payments"][0]["id"]);
+    let step = |what: &str, body: Value| {
+        let path = format!("/api/staff/payments/{payment}/{what}");
+        let (kit, ben) = (&kit, &ben);
+        async move {
+            let (status, answer) = kit.post(&path, ben, body).await;
+            assert_eq!(status, StatusCode::OK, "{answer}");
+        }
+    };
+    let no_money = json!({"reason": "no_money", "amount_arrived": "0.00"});
+    let why = json!({"reason": "The discount was forgotten"});
+    let (status, r) = act(&kit, &carla, &code, "reverse", why.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    step("reject", no_money.clone()).await;
+
+    // Taken back while nobody else has used the paper: the next invoice cites it again.
+    step("take-back", Value::Null).await;
+    step("approve", json!({"amount_arrived": "400.00"})).await;
+    let cites =
+        "select count(*) from sales_document where kind = 'invoice' and paper_number = '000124'";
+    assert_eq!(kit.count(cites).await, 2);
+    let (status, r) = act(&kit, &carla, &code, "reverse", why).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    step("reject", no_money).await;
+
+    sale["discount"] = json!({"kind": "senior", "id_number": "SC-0001"});
+    let (status, second) = enter(&kit, &ben, &sale).await;
+    assert_eq!(status, StatusCode::OK, "{second}");
+    assert_eq!(second["booking"]["paper_number"], "000124");
+    assert_eq!(second["booking"]["amounts"]["total"], "285.71");
+    assert_eq!(kit.count(cites).await, 3);
+
+    // Now the paper belongs to the second sale, also when the first rejection is taken back.
+    step("take-back", Value::Null).await;
+    let r = look(&kit, &ben, &code).await;
+    assert_eq!(
+        (
+            &r["booking"]["state"],
+            &r["paper_number"],
+            &r["paper_needed"]
+        ),
+        (&json!("no_court"), &Value::Null, &json!(false))
+    );
+    let entry = &r["history"][0];
+    assert_eq!(entry["old_value"]["paper_number"], "000124");
+    assert_eq!(entry["new_value"]["paper_number"], Value::Null);
+}
+
+/// Nobody could email the invoice of a walk-in. The address comes later, and the second one also gets a new court.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_34_an_invoice_that_never_went_out(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    kit.at("2027-03-03 17:00:00");
+    let ben = kit.sign_in("Ben").await;
+    let hour = "2027-03-03 19:00";
+    for (court, moved) in [(1, false), (2, true)] {
+        let (status, answer) = enter(&kit, &ben, &cash(court, hour, "Leo")).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        let code = answer["booking"]["booking"]["code"].as_str().expect("code");
+        let address = json!({"name": "Leo", "email": "leo@courts.example", "mobile": null});
+        let (status, r) = act(&kit, &ben, code, "contact", address).await;
+        assert_eq!(status, StatusCode::OK, "{r}");
+        let may = r["may"].as_array().expect("may");
+        assert!(may.contains(&json!("send_again")), "{may:?}");
+        if moved {
+            let place = json!({"court_id": 3, "hours": [manila(hour)]});
+            let (status, r) = act(&kit, &ben, code, "move", place).await;
+            assert_eq!(status, StatusCode::OK, "{r}");
+        }
+        let (status, r) = act(&kit, &ben, code, "send-again", Value::Null).await;
+        assert_eq!(status, StatusCode::OK, "{r}");
+    }
+    let first_copies = "select count(*) from email e join sales_document d on d.id = e.document_id
+        where e.kind = 'yours' and d.number in (42, 43) and e.data->'reprint' is null";
+    assert_eq!(kit.count(first_copies).await, 2);
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Looks at a running program that browsers have used. In its log every line has time, level and, inside a request, its
+# Looks at a running program that browsers have used, after causing some errors. In its log every line has time, level and, inside a request, its
 # number, and nothing that the database knows about a person (NFR-27). In what a browser can load stands no secret.
 # usage: ops/test/logs.sh <log file>     The program and the database are those of ops/test/settings.sh.
 source "$(dirname "$0")/check.sh"
@@ -55,6 +55,7 @@ no_secret_in_what_a_browser_loads() {
 }
 
 check configuration_no_secret_reaches_the_browser no_secret_in_what_a_browser_loads
+check threat_leak_in_logs_errors_repeat_nothing_that_was_typed node ops/test/errors.mjs "$PUBLIC_URL" "$log"
 check nfr_27_every_log_line_has_time_level_and_request_number every_line_has_its_parts
 check nfr_27_nothing_about_people_or_keys_in_the_logs nothing_about_people
 exit $failed
