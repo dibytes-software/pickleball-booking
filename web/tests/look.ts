@@ -88,6 +88,8 @@ function faults({ colors, avoid, touch }: { colors: string[]; avoid: string[]; t
     if (!shown(el) || (el.matches('a') && el.closest('p'))) continue
     const box = (el.matches('input[type=checkbox]') ? (el.closest('label') ?? el) : el).getBoundingClientRect()
     if (touch && box.height < 44) say(`${Math.round(box.height)}px high to press`, el)
+    const { transitionDuration, transitionProperty } = getComputedStyle(el)
+    if (parseFloat(transitionDuration) > 0 && transitionProperty !== 'transform') say(`${transitionProperty} moves, not only the press`, el)
   }
   for (const el of root.querySelectorAll('button, label, th, nav a, legend, summary')) {
     for (const word of avoid) if (new RegExp(`\\b${word}\\b`, 'i').test(el.textContent ?? '')) say(`"${word}" is not a word of the glossary`, el)

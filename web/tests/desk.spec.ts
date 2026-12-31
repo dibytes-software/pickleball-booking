@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { ApproveRequest, BlockRequest, RejectRequest, WalkInRequest } from '../src/lib/api'
 import { momentOf } from '../src/lib/format'
-import { ANA, block, counter, decided, desk, deskDay, door, hits, LEO, line, MIA, payment, RAMON, reused, walkedIn } from './desk.fixtures'
+import { ANA, block, counter, decided, desk, deskDay, door, hits, LEO, line, MIA, payment, RAMON, REASON_NEEDED, reused, walkedIn } from './desk.fixtures'
 import { problem, TODAY } from './fixtures'
 import { expect, noConnection, refuse, test } from './harness'
 
@@ -224,6 +224,18 @@ test.describe('with the worker of the counter', () => {
     await expect(page.getByRole('button', { name: 'Add a walk-in' })).toBeDisabled()
   })
 
+  test('[screen-offline-desk] the textures are kept although the browser reports none of them and other files twice', async ({ page, api }) => {
+    await page.addInitScript(() => {
+      const all = PerformanceObserverEntryList.prototype.getEntries
+      PerformanceObserverEntryList.prototype.getEntries = function () {
+        const reported = all.call(this).filter(({ name }) => !name.endsWith('.webp'))
+        return [...reported, ...reported]
+      }
+    })
+    await ready(page, api)
+    expect((await kept(page)).files).toEqual(expect.arrayContaining(['green', 'navy', 'gold', 'cream'].map((name) => `/media/${name}.webp`)))
+  })
+
   test('after signing out nothing of the desk is left on the device, and no answer was ever among the files', async ({ page, api }) => {
     await ready(page, api)
     const { last, files } = await kept(page)
@@ -297,6 +309,41 @@ test('[screen-desk] a walk-in: the queue stays in view, the price comes from the
   ])
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByLabel('What arrived')).toHaveValue('850')
+})
+
+test('[screen-desk] a walk-in with a number that was used before asks why, until the number changes', async ({ page, api }) => {
+  const WALK_IN = 'POST /api/staff/walk-ins'
+  const sent = () => api.called(WALK_IN).map((request) => (request.postDataJSON() as WalkInRequest).reuse_reason)
+  counter(api).on(WALK_IN, () => refuse(400, REASON_NEEDED))
+  await page.goto('/staff?panel=walk-in')
+  const panel = page.getByRole('dialog', { name: 'Add a walk-in' })
+  const [number, book] = [panel.getByRole('textbox', { name: 'Reference number' }), panel.getByRole('button', { name: /is paid, book/ })]
+  await panel.getByLabel('Name', { exact: true }).fill('Ramon')
+  await panel.getByRole('button', { name: 'GCash' }).click()
+  await number.fill('5021 334 771 209')
+  await book.click()
+  const asks = panel.getByRole('group', { name: 'This reference number was used on 3 Dec. Booking M4P-9RD.' })
+  const why = asks.getByLabel('To approve anyway, write why')
+  await expect(why).toBeFocused()
+  await expect(asks.getByRole('link', { name: 'M4P-9RD' })).toHaveAttribute('href', '/staff/bookings/M4P-9RD')
+  await expect(panel.getByText('This proof was used before.')).toHaveCount(0)
+
+  await book.click()
+  await expect(panel.getByText('Write the reason, 5 to 300 characters.')).toBeVisible()
+  expect(sent()).toEqual([undefined])
+
+  await number.fill('5021 334 771 999')
+  await expect(asks).toHaveCount(0)
+  await book.click()
+  await why.fill('Paid twice, both arrived')
+  api.on(WALK_IN, () => refuse(409, problem('taken', 'This time is taken.', { data: deskDay() })))
+  await book.click()
+  await expect(panel.getByText('This time is taken.')).toBeVisible()
+  await expect(why).toHaveValue('Paid twice, both arrived')
+  api.on(WALK_IN, walkedIn())
+  await book.click()
+  await expect(page.getByRole('dialog', { name: 'Ramon is booked' })).toBeVisible()
+  expect(sent()).toEqual([undefined, undefined, 'Paid twice, both arrived', 'Paid twice, both arrived'])
 })
 
 test('[screen-desk] a sale on paper from an earlier day carries its number and its date', async ({ page, api }) => {

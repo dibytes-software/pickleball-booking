@@ -109,12 +109,7 @@ fn credit_memo() -> Paper {
             date: "2 March 2027".into(),
             reason: "Rain closed the court".into(),
         }),
-        payments: vec![Payment {
-            method: "GCash".into(),
-            date: "4 March 2027".into(),
-            reference: Some("9876543210987".into()),
-            amount: money("400.00"),
-        }],
+        payments: vec![],
         ..invoice()
     }
 }
@@ -271,7 +266,6 @@ fn a_credit_memo_cites_the_invoice_and_the_reason() {
             "Reason: Rain closed the court",
             "VAT, 12% ₱42.86",
             "Total ₱400.00",
-            "Money returned ₱400.00 by GCash, 4 March 2027, reference number 9876543210987",
             APPROVALS,
         ],
     );

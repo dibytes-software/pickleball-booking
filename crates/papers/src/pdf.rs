@@ -191,10 +191,6 @@ fn details(paper: &Paper) -> Vec<Value> {
         details.push(json!({ "title": "Discount", "rows": rows }));
     }
     if !paper.payments.is_empty() {
-        let title = match paper.kind {
-            PaperKind::CreditMemo => "Money returned",
-            _ => "Payment received",
-        };
         let rows: Vec<String> = paper
             .payments
             .iter()
@@ -206,7 +202,7 @@ fn details(paper: &Paper) -> Vec<Value> {
                 }
             })
             .collect();
-        details.push(json!({ "title": title, "rows": rows }));
+        details.push(json!({ "title": "Payment received", "rows": rows }));
     }
     details
 }
