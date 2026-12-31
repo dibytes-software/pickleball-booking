@@ -48,8 +48,10 @@ test('[design-conformance] [design-floor] design_scan', async ({ visit }) => {
   const password = await passwordLink(visit)
   const { page: carla } = await asOwner(visit)
   const evenings = await Promise.all([
-    scan('player', ['/', bookAddress('2027-03-05 20:00', 2), paying, checking, booked, '/about', '/staff/sign-in', password]),
-    scan('clerk', ['/staff', reused, '/staff/check-in', '/staff/bookings', record, '/staff/to-settle', '/staff/money'], ben),
+    scan('player', ['/', bookAddress('2027-03-05 20:00', 2), paying, checking]),
+    scan('player-later', [booked, '/about', '/staff/sign-in', password]),
+    scan('clerk', ['/staff', reused, '/staff/check-in', '/staff/bookings'], ben),
+    scan('clerk-later', [record, '/staff/to-settle', '/staff/money'], ben),
     scan('owner', ['/staff/settings', '/staff/bir', '/staff/log', '/staff/privacy'], carla),
   ])
   const scans = [invited, firstDay, ...evenings]
