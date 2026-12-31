@@ -38,6 +38,7 @@ screens([
     open: (page) => page.getByLabel("Invoice in a company's name").check(),
     says: "A booking has a discount or a company's name, not both.",
   },
+  { name: 'book-loading', path, prepare: (api) => ready(api).on('GET /api/venue', never), says: 'Loading' },
   { name: 'book-wrong', path, prepare: ready, open: hold, says: 'Type your name, 2 to 80 characters.' },
   { name: 'book-holding', path, prepare: (api) => ready(api).on('POST /api/bookings', never), open: fillAndHold, says: 'Holding your court' },
   {
