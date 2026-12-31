@@ -56,7 +56,7 @@ Allow one day for the test copy. Do everything for the test copy first, then par
 
 ### A. Accounts and programs
 
-1. Make accounts at [GitHub](https://github.com), [Railway](https://railway.com) (plan Pro), [Cloudflare](https://dash.cloudflare.com), [Resend](https://resend.com), [Healthchecks.io](https://healthchecks.io) and [UptimeRobot](https://uptimerobot.com). Turn on the second step in each.
+1. Make accounts at [GitHub](https://github.com), [Railway](https://railway.com) (plan Pro, which keeps the error logs for the 30 days we promise; Hobby keeps them for 7), [Cloudflare](https://dash.cloudflare.com), [Resend](https://resend.com), [Healthchecks.io](https://healthchecks.io) and [UptimeRobot](https://uptimerobot.com). Turn on the second step in each.
 2. Open PowerShell and run:
 
    ```powershell

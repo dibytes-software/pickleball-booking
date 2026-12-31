@@ -1,6 +1,6 @@
 import { useSearchParams } from 'react-router'
 import { serverNow } from '@/lib/clock'
-import { dayOf } from '@/lib/format'
+import { dayOf, isDay } from '@/lib/format'
 import '@/styles/owner.css'
 import { StaffPage, useMe } from './Layout'
 import { DayTotals } from './money/DayTotals'
@@ -14,7 +14,7 @@ export default function Money() {
   const [search, setSearch] = useSearchParams()
   const today = dayOf(serverNow())
   const asked = search.get('day') ?? ''
-  const day = /^\d{4}-\d\d-\d\d$/.test(asked) && !Number.isNaN(Date.parse(asked)) && asked <= today ? asked : today
+  const day = isDay(asked) && asked <= today ? asked : today
   const show = (name: 'day' | 'period', value: string) =>
     setSearch((before) => {
       const next = new URLSearchParams(before)
