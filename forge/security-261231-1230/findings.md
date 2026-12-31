@@ -12,7 +12,7 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Result:** 80 of the 85 court hours of the next day were gone after 20 minutes, with the real limits and one connection. Each proof also sends an email to an address that the attacker chooses.
 - **Proof:** `audit_invented_proofs_do_not_take_a_whole_day`, red
 - **Why not high:** clerks see every such booking in their queue and free the hours by rejecting it. No money and no data is lost.
-- **Smallest repair:** also count bookings in `to_check` that nobody has decided, with their own limit for each connection and person. GV-22 says that a proof makes room for the next hold, so **the owner has to decide**. There is no issue for it yet.
+- **Smallest repair:** also count bookings in `to_check` that nobody has decided, with their own limit for each connection and person. GV-22 says that a proof makes room for the next hold, so **the owner has to decide**: issue 124. It recommends 24 hours for one connection and 8 for one person, unpaid and unchecked together.
 
 ### M3. main, test-copy and live are not protected at GitHub (medium)
 
@@ -22,6 +22,16 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Why not high:** one person can write today, and there is no live site yet.
 - **Smallest repair, by the owner:** rules for `main`, `test-copy` and `live`, and an environment `live` that the owner approves. Known as issue 68. It has to be done before the live site opens or a second person can write.
 
+### M5. A night that was changed in the storage replaces the good one in the Philippines (medium, new)
+
+- **Class:** OWASP A08:2025 Software or Data Integrity Failures; ASVS 13.2.2; STRIDE tampering
+- **Where:** `ops/fetch-nightly.ps1:45`. The tax archives are fetched with `--immutable`, the nights are not.
+- **Attack:** whoever has the key for the second storage, for example after a break-in at the host, writes over the older nights there, with check sums that fit. At 6 AM the computer in the Philippines fetches them and writes over its own good ones, up to 14 nights. The script says "is here and complete" and the watcher stays green, because only the newest night is looked at, here and in the app's own nightly check.
+- **Result:** the copies outside and in the Philippines are lost together, without an alarm. `DATA.md` counts on the copy in the Philippines when Railway and Cloudflare are lost. The tax archives stay as they are.
+- **Proof:** `audit_a_changed_older_night_does_not_replace_the_one_here`, red
+- **Why not high:** the attacker needs the storage key first, and harm comes only when the database is lost as well.
+- **Smallest repair:** `Copy-FromStorage 'nightly' @('--immutable')`. Then the good night stays and the watcher hears of it.
+
 ### M2-rest. database.dump still holds private links that work (low)
 
 - **Class:** OWASP A04:2025 Cryptographic Failures; ASVS 14.2.1; STRIDE information disclosure
@@ -29,7 +39,7 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Attack:** find the downloaded file later, on a disk or in a mailbox. The links in it open the pages of the players. The password hashes can be tried out offline; the authenticator secrets are sealed.
 - **Proof:** `audit_everything_holds_no_link_that_still_works`, red
 - **Why low:** the file already holds the data behind those links, making it needs a fresh code, and its `read-me.txt` says what is in it.
-- **Smallest repair:** empty the three columns in this download, or keep it as it is and accept it.
+- **Smallest repair:** empty the three columns in this download, or keep it as it is and accept it. Issue 122: repair when the file goes to anybody but the owner.
 
 ### L6. A few connections can keep the one place for pictures busy (low)
 
@@ -37,26 +47,26 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Where:** `crates/server/src/public/proof.rs:35`
 - **Attack:** the slowest file takes about 4 seconds, and one connection may send ten in ten minutes. About 15 connections could fill the whole time. Players then wait 45 seconds and are asked to try again. Read and calculated, not measured.
 - **Also:** tests wait 5 seconds and the real program 45, so no test shows the real wait.
-- **Smallest repair:** a place in the line for each connection. The comment in the code already names it. It can wait until it happens.
+- **Smallest repair:** a place in the line for each connection. The comment in the code already names it. Issue 122: it waits until it happens.
 
 ### L8. A copy does not prove who made it (low)
 
 - **Class:** OWASP A08:2025; ASVS 13.2.2; STRIDE tampering
 - **Where:** `ops/restore.sh:33`. The check sums come from `about.json`, which lies in the same folder as the files.
 - **Attack:** whoever has the key for the second storage makes a false copy, encrypts it with the public key and writes fitting check sums. `restore.sh` loads it without a word. Read, not tried.
-- **Smallest repair:** a step in the runbook that compares the check sums with the copy on the computer in the Philippines before a restore.
+- **Since then:** the runbook (part 5, B, step 3) says to take a night from the Philippines from before the theft. That is the right step, but it holds only when M5 is repaired. After that, L8 needs nothing more than this step.
 
-### L9. The list of discounts with ID numbers needs no fresh code (low, new)
+### L9. The list of discounts with ID numbers needs no fresh code (low)
 
 - **Class:** OWASP A01:2025 Broken Access Control; ASVS 7.5.3; STRIDE information disclosure
 - **Where:** `crates/server/src/sales/mod.rs:86`, columns in `crates/server/src/sales/lists.rs:86`
 - **Attack:** with the owner's open session, for example on an unattended computer, load `discounts.csv` for up to 11 years. It holds the names and government ID numbers of seniors and persons with disability. Read, not tried.
 - **Why low:** it needs the owner's session. The other lists leave emails and mobile numbers out on purpose.
-- **Smallest repair:** the same fresh code as "Download everything". The approved rules do not ask for one here, so the owner may also accept it.
+- **Smallest repair:** the same fresh code as "Download everything". The approved rules do not ask for one here, so the owner may also accept it. Issue 122 waits for that decision.
 
 ### For information
 
-- **I1.** `migrations/0005_rights.sql:58` gives the app update and delete on every table that is added later. No table was added since. A new table with records for the tax office has to take these rights away itself.
+- **I1.** `migrations/0005_rights.sql:58` gives the app update and delete on every table that is added later. No table was added since. A new table with records for the tax office has to take these rights away itself. `docs/HANDBOOK.md` says so now, in the part about the server.
 - **I2.** `web/src/lib/link.ts:24` keeps the private link of a running hold in the browser. After the hold ends it goes at the next visit, not before. A search on the page Bookings stays in the history of its tab until the tab is closed.
 - **I3.** `crates/server/src/desk/payments/decide.rs:85`: a clerk can change a used reference number to an unused one and is then not asked for a reason. The rules allow the correction, and the log keeps both numbers.
 - **I4.** The check of the log compares it with the newest copies, which are made every 55 minutes. Entries that are written and removed between two copies are not noticed. The app's login cannot remove any; this needs the owner of the database.
