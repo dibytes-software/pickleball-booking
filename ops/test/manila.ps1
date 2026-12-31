@@ -85,7 +85,7 @@ function Test-MissedNights {
     if ($left -ne "$(Get-Night 13) $lastNight") { throw "these nights are left: $left" }
 }
 
-# Audit: somebody has the key of the storage and changes an older night there, with check sums that fit.
+# Somebody has the key of the storage and changes an older night there, with check sums that fit.
 function Test-ChangedNight {
     $before = Get-Night 1
     $theirs = Join-Path $outside "pickleball-live\nightly\$before"
@@ -101,14 +101,14 @@ function Test-ChangedNight {
     $sum = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLower()
     Set-Content -Encoding Ascii (Join-Path $theirs 'about.json') "{`"files`":[{`"name`":`"abc-tables.dump.age`",`"sha256`":`"$sum`"}]}"
     & powershell -NoProfile -ExecutionPolicy Bypass -File $script
-    "the fetch ended with $LASTEXITCODE"
+    if ($LASTEXITCODE -ne 0) { throw 'the changed night kept the new one from being fetched' }
     if ((Get-Content -Raw $ours) -ne $good) { throw 'the older night on this computer was replaced by the changed one' }
 }
 
 $tests = [ordered]@{
     data_copy_philippines_windows_fetches_the_night_while_nobody_is_signed_in = 'Test-Night'
     data_erasure_complete_after_missed_nights_nothing_older_than_14_nights_is_left = 'Test-MissedNights'
-    audit_a_changed_older_night_does_not_replace_the_one_here = 'Test-ChangedNight'
+    nfr_10_a_changed_older_night_does_not_replace_the_one_here = 'Test-ChangedNight'
 }
 $standIns = Start-Process node 'ops/test/stand-ins.mjs' -PassThru -NoNewWindow
 $lines = foreach ($name in $tests.Keys) {

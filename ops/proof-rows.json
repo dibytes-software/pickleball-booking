@@ -56,7 +56,7 @@
   "scan-every-change": ["_every_change_and_every_week$", "_rust_parts$", "_page_parts$", "_licence_in_a_rust_part_", "_licence_in_a_page_part_"],
   "data-erasure-complete": ["_after_a_request_to_be_forgotten$", "_in_every_copy_30_days_later$", "_after_missed_nights_"],
   "data-restore-drill": ["_gives_the_same_books$", "_starts_from_the_hourly_copy$"],
-  "data-copy-philippines": ["_can_be_restored$", "_without_a_copy_is_reported$", "_windows_fetches_the_night_"],
+  "data-copy-philippines": ["_can_be_restored$", "_without_a_copy_is_reported$", "_windows_fetches_the_night_", "any:nfr_10_a_changed_older_night_does_not_replace_the_one_here$"],
   "rollback-keeps-data": ["_the_version_before_does_sc_1_on_newer_data$"],
   "watch-5": ["_a_changed_log_entry$", "_a_damaged_copy_and_a_missing_email$"],
   "SC-9": [
