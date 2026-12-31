@@ -1,0 +1,17 @@
+{
+ "commit": "607fc1058b3ac9397d7c89093066833b170cc780",
+ "run": "52900701218",
+ "note": "security audit",
+ "id": "threat-other-website",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "desk::payments::tests::decide::threat_other_website",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

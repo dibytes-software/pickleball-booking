@@ -1,0 +1,28 @@
+# The audit's own attacks and the retests of repaired findings.
+# GitHub Actions run 52901572283, branch part/security, commit 1ed43e3fa01f90fbb49bc8bfdd2d666c7ccca847:
+# main 607fc1058b3ac9397d7c89093066833b170cc780 plus four tests that are not on main. The branch is never merged.
+# Lines copied from the logs of the jobs "test (1)" and "test (2)". Runner of GitHub, made-up data only.
+
+## Still open: red on purpose
+FAIL public::tests::holds::audit_invented_proofs_do_not_take_a_whole_day
+     "80 of the 85 court hours of tomorrow are gone after 20 minutes" (M1)
+FAIL copies::tests::audit_everything_holds_no_link_that_still_works
+     "what opens the private page" stands in database.dump (M2-rest)
+
+## Repaired: green now
+PASS copies::tests::threat_stolen_session_does_not_open_the_data_of_everybody (M2)
+PASS desk::counter::tests::walk_in::fr_17_a_used_number_at_the_counter_needs_a_reason (M4)
+PASS desk::counter::tests::check_in::fr_17_a_used_number_for_the_difference_needs_a_reason (M4)
+PASS people::access::tests::audit_a_new_password_ends_the_cookie_of_before (L1)
+PASS people::access::tests::threat_stolen_session_ends_with_a_new_password (L1)
+PASS people::access::tests::audit_a_reset_link_refuses_the_password_that_is_due (L2)
+PASS people::access::tests::fr_54_a_reset_link_refuses_the_password_that_is_due (L2)
+PASS people::access::tests::threat_guess_password_the_lock_does_not_tell_who_works_here (L3)
+PASS copies::tests::threat_text_as_code_in_the_tax_archive (L4)
+
+## Whole jobs
+test (1): 213 tests run: 212 passed, 1 failed (M1)
+test (2): 207 tests run: 206 passed, 1 failed (M2-rest)
+
+# Before the repairs all eight attack tests of part 1 were red for the expected reason:
+# run 52865021403, commit 6642d8a.
