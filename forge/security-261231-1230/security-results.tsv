@@ -1,20 +1,22 @@
 # metric_direction: higher_is_better
 iteration	timestamp	finding	severity	owasp	stride	evidence	file_line
-1	2026-12-31T12:41:04+08:00	M1 One connection can take a whole day with invented proofs (open)	medium	A06:2025	Denial of service	evidence/attack-tests.txt	crates/server/src/public/hold.rs:202
-1	2026-12-31T12:41:04+08:00	M2 The download of everything needed no fresh code (resolved)	medium	A01:2025	Information disclosure	evidence/attack-tests.txt	crates/server/src/copies/mod.rs:52
-1	2026-12-31T12:41:04+08:00	M2-rest database.dump still holds private links that work (open)	low	A04:2025	Information disclosure	evidence/attack-tests.txt	crates/server/src/copies/archive.rs:37
-1	2026-12-31T12:41:04+08:00	M3 main, test-copy and live are not protected at GitHub (open)	medium	A08:2025	Tampering	evidence/github-settings.txt	.github/workflows/live.yml:1
-1	2026-12-31T12:41:04+08:00	M4 A used reference number gave no warning at the counter (resolved)	medium	A06:2025	Repudiation	evidence/attack-tests.txt	crates/server/src/desk/counter/walk_in.rs:220
-1	2026-12-31T12:41:04+08:00	L1 A new password left the old cookie alive (resolved)	low	A07:2025	Spoofing	evidence/attack-tests.txt	crates/server/src/people/access/sign_in.rs:271
-1	2026-12-31T12:41:04+08:00	L2 The reset link took the password that was due (resolved)	low	A07:2025	Spoofing	evidence/attack-tests.txt	crates/server/src/people/access/links.rs:250
-1	2026-12-31T12:41:04+08:00	L3 The lock told who works here (resolved)	low	A07:2025	Information disclosure	evidence/attack-tests.txt	crates/server/src/people/access/limits.rs:98
-1	2026-12-31T12:41:04+08:00	L4 The lists of the tax archive could hold formulas (resolved)	low	A05:2025	Tampering	evidence/attack-tests.txt	crates/server/src/copies/archive.rs:138
-1	2026-12-31T12:41:04+08:00	L5 Names and mobile numbers stood in web addresses (resolved)	low	A01:2025	Information disclosure	findings.md	web/src/pages/staff/record/queries.ts:15
-1	2026-12-31T12:41:04+08:00	L6 A few connections can keep the one place for pictures busy (open)	low	A06:2025	Denial of service	findings.md	crates/server/src/public/proof.rs:35
-1	2026-12-31T12:41:04+08:00	L7 Nothing proved that the image has no clock for tests (resolved)	low	A02:2025	Elevation of privilege	evidence/image.txt	ops/test/image.sh:1
-1	2026-12-31T12:41:04+08:00	L8 A copy does not prove who made it (open)	low	A08:2025	Tampering	findings.md	ops/restore.sh:33
-1	2026-12-31T12:41:04+08:00	L9 The list of discounts with ID numbers needs no fresh code (open)	low	A01:2025	Information disclosure	findings.md	crates/server/src/sales/mod.rs:86
-1	2026-12-31T12:41:04+08:00	I1 Later tables would be open to update and delete by the app (open)	info	A02:2025	Tampering	findings.md	migrations/0005_rights.sql:58
-1	2026-12-31T12:41:04+08:00	I2 The link of a hold stays in the browser until the next visit (open)	info	A01:2025	Information disclosure	findings.md	web/src/lib/link.ts:24
-1	2026-12-31T12:41:04+08:00	I3 A clerk can change a reused number and is then not asked (open)	info	A09:2025	Repudiation	findings.md	crates/server/src/desk/payments/decide.rs:85
-1	2026-12-31T12:41:04+08:00	I4 Entries of the log that vanish between two copies are not seen (open)	info	A09:2025	Repudiation	findings.md	crates/server/src/copies/mod.rs:1
+1	2026-12-31T18:58:06+08:00	M1 One connection can take a whole day with invented proofs (open)	medium	A06:2025	Denial of service	evidence/attack-tests.txt	crates/server/src/public/hold.rs:202
+1	2026-12-31T18:58:06+08:00	M2 The download of everything needed no fresh code (resolved)	medium	A01:2025	Information disclosure	evidence/attack-tests.txt	crates/server/src/copies/mod.rs:52
+1	2026-12-31T18:58:06+08:00	M2-rest database.dump still holds private links that work (open)	low	A04:2025	Information disclosure	evidence/attack-tests.txt	crates/server/src/copies/archive.rs:37
+1	2026-12-31T18:58:06+08:00	M3 main, test-copy and live are not protected at GitHub (open)	medium	A08:2025	Tampering	evidence/github-settings.txt	.github/workflows/live.yml:1
+1	2026-12-31T18:58:06+08:00	M4 A used reference number gave no warning at the counter (resolved)	medium	A06:2025	Repudiation	evidence/attack-tests.txt	crates/server/src/desk/counter/walk_in.rs:206
+1	2026-12-31T18:58:06+08:00	M5 A changed or planted night replaced the good one in the Philippines (resolved)	medium	A08:2025	Tampering	evidence/attack-tests.txt	ops/fetch-nightly.ps1:47
+1	2026-12-31T18:58:06+08:00	L1 A new password left the old cookie alive (resolved)	low	A07:2025	Spoofing	evidence/attack-tests.txt	crates/server/src/people/access/sign_in.rs:271
+1	2026-12-31T18:58:06+08:00	L2 The reset link took the password that was due (resolved)	low	A07:2025	Spoofing	evidence/attack-tests.txt	crates/server/src/people/access/links.rs:250
+1	2026-12-31T18:58:06+08:00	L3 The lock told who works here (resolved)	low	A07:2025	Information disclosure	evidence/attack-tests.txt	crates/server/src/people/access/limits.rs:98
+1	2026-12-31T18:58:06+08:00	L4 The lists of the tax archive could hold formulas (resolved)	low	A05:2025	Tampering	evidence/attack-tests.txt	crates/server/src/copies/archive.rs:138
+1	2026-12-31T18:58:06+08:00	L5 Names and mobile numbers stood in web addresses (resolved)	low	A01:2025	Information disclosure	findings.md	web/src/pages/staff/record/queries.ts:15
+1	2026-12-31T18:58:06+08:00	L6 A few connections can keep the one place for pictures busy (open)	low	A06:2025	Denial of service	findings.md	crates/server/src/public/proof.rs:36
+1	2026-12-31T18:58:06+08:00	L7 Nothing proved that the image has no clock for tests (resolved)	low	A02:2025	Elevation of privilege	evidence/image.txt	ops/test/image.sh:1
+1	2026-12-31T18:58:06+08:00	L8 A copy does not prove who made it (open)	low	A08:2025	Tampering	findings.md	ops/restore.sh:33
+1	2026-12-31T18:58:06+08:00	L9 The list of discounts with ID numbers needs no fresh code (open)	low	A01:2025	Information disclosure	findings.md	crates/server/src/sales/mod.rs:86
+1	2026-12-31T18:58:06+08:00	L10 The sales list showed a sale twice when it was printed again (resolved)	low	A08:2025	Tampering	evidence/printed-sales-list.txt	web/src/pages/staff/money/SalesOnPaper.tsx:69
+1	2026-12-31T18:58:06+08:00	I1 Later tables would be open to update and delete by the app (open)	info	A02:2025	Tampering	findings.md	migrations/0005_rights.sql:58
+1	2026-12-31T18:58:06+08:00	I2 The link of a hold stays in the browser until the next visit (open)	info	A01:2025	Information disclosure	findings.md	web/src/lib/link.ts:24
+1	2026-12-31T18:58:06+08:00	I3 A clerk can change a reused number and is then not asked (open)	info	A09:2025	Repudiation	findings.md	crates/server/src/desk/payments/decide.rs:85
+1	2026-12-31T18:58:06+08:00	I4 Entries of the log that vanish between two copies are not seen (open)	info	A09:2025	Repudiation	findings.md	crates/server/src/copies/mod.rs:1

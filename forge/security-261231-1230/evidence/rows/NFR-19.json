@@ -1,7 +1,7 @@
 {
- "commit": "607fc1058b3ac9397d7c89093066833b170cc780",
- "run": "52900701218",
- "note": "security audit",
+ "commit": "a0e1cf528ff4b8fb847aa76658cb717f3a5cc242",
+ "run": "52948598459",
+ "note": "",
  "id": "NFR-19",
  "dimension": "hardening",
  "status": "pass",
@@ -117,13 +117,13 @@
   },
   {
    "level": "server",
-   "name": "people::access::tests::nfr_19_the_address_is_the_one_the_host_reports",
+   "name": "people::access::tests::nfr_19_an_invitation_lasts_three_days_and_works_once",
    "ok": true,
    "from": "tests-rust-2/junit.xml"
   },
   {
    "level": "server",
-   "name": "people::access::tests::nfr_19_an_invitation_lasts_three_days_and_works_once",
+   "name": "people::access::tests::nfr_19_the_address_is_the_one_the_host_reports",
    "ok": true,
    "from": "tests-rust-2/junit.xml"
   },

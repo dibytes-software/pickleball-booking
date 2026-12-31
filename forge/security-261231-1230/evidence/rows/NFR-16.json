@@ -1,7 +1,7 @@
 {
- "commit": "607fc1058b3ac9397d7c89093066833b170cc780",
- "run": "52900701218",
- "note": "security audit",
+ "commit": "a0e1cf528ff4b8fb847aa76658cb717f3a5cc242",
+ "run": "52948598459",
+ "note": "",
  "id": "NFR-16",
  "dimension": "hardening",
  "status": "pass",
@@ -28,6 +28,12 @@
   {
    "level": "server",
    "name": "people::access::rights::nfr_16_only_those_allowed_get_past_the_guard",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::private::threat_other_booking_opens_for_nobody",
    "ok": true,
    "from": "tests-rust-2/junit.xml"
   }

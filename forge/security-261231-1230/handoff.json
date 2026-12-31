@@ -2,8 +2,8 @@
   "version": "3.3.0",
   "source": "security",
   "status": "BLOCKED",
-  "status_reason": "Not run or blocked: NFR-21, NFR-23, threat-database-attack, printed-sales-list",
-  "timestamp": "2026-12-31T12:41:04+08:00",
+  "status_reason": "Not run or blocked: NFR-21, NFR-23, threat-database-attack",
+  "timestamp": "2026-12-31T18:58:06+08:00",
   "host": "github",
   "role": "contributor",
   "results_tsv": "security-results.tsv",
@@ -12,8 +12,9 @@
     "focus": "all",
     "depth": "deep",
     "fail_on": "high",
-    "commit": "607fc1058b3ac9397d7c89093066833b170cc780",
-    "ci_run": "52900701218",
+    "commit": "a0e1cf528ff4b8fb847aa76658cb717f3a5cc242",
+    "ci_run": "52948598459",
+    "load_run": "52951681868",
     "environment": "GitHub's runners, made-up data"
   },
   "findings": [
@@ -202,9 +203,8 @@
       },
       {
         "id": "printed-sales-list",
-        "status": "not_run",
-        "evidence": "evidence/printed-sales-list.txt",
-        "waits_for": "part/print-sales is not on main yet"
+        "status": "pass",
+        "evidence": "evidence/printed-sales-list.txt"
       }
     ],
     "findings": [
@@ -234,6 +234,12 @@
       },
       {
         "id": "M4",
+        "severity": "medium",
+        "status": "resolved",
+        "evidence": "evidence/attack-tests.txt"
+      },
+      {
+        "id": "M5",
         "severity": "medium",
         "status": "resolved",
         "evidence": "evidence/attack-tests.txt"
@@ -291,6 +297,12 @@
         "severity": "low",
         "status": "open",
         "evidence": "findings.md"
+      },
+      {
+        "id": "L10",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/printed-sales-list.txt"
       },
       {
         "id": "I1",

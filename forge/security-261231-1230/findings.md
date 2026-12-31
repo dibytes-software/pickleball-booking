@@ -1,6 +1,6 @@
 # Findings
 
-At commit `607fc10`. Severity means the harm to this one venue. "Read" means that the code path was read from end to end, without a test. The attack tests are on `part/security` and never come to `main`; their results are in `evidence/attack-tests.txt`.
+At commit `a0e1cf5`, v1.0.2. Severity means the harm to this one venue. "Read" means that the code path was read from end to end, without a test. The attack tests are on `part/security` and never come to `main`; their results are in `evidence/attack-tests.txt`.
 
 ## Open
 
@@ -12,7 +12,7 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Result:** 80 of the 85 court hours of the next day were gone after 20 minutes, with the real limits and one connection. Each proof also sends an email to an address that the attacker chooses.
 - **Proof:** `audit_invented_proofs_do_not_take_a_whole_day`, red
 - **Why not high:** clerks see every such booking in their queue and free the hours by rejecting it. No money and no data is lost.
-- **Smallest repair:** also count bookings in `to_check` that nobody has decided, with their own limit for each connection and person. GV-22 says that a proof makes room for the next hold, so **the owner has to decide**. There is no issue for it yet.
+- **Smallest repair:** also count bookings in `to_check` that nobody has decided, with their own limit for each connection and person. GV-22 says that a proof makes room for the next hold, so **the owner has to decide**: issue 124. It recommends 24 hours for one connection and 8 for one person, unpaid and unchecked together.
 
 ### M3. main, test-copy and live are not protected at GitHub (medium)
 
@@ -20,7 +20,7 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Where:** settings of the repository, `evidence/github-settings.txt`; the workflow `.github/workflows/live.yml`
 - **Attack:** whoever can write to the repository pushes to `live` directly, or starts `live.yml` from another branch with that branch's version of the file. The release script, which refuses commits that are not green, is walked around.
 - **Why not high:** one person can write today, and there is no live site yet.
-- **Smallest repair, by the owner:** rules for `main`, `test-copy` and `live`, and an environment `live` that the owner approves. Known as issue 68. It has to be done before the live site opens or a second person can write.
+- **Smallest repair, by the owner:** rules for `main`, `test-copy` and `live`, and an environment `live` that the owner approves. Known as issue 68. Two things to watch there: the job that makes a version writes to `main`, and an exception for GitHub Actions as a whole would let a workflow on any branch do the same, so this job needs a key of its own. And no tag may be called `main`. It has to be done before the live site opens or a second person can write.
 
 ### M2-rest. database.dump still holds private links that work (low)
 
@@ -29,34 +29,35 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Attack:** find the downloaded file later, on a disk or in a mailbox. The links in it open the pages of the players. The password hashes can be tried out offline; the authenticator secrets are sealed.
 - **Proof:** `audit_everything_holds_no_link_that_still_works`, red
 - **Why low:** the file already holds the data behind those links, making it needs a fresh code, and its `read-me.txt` says what is in it.
-- **Smallest repair:** empty the three columns in this download, or keep it as it is and accept it.
+- **Smallest repair:** empty the three columns in this download, or keep it as it is and accept it. Issue 122: repair when the file goes to anybody but the owner.
 
 ### L6. A few connections can keep the one place for pictures busy (low)
 
 - **Class:** OWASP A06:2025; ASVS 15.3.4; STRIDE denial of service
-- **Where:** `crates/server/src/public/proof.rs:35`
+- **Where:** `crates/server/src/public/proof.rs:36`
 - **Attack:** the slowest file takes about 4 seconds, and one connection may send ten in ten minutes. About 15 connections could fill the whole time. Players then wait 45 seconds and are asked to try again. Read and calculated, not measured.
 - **Also:** tests wait 5 seconds and the real program 45, so no test shows the real wait.
-- **Smallest repair:** a place in the line for each connection. The comment in the code already names it. It can wait until it happens.
+- **Smallest repair:** a place in the line for each connection. The comment in the code already names it. Issue 122: it waits until it happens.
 
 ### L8. A copy does not prove who made it (low)
 
 - **Class:** OWASP A08:2025; ASVS 13.2.2; STRIDE tampering
 - **Where:** `ops/restore.sh:33`. The check sums come from `about.json`, which lies in the same folder as the files.
 - **Attack:** whoever has the key for the second storage makes a false copy, encrypts it with the public key and writes fitting check sums. `restore.sh` loads it without a word. Read, not tried.
-- **Smallest repair:** a step in the runbook that compares the check sums with the copy on the computer in the Philippines before a restore.
+- **Since then:** the runbook (part 5, B, step 3) says to take a night from the Philippines from before the theft. That is the right step, and it holds since M5 is repaired. L8 needs nothing more than this step.
+- **Rests that stay with L8:** nobody hears that an older night in the storage was changed, because only the newest is compared. And a run between midnight and 4 AM takes a planted folder of that day for the real night. And a tax archive planted before its month is over keeps its place, for ten years under the bucket lock; the nightly check then turns red, because its invoices and log do not agree with the database, and the real archive lies beside it. All of this needs the storage key first, and was read, not tried.
 
-### L9. The list of discounts with ID numbers needs no fresh code (low, new)
+### L9. The list of discounts with ID numbers needs no fresh code (low)
 
 - **Class:** OWASP A01:2025 Broken Access Control; ASVS 7.5.3; STRIDE information disclosure
 - **Where:** `crates/server/src/sales/mod.rs:86`, columns in `crates/server/src/sales/lists.rs:86`
 - **Attack:** with the owner's open session, for example on an unattended computer, load `discounts.csv` for up to 11 years. It holds the names and government ID numbers of seniors and persons with disability. Read, not tried.
 - **Why low:** it needs the owner's session. The other lists leave emails and mobile numbers out on purpose.
-- **Smallest repair:** the same fresh code as "Download everything". The approved rules do not ask for one here, so the owner may also accept it.
+- **Smallest repair:** the same fresh code as "Download everything". The approved rules do not ask for one here, so the owner may also accept it. Issue 122 waits for that decision.
 
 ### For information
 
-- **I1.** `migrations/0005_rights.sql:58` gives the app update and delete on every table that is added later. No table was added since. A new table with records for the tax office has to take these rights away itself.
+- **I1.** `migrations/0005_rights.sql:58` gives the app update and delete on every table that is added later. No table was added since. A new table with records for the tax office has to take these rights away itself. `docs/HANDBOOK.md` says so now, in the part about the server.
 - **I2.** `web/src/lib/link.ts:24` keeps the private link of a running hold in the browser. After the hold ends it goes at the next visit, not before. A search on the page Bookings stays in the history of its tab until the tab is closed.
 - **I3.** `crates/server/src/desk/payments/decide.rs:85`: a clerk can change a used reference number to an unused one and is then not asked for a reason. The rules allow the correction, and the log keeps both numbers.
 - **I4.** The check of the log compares it with the newest copies, which are made every 55 minutes. Entries that are written and removed between two copies are not noticed. The app's login cannot remove any; this needs the owner of the database.
@@ -66,12 +67,14 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 | Finding | Repair | Test on `main` |
 |---|---|---|
 | M2. "Download everything" needed no fresh code (medium) | `crates/server/src/copies/mod.rs:52`, `pass.rs` | `threat_stolen_session_does_not_open_the_data_of_everybody` |
-| M4. A used reference number gave no warning at the counter (medium) | `crates/server/src/desk/counter/walk_in.rs:220` | `fr_17_a_used_number_at_the_counter_needs_a_reason`, `fr_17_one_number_at_two_counters_at_once` |
+| M5. A night that was changed or planted in the storage took the place of the good one in the Philippines, without an alarm (medium, found and repaired in the second round) | `ops/fetch-nightly.ps1:47` and `:56`, pull request 146 | `nfr_10_a_changed_older_night_does_not_replace_the_one_here`, `nfr_10_a_file_added_to_an_older_night_is_not_named_there`, `nfr_10_a_planted_night_of_tomorrow_makes_way_for_the_real_one` |
+| M4. A used reference number gave no warning at the counter (medium) | `crates/server/src/desk/counter/walk_in.rs:206` | `fr_17_a_used_number_at_the_counter_needs_a_reason`, `fr_17_one_number_at_two_counters_at_once` |
 | L1. A new password left the old cookie alive (low) | `crates/server/src/people/access/sign_in.rs:271` | `threat_stolen_session_ends_with_a_new_password` |
 | L2. The reset link took the password that was due (low) | `crates/server/src/people/access/links.rs:250` | `fr_54_a_reset_link_refuses_the_password_that_is_due` |
 | L3. The lock told who works here (low) | `crates/server/src/people/access/limits.rs:98` | `threat_guess_password_the_lock_does_not_tell_who_works_here` |
 | L4. The tax archive could hold formulas (low) | `crates/server/src/copies/archive.rs:138` | `threat_text_as_code_in_the_tax_archive` |
 | L5. Names and mobile numbers stood in web addresses (low) | `web/src/pages/staff/record/queries.ts:15` sends them in the body | Read |
+| L10. The sales list showed a sale twice when it was printed again, after a missing paper number was typed (low, found and repaired in the second round) | `web/src/pages/staff/money/SalesOnPaper.tsx:41` and `:69`, pull request 148 | `a sales list that is printed again has only the rows of the new file` |
 | L7. Nothing proved that the image has no clock for tests (low) | `ops/test/image.sh:104` | `image_has_no_clock_for_tests` |
 
 Five repairs that others had under way during part 1 were read again and hold: jobs that die silently, saved invoice files, deleted entries at the end of the log, the hourly copy, and "Download everything".
