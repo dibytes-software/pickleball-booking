@@ -10,8 +10,6 @@ const isAmount = (column: number) => column >= 10 && column <= 16
 
 /** Rows in one table; the next begins on a new page. With a single table a full month needs twice the memory. */
 const TOGETHER = 500
-/** The kind and the numbers of a document. */
-const nameOf = (row: string[] | undefined) => String(row?.slice(1, 5))
 
 /** The cells of a list of the server, line by line. Every line ends with a line break. */
 function linesOf(csv: string) {
@@ -28,6 +26,9 @@ function linesOf(csv: string) {
 
 export type Paper = { venue: VenueDetails | null; from: Day; to: Day; csv: string }
 
+/* oxlint-disable react/no-array-index-key -- each print brings a whole new list, and sales on paper that have no number yet
+   are all called the same: with the number as the key, a row of the last print stayed */
+
 /** The very rows of sales.csv and their total, only on paper: the browser prints this instead of the page (owner.css). */
 export const SalesOnPaper = memo(function SalesOnPaper({ paper }: { paper: Paper }) {
   useEffect(() => print(), [paper])
@@ -36,8 +37,8 @@ export const SalesOnPaper = memo(function SalesOnPaper({ paper }: { paper: Paper
   const parts = rows.length > 0 ? rows.flatMap((_, at) => (at % TOGETHER === 0 ? [rows.slice(at, at + TOGETHER)] : [])) : [[]]
   return createPortal(
     <div className="on-paper">
-      {parts.map((part) => (
-        <table key={nameOf(part[0])}>
+      {parts.map((part, table) => (
+        <table key={table}>
           <colgroup>
             {names.map((name, column) => (
               <col key={name} style={{ width: `${WIDTHS[column]}%` }} />
@@ -64,8 +65,8 @@ export const SalesOnPaper = memo(function SalesOnPaper({ paper }: { paper: Paper
             </tr>
           </thead>
           <tbody>
-            {part.map((row) => (
-              <tr key={nameOf(row)}>
+            {part.map((row, line) => (
+              <tr key={line}>
                 {row.map((cell, column) => (
                   <td key={names[column]}>{cell}</td>
                 ))}
