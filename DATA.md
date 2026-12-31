@@ -44,7 +44,7 @@ model:
 integrity:
   isolation: read-committed
   transactions:
-    hold: { invariant: "one owner per court and hour; at most 2 unpaid holds per email or mobile number", technique: "one transaction; primary key (starts_at, court_id) picks the winner; hours inserted in order; lock per email and mobile number; run-out holds freed in the same step" }
+    hold: { invariant: "one owner per court and hour; at most 2 unpaid holds, and 8 unpaid or unchecked hours, per email or mobile number", technique: "one transaction; primary key (starts_at, court_id) picks the winner; hours inserted in order; lock per email and mobile number; run-out holds freed in the same step" }
     proof: { invariant: "a hold becomes a payment to check once; hours stay with it, or are claimed again, or the money goes to To settle", technique: "SELECT FOR UPDATE on the booking, then the server clock, then the primary key" }
     decide: { invariant: "one decision per payment; one document per approval; no gap in the numbers; one email", technique: "SELECT FOR UPDATE on the payment, state compared before the change, number row updated in the same transaction" }
     walk_in: { invariant: "same key as online holds; confirmed and invoiced together or not at all", technique: "one transaction; primary key" }
@@ -72,8 +72,8 @@ derived:
   emails: { source: "booking, payment, sales_document", mechanism: outbox, rerun: idempotent, freshness_s: 60, reconcile: "pickleball-booking check emails" }
   document_files: { source: "sales_document", mechanism: outbox, rerun: idempotent, freshness_s: 60, reconcile: "pickleball-booking check document-files" }
   outside_copy_hourly: { source: "all tables except screenshot and document_file", mechanism: batch, rerun: idempotent, freshness_s: 3600, reconcile: "pickleball-booking check hourly-copy" }
-  philippine_copy_nightly: { source: "all tables except screenshot; of document_file only months not yet archived", mechanism: batch, rerun: idempotent, freshness_s: 86400, reconcile: "pickleball-booking check nightly-copy" }
-  tax_archive_monthly: { source: "sales_document, document_file, payments that belong to a sale, activity_log, all of one closed month", mechanism: batch, rerun: idempotent, freshness_s: 2678400, reconcile: "pickleball-booking check tax-archive" }
+  philippine_copy_nightly: { source: "all tables except screenshot; of document_file only months not yet archived", mechanism: batch, rerun: idempotent, freshness_s: 86460, reconcile: "pickleball-booking check nightly-copy" }
+  tax_archive_monthly: { source: "sales_document, document_file, payments that belong to a sale, activity_log, all of one closed month", mechanism: batch, rerun: idempotent, freshness_s: 2678460, reconcile: "pickleball-booking check tax-archive" }
 retention:
   personal_data:
     player_name: { purpose: "booking, door, invoice", retention: "10 years after the year of the sale; 6 months after a rejection; 30 days for an unpaid hold" }
@@ -127,7 +127,7 @@ Pages are not copies either. The desk asks again every 5 seconds and shows the t
 - Late proof locks the booking first, then claims the hours again. The key decides, as for everybody else.
 - A number on paper is used once. The unique key on the booking refuses it while a booking has it, and `cancelled_paper_number` after its invoice was cancelled. A number that was only mistyped is free again, and so is the number of a rejected booking, which only stays noted there. Zeros in front and letter case do not count: `paper_key` makes "000123" and "123" one number.
 - The number series is one row per document kind. It is updated in the same transaction as the document, so a failed approval gives its number back. Two approvals wait for each other for a few milliseconds.
-- The limit of 2 unpaid holds takes a lock per email and mobile number, because two tabs could otherwise both see "one so far".
+- The limits of 2 unpaid holds and of 8 open court hours take a lock per email and mobile number, because two tabs could otherwise both see "one so far". The limits for one internet connection are counted in memory; a restart forgets them ([#133](https://github.com/dibytes-software/pickleball-booking/issues/133)).
 
 ## Evolution
 
@@ -154,7 +154,7 @@ Pages are not copies either. The desk asks again every 5 seconds and shows the t
 
 The clean-up runs every night at 3 AM and writes what it deleted, as counts, to the log. The exact dates are in GV-57.
 
-Deleting a person on request clears email, mobile number, private link and picture at once. A name, an ID number and a reference number that belong to an invoice stay, because the tax rules ask for them, and the page says so.
+Deleting a person on request clears email, mobile number, private link, replaced links (`booking.old_links`) and picture at once. A name, an ID number and a reference number that belong to an invoice stay, because the tax rules ask for them, and the page says so.
 
 ## Trade-offs
 
