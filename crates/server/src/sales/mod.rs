@@ -23,7 +23,7 @@ mod tests;
 mod totals;
 
 pub use files::{file_name, make_files, pdf, pdf_answer};
-pub use issue::{Issued, credit_memo, paper_for_sale};
+pub use issue::{Issued, credit_memo, paper_for_sale, sale};
 pub use lists::{List, text as no_formula, write_list};
 
 pub fn routes(routes: Routes) -> Routes {

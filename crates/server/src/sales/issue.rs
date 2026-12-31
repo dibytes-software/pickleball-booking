@@ -26,7 +26,7 @@ pub struct Issued {
     pub number: Option<i32>,
 }
 
-/// The paper for a booking that was just confirmed and paid (approval, walk-in, difference at the door):
+/// The paper for a booking that was just confirmed and paid (approval, walk-in):
 /// an invoice once the permit is in, before that a payment receipt, and the booking waits for a paper number.
 /// Call it after the booking has its final amounts and the payment its decision, and before writing the log.
 /// An invoice that is still valid has to be cancelled with `credit_memo` first.
@@ -111,7 +111,7 @@ pub async fn credit_memo(
 }
 
 /// The invoice or payment receipt over these amounts, with the booking's name, hours and payments as they are now.
-pub(super) async fn sale(
+pub async fn sale(
     db: &mut PgConnection,
     now: Timestamp,
     booking: Uuid,
@@ -484,7 +484,14 @@ async fn lines_sold(
     let hours = hours(db, booking).await?;
     let kept = lines(hours.iter().filter(|h| !h.lost));
     let all = lines(hours.iter());
-    Ok(that_add_up(vec![kept, all], listed, "Court hours"))
+    let part = part_of(if kept.is_empty() { &all } else { &kept });
+    Ok(that_add_up(vec![kept, all], listed, &part))
+}
+
+/// For a single line, when money went back that is no whole number of hours.
+fn part_of(lines: &[Line]) -> String {
+    let hours: Vec<_> = lines.iter().map(|l| l.text.as_str()).collect();
+    format!("Part of the price of {}", hours.join("; "))
 }
 
 /// Everything on the invoice, or the hours a block took, or those that were left, and nothing a second time.
@@ -500,9 +507,7 @@ async fn lines_given_back(
     let kept = lines(hours.iter().filter(|h| !h.lost));
     let groups = [sold.clone(), lost, kept].into_iter();
     let new = groups.filter(|lines| !invoice.given_back.contains(lines));
-    let sold: Vec<_> = sold.iter().map(|l| l.text.as_str()).collect();
-    let part = format!("Part of the price of {}", sold.join("; "));
-    Ok(that_add_up(new.collect(), listed, &part))
+    Ok(that_add_up(new.collect(), listed, &part_of(sold)))
 }
 
 /// No request waits this long for the number series: its time limit is 30 seconds (people/access/outside.rs).
