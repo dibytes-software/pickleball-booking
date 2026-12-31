@@ -196,7 +196,16 @@ async fn new_session(
     )
     .execute(&mut *tx)
     .await?;
+    let among = sqlx::query!(
+        "select count(*) filter (where id < $1) as \"place!\", count(*) as \"people!\" from staff
+         where email_key is not null",
+        staff
+    )
+    .fetch_one(&mut *tx)
+    .await?;
     tx.commit().await?;
+    let strangers = &app.limits.strangers;
+    strangers.follow(among.place.unsigned_abs(), among.people.unsigned_abs());
     Ok(token)
 }
 
@@ -255,19 +264,21 @@ pub fn field(name: &'static str, fix: &str) -> Problem {
     Problem::fields(BTreeMap::from([(name, fix.to_owned())]))
 }
 
-/// The session stays, all links to set a password end. Everything goes through the one connection of the transaction:
-/// requests that hold one and wait for another could together use up all of them.
+/// The session goes on with a new cookie. The one of before ends, because somebody else may have it, and so do all
+/// links to set a password. If the answer gets lost on the way, the person signs in with the new password.
+/// Everything goes through the one connection of the transaction: requests that hold one and wait for another could
+/// together use up all of them.
 pub async fn change_password(
     State(app): State<App>,
     Extension(me): Extension<Me>,
     headers: HeaderMap,
     once: Once,
     Json(form): Json<ChangePasswordRequest>,
-) -> Result<StatusCode, Problem> {
+) -> Result<Response, Problem> {
     let now = app.clock.now();
     let mut tx = app.db.begin().await?;
     if once.before(&mut tx, now, &form).await?.is_some() {
-        return Ok(StatusCode::NO_CONTENT);
+        return Ok(StatusCode::NO_CONTENT.into_response());
     }
     let person = sqlx::query!(
         "select email, password_hash from staff where id = $1",
@@ -307,6 +318,19 @@ pub async fn change_password(
     if same.rows_affected() == 0 {
         return Err(field("old_password", "This is not your password"));
     }
+    let token = auth::as_text(&auth::new_secret());
+    let before = auth::session_token(&headers).unwrap_or_default();
+    let session = sqlx::query!(
+        "update session set token_hash = $2 where token_hash = $1",
+        auth::hash(&before),
+        auth::hash(&token)
+    )
+    .execute(&mut *tx)
+    .await?;
+    // It ended a moment ago, so whoever asks is not signed in any more.
+    if session.rows_affected() == 0 {
+        return Err(auth::sign_in_first());
+    }
     sqlx::query!("delete from staff_link where staff_id = $1", me.id)
         .execute(&mut *tx)
         .await?;
@@ -321,5 +345,6 @@ pub async fn change_password(
     activity::write(&mut tx, now, entry).await?;
     once.after(&mut tx, &()).await?;
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    let cookie = cookie(&token, SESSION_LASTS.as_secs());
+    Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response())
 }
