@@ -39,7 +39,7 @@ pub struct Paper {
     pub vat: Money,
     /// `before_vat` minus the discount plus `vat`; anything else is refused.
     pub total: Money,
-    /// Money received, or on a credit memo money given back. More than one if the player paid in parts.
+    /// Money received, empty on a credit memo. More than one if the player paid in parts.
     pub payments: Vec<Payment>,
     /// Needed on invoices and credit memos, except samples.
     pub approvals: Option<Approvals>,
