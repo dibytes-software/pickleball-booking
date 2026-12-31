@@ -86,5 +86,20 @@ test('a person is found, deleted after a yes, and never stands in the address', 
   await expect(page.getByRole('heading', { name: 'The data is deleted' })).toBeFocused()
   expect(api.called('POST /api/staff/privacy/delete')[0].postDataJSON()).toEqual({ mobile: '09170000001' })
   await expect(page).toHaveURL('/staff/privacy')
-  await expect(page.getByRole('link', { name: 'Download everything' })).toHaveAttribute('href', '/api/staff/downloads/everything.zip')
+})
+
+test('everything in one file: first a code, then the browser fetches it', async ({ page, api }) => {
+  const [ask, file] = ['POST /api/staff/downloads/everything', 'GET /api/staff/downloads/everything.zip']
+  owner(api).on(ask, refuse(403, problem('code_needed', 'Please type the code from your authenticator app.'))).on(file, { made: 'up' })
+  await page.goto('/staff/privacy')
+  await page.getByRole('button', { name: 'Download everything' }).click()
+  await expect(page.getByLabel('Code')).toBeFocused()
+  expect(api.called(file)).toHaveLength(0)
+  api.on(ask, {})
+  await page.keyboard.type('123456')
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('The download begins in a few minutes.')).toBeVisible()
+  expect(api.called(ask)[1].headers()['second-step']).toBe('123456')
+  await expect.poll(() => api.called(file).length).toBe(1)
+  await expect(page).toHaveURL('/staff/privacy')
 })

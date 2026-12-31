@@ -9,7 +9,7 @@ import { useUnsaved } from './LeaveGuard'
 
 /** A form that changes one thing: it checks the fields, sends them, asks for the second step in place when the server
  *  wants it, keeps what was typed when something was wrong, and says that it is saved. */
-export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, onSaved, save = 'Save changes', busy = 'Saving', beside, className = 'grid gap-frame', wide, quiet, unchanged, renderMore, children }: {
+export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, onSaved, save = 'Save changes', busy = 'Saving', saved = 'Saved.', beside, className = 'grid gap-frame', wide, quiet, unchanged, renderMore, children }: {
   schema: Schema
   /** What to send for what was typed; null when nothing has to be sent. */
   request: (typed: z.output<Schema>) => Sending | null
@@ -17,6 +17,8 @@ export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, 
   /** The button names the result. */
   save?: string
   busy?: string
+  /** What stands beside the button afterwards. */
+  saved?: string
   /** Quiet buttons next to it. */
   beside?: ReactNode
   className?: string
@@ -92,7 +94,7 @@ export function ChangeForm<Schema extends z.ZodType, Answer>({ schema, request, 
           {save}
         </Button>
         {beside}
-        <span role="status">{send.isSuccess && !dirty && 'Saved.'}</span>
+        <span role="status">{send.isSuccess && !dirty && saved}</span>
       </div>
     </form>
   )
