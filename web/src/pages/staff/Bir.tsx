@@ -203,7 +203,10 @@ const Papers = () => (
         </Link>
       </li>
       <li className="line-up">
-        Sales list
+        <span className="min-w-0">
+          Sales list
+          <span className="block small">On that page: Printable sales list, for the days you choose</span>
+        </span>
         <Link className="bz-link tap" to="/staff/money">
           Lists under Money
         </Link>

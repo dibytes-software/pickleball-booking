@@ -261,6 +261,7 @@ const OWNERS_ACTIONS: [method: string, path: string, form?: object][] = [
   ['GET', '/bir/samples/payment-receipt.pdf'],
   ['GET', '/success?period=month'],
   ...['sales', 'discounts', 'bookings', 'payments', 'log'].map((list): [string, string] => ['GET', `/downloads/${list}.csv${DAYS}`]),
+  ['GET', `/downloads/sales.pdf${DAYS}`],
   ['POST', '/downloads/everything'],
   ['GET', '/downloads/everything.zip'],
   ['POST', '/bookings/CODE/reverse', { reason: 'Made up' }],

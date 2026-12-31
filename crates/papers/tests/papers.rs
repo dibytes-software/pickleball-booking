@@ -5,12 +5,13 @@
 
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::Pdf;
+use hayro::hayro_syntax::page::Page;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{RenderCache, RenderSettings, render};
 use image::{Rgb, RgbaImage};
 use papers::{
-    Approvals, Buyer, Company, Corrects, Discount, Line, Money, Paper, PaperError, PaperInvoice,
-    PaperKind, Payment, Seller, pdf, qr_png,
+    Approvals, Buyer, Company, Corrects, Discount, Line, List, Money, Paper, PaperError,
+    PaperInvoice, PaperKind, Payment, Seller, list_pdf, pdf, qr_png,
 };
 
 fn money(text: &str) -> Money {
@@ -404,6 +405,29 @@ fn papers_that_would_be_wrong_are_refused() {
     assert_eq!(wrong(|p| p.vat = money("42.855")), amounts);
 }
 
+/// Puts a page as PNG into target/papers, and says how large it is.
+fn save_picture(page: &Page<'_>, scale: f32, name: &str) -> (u32, u32) {
+    let settings = RenderSettings {
+        x_scale: scale,
+        y_scale: scale,
+        bg_color: WHITE,
+        ..Default::default()
+    };
+    let picture = render(
+        page,
+        &RenderCache::new(),
+        &InterpreterSettings::default(),
+        &settings,
+    );
+    let (width, height) = (u32::from(picture.width()), u32::from(picture.height()));
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/papers");
+    RgbaImage::from_raw(width, height, picture.data_as_u8_slice().to_vec())
+        .unwrap()
+        .save(format!("{folder}/{name}.png"))
+        .unwrap();
+    (width, height)
+}
+
 /// Also puts each paper as PDF and PNG into target/papers, for people to look at.
 #[test]
 fn every_paper_is_one_small_page_and_always_the_same_bytes() {
@@ -446,24 +470,116 @@ fn every_paper_is_one_small_page_and_always_the_same_bytes() {
 
         let document = Pdf::new(file).unwrap();
         assert_eq!(document.pages().len(), 1, "{name}");
-        let settings = RenderSettings {
-            x_scale: 1.5,
-            y_scale: 1.5,
-            bg_color: WHITE,
-            ..Default::default()
+        let size = save_picture(&document.pages()[0], 1.5, name);
+        assert_eq!(size, (892, 1262), "{name} is not A4");
+    }
+}
+
+/// The busiest month there can be: five courts, fifteen hours, thirty days. Also puts the first and the last page into
+/// target/papers.
+#[test]
+fn a_list_has_its_heading_on_every_page_and_lies_on_its_side() {
+    let row = |n: usize| -> Vec<String> {
+        let long = n % 7 == 0;
+        let (name, tin, address) = if long {
+            (
+                "Montserrat-Villanueva Trading and Sports Corp.",
+                "123-456-789-00000",
+                "88 Kabihasnan-Sucat Road, Barangay San Dionisio, Parañaque City",
+            )
+        } else {
+            ("Ana Reyes", "", "")
         };
-        let picture = render(
-            &document.pages()[0],
-            &RenderCache::new(),
-            &InterpreterSettings::default(),
-            &settings,
+        let paper = if long { "ABCDEFGH-12345678901" } else { "" };
+        let number = format!("{n:06}");
+        let line = "Court 2, Wed 3 March 2027, 7 to 8 PM";
+        [
+            [
+                "2027-03-02",
+                "Paper invoice",
+                number.as_str(),
+                "000041",
+                paper,
+                "2027-03-01",
+            ],
+            [name, tin, address, line, "-10000.00", "0.00"],
+            [
+                "-10000.00",
+                "-10000.00",
+                "0.00",
+                "-1200.00",
+                "-11200.00",
+                "KT7-42Q",
+            ],
+        ]
+        .concat()
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+    };
+    let columns = [
+        ("Date", 29),
+        ("Document", 26),
+        ("Number", 24),
+        ("Corrects invoice", 24),
+        ("Paper invoice number", 26),
+        ("Paper invoice date", 29),
+        ("Customer", 40),
+        ("TIN", 35),
+        ("Address", 40),
+        ("Description", 52),
+        ("Price before VAT", 32),
+        ("Discount", 26),
+        ("Net sales", 32),
+        ("Sales with VAT", 32),
+        ("Sales free of VAT", 26),
+        ("VAT", 28),
+        ("Total", 32),
+        ("Booking code", 26),
+    ];
+    let totals = [vec![""; 10], vec!["10950000.00"; 7], vec![""]].concat();
+    let list = List {
+        seller: invoice().seller,
+        title: "Sales list, 1 March 2027 to 31 March 2027".into(),
+        made_at: invoice().made_at,
+        columns: columns.map(|(name, width)| (name.into(), width)).to_vec(),
+        rows: (1..=2250).map(row).collect(),
+        totals: totals.iter().map(ToString::to_string).collect(),
+    };
+    let began = std::time::Instant::now();
+    let file = list_pdf(&list).unwrap();
+    println!("list: {} bytes, {:?}", file.len(), began.elapsed());
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../target/papers");
+    std::fs::create_dir_all(folder).unwrap();
+    std::fs::write(format!("{folder}/list.pdf"), &file).unwrap();
+
+    let texts = pdf_extract::extract_text_from_mem_by_pages(&file).unwrap();
+    let document = Pdf::new(file).unwrap();
+    let pages = document.pages();
+    assert!(pages.len() > 50 && texts.len() == pages.len());
+    for (page, (paper, text)) in (1..).zip(pages.iter().zip(&texts)) {
+        let (width, height) = paper.render_dimensions();
+        assert_eq!(
+            (width.round(), height.round()),
+            (842.0, 595.0),
+            "page {page}"
         );
-        let (width, height) = (u32::from(picture.width()), u32::from(picture.height()));
-        assert_eq!((width, height), (892, 1262), "{name} is not A4");
-        RgbaImage::from_raw(width, height, picture.data_as_u8_slice().to_vec())
-            .unwrap()
-            .save(format!("{folder}/{name}.png"))
-            .unwrap();
+        let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+        for part in [
+            "Baseline Pickleball, Baseline Sports Inc.",
+            "VAT Reg TIN 123-456-789-00000",
+            "Sales list, 1 March 2027 to 31 March 2027",
+            format!("Page {page} of {}", pages.len()).as_str(),
+            "Price before VAT",
+        ] {
+            assert!(
+                text.contains(part),
+                "{part:?} is missing on page {page}: {text}"
+            );
+        }
+    }
+    for (name, page) in [("list-first", 0), ("list-last", pages.len() - 1)] {
+        save_picture(&pages[page], 2.0, name);
     }
 }
 
