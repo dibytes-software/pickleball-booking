@@ -50,11 +50,11 @@ async fn marked_dates_are_checked_and_past_ones_stay(db: PgPool) {
     for (dates, sentence) in [
         (
             json!([one("2027-02-28")]),
-            "28 February 2027 is over. Choose a day from today on.",
+            "Sun 28 Feb 2027 is over. Choose a day from today on.",
         ),
         (
             json!([one("2027-03-25"), one("2027-03-25")]),
-            "25 March 2027 is there twice.",
+            "Thu 25 Mar 2027 is there twice.",
         ),
     ] {
         let (status, refused) = put(&kit, &carla, DATES, json!({"dates": dates})).await;
