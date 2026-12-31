@@ -424,7 +424,7 @@ How well the app has to work, in numbers. "Area" names the group of build tests 
 | ID | Requirement | Priority | Basis | Area | From |
 |---|---|---|---|---|---|
 | NFR-16 | **Private data stays private** The server checks every request against the table of rights. A wrong or guessed link gives "Not found". Private pages are never stored by browsers or in between, and no visitor tracker is used. *Check:* with no login, a wrong link, a clerk and an owner, call every address directly to read, list, change and download; only the allowed ones answer and nothing else changes. | Must | default-confirmed | hardening | A-8, A-46, SC-11, US-9 |
-| NFR-17 | **Strong sign-in** Passwords are stored only as Argon2id hashes. The sign-in cookie cannot be read by scripts. A password reset never skips the owner's second step. Changing payment accounts, staff or tax details asks for the second step again. *Check:* forged, old, reused and expired cookies, codes and links are all refused. | Must | default-confirmed | hardening | A-47, A-64, A-91, A-106, SC-10, SC-11 |
+| NFR-17 | **Strong sign-in** Passwords are stored only as Argon2id hashes. The sign-in cookie cannot be read by scripts. A password reset never skips the owner's second step. Changing payment accounts, staff or tax details, and downloading everything or the list of discount sales, asks for the second step again. *Check:* forged, old, reused and expired cookies, codes and links are all refused. | Must | default-confirmed | hardening | A-47, A-64, A-91, A-106, A-126, SC-10, SC-11 |
 | NFR-18 | **Safe uploads** Only pictures up to 10 MB and 40 million pixels are taken. Each one is opened and saved again as a new picture, and the original file is thrown away. Only signed-in staff can open it. *Check:* a program renamed to .jpg, a 50 MB file, a tiny file that unpacks to a huge picture, and a picture with hidden location data; the first three are refused and the fourth is stored without the location. | Must | default-confirmed | hardening | A-46, SC-11 |
 | NFR-19 | **Protection against abuse** The limits in "Limits and what happens at the edge" are enforced on the server, using the address reported by the host and not one the visitor can set. *Check:* each limit is passed by one; the extra request is refused, normal visitors are not affected. | Must | default-confirmed | hardening | A-22, A-96, SC-11 |
 | NFR-20 | **Safe connections and pages** HTTPS only, with security headers on every page and no scripts from other companies. A page of another website cannot act in the name of a signed-in clerk. *Check:* headers and cookies are read from the running site; a forged request from another site changes nothing. | Must | default-confirmed | hardening | A-46, A-47, SC-11 |
@@ -982,7 +982,7 @@ These are planned protections. They count as real only after the build has run e
 | Another website acts in a clerk's name | Same-site cookie and a check of where the request comes from | Send an approval from another address → refused, nothing changes | 3.3.2, 3.5.1, 3.5.3 | NFR-20 |
 | A reset link is misused | One use, 1 hour, never skips the second step, same answer whether or not the address exists | Use it twice; use it after 1 hour; reset the owner without the second step → refused | 6.4.1, 6.4.3, 6.5.1 | FR-54, NFR-17 |
 | A harmful or huge file is uploaded | Size limits, content check, saved again as a new picture, original thrown away, never shown to the public | The four files of NFR-18 → refused or cleaned | 3.2.1, 3.4.4, 5.2.1, 5.2.2, 5.3.1, 5.3.2 | NFR-18 |
-| Text in a name or note runs as code | Database questions with parameters, text shown as text, a strict content policy, safe spreadsheet files | Names like `<script>`, `'; drop table`, `=1+1` → shown as plain text everywhere | 1.2.1, 1.2.4, 1.2.10, 3.2.2, 3.4.3 | FR-50, NFR-20 |
+| Text in a name or note runs as code | Database questions with parameters, text shown as text, a strict content policy, safe spreadsheet files | Names like `<script>`, `'; drop table`, `=1+1` → shown as plain text everywhere, in spreadsheet files with an apostrophe in front | 1.2.1, 1.2.4, 1.2.10, 3.2.2, 3.4.3 | FR-50, NFR-20 |
 | The browser sends its own price or state | The server works out price and state itself and ignores fields it did not ask for | Send amount 1.00, "approved", or a role → ignored or refused | 2.2.2, 2.3.1, 15.3.3 | FR-3, NFR-16 |
 | Two requests race for one court hour | The database key on court and hour | GV-26 to GV-30 | 2.3.3, 2.3.4 | FR-6, NFR-5 |
 | Someone holds every court, or floods the queue | Limits per person and per connection | GV-22 and the limits table → the extra request is refused | 2.3.2, 2.4.1, 4.1.3, 15.3.4 | FR-8, NFR-19 |
@@ -1324,7 +1324,7 @@ A requirement can belong to more than one group of build tests:
 | A-123 | FR-50 |
 | A-124 | NFR-9 |
 | A-125 | FR-28 |
-| A-126 | FR-41 |
+| A-126 | FR-41, NFR-17 |
 
 ## Provenance and checklist
 

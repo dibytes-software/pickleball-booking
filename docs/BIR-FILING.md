@@ -118,15 +118,15 @@ flowchart TD
   B -->|Name or company details are wrong| D[Owner: credit memo over the whole invoice]
   D --> D1[New invoice with its own number]
   B -->|Legal discount, but no card at the door| E[Player pays the rest of the full price]
-  E --> E1[Credit memo over the whole discounted invoice]
-  E1 --> E2[New invoice over the full price, with its own number]
+  E --> E1[Credit memo over the discounted invoice, or what is left of it after money went back]
+  E1 --> E2[New invoice over the full price, less money that went back before, with its own number]
   B -->|Approval was a mistake| F[Owner: credit memo over the whole invoice]
   F --> F1[Payment waits to be checked again]
   B -->|Another court or hour| G[The price and the invoice stay as they are]
   B -->|Copy is needed| H[Same document, marked REPRINT]
 ```
 
-Example for a missing card: invoice 43 over ₱285.71 with the senior discount. At the door the player pays ₱114.29. Credit memo 1 over ₱285.71 cancels invoice 43, and invoice 44 over ₱400.00 follows. The sales list adds up to ₱400.00, the discount list to ₱0.00.
+Example for a missing card: invoice 43 over ₱285.71 with the senior discount. At the door the player pays ₱114.29. Credit memo 1 over ₱285.71 cancels invoice 43, and invoice 44 over ₱400.00 follows. The sales list adds up to ₱400.00, the discount list to ₱0.00. Had the venue sent back ₱50.00 before, credit memo 1 would be over those ₱50.00, credit memo 2 over the ₱235.71 that are left, and invoice 44 over ₱350.00.
 
 Money that somebody paid beyond the price goes back without a credit memo, because it was never part of a sale. A sale from before the permit has a paper invoice, and the system makes no credit memo for that one.
 

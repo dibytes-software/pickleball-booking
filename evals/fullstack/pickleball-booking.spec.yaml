@@ -837,7 +837,7 @@ acceptance:
       weight: 2
       traces: "NFR-18,ASVS-v5.0.0-3.2.1,ASVS-v5.0.0-3.4.4,ASVS-v5.0.0-5.2.1,ASVS-v5.0.0-5.2.2,ASVS-v5.0.0-5.3.1,ASVS-v5.0.0-5.3.2"
     - id: threat-text-as-code
-      assert: "Text in a name or note runs as code: Names like `<script>`, `'; drop table`, `=1+1` → shown as plain text everywhere"
+      assert: "Text in a name or note runs as code: Names like `<script>`, `'; drop table`, `=1+1` → shown as plain text everywhere, in spreadsheet files with an apostrophe in front"
       weight: 2
       traces: "FR-50,NFR-20,ASVS-v5.0.0-1.2.1,ASVS-v5.0.0-1.2.4,ASVS-v5.0.0-1.2.10,ASVS-v5.0.0-3.2.2,ASVS-v5.0.0-3.4.3"
     - id: threat-own-price
