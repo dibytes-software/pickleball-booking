@@ -174,6 +174,19 @@ test('players never download the pages of the staff', async ({ page, api }) => {
   expect(scripts.filter((url) => /\/(Desk|CheckIn|Bookings|Money|Settings|Setup|Log|Bir|Privacy|SignIn|ToSettle)-/.test(url))).toEqual([])
 })
 
+test('a phone that loses the net while the page loads is told to reload, not left on an empty page', async ({ page, api }) => {
+  evening(api)
+  await page.route('**/assets/*.js', (route) => route.abort('connectionfailed'))
+  await page.goto('/')
+  const slow = page.getByText('Still loading. If nothing shows up soon, please reload this page.')
+  await expect(slow).toBeHidden() // a quick phone never sees it
+  await expect(slow).toBeVisible({ timeout: 8000 })
+  await page.unroute('**/assets/*.js')
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Play tonight')
+  await expect(slow).toHaveCount(0)
+})
+
 for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test(`[design-motion] a pressed button goes down one pixel in 80 ms and nothing else moves (${reducedMotion})`, async ({ page, api }) => {
     evening(api)

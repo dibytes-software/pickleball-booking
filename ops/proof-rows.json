@@ -68,8 +68,8 @@
    "_the_night_arrives_and_can_be_restored$",
    "_a_night_without_a_copy_is_reported$",
    "_all_staff_have_the_list_of_the_day_",
-   "any:\\[FR-30\\] the network is cut",
-   "any:\\[FR-39, GV-43\\]"
+   "any:\\[FR-30[^\\]]*\\] the network is cut",
+   "any:\\[FR-39, GV-43[^\\]]*\\]"
   ],
   "SC-1": [
    "until the BIR permit is there",
