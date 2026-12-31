@@ -22,7 +22,7 @@ const ROWS_AT_ONCE: i64 = 500;
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 /// 3 AM.
 const HOUR_OF_NIGHT: SignedDuration = SignedDuration::from_hours(3);
-/// A run that has not finished by then has died.
+/// A run that has not finished by then has died: the worker gives no round longer than this.
 const RUN_LASTS: SignedDuration = SignedDuration::from_mins(10);
 
 /// Once for each day, from 3 AM on. The worker asks every minute. After a downtime the last night is made up for, and
@@ -227,8 +227,8 @@ async fn old_records(app: &App, day: Date) -> Result<Gone, Problem> {
     if due {
         // The database does this itself. It counts the ten years of a log entry from the day it is given, so it gets
         // the first day of the year: then no entry goes before the invoice it belongs to.
-        // ponytail: one statement for a whole year of invoices, once a year from 2038 on. If it takes too long then,
-        // index sales_document.corrects and email.document_id.
+        // ponytail: one statement for a whole year of invoices, once a year from 2038 on. If it ever needs longer than
+        // the worker gives a round, let the function take a month at a time.
         let purged = sqlx::query!(
             r#"select documents as "documents!", log_entries as "log_entries!" from purge_tax_records($1)"#,
             day.first_of_year().to_sqlx()
