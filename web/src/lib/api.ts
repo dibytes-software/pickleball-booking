@@ -425,7 +425,8 @@ export type EmailKind =
   | 'set_password' | 'todays_bookings' | 'waited_long' | 'account_changed' | 'trouble'
 
 /** All of these answer BookingRecord.
- *  POST /api/staff/bookings/:code/contact — another email address gets a new private link, and the old one stops working. */
+ *  POST /api/staff/bookings/:code/contact — another email address gets a new private link, and the old one stops working,
+ *  also when the address is only taken away. */
 export type ContactRequest = { name: string; email: string | null; mobile: string | null }
 /** POST /api/staff/bookings/:code/send-again — the last email once more; a paper in it says REPRINT.
  *  Without any email so far, the invoice goes out.

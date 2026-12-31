@@ -51,9 +51,8 @@ pub async fn correct(
     )
     .fetch_one(&mut *change.tx)
     .await?;
-    let new_address = email
-        .as_ref()
-        .filter(|email| before.email_key.as_ref() != Some(&email.key));
+    // Also when it is only taken away: whoever reads the mail there must not keep the link.
+    let moved = before.email_key.as_ref() != email.as_ref().map(|email| &email.key);
     sqlx::query!(
         "update booking set name = $2, email = $3, email_key = $4, mobile = $5, mobile_key = $6 where id = $1",
         id,
@@ -66,8 +65,8 @@ pub async fn correct(
     .execute(&mut *change.tx)
     .await?;
     let (mut old, mut new, mut changed) = (Map::new(), Map::new(), Vec::new());
-    if let Some(email) = new_address {
-        new_link(&mut change, &email.value).await?;
+    if moved {
+        new_link(&mut change, email.as_ref().map(|email| &*email.value)).await?;
         new.insert("new_private_link".to_owned(), json!(true));
     }
     // The log shortens emails and numbers, and then an old and a new one can look the same. So it names what changed.
@@ -95,8 +94,8 @@ pub async fn correct(
 }
 
 /// Whoever reads the mail at the old address has the private link and perhaps the QR code. Both stop working now, and
-/// the new ones go to the new address at once, whether or not somebody sends the last email again.
-async fn new_link(change: &mut Change, to: &str) -> sqlx::Result<()> {
+/// the new ones go to the new address at once, if there is one, whether or not somebody sends the last email again.
+async fn new_link(change: &mut Change, to: Option<&str>) -> sqlx::Result<()> {
     let id = change.line.id;
     let secret = auth::new_secret();
     // The link is gone 6 months after play, and then there is no old one to remember.
@@ -110,6 +109,7 @@ async fn new_link(change: &mut Change, to: &str) -> sqlx::Result<()> {
     if change.line.state == "confirmed" {
         bookings::new_door_code(&mut change.tx, change.now, id).await?;
     }
+    let Some(to) = to else { return Ok(()) };
     let letter = Letter {
         kind: "new_link",
         to,

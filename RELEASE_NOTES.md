@@ -2,6 +2,10 @@
 
 For the owner, in plain words, the newest version on top. Read it before you press "Put live". A version that needs new papers first says **File with the BIR first**; then go to [docs/BIR-FILING.md](docs/BIR-FILING.md#before-a-major-change) and wait with it.
 
+## v1.0.6, not live yet
+
+**File with the BIR first:** nothing beyond the first filing below. An email address that your staff only take away, without a new one, now stops its link and QR code too, and no email that still waits goes there.
+
 ## v1.0.5, not live yet
 
 **File with the BIR first:** nothing beyond the first filing below.
@@ -40,7 +44,7 @@ You left six open questions to the builder ("Decide it for me"). These are the a
 **Known limits**
 
 - A name in Chinese, Japanese or Korean letters is missing on the PDF of an invoice or receipt. On the pages it is right ([#13](https://github.com/dibytes-software/pickleball-booking/issues/13)).
-- After a corrected email address the booking code (like KT7-42Q) stays the same, and whoever reads the mail at the wrong address knows it. When you see at the door that an address was corrected, ask for the name ([#169](https://github.com/dibytes-software/pickleball-booking/issues/169)).
+- After a corrected email address the booking code (like KT7-42Q) stays the same, and whoever reads the mail at the wrong address knows it. When you see at the door that an address was corrected, ask for the name.
 - "Looks like a screenshot sent before" is a hint. Now and then it points at two pictures that only look alike. A reference number that was used before is always exact.
 - Staff who have not accepted their invitation yet get no alerts.
 - The sales list prints one month at a time, and the log prints only the 50 entries on the screen. Page numbers on paper need Chrome or Edge 131 or newer. On an iPhone with a system older than iOS 18.2, choose "Landscape" by hand.

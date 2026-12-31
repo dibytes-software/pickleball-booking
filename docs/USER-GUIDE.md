@@ -71,7 +71,7 @@ Find them under **Bookings**: part of the name, the mobile number, the booking c
 
 | They say | Press |
 |---|---|
-| "No email came" | Look at the address. **Correct the details**, then **Send the last email again**. A new address gets a new private link at once. The old link and the old QR code stop working. |
+| "No email came" | Look at the address. **Correct the details**, then **Send the last email again**. A new address gets a new private link at once. The old link and the old QR code stop working, also when you only take the address away. Before you change an address, ask for the booking code or the reference number of the payment: whoever has the address gets the booking. |
 | "The app says too many hours wait" | They have 8 court hours that nobody has paid or checked yet. Check their payments on the **Desk** first. Then they can book more. |
 | "Can I play at another time?" | Our rule, which they accepted when they booked: no refund, no move. If the owner allows an exception, **Move**. The old QR code stops working and a new one goes out. The price stays, also when the new hour costs more or less. |
 | "I want my money back" | The same rule. If the owner allows an exception, see [Send money back](#send-money-back). |

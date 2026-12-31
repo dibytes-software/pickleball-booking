@@ -190,7 +190,7 @@ async fn booking(
              (select d.token from door_code d where d.booking_id = b.id and d.replaced_at is null) as door,
              (select bool_and(t.closed_at is not null) from to_settle t
               where t.booking_id = b.id and t.why = 'closed_court') as answered,
-             exists (select from email e where e.id = $2 and e.staff_id is null and e.to_address <> b.email) as "moved!"
+             exists (select from email e where e.id = $2 and e.staff_id is null and e.to_address is distinct from b.email) as "moved!"
            from booking b where b.id = $1"#,
         id,
         email
@@ -198,7 +198,7 @@ async fn booking(
     .fetch_one(&mut *db)
     .await?;
     if b.moved {
-        // The new link must not go to the old address. The next try takes the new one.
+        // The new link must not go to the old address. The next try takes the new one, or ends if there is none.
         return Err(Problem::broken("address corrected while its email left"));
     }
     let card = b.discount_kind.and_then(|kind| kind.parse().ok());

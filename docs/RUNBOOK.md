@@ -290,7 +290,8 @@ You need `copies-key.txt` from the safe, and Git Bash, which came with Git.
    - **It is from before that moment:** the restore does not explain it. Somebody changed the log. Treat it as [a leak](PRIVACY-STEPS.md#a-leak).
 
    If you forget the command, `nightly-check` turns red each night until those copies are deleted: for 2 days, or for up to 14 nights if a 4 AM lies in between. Run the command then, and look at the oldest copy in the same way. In the log of service `app`, the line "the nightly check found a difference" shows only `activity_log` as wrong. Anything else in it has nothing to do with the restore.
-5. Write down: when it broke, which moment you went back to, what was missing, how long it took.
+5. **Corrected email addresses.** When the moment you went back to is before a correction, the old address, link and QR code count again. If players had asked for a correction in that time, correct it once more.
+6. Write down: when it broke, which moment you went back to, what was missing, how long it took.
 
 ## 6. Replace a secret
 

@@ -221,13 +221,19 @@ async fn fr_28_a_corrected_address_gets_a_new_private_link(db: PgPool) {
     };
     let links = "select count(*) from email where kind = 'new_link'";
 
-    // The same address, a new mobile number, and no address at all change nothing about the link.
-    for email in [json!("ANA@example.com"), Value::Null] {
-        let (status, r) = correct(email, "0917 123 4568").await;
-        assert_eq!(status, StatusCode::OK, "{r}");
-        assert_eq!(kit.get("/api/booking", &old_link).await.0, StatusCode::OK);
-        assert_eq!(qr(&kit, &code).await, old_qr);
+    // The same address and a new mobile number change nothing about the link.
+    let (status, r) = correct(json!("ANA@example.com"), "0917 123 4568").await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    assert_eq!(kit.get("/api/booking", &old_link).await.0, StatusCode::OK);
+    assert_eq!(qr(&kit, &code).await, old_qr);
+
+    // An address that is only taken away was wrong too. Nobody gets the new link.
+    let (status, r) = correct(Value::Null, "0917 123 4568").await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    for path in ["/api/booking", "/api/booking/qr.png"] {
+        assert_eq!(kit.get(path, &old_link).await.0, StatusCode::GONE, "{path}");
     }
+    assert_eq!(scan(&kit, &ben, &old_qr).await["answer"], "replaced");
     assert_eq!(kit.count(links).await, 0);
 
     let (status, r) = correct(json!("ana@courts.example"), "0917 123 4568").await;
@@ -239,7 +245,7 @@ async fn fr_28_a_corrected_address_gets_a_new_private_link(db: PgPool) {
     );
     let replaced = json!({
         "code": "link_replaced",
-        "message": "This link was replaced. The new one is in the email to the corrected address.",
+        "message": "This link was replaced. The new one is in the email to the corrected address. No email? Ask at the desk.",
     });
     for path in ["/api/booking", "/api/booking/qr.png"] {
         let answer = kit.get(path, &old_link).await;
@@ -267,7 +273,7 @@ async fn fr_28_a_corrected_address_gets_a_new_private_link(db: PgPool) {
     assert_eq!(kit.count(links).await, 2);
     // Nothing about a link stands in the log.
     let log = "select count(*) from activity_log where new_value->>'new_private_link' = 'true'";
-    assert_eq!(kit.count(log).await, 2);
+    assert_eq!(kit.count(log).await, 3);
 }
 
 /// Before any proof there is no email that could go out again, but the new link needs one.

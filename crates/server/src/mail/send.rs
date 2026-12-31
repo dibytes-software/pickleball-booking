@@ -76,7 +76,7 @@ async fn send_next(app: &App) -> Result<bool, Problem> {
 ///
 /// An email whose PDF is not made yet stays where it is, and "We are checking your payment" always leaves before
 /// what comes after it for the same booking. A player's address is the one of the booking as it is now,
-/// so a corrected mistake counts for emails that still wait.
+/// so a corrected mistake counts for emails that still wait. Without an address there, nothing goes out.
 async fn claim(app: &App, now: Timestamp) -> sqlx::Result<Option<Due>> {
     let row = sqlx::query!(
         r#"with due as (
@@ -90,8 +90,8 @@ async fn claim(app: &App, now: Timestamp) -> sqlx::Result<Option<Due>> {
            update email e set tries = e.tries + 1,
              next_try_at = $1::timestamptz + case e.tries when 0 then interval '1 minute' when 1 then interval '5 minutes'
                when 2 then interval '15 minutes' else interval '1 hour' end,
-             to_address = coalesce(
-               (select b.email from booking b where b.id = e.booking_id and e.staff_id is null), e.to_address)
+             to_address = case when e.booking_id is null or e.staff_id is not null then e.to_address
+               else (select b.email from booking b where b.id = e.booking_id) end
            from due where e.id = due.id
            returning e.id, e.kind, e.to_address, e.booking_id, e.document_id, e.data, e.created_at,
              e.next_try_at as "next_try_at!",
@@ -508,5 +508,30 @@ mod tests {
         minutes(&kit, "2027-03-02 17:01", 0..1).await;
         assert_eq!(state(&kit, id).await, ("sent".into(), 2));
         assert_eq!(fake.sent()[0].body["to"], json!(["ana.cruz@example.com"]));
+    }
+
+    /// One email is just leaving and one waits when staff take the address away. Neither goes there any more.
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_28_a_removed_address_gets_no_email_that_waited(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let fake = Fake::start(&mut kit).await;
+        kit.at("2027-03-02 17:00");
+        let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        let leaving = queued(&kit, letter("checking", booking)).await;
+        let now = kit.app.clock.now();
+        let due = claim(&kit.app, now).await.expect("db").expect("due");
+        let waiting = queued(&kit, letter("money_back", booking)).await;
+        sqlx::query("update booking set email = null, email_key = null")
+            .execute(&kit.admin)
+            .await
+            .expect("removed");
+        let mut db = kit.app.db.acquire().await.expect("db");
+        let mail = letters::write(&kit.app, &mut db, now, &due).await;
+        assert!(mail.is_err(), "not to the old address");
+        minutes(&kit, "2027-03-02 17:01", 0..2).await;
+        for id in [leaving, waiting] {
+            assert_eq!(state(&kit, id).await.0, "not_sent");
+        }
+        assert_eq!(fake.asked(), 0);
     }
 }

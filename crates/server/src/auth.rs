@@ -118,7 +118,7 @@ pub async fn linked_booking(app: &App, headers: &HeaderMap) -> Result<Linked, Pr
         Some(r) if r.replaced => Err(Problem::new(
             StatusCode::GONE,
             "link_replaced",
-            "This link was replaced. The new one is in the email to the corrected address.",
+            "This link was replaced. The new one is in the email to the corrected address. No email? Ask at the desk.",
         )),
         _ => Err(Problem::not_found()),
     }

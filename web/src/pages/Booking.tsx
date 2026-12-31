@@ -108,7 +108,7 @@ const MyBar = ({ paying }: { paying?: boolean }) => (
 const NO_LINK = {
   none: ['Open the link from our email', 'Your booking has a private link. We email it to you when your payment proof has arrived.'],
   unknown: ['We cannot find this booking', 'The link may be cut off or too old. Open the newest one from our email.'],
-  replaced: ['This link was replaced', 'The new link is in the email to the corrected address.'],
+  replaced: ['This link was replaced', 'The new link is in the email to the corrected address. No email? Ask at the desk.'],
 }
 
 const NoLink = ({ why }: { why: keyof typeof NO_LINK }) => (

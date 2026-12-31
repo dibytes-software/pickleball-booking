@@ -10,6 +10,13 @@ import { Act, type ActProps } from './Act'
 
 const CONTACT = z.object({ name: fields.theirName, email: fields.maybe(fields.email), mobile: fields.maybe(fields.mobile) })
 
+/** What an address that changed means for the player's link. */
+const aboutLink = (was: string | null, is: string | null) => {
+  if (was?.toLowerCase() === is?.toLowerCase()) return ''
+  if (!is) return ' The old link and QR code stop working. At the door, find the booking by its code.'
+  return ' A new private link goes to the new address, and the old link and QR code stop working. If another email went to a wrong address, send it again.'
+}
+
 export function Contact({ record, ...rest }: ActProps) {
   const { code, name } = record.booking
   return (
@@ -18,11 +25,7 @@ export function Contact({ record, ...rest }: ActProps) {
       title="Correct the contact details"
       schema={CONTACT}
       request={(typed) => ({ path: `/api/staff/bookings/${code}/contact`, body: typed satisfies ContactRequest })}
-      said={(answer) =>
-        answer?.email && answer.email.toLowerCase() !== record.email?.toLowerCase()
-          ? 'The contact details are corrected. A new private link goes to the new address, and the old link and QR code stop working. If another email went to a wrong address, send it again.'
-          : 'The contact details are corrected.'
-      }
+      said={(answer) => `The contact details are corrected.${answer ? aboutLink(record.email, answer.email) : ''}`}
       button="Save the details"
       busy="Saving"
     >
