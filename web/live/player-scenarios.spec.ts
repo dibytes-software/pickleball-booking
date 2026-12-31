@@ -48,7 +48,7 @@ async function anasEvening(visit: (address?: string) => Promise<Page>, date: num
   }
   expect(await clipboard(ana)).toBe('09170000001')
   const code = ana.waitForEvent('download')
-  await ana.getByRole('button', { name: 'Save the QR code to my photos' }).click()
+  await ana.getByRole('button', { name: 'Save the GCash QR code' }).click()
   expect((await code).suggestedFilename()).toBe('GCash-qr.jpg')
 
   // 4. she has paid

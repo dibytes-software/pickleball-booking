@@ -93,6 +93,8 @@ pub async fn dump<W: Write + Send + 'static>(
 ) -> Result<W, Problem> {
     let mut program = pg_dump(app);
     program.args(["--format=custom", "--no-password", "--snapshot", snapshot]);
+    // Pictures do not get smaller by more work, and the owner waits for them. Every pg_restore can read gzip.
+    program.arg("--compress=gzip:1");
     program.args(
         empty
             .iter()

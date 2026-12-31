@@ -2,6 +2,8 @@
 //! thief, must not give away the data of all players. The browser fetches that file by itself, because it is far too
 //! large for the page, and then it cannot send a code. So the page sends the code first and gets a pass for one minute.
 
+use std::time::Duration;
+
 use axum::Extension;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
@@ -13,22 +15,47 @@ use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
 
 use crate::auth::Me;
+use crate::sales::make_files;
 use crate::{App, Problem};
 
 const PASS: &str = "__Host-everything";
 const SECONDS: i64 = 60;
+/// How long the page waits for papers that have no PDF yet.
+const PATIENCE: Duration = Duration::from_secs(20);
 
 /// POST /api/staff/downloads/everything
 pub async fn give(
     State(app): State<App>,
     Extension(me): Extension<Me>,
 ) -> Result<Response, Problem> {
+    all_papers_are_there(&app).await?;
     let ends = app.clock.now().as_second() + SECONDS;
     let sign = URL_SAFE_NO_PAD.encode(signed(&app, &me, ends)?.finalize().into_bytes());
     let cookie = format!(
         "{PASS}={ends}.{sign}; Path=/; Max-Age={SECONDS}; Secure; HttpOnly; SameSite=Strict"
     );
     Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response())
+}
+
+/// Asked here, because a browser shows no sentence when a download fails.
+async fn all_papers_are_there(app: &App) -> Result<(), Problem> {
+    // After a move to a new system there may be thousands to draw. The worker goes on with those.
+    if let Ok(made) = tokio::time::timeout(PATIENCE, make_files(app)).await {
+        made?;
+    }
+    let missing = sqlx::query_scalar!(
+        r#"select count(*) as "n!" from sales_document d
+           where not exists (select from document_file f where f.document_id = d.id)"#
+    )
+    .fetch_one(&app.db)
+    .await?;
+    if missing == 0 {
+        return Ok(());
+    }
+    let message = format!(
+        "PDFs still missing: {missing}. The file would not hold every invoice, so there is none yet. Try again in a few minutes."
+    );
+    Err(Problem::conflict("papers_missing", message))
 }
 
 pub fn check(app: &App, me: &Me, headers: &HeaderMap) -> Result<(), Problem> {
