@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { reach } from '../tests/reach'
+import { enter, reach } from '../tests/reach'
 import { bookAddress, bookingCode, chooseHours, chosenHours, expect, h1, hold, holdButton, hour, readQr, someone, subjects, test, typeDetails } from './players'
 import { outbox, setClock, textOf } from './program'
 import { approve, approveButton, asOwner, atDesk, atDeskByKeys, CERTIFICATE, download, inQueue, PERMIT, receipt, sendsReceipt, startInvoices } from './staff'
@@ -135,8 +135,7 @@ test('[NFR-13] keyboard only: SC-1', async ({ visit }) => {
   await ben.keyboard.press('Enter')
   await expect(ben.getByRole('heading', { name: person.name })).toBeFocused()
   await approveButton(ben).waitFor()
-  await reach(ben, 'Money arrived, approve')
-  await ben.keyboard.press('Enter')
+  await enter(ben, 'Money arrived, approve')
   await expect(ben.getByText('Approved: Ana Domingo, Court 2, 7 to 8 PM.')).toBeVisible()
 
   await expect(h1(ana)).toHaveText('Court 2 is yours')
