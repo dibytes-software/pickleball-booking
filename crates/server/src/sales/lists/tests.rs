@@ -246,6 +246,44 @@ async fn gv_55_the_sales_list_shows_the_same_amounts(db: PgPool) {
     assert_eq!(day["methods"][1]["came_in"], "400.00");
 }
 
+/// What the tax archive of March says was paid, less what was sent back, is what its invoices say, less its credit
+/// memos. Leo's sale was in February, before the permit, so his refund has no credit memo.
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_56_the_tax_archive_agrees_with_itself(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-02-27 10:00:00");
+    let (leo, _) = ana().of("Leo", 1).sold(&kit).await;
+    kit.at("2027-03-02 17:30:00");
+    kit.permit(42).await;
+    refund(&kit, leo, "400.00", "cash", "2027-03-02").await;
+    let ramon = Sold {
+        discount: Some(("senior", "OSCA-12345")),
+        ..ana().of("Ramon", 3)
+    };
+    let (booking, _) = ramon.sold(&kit).await;
+    kit.at("2027-03-03 18:50:00");
+    no_card(&kit, booking).await;
+
+    let archive = crate::copies::archive::lists("2027-03-01".parse().expect("a month"));
+    let sum = async |table: &str, amount: &str| -> Money {
+        let (_, rows) = archive
+            .iter()
+            .find(|(name, _)| *name == table)
+            .expect("a list");
+        let sql = format!("select sum({amount}) from ({rows}) r");
+        let sum = sqlx::query_scalar(sqlx::AssertSqlSafe(sql));
+        sum.fetch_one(&kit.admin).await.expect("a sum")
+    };
+    let paid = sum("payment", "amount_arrived").await;
+    let back = sum("refund", "amount").await;
+    let signed = "case kind when 'credit_memo' then -total else total end";
+    let sold = sum("sales_document", signed).await;
+    assert_eq!(
+        (paid, back, sold),
+        (money("800.00"), money("400.00"), money("400.00"))
+    );
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn gv_56_both_lists_after_the_door(db: PgPool) {
     let kit = Kit::venue(db).await;

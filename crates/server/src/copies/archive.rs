@@ -5,7 +5,7 @@ use std::io::{self, Seek, Write};
 use axum::Extension;
 use axum::body::{Body, Bytes};
 use axum::extract::State;
-use axum::http::header;
+use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use futures_util::TryStreamExt;
 use futures_util::stream::try_unfold;
@@ -18,10 +18,10 @@ use zip::{CompressionMethod, ZipWriter};
 
 use super::seal::{self, Sealing};
 use super::store::{Store, Tables};
-use super::{TAX_ARCHIVE, copy_out, count};
+use super::{TAX_ARCHIVE, copy_out, count, pass};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
-use crate::sales::{List, write_list};
+use crate::sales::{List, no_formula, write_list};
 use crate::{App, Problem};
 
 impl From<zip::result::ZipError> for Problem {
@@ -32,8 +32,15 @@ impl From<zip::result::ZipError> for Problem {
 
 type Zip<W> = ZipWriter<StreamWriter<W>>;
 
-/// What a stolen download must not open: sessions and links that still work.
-const NOT_IN_DOWNLOADS: [&str; 4] = ["session", "staff_link", "backup_code", "request"];
+/// Without their rows in the download of everything. The first four would let somebody in as staff. The papers are in it
+/// as files, and twice they would make up half of it.
+const NOT_IN_DOWNLOADS: [&str; 5] = [
+    "session",
+    "staff_link",
+    "backup_code",
+    "request",
+    "document_file",
+];
 const PIECE: usize = 64 * 1024;
 
 /// The first closed month without an archive, as its first day. A month waits until all its files are made.
@@ -54,10 +61,14 @@ pub async fn next_month(app: &App, today: Date) -> Result<Option<Date>, Problem>
     Ok(month.map(|m| m.to_jiff()))
 }
 
-/// The questions behind the lists of one month: name of the table, and its rows.
-pub(super) fn lists(month: Date) -> [(&'static str, String); 5] {
+/// The questions behind the lists of one month: name of the table, and its rows. Of a booking with a paper in this month
+/// all payments and refunds are there, so that what was paid agrees with what the papers say. A refund is also there
+/// when it has no paper, as after a sale from before the permit.
+pub fn lists(month: Date) -> [(&'static str, String); 5] {
     let next = month.saturating_add(1.month());
     let sales = format!("issued_on >= '{month}' and issued_on < '{next}'");
+    let of_sales = format!("booking_id in (select booking_id from sales_document where {sales})");
+    let sent_back = format!("made_at >= '{month} 00:00+08' and made_at < '{next} 00:00+08'");
     [
         (
             "sales_document",
@@ -66,13 +77,15 @@ pub(super) fn lists(month: Date) -> [(&'static str, String); 5] {
         (
             "payment",
             format!(
-                "select * from payment where id in (select payment_id from sales_document where {sales}) order by sent_at, id"
+                "select * from payment where {of_sales} or id in (select payment_id from refund where {sent_back})
+                 order by sent_at, id"
             ),
         ),
         (
             "refund",
             format!(
-                "select * from refund where credit_memo_id in (select id from sales_document where {sales}) order by made_at, id"
+                "select * from refund where ({sent_back}) or payment_id in (select id from payment where {of_sales})
+                 order by made_at, id"
             ),
         ),
         (
@@ -104,13 +117,11 @@ pub async fn month(app: &App, store: &Store, today: Date) -> Result<(), Problem>
     for (table, rows) in lists(month) {
         counts.insert(table.into(), count(&mut tx, &rows).await?);
         if table != "document_file" {
+            let sql = format!("copy ({rows}) to stdout (format csv, header)");
+            let mut list = Vec::new(); // a few megabytes for a month
+            copy_out(&mut tx, &sql, &mut list).await?;
             zip.start_file(format!("{table}.csv"), packed())?;
-            copy_out(
-                &mut tx,
-                &format!("copy ({rows}) to stdout (format csv, header)"),
-                &mut zip,
-            )
-            .await?;
+            without_formulas(&list, &mut zip)?;
         }
     }
     let next = month.saturating_add(1.month());
@@ -118,7 +129,24 @@ pub async fn month(app: &App, store: &Store, today: Date) -> Result<(), Problem>
     let sealed = zip.finish()?.into_inner().finish()?;
     let period = month.strftime("%Y-%m").to_string();
     let files = vec![("archive.zip", sealed)];
-    store.keep(app, (TAX_ARCHIVE, &period), counts, files).await
+    store
+        .keep(app, (TAX_ARCHIVE, &period), (counts, None), files)
+        .await
+}
+
+/// The same list, in which a text that a spreadsheet would run stays text, as in the downloads for the bookkeeper.
+fn without_formulas(list: &[u8], into: &mut impl Write) -> Result<(), Problem> {
+    let broken = |_: csv::Error| Problem::broken("a list of the tax archive");
+    let mut from = csv::ReaderBuilder::new()
+        .has_headers(false)
+        .from_reader(list);
+    let mut to = csv::Writer::from_writer(into);
+    for row in from.records() {
+        let row = row.map_err(broken)?;
+        to.write_record(row.iter().map(no_formula))
+            .map_err(broken)?;
+    }
+    Ok(to.flush()?)
 }
 
 fn packed() -> SimpleFileOptions {
@@ -157,7 +185,9 @@ async fn invoices<W: Write + Send>(
 pub async fn everything(
     State(app): State<App>,
     Extension(me): Extension<Me>,
+    headers: HeaderMap,
 ) -> Result<Response, Problem> {
+    pass::check(&app, &me, &headers)?;
     let mut tx = app
         .db
         .begin_with("begin isolation level repeatable read")

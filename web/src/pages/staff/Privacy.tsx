@@ -174,15 +174,29 @@ function Result({ deleted: { cleared, stays } }: { deleted: PersonDeleted }) {
   )
 }
 
+/** The browser fetches this file by itself, because it is too large for the page. The code before it gives a minute for that. */
+function fetchEverything() {
+  const link = document.createElement('a')
+  link.href = '/api/staff/downloads/everything.zip'
+  link.download = ''
+  link.click()
+}
+
 const Everything = () => (
   <Card on="cream">
     <h2 className="heading">Everything as one file</h2>
     <p>For your own safe, or to leave this service: a copy of the database, spreadsheets of every list, and each invoice as a PDF.</p>
     <p className="small">It takes a few minutes and holds the names and contacts of all players. Keep it where only you can open it.</p>
-    <Button asChild className="justify-self-start">
-      <a href="/api/staff/downloads/everything.zip" download>
-        Download everything
-      </a>
-    </Button>
+    <ChangeForm
+      schema={z.object({})}
+      request={() => ({ path: '/api/staff/downloads/everything' })}
+      onSaved={fetchEverything}
+      save="Download everything"
+      busy="Checking"
+      saved="The file is being put together. The download begins in a few minutes."
+      quiet
+    >
+      {() => null}
+    </ChangeForm>
   </Card>
 )

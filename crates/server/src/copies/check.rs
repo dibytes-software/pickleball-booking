@@ -205,6 +205,35 @@ async fn document_files(app: &App) -> Result<Compared, Problem> {
     })
 }
 
+/// Entries of the log that do not fit the one before, and copies with another log that no restore explains.
+/// The first finds a changed entry, the second a log that was cut short or calculated anew.
+async fn log(app: &App) -> Result<i64, Problem> {
+    let store = Store::open(app)?;
+    let explained = store.taken_away().await?;
+    let others = other_logs(app, &store).await?;
+    let others = others.iter().filter(|(_, end)| !explained.contains(end));
+    let broken = sqlx::query_scalar!(r#"select count(*) as "n!" from activity_log_broken"#);
+    Ok(broken.fetch_one(&app.db).await? + others.count() as i64)
+}
+
+/// Copies whose last entry is no longer in the log as it was, the oldest first: the name of the copy, and the chain of
+/// that entry.
+pub async fn other_logs(app: &App, store: &Store) -> Result<Vec<(String, String)>, Problem> {
+    let mut others = Vec::new();
+    for (copy, end) in store.log_ends().await? {
+        let there = sqlx::query_scalar!(
+            r#"select exists (select from activity_log where id = $1 and encode(chain, 'hex') = $2) as "there!""#,
+            end.id,
+            end.chain
+        );
+        if !there.fetch_one(&app.db).await? {
+            others.push((copy, end.chain));
+        }
+    }
+    others.sort_by_key(|(copy, _)| copy.split_once('/').map(|(_, period)| period.to_owned()));
+    Ok(others)
+}
+
 /// Once a night, after the copies: everything above and the chain of the log. The watcher hears the result; when it
 /// hears nothing, it tells the owner too.
 pub async fn nightly(app: &App, today: Date) -> Result<(), Problem> {
@@ -218,9 +247,7 @@ pub async fn nightly(app: &App, today: Date) -> Result<(), Problem> {
         return Ok(());
     }
     let mut result = serde_json::Map::new();
-    let log = sqlx::query_scalar!(r#"select count(*) as "n!" from activity_log_broken"#)
-        .fetch_one(&app.db)
-        .await?;
+    let log = log(app).await?;
     result.insert("activity_log".into(), json!({ "wrong": log }));
     let mut right = log == 0;
     for what in ALL {

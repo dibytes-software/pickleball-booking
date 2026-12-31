@@ -2,14 +2,17 @@ use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use axum::http::{Method, StatusCode};
-use serde_json::Value;
+use axum::body::Body;
+use axum::http::{Method, StatusCode, header};
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use tempfile::TempDir;
 use uuid::Uuid;
 
 use super::check::{What, compare};
 use super::make;
+use super::restored::{Seen, after_restore};
+use crate::activity::{self, By, Entry};
 use crate::mail::{self, Letter};
 use crate::observe::tests::watcher_for;
 use crate::testkit::{As, Kit, manila};
@@ -207,6 +210,204 @@ async fn nfr_9_one_copy_an_hour_and_old_ones_go(db: PgPool) {
     );
 }
 
+/// Entries with nothing special in them.
+async fn entries(kit: &Kit, how_many: usize) {
+    let mut db = kit.app.db.begin().await.expect("begin");
+    for _ in 0..how_many {
+        let entry = Entry {
+            by: By::System,
+            action: "clean_up.done",
+            booking: None,
+            old: None,
+            new: None,
+            reason: None,
+        };
+        let written = activity::write(&mut db, kit.app.clock.now(), entry).await;
+        written.expect("entry");
+    }
+    db.commit().await.expect("commit");
+}
+
+/// What the check of the last night says about the log, and what the entries alone say.
+async fn log_check(kit: &Kit) -> (i64, i64) {
+    let night = "select (result->'activity_log'->>'wrong')::bigint from job_run where name = 'nightly_check'
+        order by period desc limit 1";
+    let neighbours = "select count(*) from activity_log_broken";
+    (kit.count(night).await, kit.count(neighbours).await)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_55_a_log_that_was_cut_short_is_found(db: PgPool) {
+    let outside = Outside::new(db).await;
+    entries(&outside.kit, 8).await;
+    outside.make_at("2027-03-03 04:00").await;
+    assert_eq!(log_check(&outside.kit).await, (0, 0));
+    let cut = "begin; set local booking.purge = 'on';
+        delete from activity_log where id > (select max(id) - 5 from activity_log); commit";
+    sqlx::raw_sql(cut)
+        .execute(&outside.kit.admin)
+        .await
+        .expect("cut");
+    // Others follow, with the numbers that are free again.
+    entries(&outside.kit, 9).await;
+    outside.make_at("2027-03-04 04:00").await;
+    let (night, neighbours) = log_check(&outside.kit).await;
+    assert_eq!(neighbours, 0, "every entry fits the one before it");
+    assert_eq!(
+        night, 2,
+        "neither the hourly nor the nightly copy fits any more"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_55_a_log_that_was_calculated_anew_is_found(db: PgPool) {
+    let outside = Outside::new(db).await;
+    entries(&outside.kit, 8).await;
+    outside.make_at("2027-03-03 04:00").await;
+    let anew = "begin; set local booking.purge = 'on';
+        update activity_log set who = 'Mia' where id = 3;
+        do $$ declare e activity_log; before bytea := ''; begin
+          for e in select * from activity_log order by id loop
+            before := log_entry_chain(before, e);
+            update activity_log set chain = before where id = e.id;
+          end loop;
+        end $$; commit";
+    sqlx::raw_sql(anew)
+        .execute(&outside.kit.admin)
+        .await
+        .expect("anew");
+    outside.make_at("2027-03-04 04:00").await;
+    assert_eq!(log_check(&outside.kit).await, (2, 0));
+}
+
+/// Going back to an older copy looks like a log that was cut short. The command that the owner runs then explains it.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_55_after_a_restore_the_check_knows_why_the_log_is_shorter(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
+    entries(kit, 8).await;
+    outside.make_at("2027-03-03 04:00").await;
+    entries(kit, 1).await;
+    outside.make_at("2027-03-03 05:00").await;
+    let back = "begin; set local booking.purge = 'on';
+        delete from activity_log where id = (select max(id) from activity_log);
+        delete from copy_made where period = '2027-03-03T05'; commit";
+    let run = async || {
+        sqlx::raw_sql(back).execute(&kit.admin).await.expect("back");
+        entries(kit, 3).await;
+    };
+    run().await;
+    let says = after_restore(&kit.app, &seen(0, 0)).await.expect("noted");
+    let copies = "gone here: 1. The oldest is hourly/2027-03-03T05.";
+    assert!(says.ends_with(copies), "{says}");
+    outside.make_at("2027-03-04 04:00").await;
+    assert_eq!(log_check(kit).await, (0, 0));
+
+    // Later somebody cuts the log for real.
+    run().await;
+    outside.make_at("2027-03-05 04:00").await;
+    assert_eq!(log_check(kit).await, (2, 0));
+}
+
+/// Leo buys an hour at the counter. Gives the paper of the sale.
+async fn walk_in(kit: &Kit, court: i32) -> Value {
+    let ben = kit.sign_in("Ben").await;
+    let form = json!({
+        "court_id": court, "hours": [manila("2027-03-03 19:00")], "name": "Leo", "method": "cash",
+    });
+    let (status, answer) = kit.post("/api/staff/walk-ins", &ben, form).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    answer["booking"]["documents"][0].clone()
+}
+
+fn seen(last_invoice: i32, last_credit_memo: i32) -> Seen {
+    Seen {
+        last_invoice,
+        last_credit_memo,
+        back_to_paper: false,
+    }
+}
+
+/// The restored database ends with invoice 118. Resend knows 120, and Leo has seen 121 on the counter's screen.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_35_after_a_restore_no_number_is_given_twice(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
+    kit.at("2027-03-03 18:00");
+    kit.permit(118).await;
+    let says = after_restore(&kit.app, &seen(121, 2)).await.expect("noted");
+    assert!(
+        says.starts_with("Used up to: invoice 121, credit memo 2."),
+        "{says}"
+    );
+    assert_eq!(walk_in(kit, 1).await["number"], 122);
+    // Lower than the last one here: nothing changes, and nothing is written down.
+    after_restore(&kit.app, &seen(119, 0)).await.expect("noted");
+    assert_eq!(walk_in(kit, 2).await["number"], 123);
+    let noted = "select count(*) from activity_log where action = 'invoices.after_restore'";
+    assert_eq!(kit.count(noted).await, 1);
+
+    // A slip of the finger, and a number that the BIR has not given.
+    sqlx::raw_sql("update number_series set range_to = 5000")
+        .execute(&kit.admin)
+        .await
+        .expect("range");
+    for (typed, says) in [
+        (1240, "more than 1000 numbers"),
+        (5001, "ends with invoice 5000"),
+    ] {
+        let refused = after_restore(&kit.app, &seen(typed, 0)).await;
+        let message = refused.expect_err("refused").message;
+        assert!(message.contains(says), "{message}");
+    }
+    assert_eq!(walk_in(kit, 3).await["number"], 124);
+}
+
+/// Another hosting company needs a new permit (R-39), so sales go back to paper until the owner starts again.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_38_back_to_paper_invoices_after_a_move_to_another_host(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
+    kit.at("2027-03-03 18:00");
+    kit.permit(118).await;
+    assert_eq!(walk_in(kit, 1).await["kind"], "invoice");
+    let paper = Seen {
+        back_to_paper: true,
+        ..seen(119, 0)
+    };
+    let says = after_restore(&kit.app, &paper).await.expect("noted");
+    assert!(says.ends_with("an invoice on paper."), "{says}");
+    let receipt = walk_in(kit, 2).await;
+    assert_eq!(
+        (&receipt["kind"], &receipt["number"]),
+        (&json!("payment_receipt"), &Value::Null)
+    );
+    let waits = "select count(*) from booking where paper_needed and paper_number is null";
+    assert_eq!(kit.count(waits).await, 1);
+
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let answered = json!({
+        "certificate_number": "AC_000_032027_000009", "certificate_date": "2027-03-03",
+        "permit_number": "PERMIT-2027-0009", "permit_date": "2027-03-03",
+        "range_from": 1, "range_to": 999_999, "confirm": true,
+    });
+    let (status, bir) = kit
+        .send(
+            Method::PUT,
+            "/api/staff/bir",
+            &carla,
+            Uuid::now_v7(),
+            answered,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{bir}");
+    let invoice = walk_in(kit, 3).await;
+    assert_eq!(
+        (&invoice["kind"], &invoice["number"]),
+        (&json!("invoice"), &json!(120))
+    );
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn nfr_10_the_archive_of_a_month_is_written_once(db: PgPool) {
     let outside = Outside::new(db).await;
@@ -244,22 +445,92 @@ async fn nfr_10_the_archive_of_a_month_is_written_once(db: PgPool) {
     assert!(compared.expect("compared").is_right());
 }
 
+/// The list of a month is opened in a spreadsheet too. The player's name is =1+1.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_text_as_code_in_the_tax_archive(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2027-02-28").await;
+    outside.make_at("2027-03-01 04:00").await;
+    let path = outside.file("tax_archive/2027-02", "archive.zip.age");
+    let mut zip = zip::ZipArchive::new(Cursor::new(outside.open(&path))).expect("zip");
+    let mut list = String::new();
+    zip.by_name("sales_document.csv")
+        .expect("list")
+        .read_to_string(&mut list)
+        .expect("read");
+    assert!(!list.contains(",=1+1"), "a formula runs: {list}");
+    assert!(list.contains(",'=1+1,"), "the name is there: {list}");
+}
+
+const EVERYTHING: &str = "/api/staff/downloads/everything.zip";
+
+/// The cookie that an owner gets for a fresh code.
+async fn pass(kit: &Kit, owner: &As) -> String {
+    let address = "/api/staff/downloads/everything";
+    let request = kit.request(Method::POST, address, owner, Uuid::now_v7());
+    let answer = kit
+        .answer(request.body(Body::empty()).expect("request"))
+        .await;
+    assert_eq!(answer.status(), StatusCode::NO_CONTENT);
+    let cookie = answer.headers()[header::SET_COOKIE].to_str().expect("text");
+    cookie.split(';').next().expect("cookie").to_owned()
+}
+
+async fn everything(kit: &Kit, who: &As, pass: &str) -> (StatusCode, Vec<u8>) {
+    let request = kit.request(Method::GET, EVERYTHING, who, Uuid::now_v7());
+    let request = request.header(header::COOKIE, pass).body(Body::empty());
+    kit.raw(request.expect("request")).await
+}
+
+/// Carla's computer stands open, or somebody has copied her cookie.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_stolen_session_does_not_open_the_data_of_everybody(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:00");
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let As::Codes(token, _) = &carla else {
+        panic!("a session with codes")
+    };
+    let stolen = As::Staff(token.clone());
+    for (method, address) in [
+        (Method::GET, EVERYTHING),
+        (Method::POST, "/api/staff/downloads/everything"),
+    ] {
+        let answer = kit.send(method, address, &stolen, Uuid::now_v7(), Value::Null);
+        let (status, body) = answer.await;
+        assert_eq!(
+            (status, &body["code"]),
+            (StatusCode::FORBIDDEN, &json!("code_needed"))
+        );
+    }
+
+    let real = pass(&kit, &carla).await;
+    let (name, value) = real.split_once('=').expect("cookie");
+    let (ends, sign) = value.split_once('.').expect("two parts");
+    let later = ends.parse::<i64>().expect("seconds") + 3600;
+    let refused = StatusCode::FORBIDDEN;
+    for made_up in [format!("{name}={later}.{sign}"), format!("{name}={ends}.")] {
+        assert_eq!(everything(&kit, &stolen, &made_up).await.0, refused);
+    }
+    assert_eq!(everything(&kit, &stolen, &real).await.0, StatusCode::OK);
+    kit.at("2027-03-03 18:01");
+    assert_eq!(everything(&kit, &stolen, &real).await.0, refused);
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_62_the_owner_downloads_everything(db: PgPool) {
     let kit = Kit::venue(db).await;
     sale(&kit, "2027-03-01").await;
-    let address = "/api/staff/downloads/everything.zip";
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let pass = pass(&kit, &carla).await;
     let ben = kit.sign_in("Ben").await;
-    assert_eq!(kit.get(address, &ben).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(everything(&kit, &ben, &pass).await.0, StatusCode::FORBIDDEN);
     assert_eq!(
-        kit.get(address, &As::Player).await.0,
+        everything(&kit, &As::Player, &pass).await.0,
         StatusCode::UNAUTHORIZED
     );
 
-    let carla = kit.sign_in("Carla").await;
-    let request = kit.request(Method::GET, address, &carla, Uuid::now_v7());
-    let request = request.body(axum::body::Body::empty()).expect("request");
-    let (status, bytes) = kit.raw(request).await;
+    let (status, bytes) = everything(&kit, &carla, &pass).await;
     assert_eq!(status, StatusCode::OK);
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip");
     let mut read = |name: &str| {

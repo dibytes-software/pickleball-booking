@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLayoutEffect, type ReactNode } from 'react'
-import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, useOutletContext } from 'react-router'
+import { Navigate, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, useOutletContext } from 'react-router'
 import type { Me } from '@/lib/api'
 import { meQuery, venueQuery } from '@/lib/queries'
 import { useSend } from '@/lib/send'
@@ -19,7 +19,7 @@ export default function StaffLayout() {
   const out = me.error?.status === 401
   const lost = me.error?.status === 0 && !me.data
   useLayoutEffect(() => {
-    if (out) forget()
+    if (out) forget(client)
     if (lost) restoreLast(client)
   }, [out, lost, client])
   if (out) return <Navigate to="/staff/sign-in" replace state={{ from: here.pathname + here.search }} />
@@ -50,9 +50,9 @@ export function StaffPage({ title, beside, children }: { title: string; beside?:
   const bar = (
     <nav className="top" aria-label="Main">
       {venue.data?.trade_name && (
-        <Link to="/staff" className="wordmark bz-foil">
+        <NavLink to="/staff" end className="wordmark bz-foil">
           {venue.data.trade_name}
-        </Link>
+        </NavLink>
       )}
       <NavLink to="/staff" end>
         Desk
@@ -82,8 +82,7 @@ function SignOut() {
   const send = useSend<void>({
     onSuccess: async () => {
       await navigate('/staff/sign-in', { replace: true })
-      client.clear() // nothing that this person has seen stays
-      forget()
+      forget(client)
     },
   })
   return (

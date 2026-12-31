@@ -185,7 +185,8 @@ export type Me = {
   test_copy: boolean
 }
 
-/** POST /api/staff/password — own password. 400 "check_fields". [code] for owners. */
+/** POST /api/staff/password — own password. 400 "check_fields". [code] for owners. The answer sets a new cookie, and the
+ *  one of before ends. */
 export type ChangePasswordRequest = { old_password: string; new_password: string }
 
 /** POST /api/staff/password/forgot — always 204, whether or not the address exists. */
@@ -483,7 +484,7 @@ export type Success = {
 }
 
 /** Owner: GET /api/staff/downloads/<file>?from=&to= with <file> = sales.csv, discounts.csv, bookings.csv, payments.csv, log.csv,
- *  and GET /api/staff/downloads/everything.zip */
+ *  and GET /api/staff/downloads/everything.zip, for one minute after POST /api/staff/downloads/everything with a fresh code. */
 
 // ---------------------------------------------------------------- settings (owner)
 

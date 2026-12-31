@@ -44,9 +44,15 @@
   "watch-5": "the test copy at Railway, which only the owner can start",
   "data-copy-philippines": "the computer in the Philippines",
   "SC-9": "the drill on the test copy",
+  "threat-database-attack": "a connection from the internet can only be tried on the test copy at Railway",
   "rollback-keeps-data": "the test copy at Railway, which only the owner can start"
  },
  "claims": {
+  "logs-without-personal-data": ["_after_sc_1$", "_after_sc_2$", "_after_sc_3$", "_after_sc_4$", "_after_sc_5$", "_after_sc_6$"],
+  "SC-1": [
+   "until the BIR permit is there",
+   "with the BIR invoice"
+  ],
   "NFR-1": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
   "NFR-2": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
   "data-workload-pinned": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
@@ -87,6 +93,10 @@
   "FR-14": [
    "the TIN field says it is needed",
    "the invoice shows"
+  ],
+  "FR-52": [
+   "is called directly",
+   "fr_52_a_clerk_is_refused_every_action_of_the_owner"
   ],
   "FR-59": [
    "after the program has restarted",

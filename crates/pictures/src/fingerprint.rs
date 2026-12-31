@@ -10,7 +10,7 @@ pub const SAME_PICTURE_LIMIT: u32 = 25;
 /// As many cells as a phone's screen has shape, so that each one is about square.
 const COLUMNS: u32 = 128;
 const ROWS: u32 = 277;
-const CELLS: usize = (COLUMNS * ROWS) as usize;
+const CELLS: u32 = COLUMNS * ROWS;
 /// Of 16 steps of brightness. Two steps come from saving again, three do not.
 const STEPS_APART: u8 = 3;
 
@@ -42,15 +42,49 @@ pub fn of(image: &RgbImage) -> Vec<u8> {
 /// In how many cells two pictures differ. The same picture stays below `SAME_PICTURE_LIMIT`.
 /// Pictures of different shape differ in every cell, and so does anything that is not a fingerprint.
 pub fn difference(a: &[u8], b: &[u8]) -> u32 {
-    match (read(a), read(b)) {
-        (Some((shape_a, a)), Some((shape_b, b))) if same_shape(shape_a, shape_b) => {
-            let apart = a
-                .iter()
-                .zip(&b)
-                .filter(|(a, b)| a.abs_diff(**b) >= STEPS_APART);
-            apart.count() as u32
+    compare(a, b, CELLS)
+}
+
+/// Whether fewer than `limit` cells differ. Stops at the first one too many, so that one picture can be compared with
+/// thousands of others.
+pub fn is_same(a: &[u8], b: &[u8], limit: u32) -> bool {
+    compare(a, b, limit) < limit
+}
+
+/// Walks through the runs of both without unpacking them, until `enough` cells differ.
+fn compare(a: &[u8], b: &[u8], enough: u32) -> u32 {
+    let (Some((shape_a, mut a)), Some((shape_b, mut b))) = (open(a), open(b)) else {
+        return CELLS;
+    };
+    if !same_shape(shape_a, shape_b) {
+        return CELLS;
+    }
+    let (mut run_a, mut run_b) = (a.next(), b.next());
+    let (mut cells, mut apart) = (0, 0);
+    while let (Some((step_a, left_a)), Some((step_b, left_b))) = (run_a, run_b) {
+        let both = left_a.min(left_b);
+        cells += both;
+        if step_a.abs_diff(step_b) >= STEPS_APART {
+            apart += both;
+            if apart >= enough {
+                return apart;
+            }
         }
-        _ => CELLS as u32,
+        run_a = if left_a > both {
+            Some((step_a, left_a - both))
+        } else {
+            a.next()
+        };
+        run_b = if left_b > both {
+            Some((step_b, left_b - both))
+        } else {
+            b.next()
+        };
+    }
+    if cells == CELLS && run_a.is_none() && run_b.is_none() {
+        apart
+    } else {
+        CELLS
     }
 }
 
@@ -61,18 +95,22 @@ fn same_shape((width_a, height_a): (u32, u32), (width_b, height_b): (u32, u32)) 
     a.abs_diff(b) * 100 <= a
 }
 
-fn read(fingerprint: &[u8]) -> Option<((u32, u32), Vec<u8>)> {
+/// Width and height, and the runs: a step of brightness and in how many cells it stands.
+fn open(fingerprint: &[u8]) -> Option<((u32, u32), impl Iterator<Item = (u8, u32)>)> {
     let (width, rest) = fingerprint.split_first_chunk()?;
     let (height, runs) = rest.split_first_chunk()?;
-    let mut steps = Vec::with_capacity(CELLS);
-    let mut runs = runs.iter();
-    while let Some(byte) = runs.next() {
-        let length = match byte & 15 {
-            15 => usize::from(*runs.next()?) + 16,
-            n => usize::from(n) + 1,
+    let mut bytes = runs.iter();
+    let runs = std::iter::from_fn(move || {
+        let byte = bytes.next()?;
+        let cells = match byte & 15 {
+            // Without its second byte it is no fingerprint, and then the sum must not be right.
+            15 => bytes.next().map_or(CELLS + 1, |more| u32::from(*more) + 16),
+            n => u32::from(n) + 1,
         };
-        steps.resize(steps.len() + length, byte >> 4);
-    }
-    let shape = (u32::from_be_bytes(*width), u32::from_be_bytes(*height));
-    (steps.len() == CELLS).then_some((shape, steps))
+        Some((byte >> 4, cells))
+    });
+    Some((
+        (u32::from_be_bytes(*width), u32::from_be_bytes(*height)),
+        runs,
+    ))
 }

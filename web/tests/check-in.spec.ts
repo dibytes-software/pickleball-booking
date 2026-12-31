@@ -107,6 +107,17 @@ test('[screen-check-in] no card: a paper invoice noted after the code was read i
   await expect(page.getByText(sentence)).toHaveCount(1)
 })
 
+test('[screen-check-in] what was typed instead of a code is looked up under Bookings, and stays out of the address', async ({ page, api }) => {
+  staff(api).on(CHECK_IN, door('not_found', 'Not found', null)).on('GET /api/staff/bookings', { rows: [], next: null })
+  await noCamera(page, 'NotFoundError')
+  await page.goto('/staff/check-in')
+  await page.getByLabel('Booking code').fill('Ana Cruz')
+  await page.keyboard.press('Enter')
+  await page.getByRole('link', { name: 'Look under Bookings' }).click()
+  await expect(page.getByLabel('Find a booking')).toHaveValue('Ana Cruz')
+  await expect(page).toHaveURL('/staff/bookings')
+})
+
 test('[screen-check-in] a mistaken check-in is undone where it happened', async ({ page, api }) => {
   staff(api).on(CHECK_IN, yes()).on('POST /api/staff/bookings/KT7-42Q/undo-check-in', record())
   await noCamera(page, 'NotFoundError')
