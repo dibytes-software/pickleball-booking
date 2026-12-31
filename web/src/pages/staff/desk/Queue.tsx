@@ -8,13 +8,7 @@ import { Card, Mark } from '@/ui/pieces'
 import { SHUT, useAddress } from './address'
 import { slotTime, waited } from './words'
 
-/** A line is read in one go, and there "6 min" alone says nothing. */
-const Waits = ({ time }: { time: string }) => (
-  <span>
-    <span className="sr-only">{time === 'just now' ? 'sent' : 'waits'} </span>
-    {time}
-  </span>
-)
+const waits = (time: string) => (time === 'just now' ? 'sent just now' : `waits ${time}`)
 
 /** Payments to check, oldest first. The mark "Urgent" never changes a place, and the open one lies face up. */
 export function Queue({ desk, open, now, heading }: { desk: Desk; open: Id | undefined; now: number; heading: Ref<HTMLHeadingElement> }) {
@@ -23,18 +17,18 @@ export function Queue({ desk, open, now, heading }: { desk: Desk; open: Id | und
   return (
     <Card on="navy" className="queue">
       <div className="line-up">
-        <h1 className="heading" ref={heading} tabIndex={-1}>
-          {total} to check
-        </h1>
+        {/* around the heading: inside it the words would no longer count as the heading's name */}
+        <div role="status">
+          <h1 className="heading" ref={heading} tabIndex={-1}>
+            {total} to check
+          </h1>
+        </div>
         <Button asChild className="back">
           <Link to={at({ ...SHUT, payment: undefined })} preventScrollReset>
             Back to the list
           </Link>
         </Button>
       </div>
-      <p role="status" className="sr-only">
-        {total} to check
-      </p>
       {total === 0 && <p>All payments are checked. New ones show up here by themselves.</p>}
       <ul>
         {lines.map((line) => (
@@ -51,10 +45,11 @@ export function Queue({ desk, open, now, heading }: { desk: Desk; open: Id | und
               </span>
               <span className="line-up">
                 <span>
+                  {/* to be seen it would need a second row in every urgent line; the open payment shows it large */}
                   <span className="sr-only">{METHODS[line.method]}, </span>
                   {line.slot.court}, {slotTime(line.slot, now)}
                 </span>
-                {line.urgent ? <Mark>Urgent, {waited(line.sent_at, now)}</Mark> : <Waits time={waited(line.sent_at, now)} />}
+                {line.urgent ? <Mark>Urgent, {waited(line.sent_at, now)}</Mark> : <span>{waits(waited(line.sent_at, now))}</span>}
               </span>
             </Link>
           </li>

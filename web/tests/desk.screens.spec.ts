@@ -96,6 +96,25 @@ screens([
     says: 'Write the reason, 5 to 300 characters.',
   },
   {
+    name: 'desk-paper-number',
+    path: open,
+    prepare: (api) => counter(api).on('POST /api/staff/payments/p1/approve', { ...decided(LEO, 'approved'), paper_invoice: true }),
+    before: receipt,
+    open: approve,
+    says: 'Number on the paper invoice, now or later',
+  },
+  {
+    name: 'desk-typed-and-leaving',
+    path: open,
+    prepare: (api) => counter(api).on('GET /api/staff/payments/p1', reused()),
+    before: receipt,
+    open: async (page) => {
+      await page.getByLabel('To approve anyway, write why').fill('Paid twice by mistake')
+      await page.getByRole('link', { name: 'M4P-9RD' }).click()
+    },
+    says: 'Leave without saving?',
+  },
+  {
     name: 'desk-too-little',
     path: open,
     prepare: (api) =>
