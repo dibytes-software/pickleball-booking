@@ -105,6 +105,38 @@ test('walk', async ({ visit }) => {
     await whole(await visit('/?day=2027-03-06', PHONE), 'a17-tomorrow')
   })
 
+  // ---- does the press of a court move at all, with motion allowed?
+  await step('motion', async () => {
+    const said: Record<string, unknown> = {}
+    for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+      const page = await visit('/', { reducedMotion })
+      const court = page.locator('[data-court=any]')
+      await court.waitFor()
+      await page.evaluate(() => {
+        const seen: string[] = []
+        Object.assign(window, { seen })
+        for (const kind of ['transitionrun', 'transitionend', 'transitioncancel'] as const) {
+          document.addEventListener(kind, (event) => seen.push(`${kind} ${event.propertyName} ${event.elapsedTime.toFixed(3)}s at ${Math.round(performance.now())}`), true)
+        }
+      })
+      const seen = () => page.evaluate(() => (window as unknown as { seen: string[] }).seen.splice(0))
+      const running = () => court.evaluate((el) => el.getAnimations().map((one) => `${(one as CSSTransition).transitionProperty} ${one.playState}`))
+      await court.click()
+      const rightAfter = await running()
+      await page.waitForTimeout(300)
+      const quick = await seen()
+      await court.hover()
+      await page.mouse.down()
+      const whileDown = await running()
+      await page.waitForTimeout(200)
+      const pressed = await court.evaluate((el) => getComputedStyle(el).transform)
+      await page.mouse.up()
+      await page.waitForTimeout(300)
+      said[reducedMotion] = { rightAfter, quick, whileDown, pressed, slow: await seen() }
+    }
+    note('motion', said)
+  })
+
   // ---- Ben at the counter, 1280 x 800
   await step('b01', async () => {
     await ben.goto('/staff')
