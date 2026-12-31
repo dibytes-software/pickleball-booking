@@ -86,8 +86,8 @@
   "GV-50": ["gv_50_a_new_time", "gv_50_settled_by_a_refund", "gv_50_no_money_had_arrived", "a week later Leo's entry is still there"],
   "NFR-1": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
   "NFR-2": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
-  "data-workload-pinned": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
-  "data-slo-open-load": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
+  "data-workload-pinned": ["_verdict_on_the_record$", "_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
+  "data-slo-open-load": ["_verdict_run_1$", "_verdict_run_2$", "_verdict_run_3$", "_verdict_run_4$", "_verdict_run_5$"],
   "NFR-3": [
    "_search_within_a_second$",
    "_same_questions_day_view$",
@@ -113,9 +113,44 @@
    "_document_day_in_",
    "_to_settle_open_in_",
    "_email_due_in_",
+   "_email_address_in_",
    "_log_booking_in_",
-   "_log_day_in_"
+   "_log_day_in_",
+   "_jobs$",
+   "_every_index_of_the_record_is_asked$",
+   "_verdict$",
+   "_same_questions_day_view$",
+   "_same_questions_queue$",
+   "_same_questions_search$",
+   "_same_questions_to_settle$",
+   "_same_questions_sales_list$"
   ],
+  "data-no-lost-update": [
+   "_one_of_64_gets_the_hour_in_100_rounds$",
+   "_no_hold_is_lost$",
+   "_no_hour_has_two_bookings$",
+   "_two_decisions_at_once$",
+   "_two_refunds_at_once$",
+   "_two_scans_at_once$"
+  ],
+  "data-derived-reconciles": [
+   "_verdict_on_emails$",
+   "_verdict_on_document_files$",
+   "_verdict_on_hourly_copy$",
+   "_verdict_on_nightly_copy$",
+   "_verdict_on_tax_archive$",
+   "_verdict_on_the_books_in_the_hourly_copy$",
+   "_verdict_on_the_books_in_the_nightly_copy$",
+   "_emails_and_files_within_60_seconds$",
+   "_the_hourly_copy_is_never_older_than_an_hour$",
+   "_the_night_and_the_month_are_at_most_a_round_late$",
+   "_the_limits_of_the_alarm$",
+   "_a_copy_agrees_and_a_damaged_one_is_found$",
+   "_a_damaged_invoice_file_and_a_missing_email_are_found$",
+   "_a_changed_tax_archive_is_found$"
+  ],
+  "data-derived-single-writer": ["_emails$", "_for_invoice_files$", "_for_copies$"],
+  "licences-and-credits": ["_verdict$", "_every_asset_has_source_creator_and_licence$"],
   "data-idempotent-retry": [
    "any:fr_5_a_double_tap_makes_one_hold$",
    "any:fr_10_exactly_one_proof_is_stored$",
@@ -133,7 +168,6 @@
    "any:nfr_9_one_copy_an_hour_and_old_ones_go$",
    "_purge_of_a_tax_archive_after_ten_years$"
   ],
-  "data-no-lost-update": ["_one_of_64_gets_the_hour_", "_no_hold_is_lost$", "_no_hour_has_two_bookings$"],
   "FR-6": [
    "two browsers press",
    "fr_6_the_database_refuses_double_bookings"
@@ -285,6 +319,7 @@
    "no_secret_reaches_the_browser"
   ],
   "data-migrations-safe": [
+   "_verdict$",
    "nothing_unsafe",
    "old_version_on_the_new_database",
    "new_version_reads_old_data"

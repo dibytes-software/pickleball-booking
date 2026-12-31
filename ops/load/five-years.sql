@@ -50,10 +50,10 @@ with all_of_them as (
   select *, case
       when not has_court and extra >= 0.03 then 'ran_out' when not has_court and extra >= 0.02 then 'rejected'
       when not has_court then case when lost <= 100 then 'no_court' else 'refunded' end
-      when starts_at > :'five_pm' and coming <= 10 then 'held' when starts_at > :'five_pm' and coming <= 110 then 'to_check'
+      when starts_at > :'five_pm' and coming <= 10 then 'held' when starts_at > :'five_pm' and coming <= 130 then 'to_check'
       else 'confirmed' end as state,
     case when starts_at > :'five_pm' and coming <= 10 then :'five_pm'::timestamptz - coming * interval '1 minute'
-      when starts_at > :'five_pm' and coming <= 110 then :'five_pm'::timestamptz - interval '5 minutes' - coming * interval '14 seconds'
+      when starts_at > :'five_pm' and coming <= 130 then :'five_pm'::timestamptz - interval '5 minutes' - coming * interval '12 seconds'
       when channel = 'online' then online_at else starts_at + interval '2 minutes' end as made_at
   from ranked
 ), priced as (
@@ -206,11 +206,14 @@ insert into activity_log (id, chain, at, staff_id, who, action, booking_id, new_
 -- ---- the copies and checks of all these nights are done, or the app would catch up on five years during a test
 
 insert into copy_made (kind, period, object_name, bytes, sha256, row_counts, made_at)
-  select kind, period, 'made up', 0, sha256(''), '{}'::jsonb, now()
-  from (select 'tax_archive' as kind, to_char(month, 'YYYY-MM') as period
+  select kind, period, 'made up', 0, sha256(''), '{}'::jsonb, at
+  from (select 'tax_archive' as kind, to_char(month, 'YYYY-MM') as period, now() as at
       from generate_series(:'today'::date - interval '62 months', :'today'::date - interval '1 month', interval '1 month') month
-    union all select 'hourly', :'today' || 'T' || lpad(hour::text, 2, '0') from generate_series(0, 23) hour
-    union all select 'nightly', :'today') done;
+    union all select 'nightly', :'today', now()
+    -- The app starts with the time of the computer, and then start.sh sets its clock to 5 PM.
+    union all select 'hourly', to_char(at at time zone 'Asia/Manila', 'YYYY-MM-DD"T"HH24MI'), at
+      from unnest(array[now(), :'five_pm'::timestamptz]) at) done
+  on conflict do nothing;
 insert into job_run (name, period, started_at, done_at)
   select name, period, now(), now() from unnest(array['nightly_check', 'clean_up']) name,
     unnest(array[:'today', (:'today'::date - 1)::text]) period; -- until 3 AM the night before counts
