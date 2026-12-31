@@ -258,7 +258,7 @@ test('[screen-settings, venue-photo] a new photo of the courts is saved by itsel
   await wall.close()
   expect(large.length).toBeGreaterThan(1024 * 1024)
 
-  await page.getByLabel('Add a photo of the courts').setInputFiles({ name: 'courts.jpg', mimeType: 'image/jpeg', buffer: large })
+  await page.getByLabel('Choose another photo of the courts').setInputFiles({ name: 'courts.jpg', mimeType: 'image/jpeg', buffer: large })
   await expect(page.getByText('The picture is here. It counts as soon as you save.')).toBeVisible()
   await player.reload()
   await expect(photo).toHaveAttribute('src', before!)
