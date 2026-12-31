@@ -9,6 +9,7 @@ import { deskQuery } from './desk/queries'
 // in the cache "shell", for public/sw.js. Both go when the person signs out or the server no longer knows them.
 const LAST = 'last-desk'
 const SHELL = 'shell'
+const TEXTURES = ['felt', 'green', 'navy', 'gold', 'cream'].map((name) => `${location.origin}/media/${name}.webp`)
 
 type Last = { me: Me; desk: Desk; at: number }
 
@@ -44,12 +45,13 @@ const stop = () => {
   stored.clear()
 }
 
-/** Stores the page and every file it has loaded so far or loads later, such as letters and textures. */
+/** Stores the page and every file it has loaded so far or loads later, such as letters. The textures go by name: the
+ *  browser does not always report them, and then the desk had no ground after a reload without a connection. */
 function keepShell() {
   if (watch || !('serviceWorker' in navigator)) return
   watch = new PerformanceObserver((list) => {
-    const files = list.getEntries().map(({ name }) => name)
-    const fresh = files.filter((name) => /^\/(assets|media)\//.test(new URL(name).pathname) && !stored.has(name))
+    const files = new Set([...TEXTURES, ...list.getEntries().map(({ name }) => name)]) // the cache refuses a list with doubles
+    const fresh = [...files].filter((name) => /^\/(assets|media)\//.test(new URL(name).pathname) && !stored.has(name))
     for (const name of fresh) stored.add(name)
     // when the connection goes meanwhile, the next answer of the desk starts this again
     if (fresh.length > 0) store(fresh).catch(stop)
