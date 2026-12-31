@@ -32,6 +32,15 @@ for (const wrong of ['2027-02-20', '2027-06-01']) {
   })
 }
 
+test('with forced colours the chosen day, hour and court still differ from the others', async ({ page, api }) => {
+  await page.emulateMedia({ forcedColors: 'active' })
+  evening(api)
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Book Court 2' })).toBeVisible()
+  const back = (name: string | RegExp) => page.getByRole('button', { name }).evaluate((piece) => getComputedStyle(piece).backgroundColor)
+  for (const [chosen, other] of [['Today', 'Tomorrow'], [/^7 ?PM/, /^8 ?PM/], ['Court 2', 'Court 5']]) expect(await back(chosen)).not.toBe(await back(other))
+})
+
 test('[FR-2] day 30, Court 2 and four hours in a row lead to the details; a fifth hour and a gap do not', async ({ page, api }) => {
   evening(api).on(`GET /api/days/${LAST_DAY}`, dayView(LAST_DAY)).on('GET /api/days/2027-03-05', dayView('2027-03-05'))
   await page.goto('/')

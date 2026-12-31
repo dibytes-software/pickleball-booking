@@ -24,6 +24,8 @@ test('[screen-pay] at 360 pixels the time left, the amount and the account numbe
   await expect(page.getByRole('timer')).toBeInViewport({ ratio: 1 })
   for (const words of ['₱400.00', '0917 000 0000']) await expect(page.getByText(words, { exact: true })).toBeInViewport({ ratio: 1 })
   await expect(page.getByText('in the name of Sample Venue')).toBeVisible()
+  await expect(page.getByText('Keep this page open until you have sent your proof.')).toBeVisible()
+  await expect(page.getByText('If you do not pay, the court is free for everyone again when the time is over.')).toBeVisible()
 })
 
 test('[screen-pay] [FR-9] Copy puts 400.00 on the clipboard and says so for 2 seconds, also to a screen reader', async ({ page, api }) => {
@@ -50,7 +52,7 @@ test('[FR-9] the payment QR code can be saved as a picture', async ({ page, api 
   shows(api, held())
   await page.goto(path)
   const download = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Save the QR code to my photos' }).click()
+  await page.getByRole('button', { name: 'Save the GCash QR code' }).click()
   expect((await download).suggestedFilename()).toBe('GCash-qr.jpg')
 })
 
@@ -103,6 +105,16 @@ test('[FR-10] a file that is no picture is explained at once and nothing is sent
   await expect(page.getByLabel('Add your screenshot')).toBeFocused()
   await expect(page.getByLabel('Add your screenshot')).toHaveAccessibleDescription(/This file is not a JPG, PNG or WebP picture\. Add a screenshot\./)
   expect(api.called(PROOF)).toEqual([])
+
+  // what was wrong is mended, so nothing says any more that it is wrong
+  await page.getByLabel('Reference number').fill('12')
+  await page.getByRole('button', { name: 'Send proof' }).click()
+  await expect(page.locator('.wrong')).toHaveCount(2)
+  await page.getByLabel('Reference number').fill('5021334771209')
+  await expect(page.locator('.wrong')).toHaveText([/^This file is not/])
+  await expect(page.getByLabel('Reference number')).toBeFocused()
+  await page.getByLabel('Add your screenshot').setInputFiles(screenshot)
+  await expect(page.locator('.wrong, [aria-invalid]')).toHaveCount(0)
 })
 
 test('[FR-7] [FR-11] at 0:00 the page says that the hold ran out, keeps what was typed and still takes proof', async ({ page, api }) => {
@@ -148,11 +160,73 @@ test('[FR-12] the private link goes to the server in a header only, and "My book
   await expect(page.getByRole('timer')).toBeVisible()
   expect(api.calls.every(({ request }) => !request.url().includes(SECRET))).toBe(true)
   expect(api.called('GET /api/booking')[0].headers().authorization).toBe(`Booking ${SECRET}`)
-  await page.getByRole('link', { name: 'Cancel' }).click()
+  await page.getByRole('link', { name: 'See other courts' }).click()
   await page.getByRole('link', { name: 'My booking' }).click()
   await expect(page).toHaveURL(path)
   await expect(page.getByRole('timer')).toBeVisible()
 })
+
+test('whoever loses the tab before the proof finds the booking in a new one; after the proof nothing is left', async ({ page, api }) => {
+  await page.context().route('**/api/**', api.handle)
+  shows(api, held()).on(`GET /api/days/${TODAY}`, tonight())
+  const kept = (tab: Page) => tab.evaluate(() => localStorage.length)
+  const newTab = async () => {
+    const tab = await page.context().newPage()
+    await tab.goto('/')
+    await tab.getByRole('link', { name: 'My booking' }).click()
+    return tab
+  }
+  await page.goto(path)
+  await expect(page.getByRole('timer')).toBeVisible()
+
+  const second = await newTab()
+  await page.close()
+  await expect(second).toHaveURL(path)
+  await expect(second.getByRole('timer')).toBeVisible()
+  shows(api, toCheck()).on(PROOF, toCheck())
+  await second.getByLabel('Add your screenshot').setInputFiles(screenshot)
+  await second.getByLabel('Reference number').fill('5021334771209')
+  await second.getByRole('button', { name: 'Send proof' }).click()
+  await expect(h1(second)).toHaveText("We're checking your payment")
+  expect(await kept(second)).toBe(0)
+  await expect(h1(await newTab())).toHaveText('Open the link from our email')
+})
+
+test('a hold that has run out leaves no link behind, whichever page is open', async ({ page, api }) => {
+  shows(api, held()).on(`GET /api/days/${TODAY}`, tonight())
+  const kept = () => page.evaluate(() => localStorage.length)
+  await page.goto(path)
+  await expect(page.getByRole('timer')).toBeVisible()
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Book Court 2' })).toBeVisible()
+  await page.clock.runFor(10_000)
+  expect(await kept()).toBe(1)
+  // the venue's answer says 5:15 PM again and again, so only the phone's clock goes on
+  await page.clock.fastForward(15 * 60_000)
+  await expect.poll(kept).toBe(0)
+})
+
+for (const [why, answer, words] of [
+  ['refused', () => refuse(404, problem('not_ready', 'This paper is being printed. Please try again in a minute.')), 'This paper is being printed. Please try again in a minute.'],
+  ['lost on the way', noConnection, 'No connection. Check it and try again.'],
+] as const) {
+  test(`[FR-12] an invoice that is ${why} says so and goes on saying it, and the next press saves it`, async ({ page, api }) => {
+    shows(api, confirmed()).on('GET /api/booking/documents/d1', answer)
+    await page.goto(path)
+    const save = page.getByRole('button', { name: 'Save invoice 118' })
+    await save.click()
+    await expect(page.getByRole('alert')).toHaveText(words)
+    await page.clock.runFor(11_000) // the page asks for the booking again meanwhile
+    await expect.poll(() => api.called('GET /api/booking').length).toBeGreaterThan(1)
+    await expect(page.getByRole('alert')).toHaveText(words)
+
+    api.on('GET /api/booking/documents/d1', { pdf: true })
+    const download = page.waitForEvent('download')
+    await save.click()
+    expect((await download).suggestedFilename()).toBe('invoice-118.pdf')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+}
 
 test('[venue-photo] no photo is loaded on /book and /booking', async ({ page, api }) => {
   shows(api, held())
@@ -175,5 +249,5 @@ test('[FR-12] a wrong link shows nothing and is forgotten', async ({ page, api }
   api.on('GET /api/venue', venue()).on('GET /api/booking', () => refuse(404, problem('not_found', 'Not found.')))
   await page.goto(path)
   await expect(h1(page)).toHaveText('We cannot find this booking')
-  expect(await page.evaluate(() => sessionStorage.length)).toBe(0)
+  expect(await page.evaluate(() => sessionStorage.length + localStorage.length)).toBe(0)
 })
