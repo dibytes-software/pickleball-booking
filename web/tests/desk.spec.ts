@@ -497,7 +497,7 @@ test('[screen-desk] a sale on paper from an earlier day carries its number and i
   await panel.getByLabel('Number on the paper invoice').fill('0042')
   await panel.getByLabel('Date on it').fill('2027-03-02')
   await panel.getByLabel('Name', { exact: true }).fill('Ana')
-  await panel.getByRole('button', { name: /is paid, book Court 1, 9 to 11 AM/ }).click()
+  await panel.getByRole('button', { name: /is paid, book Court 1, 9\sto\s11\sAM/ }).click()
   await expect.poll(() => api.called('POST /api/staff/walk-ins').length).toBe(1)
   const sent = api.called('POST /api/staff/walk-ins')[0].postDataJSON() as WalkInRequest
   expect(sent.paper).toEqual({ number: '0042', date: '2027-03-02' })

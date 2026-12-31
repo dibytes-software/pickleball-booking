@@ -143,16 +143,27 @@ pub fn sentence(action: &str, old: Option<&Value>, new: Option<&Value>) -> Strin
         Some((_, words)) => (*words).to_owned(),
         None => capital(&label(&action.replace('.', " "))),
     };
-    let (old, new) = (with_hours(old), with_hours(new));
+    let (old, mut new) = (with_hours(old), with_hours(new));
+    // Its sentence stands beside this one, as the reason of the entry. Of "other", the note is that sentence.
+    if new.remove("reject_reason") == Some("other".into()) {
+        new.remove("note");
+    }
     let changed = new.iter().filter_map(|(name, now)| match old.get(name) {
         Some(before) if before == now => None,
         Some(_) if now.is_boolean() => Some(named(name, now)),
-        Some(before) => Some(format!(
-            "{} from {} to {}",
-            label(name),
-            said(before),
-            said(now)
-        )),
+        Some(before) => {
+            let name = if name == "state" {
+                "booking"
+            } else {
+                name.as_str()
+            };
+            Some(format!(
+                "{} from {} to {}",
+                label(name),
+                said(before),
+                said(now)
+            ))
+        }
         None if now.is_null() => None,
         None => Some(named(name, now)),
     });
@@ -203,10 +214,10 @@ fn capital(text: &str) -> String {
     first.into_iter().chain(signs).collect()
 }
 
-/// A state says enough without its name: "from confirmed to no court".
+/// A state, and what a link was for, say enough without their names: "payment to check", "invitation".
 fn label(name: &str) -> String {
     match name {
-        "state" => String::new(),
+        "state" | "link" => String::new(),
         _ => name.replace('_', " "),
     }
 }
@@ -373,7 +384,25 @@ mod tests {
                 "payment.taken_back",
                 json!({"state": "rejected"}),
                 json!({"state": "to_check"}),
-                "Payment taken back: from rejected to payment to check",
+                "Payment taken back: booking from rejected to payment to check",
+            ),
+            (
+                "payment.rejected",
+                json!({}),
+                json!({"amount_arrived": "0.00", "reject_reason": "no_money", "note": "Ana calls back"}),
+                "Payment rejected: amount arrived ₱0.00, note Ana calls back",
+            ),
+            (
+                "payment.rejected",
+                json!({}),
+                json!({"amount_arrived": "0.00", "reject_reason": "other", "note": "The picture is dark"}),
+                "Payment rejected: amount arrived ₱0.00",
+            ),
+            (
+                "staff.password_set",
+                json!({}),
+                json!({"link": "invite"}),
+                "Staff password set: invitation",
             ),
             (
                 "block.changed",

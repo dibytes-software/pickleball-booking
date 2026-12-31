@@ -29,8 +29,8 @@ test('how soon play starts', () => {
   expect(plays(slot(DAY, 17, 18), NOW)).toBe('play has started')
   expect(plays(slot(DAY, 15, 17), NOW)).toBe('play is over')
   expect(plays(slot('2027-03-06', 19, 20), NOW)).toBe('')
-  expect(slotTime(slot(DAY, 18, 19), NOW)).toBe('6 to 7 PM')
-  expect(slotTime(slot('2027-03-06', 19, 20), NOW)).toBe('Sat 6 Mar, 7 to 8 PM')
+  expect(slotTime(slot(DAY, 18, 19), NOW)).toBe('6\u00a0to\u00a07\u00a0PM')
+  expect(slotTime(slot('2027-03-06', 19, 20), NOW)).toBe('Sat 6 Mar, 7\u00a0to\u00a08\u00a0PM')
 })
 
 test('a proof that was used before names each booking once, with its date', () => {
