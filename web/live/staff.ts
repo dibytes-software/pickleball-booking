@@ -1,6 +1,7 @@
 import { createHmac, randomInt } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
+import { reach } from '../tests/reach'
 import { bookAddress, expect, h1, hold, proofButton, someone } from './players'
 import { command, moveClock, outbox, programTime, sql } from './program'
 
@@ -23,6 +24,20 @@ export async function atDesk(visit: Visit, who: 'Ben' | 'Mia' | 'Leo' = 'Ben', a
   const page = await visit(address)
   await page.setViewportSize({ width: 1280, height: 800 })
   await signIn(page, who)
+  await expect(page.getByRole('navigation', { name: 'Main' })).toContainText(who)
+  return page
+}
+
+/** The same for somebody without a mouse. */
+export async function atDeskByKeys(visit: Visit, who: 'Ben' | 'Mia' = 'Ben') {
+  const page = await visit('/staff')
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByLabel('Email').waitFor()
+  await reach(page, 'Email')
+  await page.keyboard.type(`${who.toLowerCase()}@example.com`)
+  await reach(page, 'Password')
+  await page.keyboard.type(PASSWORD)
+  await page.keyboard.press('Enter')
   await expect(page.getByRole('navigation', { name: 'Main' })).toContainText(who)
   return page
 }

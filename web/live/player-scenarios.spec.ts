@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { reach } from '../tests/reach'
 import { bookAddress, bookingCode, chooseHours, chosenHours, expect, h1, hold, holdButton, hour, readQr, someone, subjects, test, typeDetails } from './players'
 import { outbox, setClock, textOf } from './program'
-import { approve, approveButton, asOwner, atDesk, CERTIFICATE, download, inQueue, PASSWORD, PERMIT, receipt, sendsReceipt, startInvoices } from './staff'
+import { approve, approveButton, asOwner, atDesk, atDeskByKeys, CERTIFICATE, download, inQueue, PERMIT, receipt, sendsReceipt, startInvoices } from './staff'
 
 // 21 to 29 April 2027 belong to this file. The rows of a scenario prove its details; here it is walked from end to end.
 // The last test starts emailed invoices, and there is no way back.
@@ -129,14 +129,7 @@ test('[NFR-13] keyboard only: SC-1', async ({ visit }) => {
   await expect(h1(ana)).toHaveText("We're checking your payment")
 
   // Ben has no mouse either
-  const ben = await visit('/staff')
-  await ben.setViewportSize({ width: 1280, height: 800 })
-  await ben.getByLabel('Email').waitFor()
-  await reach(ben, 'Email')
-  await ben.keyboard.type('ben@example.com')
-  await reach(ben, 'Password')
-  await ben.keyboard.type(PASSWORD)
-  await ben.keyboard.press('Enter')
+  const ben = await atDeskByKeys(visit)
   await inQueue(ben, person.name).waitFor()
   await reach(ben, /^Ana Domingo/)
   await ben.keyboard.press('Enter')
