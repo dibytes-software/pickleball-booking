@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { bookAddress, expect, h1, hold, hour, test } from './players'
 import { newSystem, sql } from './program'
@@ -107,7 +108,7 @@ test('[FR-46] in the session of the owner the GCash number cannot be changed wit
   await numberIs('0917 999 9999')
 })
 
-test('[manage-core-records] Carla adds, changes and switches off a court, an account and a person, and changes opening hours and a price: after a reload each change is there, "/" and "/booking" show it, and the log holds the old and the new value', async ({ visit }) => {
+test('[manage-core-records, screen-settings] Carla adds, changes and switches off a court, an account and a person, and changes opening hours and a price: after a reload each change is there, "/" and "/booking" show it, and the log holds the old and the new value', async ({ visit }) => {
   test.setTimeout(120_000)
   await newSystem('2027-07-12 09:00')
   const carla = await asOwner(visit)
@@ -238,4 +239,36 @@ test('[manage-core-records] Carla adds, changes and switches off a court, an acc
   ]) {
     await expect(page.getByRole('listitem').filter({ hasText: entry }), String(entry)).toHaveCount(1)
   }
+})
+
+test('[screen-settings, venue-photo] a new photo of the courts is saved by itself and says so, and however large it was, "/" shows it with at most 100 KB', async ({ visit }) => {
+  await newSystem('2027-07-20 09:00')
+  const carla = await asOwner(visit, '/staff/settings?part=venue')
+  const { page } = carla
+  const player = await visit()
+  const photo = player.getByRole('img', { name: 'The courts of Test Courts' })
+  const before = await photo.getAttribute('src')
+
+  // as large and as full of detail as a phone makes it: the stand-in photo, side by side
+  const wall = await page.context().newPage()
+  await wall.setViewportSize({ width: 2400, height: 1600 })
+  const tile = readFileSync(new URL('../public/media/venue-photo.webp', import.meta.url), 'base64')
+  await wall.setContent(`<body style="background: url(data:image/webp;base64,${tile})">`)
+  const large = await wall.screenshot({ type: 'jpeg', quality: 95 })
+  await wall.close()
+  expect(large.length).toBeGreaterThan(1024 * 1024)
+
+  await page.getByLabel('Add a photo of the courts').setInputFiles({ name: 'courts.jpg', mimeType: 'image/jpeg', buffer: large })
+  await expect(page.getByText('The picture is here. It counts as soon as you save.')).toBeVisible()
+  await player.reload()
+  await expect(photo).toHaveAttribute('src', before!)
+  await pressWithCode(carla, 'Save changes') // the tax details stand on the same part
+  await expect(page.getByText('Saved.')).toBeVisible()
+
+  await player.reload()
+  await expect(photo).not.toHaveAttribute('src', before!)
+  await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth), 'the new photo decodes').toBeGreaterThan(0)
+  const small = await player.request.get((await photo.getAttribute('src'))!)
+  expect(small.ok()).toBe(true)
+  expect((await small.body()).length).toBeLessThanOrEqual(100 * 1024)
 })
