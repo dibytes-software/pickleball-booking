@@ -53,7 +53,7 @@ pub async fn open(
 ) -> Result<Json<PaymentRecord>, Problem> {
     let mut db = app.db.acquire().await?;
     let now = app.clock.now();
-    record(&app, &mut db, now, id).await.map(Json)
+    record(&app, &mut db, now, id, None).await.map(Json)
 }
 
 /// GET /api/staff/payments/{id}/picture
@@ -71,11 +71,13 @@ pub async fn picture(
     Ok(([(header::CONTENT_TYPE, picture.mime)], picture.bytes))
 }
 
+/// `used` is what `used_before` said, when the caller has just asked it.
 pub async fn record(
     app: &App,
     db: &mut PgConnection,
     now: Timestamp,
     id: Uuid,
+    used: Option<Vec<Used>>,
 ) -> Result<PaymentRecord, Problem> {
     let p = sqlx::query!(
         r#"select p.booking_id, p.method, p.reference_number, p.amount_due, p.sent_at, p.decision, p.decided_at,
@@ -119,7 +121,10 @@ pub async fn record(
         sent_at,
         urgent: booking.state == "to_check"
             && rules::is_urgent(sent_at, booking.slot.starts_at, now),
-        used_before: used_before(app, db, id).await?,
+        used_before: match used {
+            Some(used) => used,
+            None => used_before(app, db, id).await?,
+        },
         decision: p.decision.zip(p.decided_at).map(|(what, at)| Decision {
             what,
             by: p.by.unwrap_or_default(),
@@ -184,7 +189,7 @@ pub async fn used_before(app: &App, db: &mut PgConnection, id: Uuid) -> sqlx::Re
         )
         .fetch(&mut *db);
         while let Some(other) = others.try_next().await? {
-            if pictures::difference(&print, &other.print) < app.settings.same_picture_limit {
+            if pictures::is_same(&print, &other.print, app.settings.same_picture_limit) {
                 same.push(other.id);
             }
         }
