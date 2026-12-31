@@ -10,10 +10,10 @@ async function paperOf({ email }: Person) {
   await expect.poll(approval, 'the email about the approval').toBeDefined()
   const [paper, ...more] = (await approval())?.attachments?.filter(({ filename }) => filename.endsWith('.pdf')) ?? []
   expect(more).toEqual([])
-  return { name: paper.filename, text: textOf(Buffer.from(paper.content, 'base64')) }
+  return { name: paper.filename, text: textOf(Buffer.from(paper.content, 'base64')).replace(/\s+/g, ' ') }
 }
 
-test('[FR-38] with certificate and permit typed and confirmed, the next approval emails an invoice with both numbers; the sale before keeps its paper invoice; one number alone changes nothing', async ({ visit }) => {
+test('[FR-38] with certificate, permit and number range typed and confirmed, the next approval emails an invoice with all of them; the sale before keeps its paper invoice; one number alone changes nothing', async ({ visit }) => {
   await newSystem('2027-07-05 10:00')
   const { person: ana } = await paysOnline(visit, 'Ana Una', '2027-07-05 19:00', { court: 2 })
   const { person: leo } = await paysOnline(visit, 'Leo Una', '2027-07-05 20:00', { court: 2 })
@@ -29,9 +29,12 @@ test('[FR-38] with certificate and permit typed and confirmed, the next approval
   const { page } = carla
   await page.getByLabel('Certificate number').fill(CERTIFICATE)
   await page.getByLabel('Certificate date').fill('2027-07-05')
+  await page.getByLabel('First invoice number').fill('000001')
+  await page.getByLabel('Last invoice number').fill('000500')
   await pressWithCode(carla, 'Save numbers')
   await expect(page.locator('dl')).toContainText(CERTIFICATE)
   await expect(page.locator('dl')).toContainText('Permit to useMissing')
+  await expect(page.locator('dl')).toContainText('Invoice numbers000001 to 000500')
   await expect(page.getByRole('button', { name: 'Start emailed invoices' })).toHaveCount(0)
   await approve(ben, 'Leo Una')
   expect((await paperOf(leo)).name).toBe('payment-receipt.pdf')
@@ -41,7 +44,7 @@ test('[FR-38] with certificate and permit typed and confirmed, the next approval
   const { name, text } = await paperOf(ramon)
   expect(name).toBe('invoice-000001.pdf')
   expect(text).toContain('No. 000001')
-  expect(text).toContain(CERTIFICATE)
+  expect(text).toContain(`Certificate number ${CERTIFICATE} of 5 July 2027, numbers 000001 to 000500.`)
   expect(text).toContain(PERMIT)
 
   await page.goto('/staff/money')

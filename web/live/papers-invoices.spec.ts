@@ -16,7 +16,7 @@ async function invoiceOf(email: string) {
   return { number: name.slice('invoice-'.length, -'.pdf'.length), words }
 }
 
-test('[FR-39] on 4 March a sale of 3 March with paper invoice 000124 gets an invoice that cites it; an hour that belongs to somebody else is refused', async ({ visit }) => {
+test('[FR-39, GV-43] on 4 March a sale of 3 March with paper invoice 000124 gets an invoice that cites it; an hour that belongs to somebody else is refused', async ({ visit }) => {
   await setClock('2027-03-04 10:00')
   const ben = await atDesk(visit)
   const email = 'ana.papel@example.com'
@@ -46,7 +46,7 @@ test('[FR-34] Ben approves ₱400.00: the PDF in Ana\'s email has every item of 
     'VAT Reg TIN 123-456-789-00000',
     '1 Sample Street, Makati City',
     '24 May 2027',
-    `Certificate number ${CERTIFICATE} of 2 March 2027, numbers `,
+    `Certificate number ${CERTIFICATE} of 2 March 2027, numbers 000001 to 999999.`,
     `Permit number ${PERMIT}.`,
   ]
   const amounts = ['Price before VAT ₱357.14', 'Sales with VAT ₱357.14', 'Sales free of VAT ₱0.00', 'Zero-rated sales ₱0.00', 'VAT, 12% ₱42.86', 'Total ₱400.00']
@@ -61,6 +61,7 @@ test('[FR-34] Ben approves ₱400.00: the PDF in Ana\'s email has every item of 
     `Payment received ₱400.00 by GCash, 24 May 2027, reference number ${reference}`,
   ])
     expect(hers.words).toContain(part)
+  expect(hers.words).toMatch(/Test Courts(?! Inc\.)/) // the trade name, beside the registered one
   expect(hers.words).not.toContain('REPRINT')
 
   const company = 'leo.papier@example.com'
