@@ -7,7 +7,7 @@ import { dayOf } from '@/lib/format'
 import { useSend } from '@/lib/send'
 import { Button } from '@/ui/Button'
 import { Card } from '@/ui/pieces'
-import { Loading, Problem, Stale } from '@/ui/states'
+import { Loading, Off, Problem, Stale } from '@/ui/states'
 import { SHUT, useAddress } from './desk/address'
 import { BlockPanel } from './desk/Block'
 import { Courts } from './desk/Courts'
@@ -139,6 +139,8 @@ function Counter({ query, answer }: { query: UseQueryResult<DeskAnswer>; answer:
             <Rest desk={desk} />
             {!asked.panel && (
               <>
+                {/* under an open payment the same sentence stands there */}
+                {off && !open && <Off />}
                 <Button disabled={off} onClick={() => go({ panel: 'block' })}>
                   Block courts
                 </Button>

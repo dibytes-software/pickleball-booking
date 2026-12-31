@@ -362,6 +362,14 @@ test('[screen-offline-desk] without a connection the courts stay, the time is to
     await expect(panel.getByRole('button', { name: button })).toBeEnabled()
     await panel.getByRole('button', { name: 'Cancel' }).click()
   }
+  // with nothing to check, the reason stands next to the two buttons that are left
+  api.on(DESK, desk([]))
+  await page.goto('/staff')
+  await expect(page.getByRole('button', { name: 'Block courts' })).toBeEnabled()
+  api.on(DESK, noConnection)
+  await page.clock.runFor(6000)
+  await expect(page.getByRole('button', { name: 'Block courts' })).toBeDisabled()
+  await expect(page.getByText('These buttons are off until the connection is back.')).toBeVisible()
 })
 
 test('[screen-desk] a walk-in: the queue stays in view, the price comes from the server, and the link stands there as a QR code', async ({ page, api }) => {
