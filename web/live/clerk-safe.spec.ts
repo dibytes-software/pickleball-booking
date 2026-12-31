@@ -16,7 +16,7 @@ test('[NFR-20] headers on every answer, nothing from other companies, a cookie t
   await ben.reload()
   await expect(inQueue(ben, 'Ana Cinco')).toBeVisible()
   expect(seen.length).toBeGreaterThan(5)
-  for (const answer of [...seen]) {
+  for (const answer of seen) {
     expect(new URL(answer.url()).origin).toBe(site)
     expect(await answer.allHeaders(), answer.url()).toMatchObject({
       'content-security-policy': expect.stringMatching(/^default-src 'none'; script-src 'self'; style-src 'self'; .*frame-ancestors 'none'$/),
