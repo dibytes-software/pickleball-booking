@@ -9,9 +9,12 @@ export const between = (least: number, most: number, say: string) => z.string().
 export const plain = (text: string) => text.replace(/[\s-]/g, '')
 
 export const personName = between(2, 80, 'Type your name, 2 to 80 characters.')
+/** Somebody else's, typed by the staff. */
+export const theirName = between(2, 80, 'Type the name, 2 to 80 characters.')
 export const email = z
   .string()
   .trim()
+  .min(1, 'Type an email address.')
   .max(254, 'This address is too long. Type one address with up to 254 characters.')
   .pipe(z.email('This address is not complete. It looks like ana@example.com.'))
 export const mobile = z

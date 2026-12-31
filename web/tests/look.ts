@@ -95,7 +95,7 @@ function faults({ colors, avoid, touch }: { colors: string[]; avoid: string[]; t
     for (const word of avoid) if (new RegExp(`\\b${word}\\b`, 'i').test(el.textContent ?? '')) say(`"${word}" is not a word of the glossary`, el)
   }
   for (const link of root.querySelectorAll<HTMLAnchorElement>('nav a')) {
-    if (link.pathname + link.search === location.pathname + location.search && !link.ariaCurrent) say('leads to this very page, without aria-current', link)
+    if (link.pathname + link.search === location.pathname + location.search && [null, 'false'].includes(link.ariaCurrent)) say('leads to this very page, without aria-current', link)
   }
   const text = document.body.innerText
   for (const [sign] of text.matchAll(/.{0,20}(?:[!–—]|\p{Extended_Pictographic}).{0,10}/gu)) say(`sign that we do not use in "${sign}"`)

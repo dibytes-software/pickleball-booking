@@ -41,10 +41,22 @@ export function Field({ label, name, error, hint, as = 'input', children, ...con
 }
 
 /** A picture to add. The browser's own file button cannot take our look, so its label is the button and the name of the
- *  chosen file stands under it. */
-export function FileField({ label, name, error, accept = 'image/jpeg,image/png,image/webp', onChange, ...input }: Omit<FieldProps, 'hint' | 'as'>) {
+ *  chosen file stands under it, with `preview` also the picture. A file that
+ *  the browser cannot read has none; the form says what is wrong with it. */
+export function FileField({ label, name, error, preview, accept = 'image/jpeg,image/png,image/webp', onChange, ...input }: Omit<FieldProps, 'hint' | 'as'> & { preview?: true }) {
   const id = useId()
   const [chosen, setChosen] = useState('')
+  const [picture, setPicture] = useState<ImageBitmap>()
+  const show = (field: HTMLInputElement) => {
+    const file = field.files?.[0]
+    setChosen(file?.name ?? '')
+    setPicture(undefined)
+    if (!preview || !file) return
+    createImageBitmap(file, { resizeHeight: 240 }).then(
+      (drawn) => field.files?.[0] === file && setPicture(drawn),
+      () => undefined,
+    )
+  }
   return (
     <div className="bz-field file">
       <input
@@ -57,7 +69,7 @@ export function FileField({ label, name, error, accept = 'image/jpeg,image/png,i
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-note`}
         onChange={(event) => {
-          setChosen(event.target.files?.[0]?.name ?? '')
+          show(event.target)
           onChange?.(event)
         }}
       />
@@ -65,6 +77,9 @@ export function FileField({ label, name, error, accept = 'image/jpeg,image/png,i
         {label}
       </label>
       <div id={`${id}-note`}>
+        {picture && (
+          <canvas aria-hidden="true" width={picture.width} height={picture.height} ref={(canvas) => canvas?.getContext('2d')?.drawImage(picture, 0, 0)} />
+        )}
         {chosen && <p className="small">{chosen}</p>}
         {error && <p className="small wrong">{error}</p>}
       </div>
