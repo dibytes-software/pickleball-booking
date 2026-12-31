@@ -41,7 +41,10 @@ function PriceList({ needed, now, errors, touch }: ListProps) {
       const [kind, hour] = name.split('.')
       return kinds.includes(kind) && from <= Number(hour) && Number(hour) < to
     })
-    for (const field of fields) field.value = amount
+    for (const field of fields) {
+      field.value = amount
+      field.dispatchEvent(new Event('input', { bubbles: true })) // what was said about it no longer counts
+    }
     touch()
     return fields.length
   }

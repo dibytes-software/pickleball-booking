@@ -140,7 +140,7 @@ async fn fr_24_look_first_then_smaller_or_gone(db: PgPool) {
     let told = look(&kit, &ben, &leo).await["history"][0].clone();
     assert_eq!(
         told["sentence"],
-        "Court closed: hours Wed 3 Mar, 9 to 10 PM, state from confirmed to no court, to settle ₱400.00"
+        "Court closed: hours Wed 3 Mar, 9 to 10 PM, from confirmed to no court, to settle ₱400.00"
     );
     assert_eq!(told["reason"], "rain");
 
