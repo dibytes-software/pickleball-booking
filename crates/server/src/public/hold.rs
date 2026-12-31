@@ -1,7 +1,7 @@
 //! The price before anything is held, and the hold for 15 minutes.
 
 use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use axum::Json;
 use axum::extract::State;
@@ -23,7 +23,8 @@ use crate::once::Once;
 use crate::people::access::{Source, client_address};
 use crate::{App, Problem, auth, venue};
 
-/// The unpaid holds that came from each internet connection. Whether they still run, the database says.
+/// The bookings that came from each internet connection and that nobody has paid or checked yet. Whether that is still
+/// so, the database says.
 /// ponytail: in the memory of this one program, so a restart forgets them and a second copy counts for itself.
 /// A table that is emptied every hour, when the app ever runs in several copies.
 #[derive(Clone, Default)]
@@ -33,21 +34,45 @@ pub struct ByConnection(Arc<Mutex<HashMap<Source, Vec<Hold>>>>);
 type Hold = (Uuid, Timestamp);
 
 impl ByConnection {
-    fn of(&self, connection: Source, now: Timestamp) -> Vec<Uuid> {
-        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        all.retain(|_, holds| {
-            holds.retain(|(_, ends_at)| now < *ends_at);
-            !holds.is_empty()
-        });
+    fn all(&self) -> MutexGuard<'_, HashMap<Source, Vec<Hold>>> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(super) fn of(&self, connection: Source) -> Vec<Uuid> {
+        let all = self.all();
         let holds = all.get(&connection).into_iter().flatten();
         holds.map(|(booking, _)| *booking).collect()
     }
 
-    fn add(&self, connection: Source, booking: Uuid, ends_at: Timestamp) {
-        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let holds = all.entry(connection).or_default();
-        holds.push((booking, ends_at));
+    pub(super) fn add(&self, connection: Source, booking: Uuid, ends_at: Timestamp) {
+        let mut all = self.all();
+        all.entry(connection).or_default().push((booking, ends_at));
     }
+}
+
+/// A connection leaves the memory with the last of its bookings that still waits. During its 15 minutes a booking stays
+/// in any case, because its transaction may not be over yet.
+pub async fn forget_connections(app: &App) -> Result<(), Problem> {
+    let now = app.clock.now();
+    let over: Vec<Uuid> = {
+        let all = app.players.holds.all();
+        let over = all.values().flatten().filter(|hold| hold.1 <= now);
+        over.map(|hold| hold.0).collect()
+    };
+    if over.is_empty() {
+        return Ok(());
+    }
+    let open = sqlx::query_scalar!(
+        "select id from booking where id = any($1) and state in ('held', 'to_check')",
+        &over
+    )
+    .fetch_all(&app.db)
+    .await?;
+    app.players.holds.all().retain(|_, holds| {
+        holds.retain(|(booking, ends_at)| now < *ends_at || open.contains(booking));
+        !holds.is_empty()
+    });
+    Ok(())
 }
 
 pub async fn quote(
@@ -121,19 +146,21 @@ pub async fn hold(
     Sent(form): Sent<HoldRequest>,
 ) -> Result<Json<Value>, Problem> {
     let wanted = form.checked()?;
+    let person = email_and_mobile(&wanted);
     let connection = client_address(&app, &headers);
     let mut tx = app.db.begin().await?;
     if let Some(answer) = once.before(&mut tx, app.clock.now(), &form).await? {
         return Ok(Json(answer));
     }
-    take_turns(&mut tx, &wanted, connection).await?;
+    take_turns(&mut tx, &person, connection).await?;
     // The clock counts from here, because another tab may have had its turn until now.
     let now = app.clock.now();
     let hours = &wanted.hours;
     venue::must_be_open(&mut tx).await?;
     let opening = venue::opening(&mut tx).await?;
     rules::check_selection(now, &opening, hours, wanted.channel).map_err(bookings::not_for_sale)?;
-    refuse_too_many(&app, &mut tx, now, &wanted, connection).await?;
+    refuse_too_many(&app, &mut tx, now, &person, connection).await?;
+    refuse_too_many_hours(&app, &mut tx, now, &person, connection, hours.len()).await?;
     let Some(made) = bookings::make(&mut tx, now, &wanted).await? else {
         tx.rollback().await?;
         return Err(taken(&app, now, hours).await?);
@@ -158,16 +185,21 @@ async fn taken(app: &App, now: Timestamp, hours: &[Timestamp]) -> Result<Problem
     Ok(Problem::conflict("taken", message).with_data(view))
 }
 
-/// How the limits of GV-22 name a person.
-fn email_and_mobile(wanted: &New) -> (String, String) {
+/// How the limits of GV-22 name a person: the keys of email and mobile number.
+pub(super) type Person = (String, String);
+
+fn email_and_mobile(wanted: &New) -> Person {
     let key = |of: &Option<Keyed>| of.as_ref().map(|k| k.key.clone()).unwrap_or_default();
     (key(&wanted.email), key(&wanted.mobile))
 }
 
 /// Two tabs at the same moment would both count "one so far". So they take turns, until the commit. Everybody takes
-/// these locks in the same order, so nobody waits in a circle.
-async fn take_turns(db: &mut PgConnection, wanted: &New, connection: Source) -> sqlx::Result<()> {
-    let (email, mobile) = email_and_mobile(wanted);
+/// these locks in the same order, and before any booking, so nobody waits in a circle.
+pub(super) async fn take_turns(
+    db: &mut PgConnection,
+    (email, mobile): &Person,
+    connection: Source,
+) -> sqlx::Result<()> {
     let mut turns = [
         format!("hold email {email}"),
         format!("hold mobile {mobile}"),
@@ -190,11 +222,10 @@ async fn refuse_too_many(
     app: &App,
     db: &mut PgConnection,
     now: Timestamp,
-    wanted: &New,
+    (email, mobile): &Person,
     connection: Source,
 ) -> Result<(), Problem> {
-    let (email, mobile) = email_and_mobile(wanted);
-    let from_here = app.players.holds.of(connection, now);
+    let from_here = app.players.holds.of(connection);
     let unpaid = sqlx::query!(
         r#"select count(*) filter (where email_key = $1) as "email!",
              count(*) filter (where mobile_key = $2) as "mobile!",
@@ -225,4 +256,50 @@ async fn refuse_too_many(
         ));
     }
     Ok(())
+}
+
+/// GV-22. A proof ends the hold, and anybody can invent one. So the hours that no clerk has checked count too,
+/// together with the unpaid ones. `more` hours would come on top.
+pub(super) async fn refuse_too_many_hours(
+    app: &App,
+    db: &mut PgConnection,
+    now: Timestamp,
+    (email, mobile): &Person,
+    connection: Source,
+    more: usize,
+) -> Result<(), Problem> {
+    let from_here = app.players.holds.of(connection);
+    let open = sqlx::query!(
+        r#"select count(*) filter (where b.email_key = $1) as "email!",
+             count(*) filter (where b.mobile_key = $2) as "mobile!",
+             count(*) filter (where b.id = any($3)) as "connection!"
+           from booking b join court_hour h on h.booking_id = b.id
+           where (b.state = 'to_check' or b.state = 'held' and b.hold_ends_at > $4)
+             and (b.email_key = $1 or b.mobile_key = $2 or b.id = any($3))"#,
+        email,
+        mobile,
+        &from_here,
+        now.to_sqlx(),
+    )
+    .fetch_one(db)
+    .await?;
+    let person = open.email.max(open.mobile) + more as i64;
+    let times = i64::from(app.settings.limits_times());
+    let (limit, status, message) = if person > rules::OPEN_HOURS_PER_PERSON {
+        let most = rules::OPEN_HOURS_PER_PERSON;
+        let message = format!(
+            "At most {most} of your court hours can wait for payment or for our check at a time. Please wait until we \
+             have checked your payment, or ask at the desk."
+        );
+        ("person", StatusCode::CONFLICT, message)
+    } else if open.connection + more as i64 > rules::OPEN_HOURS_PER_CONNECTION * times {
+        let message = "Too many court hours from this internet connection wait for payment or for our check. Please \
+                       wait until we have checked a payment, or ask at the desk.";
+        let status = StatusCode::TOO_MANY_REQUESTS;
+        ("connection", status, message.to_owned())
+    } else {
+        return Ok(());
+    };
+    ::metrics::counter!("open_hours_refused_total", "limit" => limit).increment(1);
+    Err(Problem::new(status, "open_hours", message))
 }

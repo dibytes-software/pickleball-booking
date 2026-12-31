@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.0.4](https://github.com/dibytes-software/pickleball-booking/compare/v1.0.3...v1.0.4) (2026-12-31)
+
+### Bug Fixes
+
+* unchecked court hours are limited, and a corrected email address gets a new private link ([#165](https://github.com/dibytes-software/pickleball-booking/issues/165)) ([d4cf9e3](https://github.com/dibytes-software/pickleball-booking/commit/d4cf9e3d6c5c2d518d5050d68e6052c542a7cc4d)), closes [#124](https://github.com/dibytes-software/pickleball-booking/issues/124) [#37](https://github.com/dibytes-software/pickleball-booking/issues/37) [#124](https://github.com/dibytes-software/pickleball-booking/issues/124) [#37](https://github.com/dibytes-software/pickleball-booking/issues/37)
+
+## [1.0.3](https://github.com/dibytes-software/pickleball-booking/compare/v1.0.2...v1.0.3) (2026-12-31)
+
+### Bug Fixes
+
+* a missing card after goodwill costs the discount, and the player keeps the goodwill ([#164](https://github.com/dibytes-software/pickleball-booking/issues/164)) ([4781810](https://github.com/dibytes-software/pickleball-booking/commit/47818104bb17b4d6de8f656065313f0f0743146d)), closes [#38](https://github.com/dibytes-software/pickleball-booking/issues/38)
+
 ## [1.0.2](https://github.com/dibytes-software/pickleball-booking/compare/v1.0.1...v1.0.2) (2026-12-31)
 
 ### Bug Fixes

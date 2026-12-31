@@ -203,7 +203,7 @@ test('[SC-3, FR-28, NFR-13] Ben clears the queue: oldest first with urgent ones 
   await expect(ben.getByText('The contact details are corrected.')).toBeFocused()
   await enter(ben, 'Send the last email again')
   await expect(ben.getByText('The last email goes out again')).toBeFocused()
-  await expect.poll(() => subjects(right)).toEqual(['Court 2 is yours'])
+  await expect.poll(() => subjects(right)).toEqual(['Your booking has a new link', 'Court 2 is yours'])
   await expect(card(ben, 'History')).toContainText('Contact corrected: corrected email, email from a…@example.com to a…@example.org')
 
   // 7. two clerks open the same payment, and the first decision counts

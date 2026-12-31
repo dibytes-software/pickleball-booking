@@ -159,7 +159,8 @@ fn to_key(
 /// locked the bookings. Fingerprints and reference numbers stay, to catch reuse.
 pub(super) async fn clear_contact(db: &mut PgConnection, ids: &[Uuid]) -> sqlx::Result<Cleared> {
     sqlx::query!(
-        "update booking set email = null, email_key = null, mobile = null, mobile_key = null, link_secret = null
+        "update booking set email = null, email_key = null, mobile = null, mobile_key = null, link_secret = null,
+           old_links = '{}'
          where id = any($1)",
         ids
     )

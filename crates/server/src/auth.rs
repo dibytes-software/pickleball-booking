@@ -99,9 +99,13 @@ pub async fn linked_booking(app: &App, headers: &HeaderMap) -> Result<Linked, Pr
     let given = URL_SAFE_NO_PAD
         .decode(secret)
         .map_err(|_| Problem::not_found())?;
-    let row = sqlx::query!("select id, link_secret from booking where code = $1", code)
-        .fetch_optional(&app.db)
-        .await?;
+    let row = sqlx::query!(
+        r#"select id, link_secret, $2 = any(old_links) as "replaced!" from booking where code = $1"#,
+        code,
+        given
+    )
+    .fetch_optional(&app.db)
+    .await?;
     match row {
         Some(r)
             if r.link_secret
@@ -110,6 +114,12 @@ pub async fn linked_booking(app: &App, headers: &HeaderMap) -> Result<Linked, Pr
         {
             Ok(Linked(r.id))
         }
+        // Somebody else may read this, so it never says which address.
+        Some(r) if r.replaced => Err(Problem::new(
+            StatusCode::GONE,
+            "link_replaced",
+            "This link was replaced. The new one is in the email to the corrected address.",
+        )),
         _ => Err(Problem::not_found()),
     }
 }
