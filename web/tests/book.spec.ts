@@ -38,11 +38,32 @@ test('[screen-details] [FR-4] labels stay, phones show the right keyboard, and a
   await expect(email).toBeFocused()
   await expect(email).toHaveAttribute('aria-invalid', 'true')
   await expect(email).toHaveAccessibleDescription(/^This address is not complete\./)
-  await expect(page.getByText('Email', { exact: true })).toBeVisible()
+  for (const label of ['Name', 'Email', 'Mobile number']) await expect(page.getByText(label, { exact: true })).toBeVisible()
   await expect(email).toHaveValue('ana@')
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Ana Reyes')
   await expect(page.getByText(/Email and mobile number are deleted 6 months after you play/)).toBeVisible()
   expect(api.called(HOLD)).toEqual([])
+})
+
+test('[screen-details] the fields of a card and of a company keep their labels too, with the right keyboard', async ({ page, api }) => {
+  ready(api)
+  await page.goto(tonightAt7)
+  const keeps = async (label: string, typed: string, autocomplete: string) => {
+    const field = page.getByLabel(label, { exact: true })
+    await expect(field).toHaveAttribute('autocomplete', autocomplete)
+    await field.fill(typed)
+    await expect(page.getByText(label, { exact: true })).toBeVisible()
+  }
+  const card = page.getByLabel('Senior, PWD or athlete ID, 20% off')
+  await card.check()
+  await keeps('ID number', 'SC-12345', 'off')
+  await expect(page.getByLabel('ID number')).toHaveAttribute('autocapitalize', 'characters')
+  await card.uncheck()
+  await page.getByLabel("Invoice in a company's name").check()
+  await keeps('Company name', 'Sample Trading Corp.', 'organization')
+  await keeps('Company address', '5 Sample Avenue, Pasig', 'street-address')
+  await keeps('TIN', '123-456-789-000', 'off')
+  await expect(page.getByLabel('TIN')).toHaveAttribute('inputmode', 'numeric')
 })
 
 test('[screen-details] what the server finds wrong stands under the field too', async ({ page, api }) => {
