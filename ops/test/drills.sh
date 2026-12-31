@@ -55,6 +55,7 @@ hourly_copy_restores() {
   empty from_hourly
   as_in_the_runbook "${hour%/}" from_hourly
   echo "restored in $((SECONDS - start)) s"
+  [ $((SECONDS - start)) -le 14400 ] # 4 hours; of the owner's own time the drill on the test copy tells
   books booking "$out/books-source.tsv"
   books from_hourly "$out/books-from-hourly.tsv"
   diff "$out/books-source.tsv" "$out/books-from-hourly.tsv"
@@ -157,8 +158,8 @@ check "data_restore_drill_hourly_copy_gives_the_same_books sc_9_a_lost_database_
 check data_restore_drill_app_starts_from_the_hourly_copy app_starts_from_it
 check data_restore_drill_loads_at_a_company_with_another_login another_company
 check data_restore_drill_never_writes_over_a_database no_writing_over
-check data_copy_philippines_the_night_arrives_and_can_be_restored night_arrives
-check "data_copy_philippines_a_night_without_a_copy_is_reported watch_3_a_night_without_a_copy_is_reported" night_missing_is_reported
+check "data_copy_philippines_the_night_arrives_and_can_be_restored sc_9_the_night_arrives_and_can_be_restored" night_arrives
+check "data_copy_philippines_a_night_without_a_copy_is_reported watch_3_a_night_without_a_copy_is_reported sc_9_a_night_without_a_copy_is_reported" night_missing_is_reported
 check nfr_10_a_changed_tax_archive_is_reported_and_kept changed_archive_is_reported
 check data_derived_reconciles_a_damaged_copy_is_found damaged_copy_is_found
 check threat_database_attack_the_login_of_the_app_cannot_destroy_records login_of_the_app_is_weak

@@ -1,7 +1,9 @@
+import type { Page } from '@playwright/test'
+import { enter, reach } from '../tests/reach'
 import { buysOnline, card, codeOn, subjects } from './desk'
 import { expect, h1, hour, test } from './players'
 import { outbox, setClock } from './program'
-import { approve, approveButton, asOwner, atDesk, chooseReason, inQueue, openPayment, payment, paysOnline, receipt, rejectButton } from './staff'
+import { approve, approveButton, asOwner, atDesk, atDeskByKeys, chooseReason, inQueue, openPayment, payment, paysOnline, receipt, rejectButton } from './staff'
 
 // 3 to 6 May 2027 belong to this file, and 3 to 7 December, because two rows name 3 Dec.
 
@@ -121,7 +123,18 @@ test('[FR-17] a number used on 3 Dec and a picture used before: the warning name
   }
 })
 
-test('[SC-3, FR-28] Ben clears the queue: oldest first with urgent ones marked, one approved, one with a used number rejected, an email sent again to the corrected address with the change in the history, and two clerks at the same payment', async ({ visit }) => {
+/** The payment of this person lies open, and the keyboard goes on from there. */
+const lies = (page: Page, name: string) => expect(payment(page).getByRole('heading', { name })).toBeFocused()
+
+/** Chooses why it is rejected, without a mouse: a list goes to what begins with the letters typed. */
+async function why(page: Page, letters: string, reason: string) {
+  await enter(page, 'Reject with a reason')
+  await expect(page.getByLabel('Why it is rejected')).toBeFocused()
+  await page.keyboard.type(letters)
+  await expect(page.getByLabel('Why it is rejected')).toHaveValue(reason)
+}
+
+test('[SC-3, FR-28, NFR-13] Ben clears the queue: oldest first with urgent ones marked, one approved, one with a used number rejected, an email sent again to the corrected address with the change in the history, and two clerks at the same payment, keyboard only: SC-3', async ({ visit }) => {
   test.setTimeout(120_000)
   await setClock('2027-12-03 20:00')
   const reference = '6021334771299'
@@ -136,7 +149,7 @@ test('[SC-3, FR-28] Ben clears the queue: oldest first with urgent ones marked, 
 
   // 1. oldest first, with how long each has waited; urgent after 10 minutes or when play starts within the hour
   await setClock('2027-12-07 17:05', false)
-  const ben = await atDesk(visit)
+  const ben = await atDeskByKeys(visit)
   await expect(inQueue(ben, 'Reihe')).toHaveText([
     /^Ana Reihe₱400\.00GCash, Court 2, 8 to 9 PMUrgent, 1[45] min$/,
     /^Leo Reihe₱400\.00GCash, Court 3, 6 to 7 PMUrgent, [34] min$/,
@@ -144,8 +157,9 @@ test('[SC-3, FR-28] Ben clears the queue: oldest first with urgent ones marked, 
   ])
 
   // 2. the screenshot beside the amount due and the reference number, and how soon play starts
-  await openPayment(ben, 'Ana Reihe')
   const open = payment(ben)
+  await enter(ben, /^Ana Reihe/)
+  await lies(ben, 'Ana Reihe')
   await expect(open).toContainText('plays in 2 h 55 min')
   await expect(open.getByRole('button', { name: 'Enlarge the screenshot from Ana Reihe' }).locator('img')).toHaveJSProperty('naturalWidth', 360)
   await expect(open).toContainText('Should be in GCash, 0917 000 0001')
@@ -153,46 +167,59 @@ test('[SC-3, FR-28] Ben clears the queue: oldest first with urgent ones marked, 
   await expect(open.locator('.reference')).toHaveText(/^\d{13}$/)
 
   // 3. approved, and the email goes out
-  await approveButton(ben).click()
+  await enter(ben, 'Money arrived, approve')
   await expect.poll(() => subjects(ana.email)).toEqual(['We are checking your payment', 'Court 2 is yours'])
 
   // 4. the number of the next one was used before, so it needs a reason
-  await openPayment(ben, 'Leo Reihe')
+  await expect(open).toContainText('Approved: Ana Reihe')
+  await enter(ben, /^Leo Reihe/, 'Shift+Tab')
+  await lies(ben, 'Leo Reihe')
   await expect(open).toContainText('This reference number was used on 3 Dec.')
-  await approveButton(ben).click()
+  await enter(ben, 'Money arrived, approve')
   await expect(open).toContainText('Write the reason, 5 to 300 characters.')
   await expect(inQueue(ben, 'Leo Reihe')).toBeVisible()
 
   // 5. rejected: the hour is free, and Leo reads why
   await expect(hour(await visit(), '6 PM')).toContainText('4 free')
-  await open.getByRole('button', { name: 'Reject with a reason' }).click()
-  await ben.getByLabel('Why it is rejected').selectOption('Used before')
-  await rejectButton(ben).click()
+  await why(ben, 'Used', 'used_before')
+  await enter(ben, 'Reject and tell the player')
   await expect(open).toContainText('Rejected: Leo Reihe.')
   await expect(hour(await visit(), '6 PM')).toContainText('5 free')
   await expect.poll(async () => (await outbox(leo.email)).at(-1)?.text).toContain('Reason: This proof was used before')
 
   // 6. Ana calls: her address has a typing mistake
   const right = ana.email.replace('.com', '.org')
-  await ben.getByRole('link', { name: 'Bookings' }).click()
-  await ben.getByLabel('Find a booking').fill('Ana Reihe')
-  await ben.getByRole('list', { name: 'Bookings' }).getByRole('link', { name: await codeOn(hers) }).click()
-  await ben.getByRole('button', { name: 'Correct the details' }).click()
-  await ben.getByLabel('Email, if any').fill(right)
-  await ben.getByRole('button', { name: 'Save the details' }).click()
-  await ben.getByRole('button', { name: 'Send the last email again' }).click()
+  await enter(ben, 'Bookings', 'Shift+Tab')
+  await ben.getByLabel('Find a booking').waitFor()
+  await reach(ben, 'Find a booking')
+  await ben.keyboard.type('Ana Reihe')
+  await expect(ben.getByRole('list', { name: 'Bookings' }).getByRole('link')).toHaveText([new RegExp(await codeOn(hers))])
+  await enter(ben, /^Ana Reihe/)
+  await expect(ben.getByRole('heading', { name: 'Ana Reihe', level: 1 })).toBeFocused()
+  await enter(ben, 'Correct the details')
+  await reach(ben, 'Email, if any')
+  await ben.keyboard.type(right) // Tab has selected the old one
+  await enter(ben, 'Save the details')
+  await expect(ben.getByText('The contact details are corrected.')).toBeFocused()
+  await enter(ben, 'Send the last email again')
+  await expect(ben.getByText('The last email goes out again')).toBeFocused()
   await expect.poll(() => subjects(right)).toEqual(['Court 2 is yours'])
   await expect(card(ben, 'History')).toContainText('Contact corrected: corrected email, email from a…@example.com to a…@example.org')
 
   // 7. two clerks open the same payment, and the first decision counts
   await setClock('2027-12-07 17:12', false)
-  await ben.goto('/staff')
-  await openPayment(ben, 'Mia Reihe')
-  const mia = await atDesk(visit, 'Mia')
-  await chooseReason(mia, 'Mia Reihe', 'Money did not arrive')
+  await enter(ben, 'Desk', 'Shift+Tab')
+  const mia = await atDeskByKeys(visit, 'Mia')
+  for (const clerk of [ben, mia]) {
+    await inQueue(clerk, 'Mia Reihe').waitFor()
+    await enter(clerk, /^Mia Reihe/)
+    await lies(clerk, 'Mia Reihe')
+    await approveButton(clerk).waitFor()
+  }
+  await why(mia, 'Money', 'no_money')
   await mia.route('**/api/staff/desk*', () => {}) // her list is a few seconds old
-  await approveButton(ben).click()
+  await enter(ben, 'Money arrived, approve')
   await expect(open).toContainText('Approved: Mia Reihe')
-  await rejectButton(mia).click()
+  await enter(mia, 'Reject and tell the player')
   await expect(payment(mia)).toContainText('Already approved by Ben, 5:12 PM')
 })

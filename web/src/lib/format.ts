@@ -28,6 +28,12 @@ export const shortPeso = (money: Money) => peso(money).replace(/\.00$/, '')
 const manila = (moment: Moment | number) => new Date((typeof moment === 'number' ? moment : Date.parse(moment)) + 8 * HOUR)
 const onDay = (day: Day) => new Date(`${day}T00:00:00Z`)
 
+/** A day as an address or a file writes it, not "2027-03-1x" and not 31 February. */
+export const isDay = (text: string): boolean => {
+  const at = Date.parse(text)
+  return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === text
+}
+
 export const dayOf = (moment: Moment | number): Day => manila(moment).toISOString().slice(0, 10)
 export const addDays = (day: Day, count: number): Day => new Date(onDay(day).getTime() + count * DAY).toISOString().slice(0, 10)
 /** 1 is Monday, 7 is Sunday, as in OpeningDay. */
