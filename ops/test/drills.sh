@@ -59,11 +59,28 @@ hourly_copy_restores() {
   books from_hourly "$out/books-from-hourly.tsv"
   diff "$out/books-source.tsv" "$out/books-from-hourly.tsv"
   [ "$(wc -l < "$out/books-source.tsv")" = 601 ]
-  # Numbers of invoices that only the players still have are skipped, and a number typed too low changes nothing.
+  # Numbers of invoices that only people still have are skipped, and a number typed too low changes nothing.
+  local last command
   for last in 230 150; do
-    node ops/test/runbook.mjs "After every restore" sql 1234 "$last" | psql "$(database from_hourly)" -qv ON_ERROR_STOP=1
+    command=$(node ops/test/runbook.mjs "After every restore" bash pickleball-booking "$program" 1234 "$last")
+    DATABASE_URL=${DATABASE_URL%/*}/from_hourly bash -euo pipefail -c "$command" | grep '^Used up to: invoice 230, credit memo 12\.'
     [ "$(psql "$(database from_hourly)" -At -c "select last_number from number_series where kind = 'invoice'")" = 230 ]
   done
+}
+# A company whose login has another name and is no superuser. It made booking_app itself, so it may give it a password.
+another_company() {
+  local at
+  at=${DATABASE_OWNER_URL/\/\/*@/\/\/elsewhere:madeup@}
+  ask "create role elsewhere login createdb createrole password 'madeup'"
+  ask "grant booking_app to elsewhere with admin option"
+  psql "$at" -qc 'create database from_elsewhere'
+  bash ops/restore.sh "$tmp/typed/copy" "$tmp/key" "${at%/*}/from_elsewhere"
+  books from_elsewhere "$out/books-from-elsewhere.tsv"
+  diff "$out/books-source.tsv" "$out/books-from-elsewhere.tsv"
+  DATABASE_OWNER_URL=${at%/*}/from_elsewhere DATABASE_URL=${DATABASE_URL%/*}/from_elsewhere "$program" migrate
+  # The app can use what a later version adds.
+  psql "${at%/*}/from_elsewhere" -qc 'create table later (x int)'
+  psql "${DATABASE_URL%/*}/from_elsewhere" -v ON_ERROR_STOP=1 -c 'insert into later values (1)'
 }
 app_starts_from_it() {
   PORT=8081 PUBLIC_URL=http://localhost:8081 DATABASE_OWNER_URL=$(database from_hourly) \
@@ -132,6 +149,7 @@ login_of_the_app_is_weak() {
 check data_derived_reconciles_every_copy_agrees_with_the_database checks_agree
 check "data_restore_drill_hourly_copy_gives_the_same_books sc_9_a_lost_database_comes_back_from_the_hourly_copy nfr_31_restore_with_the_commands_of_the_runbook" hourly_copy_restores
 check data_restore_drill_app_starts_from_the_hourly_copy app_starts_from_it
+check data_restore_drill_loads_at_a_company_with_another_login another_company
 check data_restore_drill_never_writes_over_a_database no_writing_over
 check data_copy_philippines_the_night_arrives_and_can_be_restored night_arrives
 check "data_copy_philippines_a_night_without_a_copy_is_reported watch_3_a_night_without_a_copy_is_reported" night_missing_is_reported
