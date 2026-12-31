@@ -1,7 +1,7 @@
 //! The private page of one booking. Whoever has the link may see it, so everything here belongs to that one booking.
 
 use axum::extract::State;
-use axum::http::{StatusCode, header};
+use axum::http::header;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use jiff::Timestamp;
