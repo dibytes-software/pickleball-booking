@@ -364,10 +364,10 @@ async fn manage_core_records_with_old_and_new_value_in_the_log(db: PgPool) {
         [
             "Venue changed: public email from desk@example.com to door@example.com, \
              trade name from Test Courts to Smash Test Courts",
-            "Account added: account name Test Courts Inc., account number 0917 000 0004, active yes, method Maya",
+            "Account added: account name Test Courts Inc., account number 0917 000 0004, switched on, method Maya",
             "Price changed: weekday 10 PM from ₱400.00 to ₱350.00",
             "Court changed: court Center Court, name from Court 1 to Center Court",
-            "Court added: active yes, name Court 6",
+            "Court added: switched on, name Court 6",
         ]
     );
 }

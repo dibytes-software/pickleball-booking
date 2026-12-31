@@ -279,7 +279,24 @@ mod tests {
             (json!({"method": "maya"}), "method Maya"),
             (json!({"discount": "pwd"}), "discount PWD"),
             (json!({"discount": "valor"}), "discount Medal of Valor"),
-            (json!({"state": "to_check"}), "state payment to check"),
+            (json!({"state": "to_check"}), "payment to check"),
+            (
+                json!({"amount": "400.00", "used_before": false}),
+                "amount ₱400.00",
+            ),
+            (json!({"used_before": true}), "used before"),
+            (json!({"has_court": true, "method": "maya"}), "method Maya"),
+            (json!({"has_court": false}), "no court"),
+            (json!({"active": true}), "switched on"),
+            (json!({"active": false}), "switched off"),
+            (
+                json!({"starts": "2027-03-05T13:00:00Z", "ends": "2027-03-05T16:00:00Z"}),
+                "hours Fri 5 Mar, 9 PM to midnight",
+            ),
+            (
+                json!({"starts": "2027-03-05T13:00:00Z", "ends": "2027-03-07T02:00:00Z"}),
+                "hours Fri 5 Mar, 9 PM to Sun 7 Mar, 10 AM",
+            ),
             (json!({"why": "wrong_amount"}), "why wrong amount"),
             (json!({"court": "Court 2"}), "Court 2"),
             (json!({"court": "Garden"}), "court Garden"),
@@ -299,8 +316,42 @@ mod tests {
         );
         assert_eq!(
             sentence("hold.ended", Some(&json!({"state": "held"})), None),
-            "Hold ended: state was held"
+            "Hold ended: was held"
         );
+        for (action, old, new, words) in [
+            (
+                "payment.taken_back",
+                json!({"state": "rejected"}),
+                json!({"state": "to_check"}),
+                "Payment taken back: from rejected to payment to check",
+            ),
+            (
+                "block.changed",
+                json!({"starts": "2027-03-05T10:00:00Z", "ends": "2027-03-05T13:00:00Z"}),
+                json!({"starts": "2027-03-05T10:00:00Z", "ends": "2027-03-05T12:00:00Z"}),
+                "Block changed: hours from Fri 5 Mar, 6 to 9 PM to Fri 5 Mar, 6 to 8 PM",
+            ),
+            (
+                "account.changed",
+                json!({"active": true}),
+                json!({"active": false, "account": "GCash"}),
+                "Account changed: account GCash, switched off",
+            ),
+            (
+                "staff.switched_off",
+                json!({"active": true}),
+                json!({"active": false, "name": "Ben"}),
+                "Staff switched off: name Ben",
+            ),
+            (
+                "booking.opened",
+                json!({"open": false}),
+                json!({"open": true}),
+                "Booking opened",
+            ),
+        ] {
+            assert_eq!(sentence(action, Some(&old), Some(&new)), words);
+        }
     }
 
     #[test]

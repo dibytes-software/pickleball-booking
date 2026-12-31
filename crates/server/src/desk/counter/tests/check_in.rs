@@ -117,7 +117,7 @@ async fn fr_25_a_typed_code_and_a_player_who_came_late(db: PgPool) {
     let r = look(&kit, &ben, &code).await;
     assert_eq!(r["booking"]["missed_at"], Value::Null);
     let said = &r["history"][0]["sentence"];
-    assert_eq!(said, "Checked in: did not come from yes to no");
+    assert_eq!(said, "Checked in: \"Did not come\" undone");
     let (status, _) = act(&kit, &ben, &code, "missed", Value::Null).await;
     assert_eq!(status, StatusCode::CONFLICT, "checked in and missed");
 }
