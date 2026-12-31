@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto'
-import { expect, test as base, type BrowserContextOptions, type Page } from '@playwright/test'
+import { expect, test as base, type BrowserContextOptions, type Locator, type Page } from '@playwright/test'
 import { momentIn, programTime } from './program'
 
 /** `visit()` opens the site as somebody new: a browser of their own, on an internet connection of their own as the host
@@ -38,11 +38,11 @@ export function someone(name: string): Person {
 
 export const h1 = (page: Page) => page.getByRole('heading', { level: 1 })
 /** The piece of an hour on the first page: `hour(page, '7 PM')`. */
-export const hour = (page: Page, label: string) => page.getByRole('button', { name: new RegExp(`^${label.replace(' ', ' ?')}`) })
-export const chosenHours = (page: Page) => page.getByRole('button', { name: /^\d+ ?[AP]M/, pressed: true })
+export const hour = (page: Page | Locator, label: string) => page.getByRole('button', { name: new RegExp(`^${label.replace(' ', ' ?')}`) })
+export const chosenHours = (page: Page | Locator) => page.getByRole('button', { name: /^\d+ ?[AP]M/, pressed: true })
 
 /** Taps the hours on the first page until these and no others lie face up. */
-export async function chooseHours(page: Page, ...labels: string[]) {
+export async function chooseHours(page: Page | Locator, ...labels: string[]) {
   const [first, ...more] = labels.map((label) => hour(page, label))
   await expect(first).toBeEnabled()
   if ((await first.getAttribute('aria-pressed')) === 'false') await first.click()
