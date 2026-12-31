@@ -35,11 +35,6 @@ impl Opening {
         Some((at_hour(day, opens), at_hour(day, closes)))
     }
 
-    pub fn is_open(&self, at: Timestamp) -> bool {
-        self.span(day_of(at))
-            .is_some_and(|(opens, closes)| (opens..closes).contains(&at))
-    }
-
     /// The list of the day leaves one hour before opening (FR-58).
     pub fn morning_list_at(&self, day: Date) -> Option<Timestamp> {
         self.span(day).map(|(opens, _)| opens - HOUR)

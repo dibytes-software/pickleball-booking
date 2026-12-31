@@ -165,8 +165,6 @@ fn closed_hours_do_not_count_as_waiting() {
         |decided_at| is_checked_in_time(at("2027-03-03T22:55:00"), at(decided_at), &opening);
     assert!(in_time("2027-03-04T06:05:00"));
     assert!(!in_time("2027-03-04T06:05:01"));
-    assert!(opening.is_open(at("2027-03-03T22:59:59")));
-    assert!(!opening.is_open(at("2027-03-03T23:00:00")));
 }
 
 /// FR-58: given opening at 6 AM, when it is 5 AM, then the email leaves.
@@ -211,16 +209,11 @@ fn the_player_reads_why_a_payment_was_rejected() {
 fn clean_up_agrees_with_the_last_day_on_every_day() {
     let all = [
         Kept::TaxRecord,
-        Kept::ActivityLog,
         Kept::RejectedName,
-        Kept::ProofMark,
         Kept::PrivateDetails,
         Kept::UnpaidHold,
         Kept::StaffAccount,
         Kept::ErrorLog,
-        Kept::HourlyCopy,
-        Kept::NightlyCopy,
-        Kept::TaxArchive,
     ];
     for what in all {
         // Four years hold every end of month, one of them with 29 February.

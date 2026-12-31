@@ -292,7 +292,7 @@ export type CorrectReferenceRequest = { reference_number: string }
 
 /** POST /api/staff/payments/:id/approve. All decisions answer PaymentRecord.
  *  409 "decided": "Already approved by Ben, 5:12 PM", data = PaymentRecord. 400 "too_little". 400 "reason_needed" (used before). */
-export type ApproveRequest = { amount_arrived: Money; reuse_reason?: string; paper_number?: string }
+export type ApproveRequest = { amount_arrived: Money; reuse_reason?: string }
 /** POST /api/staff/payments/:id/reject */
 export type RejectRequest = { reason: RejectReason; note?: string; amount_arrived: Money }
 /** POST /api/staff/payments/:id/take-back — a wrong rejection. The payment is to check again, or stands on To settle. */

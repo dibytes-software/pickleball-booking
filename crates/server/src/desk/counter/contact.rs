@@ -8,11 +8,10 @@ use rules::input;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use super::walk_in::filled;
 use super::{Change, not_possible};
 use crate::activity::{By, Entry};
 use crate::auth::Me;
-use crate::error::{At, Sent, check};
+use crate::error::{At, Sent, check, optional};
 use crate::mail::{self, Letter};
 use crate::once::Once;
 use crate::{App, Problem, bookings};
@@ -36,10 +35,8 @@ pub async fn correct(
 ) -> Result<Json<Value>, Problem> {
     let mut wrong = BTreeMap::new();
     let name = check(&mut wrong, "name", input::name(&form.name));
-    let email = filled(&form.email).map(input::email);
-    let email = email.and_then(|email| check(&mut wrong, "email", email));
-    let mobile = filled(&form.mobile).map(input::mobile);
-    let mobile = mobile.and_then(|mobile| check(&mut wrong, "mobile", mobile));
+    let email = optional(&mut wrong, "email", form.email.as_deref(), input::email);
+    let mobile = optional(&mut wrong, "mobile", form.mobile.as_deref(), input::mobile);
     let (Some(name), true) = (name, wrong.is_empty()) else {
         return Err(Problem::fields(wrong));
     };

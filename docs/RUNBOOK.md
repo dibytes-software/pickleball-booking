@@ -380,7 +380,7 @@ These can only be shown on a real test copy. Everything for them is prepared; no
 | data-copy-philippines | Restart the computer in the Philippines in the evening and let nobody sign in | After 6 AM the new night is in the folder, and `nightly-copy` is green | |
 | NFR-21 | Replace every secret in the table of part 6 | Within 1 hour, the app works, the old ones are refused | |
 | NFR-21, threat-database-attack | `psql` with the address of `postgres` from your own computer | No connection | |
-| NFR-19 | Run the command under this table from your own computer. It tries to sign in 30 times and each time claims to be somebody else | About 20 times `403`, then only `429`. If `429` never comes, Railway believes a made-up address and nobody is ever slowed down: do not open, and have `CLIENT_ADDRESS_HEADER` repaired first | |
+| NFR-19 | Run the command under this table from your own computer. It tries to sign in 30 times and each time claims to be somebody else | About 20 times `403`, then only `429`. If `429` never comes, Railway believes a made-up address and nobody is ever slowed down. Right after the `429`, open the sign-in page on a phone with mobile data and try a wrong password: it must say "The email or the password is not right." If it says "Too many tries, wait a minute", Railway gives everybody the same address, and one visitor slows down all. In both cases do not open, and have `CLIENT_ADDRESS_HEADER` repaired first | |
 | NFR-20 | Open the address with `http://` in front | The browser ends up at `https://` | |
 | NFR-27 | After a month: service `app`, tab **Logs**, go back 29 days | Lines of that day are there | |
 | NFR-30 | Let the test copy run for 7 days with some bookings each day, then open **Usage** | 20 dollars a month or less | |
