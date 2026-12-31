@@ -348,6 +348,7 @@ mod tests {
                 "hours Fri 5 Mar, 9 PM to Sun 7 Mar, 10 AM",
             ),
             (json!({"why": "wrong_amount"}), "why wrong amount"),
+            (json!({"why": "slot_gone"}), "why slot gone"),
             (json!({"court": "Court 2"}), "Court 2"),
             (json!({"court": "Garden"}), "court Garden"),
             (

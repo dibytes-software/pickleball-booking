@@ -79,3 +79,13 @@ test('a list for the bookkeeper is asked for with its days and named after them'
   expect(await readFile(await download.path(), 'utf8')).toBe('{"made":"up"}')
   expect(new URL(api.called('GET /api/staff/downloads/discounts.csv')[0].url()).search).toBe('?from=2027-02-01&to=2027-02-28')
 })
+
+test('the sales list to print is a PDF of the days that are chosen for the files', async ({ page, api }) => {
+  clerk(api).on('GET /api/staff/me', carla()).on('GET /api/staff/success', { from: '2027-03-01', to: '2027-03-03', numbers: [] }).on('GET /api/staff/downloads/sales.pdf', { made: 'up' })
+  await page.goto('/staff/money')
+  await page.getByLabel('From', { exact: true }).fill('2027-02-01')
+  await page.getByLabel('To', { exact: true }).fill('2027-02-28')
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download Printable sales list' }).click()])
+  expect(download.suggestedFilename()).toBe('sales-2027-02-01-to-2027-02-28.pdf')
+  expect(new URL(api.called('GET /api/staff/downloads/sales.pdf')[0].url()).search).toBe('?from=2027-02-01&to=2027-02-28')
+})

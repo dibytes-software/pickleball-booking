@@ -6,7 +6,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::*;
-use crate::sales::tests::{Sale as Sold, ana, approve, code_of, get_file, money, refund};
+use crate::sales::tests::{Sale as Sold, ana, approve, code_of, get_file, money, refund, words_of};
 use crate::sales::{credit_memo, paper_for_sale};
 use crate::testkit::{As, Kit};
 
@@ -527,4 +527,71 @@ async fn only_the_owner_downloads_and_the_zip_gets_the_same_lists(db: PgPool) {
         let (status, _) = get_file(&kit, &path, &carla).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{period}");
     }
+}
+
+/// The paper for the filing holds every row of the file, cell by cell, and under them what the amounts add up to.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_42_the_printed_sales_list_says_the_same_as_the_file(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-01 09:00:00");
+    kit.permit(41).await;
+    let company = Sold {
+        company: Some((
+            "Ace Trading Corp.",
+            "88 Sample Avenue, Makati",
+            "987654321001",
+        )),
+        ..ana()
+    };
+    let cancelled = company.sold(&kit).await.0;
+    ana().of("Leo", 3).sold(&kit).await;
+    kit.at("2027-03-15 10:00:00");
+    let paid = rules::amounts(money("400"), None);
+    lower(&kit, cancelled, &paid).await;
+    // The day after does not belong to the period.
+    kit.at("2027-03-16 10:00:00");
+    ana().of("Mia", 4).sold(&kit).await;
+
+    let days = ("2027-03-01", "2027-03-15");
+    let rows = rows_of(&kit, "sales", days.0, days.1).await;
+    assert_eq!(rows.len(), 3);
+    let carla = kit.sign_in("Carla").await;
+    let path = format!(
+        "/api/staff/downloads/sales.pdf?from={}&to={}",
+        days.0, days.1
+    );
+    let (status, pdf) = get_file(&kit, &path, &carla).await;
+    assert_eq!(status, StatusCode::OK);
+    // A long word may go on in the next line of its cell.
+    let close = |text: &str| text.replace([' ', '\u{200b}'], "");
+    let said = close(&words_of(&pdf));
+    let columns = List::Sales.columns();
+    assert!(said.contains(&close(&columns.concat())), "{said}");
+    for row in &rows {
+        let row = close(&cells(row, columns).concat());
+        assert!(said.contains(&row), "{row} in {said}");
+    }
+    let amounts = [
+        "Price before VAT",
+        "Discount",
+        "Net sales",
+        "Sales with VAT",
+        "Sales free of VAT",
+        "VAT",
+        "Total",
+    ];
+    let totals = amounts.map(|column| sum(&rows, column)).concat();
+    assert!(
+        said.contains(&format!("Total{totals}")),
+        "{totals} in {said}"
+    );
+    for part in [
+        "Test Courts Inc.",
+        "VAT Reg TIN",
+        "Sales list, 1 March 2027 to 15 March 2027",
+        "Page 1 of 1",
+    ] {
+        assert!(said.contains(&close(part)), "{part} in {said}");
+    }
+    assert!(!said.contains("Mia"), "{said}");
 }
