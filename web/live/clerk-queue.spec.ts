@@ -1,5 +1,5 @@
 import { buysOnline, card, codeOn, subjects } from './desk'
-import { expect, h1, hour, someone, test } from './players'
+import { expect, h1, hour, test } from './players'
 import { outbox, setClock } from './program'
 import { approve, approveButton, asOwner, atDesk, chooseReason, inQueue, openPayment, payment, paysOnline, receipt, rejectButton } from './staff'
 
@@ -173,7 +173,7 @@ test('[SC-3, FR-28] Ben clears the queue: oldest first with urgent ones marked, 
   await expect.poll(async () => (await outbox(leo.email)).at(-1)?.text).toContain('Reason: This proof was used before')
 
   // 6. Ana calls: her address has a typing mistake
-  const right = someone('Ana').email
+  const right = ana.email.replace('.com', '.org')
   await ben.getByRole('link', { name: 'Bookings' }).click()
   await ben.getByLabel('Find a booking').fill('Ana Reihe')
   await ben.getByRole('list', { name: 'Bookings' }).getByRole('link', { name: await codeOn(hers) }).click()
@@ -182,7 +182,7 @@ test('[SC-3, FR-28] Ben clears the queue: oldest first with urgent ones marked, 
   await ben.getByRole('button', { name: 'Save the details' }).click()
   await ben.getByRole('button', { name: 'Send the last email again' }).click()
   await expect.poll(() => subjects(right)).toEqual(['Court 2 is yours'])
-  await expect(card(ben, 'History')).toContainText('Contact corrected: corrected email, email from a…@example.com to a…@example.com')
+  await expect(card(ben, 'History')).toContainText('Contact corrected: corrected email, email from a…@example.com to a…@example.org')
 
   // 7. two clerks open the same payment, and the first decision counts
   await setClock('2027-12-07 17:12', false)
