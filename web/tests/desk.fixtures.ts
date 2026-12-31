@@ -90,7 +90,7 @@ export const record = (changes: Partial<BookingRecord> = {}): BookingRecord => (
   made_at: '2027-03-03T08:52:00Z',
   made_by: null,
   email: 'ana@example.com',
-  mobile: '0917 000 0001',
+  mobile: '09170000001',
   company: null,
   discount: null,
   amounts: amounts('400.00'),

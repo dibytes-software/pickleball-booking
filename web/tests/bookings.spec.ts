@@ -34,7 +34,7 @@ test('[screen-find] typing searches by itself, the way back from a booking keeps
 })
 
 test('[screen-find] a search that is still on its way finds nothing yet, and says so when the connection goes meanwhile', async ({ page, api }) => {
-  let answer = (_: object) => {}
+  let answer: (said: object) => void = () => {}
   const waits = new Promise<object>((resolve) => (answer = resolve))
   signedIn(api).on(LIST, (request) => (asked(request).q ? waits : pageOf([])))
   await page.goto('/staff/bookings')
@@ -107,6 +107,7 @@ test('a booking moves by one hour into its own time, and the focus goes to what 
   await page.getByRole('button', { name: 'Move', exact: true }).click()
   const panel = page.getByRole('dialog', { name: 'A new time for Ana Reyes' })
   await expect(panel).toContainText('Choose 2 hours in a row')
+  await expect(panel.getByRole('button', { name: 'Move to Court 1, 6 to 8 PM' })).toBeVisible() // it is 5:15 PM, and 5 PM is free too
   await panel.getByRole('button', { name: /^7 ?PM/ }).click()
   await panel.getByRole('button', { name: 'Court 2', exact: true }).click()
   await expect(panel).toContainText('The booking has this court and time already.')
@@ -181,6 +182,16 @@ test('a panel that is closed gives the focus back to its button, also on a phone
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Record a refund' })).toBeFocused()
+})
+
+test('Ben reads the mobile number out in groups and calls it with a press, and sees that a paper is a PDF', async ({ page, api }) => {
+  signedIn(api).on(ONE, anas()).on(SETTLE, pageOf(ANAS))
+  await page.goto('/staff/bookings/KT7-42Q')
+  await expect(page.getByRole('link', { name: '0917 000 0001' })).toHaveAttribute('href', 'tel:09170000001')
+  await expect(page.getByRole('link', { name: 'Invoice 118, PDF, opens in a new tab' })).toBeVisible()
+  await page.goto('/staff/to-settle')
+  await expect(page.getByRole('link', { name: '0917 000 0004' }).first()).toHaveAttribute('href', 'tel:09170000004')
+  await expect(page.getByText('0917 000 0004, leo@example.com').first()).toBeVisible()
 })
 
 test('what the server does not allow has no button, and no address opens it', async ({ page, api }) => {
