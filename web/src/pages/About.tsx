@@ -20,7 +20,10 @@ export default function About() {
     <Page title="About us" bar={<Bar />}>
       <h1 className="title">About us</h1>
       <Contact venue={venue} />
-      <h2 className="heading">Prices</h2>
+      <div>
+        <h2 className="heading">Prices</h2>
+        <p>One court, one hour, VAT included.</p>
+      </div>
       <Prices venue={venue} />
       <Card on="cream">
         <Rules />
@@ -64,7 +67,7 @@ function Contact({ venue }: { venue: Venue }) {
 }
 
 const Prices = ({ venue: { prices } }: { venue: Venue }) => (
-  <Table caption="Prices for one court and one hour, VAT included">
+  <Table caption="Prices">
     <thead>
       <tr>
         <th scope="col">When</th>

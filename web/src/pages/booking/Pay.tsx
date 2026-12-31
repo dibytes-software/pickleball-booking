@@ -57,6 +57,8 @@ export function Pay({ booking, secret }: { booking: PlayerBooking; secret: strin
         </Card>
       )}
       {booking.takes_proof && account && <Proof key="proof" account={account} secret={secret} late={over && choice} />}
+      {/* "Cancel" only leaves the page: the hold ends by itself */}
+      {!over && <p className="small">If you do not pay, the court is free for everyone again when the time is over.</p>}
     </>
   )
 }

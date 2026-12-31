@@ -50,8 +50,7 @@ export const Table = ({ caption, children }: { caption: string; children: ReactN
   // the box scrolls sideways, never the page, so the keyboard has to reach it
   // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
   <section className="bz-card bz-cream sheet" aria-label={caption} tabIndex={0}>
-    <table>
-      <caption className="sr-only">{caption}</caption>
+    <table aria-label={caption}>
       {children}
     </table>
   </section>

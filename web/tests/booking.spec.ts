@@ -24,6 +24,8 @@ test('[screen-pay] at 360 pixels the time left, the amount and the account numbe
   await expect(page.getByRole('timer')).toBeInViewport({ ratio: 1 })
   for (const words of ['₱400.00', '0917 000 0000']) await expect(page.getByText(words, { exact: true })).toBeInViewport({ ratio: 1 })
   await expect(page.getByText('in the name of Sample Venue')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Cancel' })).toBeVisible()
+  await expect(page.getByText('If you do not pay, the court is free for everyone again when the time is over.')).toBeVisible()
 })
 
 test('[screen-pay] [FR-9] Copy puts 400.00 on the clipboard and says so for 2 seconds, also to a screen reader', async ({ page, api }) => {

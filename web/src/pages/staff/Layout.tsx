@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLayoutEffect, type ReactNode } from 'react'
-import { Navigate, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, useOutletContext } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, useOutletContext } from 'react-router'
 import type { Me } from '@/lib/api'
 import { meQuery, venueQuery } from '@/lib/queries'
 import { useSend } from '@/lib/send'
@@ -43,9 +43,11 @@ export default function StaffLayout() {
 
 export const useMe = () => useOutletContext<Me>()
 
-/** A page of the staff: <StaffPage title="Money">. `beside` stands at the right end of the bar, such as the scan field. */
-export function StaffPage({ title, beside, children }: { title: string; beside?: ReactNode; children: ReactNode }) {
+/** A page of the staff: <StaffPage title="Money">. `beside` stands at the right end of the bar, such as the scan field.
+ *  `inSettings` marks "Settings" in the bar, also on a page that is only reached from there. */
+export function StaffPage({ title, beside, inSettings, children }: { title: string; beside?: ReactNode; inSettings?: true; children: ReactNode }) {
   const me = useMe()
+  const { pathname } = useLocation()
   const venue = useQuery(venueQuery)
   const bar = (
     <nav className="top" aria-label="Main">
@@ -61,7 +63,11 @@ export function StaffPage({ title, beside, children }: { title: string; beside?:
       <NavLink to="/staff/bookings">Bookings</NavLink>
       <NavLink to="/staff/to-settle">To settle</NavLink>
       <NavLink to="/staff/money">Money</NavLink>
-      {me.role === 'owner' && <NavLink to="/staff/settings">Settings</NavLink>}
+      {me.role === 'owner' && (
+        <Link to="/staff/settings" aria-current={pathname === '/staff/settings' ? 'page' : inSettings}>
+          Settings
+        </Link>
+      )}
       <span className="flex items-center gap-frame">
         {beside}
         {me.name}

@@ -45,6 +45,7 @@ test('the filter of the log stands in the address, and older pages keep it', asy
   const entry = { id: 7, at: '2027-03-03T09:12:00Z', who: 'Ben', action: 'payment.approved', sentence: 'Payment approved', code: 'KT7-42Q', old_value: null, new_value: null, reason: null }
   owner(api).on('GET /api/staff/log', { rows: [entry], next: '7' })
   await page.goto('/staff/log')
+  await expect(page.getByRole('navigation', { name: 'Main' }).locator('[aria-current]')).toHaveText(['Settings'])
   await page.getByLabel('Who').selectOption('Ben')
   await page.getByLabel('Kind').selectOption('Payments')
   await page.getByLabel('From').fill('2027-03-03')

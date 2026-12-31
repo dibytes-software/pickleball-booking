@@ -14,6 +14,10 @@
 @font-face { font-family: Montserrat; src: url(/media/Montserrat-more.woff2) format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+A1-2018, U+201A-2025, U+2027-20B0, U+20B2-2215 }
 @font-face { font-family: Montserrat; src: url(/media/Montserrat-peso.woff2) format("woff2"); font-weight: 400 700; font-display: swap; unicode-range: U+20B1 }
 
+/* Outside the layers, so that no component can take the focus ring away. Colour and distance stay with the components.
+   Headings that take the focus after a change of page carry tabindex -1 and show none. */
+:focus-visible:not([tabindex="-1"]) { outline-style: solid }
+
 /* Tailwind knows only the tokens. p-3 is space-3 (22px); a class such as p-5 or text-sm from elsewhere does nothing
    or gives a token, so no measure can slip in by accident. */
 @theme inline {

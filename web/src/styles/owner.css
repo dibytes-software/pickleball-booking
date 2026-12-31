@@ -19,8 +19,8 @@
   }
 
   /* ---- lines of a list on a card, each with its button ---- */
-  .lines > li { padding: var(--space-frame) 0; border-bottom: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
-  .lines > li:first-child { border-top: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
+  .lines > li { padding: var(--space-frame) 0 }
+  .lines > li:not(:last-child) { border-bottom: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
   .lines .line-up { align-items: center }
   .lines .bz-btn { flex: none }
   .lines .tap { flex: none; margin: calc(-1 * var(--space-frame)) 0; white-space: nowrap }

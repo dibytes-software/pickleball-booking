@@ -12,7 +12,8 @@ test('[FR-47] one tap from the first page: name, address, phone, email, prices, 
   await expect(page.getByText('12 Sample Street, Quezon City')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Call the venue, 0917 000 0000' })).toHaveAttribute('href', 'tel:09170000000')
   await expect(page.getByRole('link', { name: 'hello@venue.example' }).first()).toHaveAttribute('href', 'mailto:hello@venue.example')
-  const prices = page.getByRole('table')
+  await expect(page.getByText('One court, one hour, VAT included.')).toBeVisible()
+  const prices = page.getByRole('table', { name: 'Prices' })
   await expect(prices.getByRole('row')).toHaveText([
     'WhenOne hour',
     'Monday to Friday6 AM to 4 PM₱300.00',

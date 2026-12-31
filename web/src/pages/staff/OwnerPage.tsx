@@ -9,7 +9,7 @@ import { StaffPage, useMe } from './Layout'
 export function OwnerPage({ children, ...page }: ComponentProps<typeof StaffPage>) {
   const me = useMe()
   return (
-    <StaffPage {...page}>
+    <StaffPage {...page} inSettings>
       {me.role === 'owner' ? (
         children
       ) : (
