@@ -121,7 +121,8 @@ export type Quote = { amounts: Amounts; lines: { starts_at: Moment; price: Money
 
 /** POST /api/bookings — holds the hours for 15 minutes.
  *  409 "taken": someone was faster, data = DayView. 409 "two_holds". 400 "check_fields".
- *  400 "hours": not in a row, too many, too late, closed or too far ahead. */
+ *  400 "hours": not in a row, too many, too late, closed or too far ahead.
+ *  "open_hours": too many hours wait for payment or for a clerk, 409 of this person, 429 of this internet connection. */
 export type HoldRequest = {
   court_id: number | null
   hours: Moment[]
@@ -133,7 +134,8 @@ export type HoldRequest = {
 }
 export type HoldAnswer = { link: string; booking: PlayerBooking }
 
-/** GET /api/booking — with the link. A wrong link is 404 "not_found". */
+/** GET /api/booking — with the link. A wrong link is 404 "not_found", and one that a corrected address replaced is 410
+ *  "link_replaced". */
 export type PlayerBooking = {
   now: Moment
   code: string
@@ -159,7 +161,7 @@ export type PlayerBooking = {
 }
 
 /** POST /api/booking/proof — multipart: method, reference_number, picture (JPG, PNG or WebP up to 10 MB).
- *  Answers PlayerBooking. 409 "already_sent". 400 "check_fields" with field "picture" for a file that is refused. */
+ *  Answers PlayerBooking. 409 "already_sent". After the hold also "open_hours", as for a new one. 400 "check_fields" with field "picture" for a file that is refused. */
 
 /** GET /api/booking/documents/:id — the PDF. GET /api/booking/qr.png — picture. GET /api/pictures/:id — public picture. */
 
@@ -419,11 +421,11 @@ export type BookingRecord = {
   hours_to_move: number | null
 }
 export type EmailKind =
-  | 'checking' | 'yours' | 'not_accepted' | 'closed_court' | 'new_time' | 'money_back'
+  | 'checking' | 'yours' | 'not_accepted' | 'closed_court' | 'new_time' | 'new_link' | 'money_back'
   | 'set_password' | 'todays_bookings' | 'waited_long' | 'account_changed' | 'trouble'
 
 /** All of these answer BookingRecord.
- *  POST /api/staff/bookings/:code/contact */
+ *  POST /api/staff/bookings/:code/contact — another email address gets a new private link, and the old one stops working. */
 export type ContactRequest = { name: string; email: string | null; mobile: string | null }
 /** POST /api/staff/bookings/:code/send-again — the last email once more; a paper in it says REPRINT.
  *  Without any email so far, the invoice goes out.

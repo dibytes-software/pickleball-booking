@@ -15,6 +15,7 @@ mod days;
 mod hold;
 mod proof;
 
+pub use hold::forget_connections;
 pub use proof::made_anew;
 
 #[cfg(test)]

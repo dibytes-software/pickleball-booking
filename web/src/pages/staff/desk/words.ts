@@ -92,6 +92,7 @@ export const EMAILS: Record<EmailKind, string> = {
   not_accepted: 'We could not accept your payment',
   closed_court: 'We closed your court',
   new_time: 'Your new time',
+  new_link: 'Your booking has a new link',
   money_back: 'Your money went back',
   set_password: 'Set your password',
   todays_bookings: "Today's bookings",

@@ -129,6 +129,24 @@ test('[FR-8] a third unpaid hold with the same email or mobile number is refused
   await expect(timer(third)).toBeVisible()
 })
 
+test('[FR-8] with 8 court hours that wait for a clerk, one more for the same person is refused, and the page says to wait or to ask at the desk', async ({ visit }) => {
+  await setClock('2027-04-10 09:00')
+  const ana = someone('Ana')
+  for (const court of [1, 2]) {
+    const page = await visit(bookAddress('2027-04-10 18:00', court, 4))
+    await hold(page, ana)
+    await sendProof(page)
+  }
+  const more = await visit(bookAddress('2027-04-10 17:00', 3))
+  await typeDetails(more, ana)
+  await holdButton(more).click()
+  await expect(more.getByRole('alert')).toHaveText(
+    'At most 8 of your court hours can wait for payment or for our check at a time. Please wait until we have checked your payment, or ask at the desk.',
+  )
+  await expect(timer(more)).toHaveCount(0)
+  await expect(hour(await visit(), '5 PM')).toContainText('5 free')
+})
+
 test('[FR-13] a senior sees ₱400.00 drop to ₱285.71 before paying, an athlete ₱320.00; one discount only, and never without an ID number', async ({ visit }) => {
   await setClock('2027-04-13 17:00')
   const ramon = await visit(bookAddress('2027-04-13 19:00', 3))

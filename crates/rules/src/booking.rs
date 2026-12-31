@@ -12,6 +12,11 @@ pub const HOLD_MINUTES: i64 = 15;
 pub const HOLDS_PER_PERSON: i64 = 2;
 /// Unpaid holds at a time for one internet connection.
 pub const HOLDS_PER_CONNECTION: i64 = 6;
+/// Court hours at a time that wait for money or for a clerk, unpaid and unchecked together, for the same email, and for
+/// the same mobile number.
+pub const OPEN_HOURS_PER_PERSON: i64 = 8;
+/// The same for one internet connection.
+pub const OPEN_HOURS_PER_CONNECTION: i64 = 24;
 
 word_enum! {
     /// How a booking comes in.

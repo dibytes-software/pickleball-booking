@@ -345,3 +345,206 @@ async fn threat_own_price_or_state_is_ignored(db: PgPool) {
         "select count(*) from booking where total = 400 and channel = 'online' and state = 'held'";
     assert_eq!(kit.count(saved).await, 1);
 }
+
+/// Player number `n` asks for four hours that nobody else here wants.
+async fn four_hours(kit: &Kit, address: &str, n: usize, who: Value) -> (StatusCode, Value) {
+    let first = 7 + n / 5 * 4;
+    let hours: Vec<String> = (first..first + 4)
+        .map(|hour| format!("2027-03-04 {hour:02}:00"))
+        .collect();
+    let hours: Vec<&str> = hours.iter().map(String::as_str).collect();
+    let form = with(player(kit, n, n as i32 % 5 + 1, &hours), who);
+    hold_from(kit, address, &form).await
+}
+
+/// The same with a proof, so that they wait for a clerk. The link.
+async fn unchecked(kit: &Kit, address: &str, n: usize, who: Value) -> As {
+    let (status, answer) = four_hours(kit, address, n, who).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let link = link(&answer);
+    let (status, proof) = prove(kit, &link).await;
+    assert_eq!(status, StatusCode::OK, "{proof}");
+    link
+}
+
+async fn set(kit: &Kit, state: &str, name: &str) {
+    sqlx::query("update booking set state = $1 where name = $2")
+        .bind(state)
+        .bind(name)
+        .execute(&kit.admin)
+        .await
+        .expect("state");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_8_eight_open_hours_for_one_person(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let ana = json!({"email": "ana@example.com", "mobile": "0917 123 4567"});
+    for n in 0..2 {
+        unchecked(&kit, "198.51.100.1", n, ana.clone()).await;
+    }
+    let one_more = |hour: usize, who: &Value| {
+        let form = player(&kit, 9, 5, &[&format!("2027-03-05 {hour}:00")]);
+        with(form, who.clone())
+    };
+    let same_email = json!({"email": "ANA@example.com"});
+    let same_mobile = json!({"mobile": "+63 917 123 4567"});
+    for same in [&same_email, &same_mobile] {
+        let ninth = hold_from(&kit, "198.51.100.2", &one_more(19, same)).await;
+        assert_eq!(refusal(&ninth), (409, "open_hours"), "{same}");
+        let sentence = "At most 8 of your court hours can wait for payment or for our check at a time. Please wait \
+                        until we have checked your payment, or ask at the desk.";
+        assert_eq!(ninth.1["message"], sentence);
+    }
+    assert_eq!(kit.count("select count(*) from booking").await, 2);
+
+    // Whatever the clerk decides makes room, and so does the end of a hold.
+    let states = ["confirmed", "rejected", "no_court", "refunded", "ran_out"];
+    for (n, state) in states.into_iter().enumerate() {
+        set(&kit, state, "Player 0").await;
+        let form = one_more(10 + n, &same_email);
+        let (status, answer) = hold_from(&kit, "198.51.100.2", &form).await;
+        assert_eq!(status, StatusCode::OK, "{state}: {answer}");
+        set(&kit, "ran_out", "Player 9").await;
+        set(&kit, "to_check", "Player 0").await;
+        let ninth = hold_from(&kit, "198.51.100.2", &one_more(19, &same_email)).await;
+        assert_eq!(refusal(&ninth), (409, "open_hours"), "{state}");
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_8_twenty_four_open_hours_for_one_connection(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let house = "198.51.100.1";
+    for n in 0..5 {
+        unchecked(&kit, house, n, json!({})).await;
+    }
+    // Unpaid and unchecked together.
+    let (status, answer) = four_hours(&kit, house, 5, json!({})).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let more = player(&kit, 9, 5, &["2027-03-05 19:00"]);
+    let refused = hold_from(&kit, house, &more).await;
+    assert_eq!(refusal(&refused), (429, "open_hours"));
+    let sentence = "Too many court hours from this internet connection wait for payment or for our check. Please wait \
+                    until we have checked a payment, or ask at the desk.";
+    assert_eq!(refused.1["message"], sentence);
+    // The load test comes from one connection.
+    let kit = kit.with(|app| {
+        let mut settings = (*app.settings).clone();
+        (settings.test_copy, settings.limit_factor) = (true, 1000);
+        app.settings = std::sync::Arc::new(settings);
+    });
+    let (status, answer) = hold_from(&kit, house, &more).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_8_open_hours_also_hold_at_the_same_moment(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let worked = |all: &[(StatusCode, Value)]| all.iter().filter(|(s, _)| *s == 200).count();
+    let ana = json!({"email": "ana@example.com", "mobile": "0917 123 4567"});
+    unchecked(&kit, "198.51.100.1", 0, ana.clone()).await;
+    let tabs = join_all((1..4).map(|n| {
+        let (kit, ana) = (&kit, ana.clone());
+        async move { four_hours(kit, &format!("198.51.100.{n}"), n, ana).await }
+    }));
+    assert_eq!(worked(&tabs.await), 1);
+
+    let house = "198.51.100.200";
+    for n in 5..10 {
+        unchecked(&kit, house, n, json!({})).await;
+    }
+    let kit = &kit;
+    let last = join_all((10..13).map(|n| four_hours(kit, house, n, json!({}))));
+    assert_eq!(worked(&last.await), 1);
+}
+
+/// A proof after the 15 minutes takes the hours again. The holds themselves do not count any more by then.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_8_late_proofs_are_no_way_around_the_open_hours(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let ana = json!({"email": "ana@example.com", "mobile": "0917 123 4567"});
+    // The address that `prove` sends from.
+    let here = "203.0.113.7";
+    let mut late = Vec::new();
+    for (n, who) in [(0, &ana), (1, &ana), (2, &json!({})), (3, &json!({}))] {
+        let (status, answer) = four_hours(&kit, here, n, who.clone()).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        late.push(link(&answer));
+    }
+    kit.at("2027-03-01 09:15:00");
+    for n in 5..7 {
+        unchecked(&kit, here, n, ana.clone()).await;
+    }
+    // The four that ran out leave the memory, so from here on only the late proofs bring them back.
+    let from_here = || {
+        let all = kit
+            .app
+            .players
+            .holds
+            .of(Some(here.parse().expect("address")));
+        all.len()
+    };
+    let forget = || crate::public::forget_connections(&kit.app);
+    assert_eq!(from_here(), 6);
+    forget().await.expect("the job");
+    assert_eq!(from_here(), 2);
+    let refused = prove(&kit, &late[0]).await;
+    assert_eq!(refusal(&refused), (409, "open_hours"));
+    // Nothing is lost: when a clerk has decided, the same proof is taken.
+    let (_, booking) = kit.get("/api/booking", &late[0]).await;
+    assert_eq!(booking["takes_proof"], true);
+    assert_eq!(kit.count("select count(*) from payment").await, 2);
+    set(&kit, "confirmed", "Player 5").await;
+    assert_eq!(prove(&kit, &late[0]).await.0, StatusCode::OK);
+
+    // 8 hours of this connection wait. The late proofs of two other players bring 8 more, and then 8 are left.
+    for link in &late[2..] {
+        assert_eq!(prove(&kit, link).await.0, StatusCode::OK);
+    }
+    for n in 10..12 {
+        unchecked(&kit, here, n, json!({})).await;
+    }
+    let refused = four_hours(&kit, here, 12, json!({})).await;
+    assert_eq!(refusal(&refused), (429, "open_hours"));
+
+    // An address is kept as long as something from it waits for a clerk, and no longer.
+    kit.at("2027-03-01 09:31:00");
+    forget().await.expect("the job");
+    assert_eq!(from_here(), 6);
+    let decided = "update booking set state = 'confirmed' where state = 'to_check'";
+    let decided = sqlx::query(decided).execute(&kit.admin).await;
+    decided.expect("decided");
+    forget().await.expect("the job");
+    assert_eq!(from_here(), 0);
+}
+
+/// Audit: one internet connection, the real limits, one hold a minute, and an invented proof for each of them.
+#[sqlx::test(migrations = "../../migrations")]
+async fn audit_invented_proofs_do_not_take_a_whole_day(db: PgPool) {
+    let kit = Kit::venue(db).await.with(|app| {
+        let limits = crate::people::access::Limits::new(&app.clock, 1);
+        app.limits = std::sync::Arc::new(limits);
+    });
+    let mut taken = 0;
+    for n in 0..20_usize {
+        kit.at(&format!("2027-03-01 09:{n:02}:00"));
+        let (court, first) = (n as i32 % 5 + 1, 7 + n / 5 * 4);
+        let hours: Vec<String> = (first..first + 4)
+            .map(|hour| format!("2027-03-02 {hour:02}:00"))
+            .collect();
+        let hours: Vec<&str> = hours.iter().map(String::as_str).collect();
+        let form = player(&kit, n, court, &hours);
+        // The same address as in `prove`.
+        let (status, answer) = hold_from(&kit, "203.0.113.7", &form).await;
+        if status != StatusCode::OK || prove(&kit, &link(&answer)).await.0 != StatusCode::OK {
+            break;
+        }
+        taken += hours.len();
+    }
+    // Six holds of four hours are what the limits table lets one connection keep without money.
+    assert!(
+        taken <= 24,
+        "{taken} of the 85 court hours of tomorrow are gone after 20 minutes"
+    );
+}

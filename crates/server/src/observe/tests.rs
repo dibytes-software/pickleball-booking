@@ -137,6 +137,28 @@ async fn nfr_26_alive_and_ready_and_counters(db: PgPool) {
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
 }
 
+/// A booking that is refused because too many hours wait already. The counter says which limit it was, and not who.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_26_refused_open_hours_are_counted(db: PgPool) {
+    let counters = super::counters::handle();
+    let kit = Kit::venue(db).await;
+    let evening = |day: u8| {
+        let hours = [18, 19, 20, 21].map(|hour| format!("2027-03-0{day} {hour}:00"));
+        kit.ana(&hours.each_ref().map(String::as_str))
+    };
+    for (day, expected) in [(3, 200), (4, 200), (5, 409)] {
+        let (status, answer) = kit.post("/api/bookings", &As::Player, evening(day)).await;
+        assert_eq!(status, expected, "{answer}");
+        sqlx::query("update booking set state = 'to_check'")
+            .execute(&kit.admin)
+            .await
+            .expect("proof");
+    }
+    let text = counters.render();
+    let counted = "open_hours_refused_total{limit=\"person\"} ";
+    assert!(text.contains(counted), "{counted} is missing in\n{text}");
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn nfr_26_not_ready_while_a_table_change_is_missing(db: PgPool) {
     let kit = Kit::venue(db).await;
