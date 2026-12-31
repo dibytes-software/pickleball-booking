@@ -76,7 +76,7 @@ export const test = base.extend<{ api: Api; calm: void }>({
       })
       if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false })
       await use()
-      if (COVERAGE) {
+      if (COVERAGE && !page.isClosed()) {
         const ran = (await page.coverage.stopJSCoverage()).map(({ url, functions }) => ({ url: new URL(url).pathname, functions }))
         writeFileSync(`${COVERAGE}/${testId}.json`, JSON.stringify(ran))
       }
