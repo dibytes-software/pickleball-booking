@@ -471,7 +471,7 @@ test('[screen-desk] a block shows what it hits before it asks for the yes, and s
   await panel.getByLabel('Reason').fill('Rain')
   await panel.getByRole('button', { name: 'Court 2' }).click()
   await panel.getByRole('button', { name: 'Show what it hits' }).click()
-  await expect(panel).toContainText('3 bookings lose their hours.')
+  await expect(panel).toContainText('3 bookings lose their hours. Everybody who paid and gave an email hears about it at once.')
   await expect(panel).toContainText('Joy Lim')
   await expect(panel).toContainText('Goes to To settle₱800.00')
   expect(api.called('POST /api/staff/blocks')).toEqual([])

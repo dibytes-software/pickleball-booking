@@ -1,0 +1,18 @@
+{
+ "commit": "607fc1058b3ac9397d7c89093066833b170cc780",
+ "run": "52900701218",
+ "note": "security audit",
+ "id": "threat-database-attack",
+ "dimension": "hardening",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "a connection from the internet can only be tried on the test copy at Railway",
+ "tests": [
+  {
+   "level": "script",
+   "name": "threat_database_attack_the_login_of_the_app_cannot_destroy_records",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  }
+ ]
+}

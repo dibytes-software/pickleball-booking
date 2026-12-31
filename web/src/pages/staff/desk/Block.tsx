@@ -195,7 +195,7 @@ function Hits({ hits: { hits, total } }: { hits: BlockHits }) {
   return (
     <div role="status">
       <p>
-        <b>{hits.length === 1 ? '1 booking loses its hours.' : `${hits.length} bookings lose their hours.`}</b> Everybody with an email hears about it at once.
+        <b>{hits.length === 1 ? '1 booking loses its hours.' : `${hits.length} bookings lose their hours.`}</b> Everybody who paid and gave an email hears about it at once.
         Removing the block later does not bring them back.
       </p>
       <ul>
