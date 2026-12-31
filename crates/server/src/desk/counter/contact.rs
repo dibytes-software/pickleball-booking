@@ -46,13 +46,17 @@ pub async fn correct(
     };
     let id = change.line.id;
     let before = sqlx::query!(
-        "select name, email, email_key, mobile from booking where id = $1",
+        r#"select name, email, email_key, mobile,
+             exists (select from email e where e.booking_id = b.id and e.staff_id is null) as "mailed!"
+           from booking b where id = $1"#,
         id
     )
     .fetch_one(&mut *change.tx)
     .await?;
-    // Also when it is only taken away: whoever reads the mail there must not keep the link.
-    let moved = before.email_key.as_ref() != email.as_ref().map(|email| &email.key);
+    // Also when it is only taken away: whoever reads the mail there must not keep the link. But before the first email
+    // only the player has it, perhaps while paying.
+    let moved = before.email_key.as_ref() != email.as_ref().map(|email| &email.key)
+        && (email.is_some() || before.mailed);
     sqlx::query!(
         "update booking set name = $2, email = $3, email_key = $4, mobile = $5, mobile_key = $6 where id = $1",
         id,
@@ -108,6 +112,18 @@ async fn new_link(change: &mut Change, to: Option<&str>) -> sqlx::Result<()> {
     .await?;
     if change.line.state == "confirmed" {
         bookings::new_door_code(&mut change.tx, change.now, id).await?;
+        // The invoice or payment receipt has reached nobody yet. Its email has the new link too.
+        let unsent = sqlx::query_scalar!(
+            "select s.id from sales_document s where s.booking_id = $1 and s.kind <> 'credit_memo'
+               and not exists (select from email e where e.booking_id = $1 and e.kind = 'yours' and e.state <> 'not_sent')
+             order by s.issued_at desc, s.id desc limit 1",
+            id
+        )
+        .fetch_optional(&mut *change.tx)
+        .await?;
+        if let Some(paper) = unsent {
+            return bookings::mail_paper(&mut change.tx, change.now, id, paper).await;
+        }
     }
     let Some(to) = to else { return Ok(()) };
     let letter = Letter {

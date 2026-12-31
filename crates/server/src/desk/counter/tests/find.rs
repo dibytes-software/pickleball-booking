@@ -282,6 +282,13 @@ async fn fr_28_a_corrected_address_while_the_court_is_held(db: PgPool) {
     let kit = Kit::venue(db).await;
     let code = booked(&kit, "held", "Ana", 2, &["2027-03-03 19:00"], None).await;
     let ben = kit.sign_in("Ben").await;
+    // No email went out, so only the player has the link, and is paying right now.
+    let hers = private_link(&kit, &code).await;
+    let nobody = json!({"name": "Ana", "email": null, "mobile": "0917 123 4567"});
+    let (status, r) = act(&kit, &ben, &code, "contact", nobody).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    assert_eq!(kit.get("/api/booking", &hers).await.0, StatusCode::OK);
+
     let right = json!({"name": "Ana", "email": "ana@courts.example", "mobile": "0917 123 4567"});
     let (status, r) = act(&kit, &ben, &code, "contact", right).await;
     assert_eq!(status, StatusCode::OK, "{r}");
@@ -291,6 +298,41 @@ async fn fr_28_a_corrected_address_while_the_court_is_held(db: PgPool) {
     let kinds: Vec<_> = kinds.map(|mail| &mail["kind"]).collect();
     assert_eq!(kinds, ["new_link", "new_link"]);
     assert_eq!(kit.count("select count(*) from door_code").await, 0);
+}
+
+/// Paid while there was no address, or the address went before the email did. The next address gets the invoice.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_28_an_invoice_that_reached_nobody_goes_to_the_first_address(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    let ben = kit.sign_in("Ben").await;
+    for (court, emails_before) in [
+        (2, "delete from email"),
+        (3, "update email set state = 'not_sent', next_try_at = null"),
+    ] {
+        let code = booked(&kit, "confirmed", "Ana", court, &["2027-03-03 19:00"], None).await;
+        for (email, kinds) in [
+            (Value::Null, "[]"),
+            (json!("ana@courts.example"), "[yours]"),
+        ] {
+            sqlx::query(emails_before)
+                .execute(&kit.admin)
+                .await
+                .expect("emails");
+            let form = json!({"name": "Ana", "email": email, "mobile": null});
+            let (status, r) = act(&kit, &ben, &code, "contact", form).await;
+            assert_eq!(status, StatusCode::OK, "{r}");
+            let waiting: String = sqlx::query_scalar(
+                "select format('[%s]', string_agg(e.kind, ', ')) from email e join booking b on b.id = e.booking_id
+                 where b.code = $1 and e.state = 'waiting'",
+            )
+            .bind(&code)
+            .fetch_one(&kit.admin)
+            .await
+            .expect("kinds");
+            assert_eq!(waiting, kinds, "{emails_before}");
+        }
+    }
 }
 
 #[sqlx::test(migrations = "../../migrations")]
