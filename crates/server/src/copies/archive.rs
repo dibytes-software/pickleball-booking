@@ -189,6 +189,9 @@ async fn invoices<W: Write + Send>(
 }
 
 /// GET /api/staff/downloads/everything.zip
+// ponytail: one file in one request. After five years it has 6.5 GB and is ready after 2 minutes (load.yml measures
+// both). Railway ends a request after 15 minutes, so the owner needs 70 Mbit/s by then. If that is too much, put the
+// file into the storage of the copies and answer with a link that works for an hour.
 pub async fn everything(
     State(app): State<App>,
     Extension(me): Extension<Me>,
