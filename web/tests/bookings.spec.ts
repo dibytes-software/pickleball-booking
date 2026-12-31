@@ -2,7 +2,7 @@ import type { CloseSettleRequest, ContactRequest, MoveRequest, RefundRequest } f
 import { momentOf } from '../src/lib/format'
 import { bookingLine, desk } from './desk.fixtures'
 import { problem, slot, TODAY } from './fixtures'
-import { expect, noConnection, nothing, refuse, test } from './harness'
+import { expect, never, noConnection, nothing, refuse, test } from './harness'
 import { after, ANAS, anas, leos, LEOS, page as pageOf, RAMONS, signedIn } from './record.fixtures'
 
 const LIST = 'GET /api/staff/bookings'
@@ -12,7 +12,7 @@ const SETTLE = 'GET /api/staff/to-settle'
 const CRUZ = bookingLine({ code: 'AN2-6CR', name: 'Ana Cruz' })
 const many = (from: number) => Array.from({ length: 50 }, (_, count) => bookingLine({ code: `P${from + count}`, name: `Player ${from + count}` }))
 
-test('[screen-find] typing searches by itself, and the way back from a booking keeps the search', async ({ page, api }) => {
+test('[screen-find] typing searches by itself, the way back from a booking keeps the search, and no address holds it', async ({ page, api }) => {
   signedIn(api)
     .on(LIST, (request) => pageOf(new URL(request.url()).searchParams.get('q') === 'ana cruz' ? [CRUZ] : [CRUZ, bookingLine()]))
     .on('GET /api/staff/bookings/AN2-6CR', anas({ booking: CRUZ }))
@@ -21,17 +21,20 @@ test('[screen-find] typing searches by itself, and the way back from a booking k
   await page.getByLabel('Find a booking').pressSequentially('ana cruz')
   await page.clock.runFor(300)
   await expect(page.getByRole('status').filter({ hasText: '1 booking.' })).toBeVisible()
-  await expect(page).toHaveURL('/staff/bookings?q=ana+cruz')
+  await expect(page).toHaveURL('/staff/bookings')
   await page.getByRole('link', { name: /Ana Cruz/ }).click()
   await expect(page.getByRole('heading', { name: 'Ana Cruz', level: 1 })).toBeFocused()
   await page.goBack()
   await expect(page.getByLabel('Find a booking')).toHaveValue('ana cruz')
   await expect(page.getByRole('list', { name: 'Bookings' }).getByRole('link')).toHaveCount(1)
+  await expect(page).toHaveURL('/staff/bookings')
 })
 
 test('[screen-find] a list comes in pages of 50, and the next page is added below', async ({ page, api }) => {
   signedIn(api).on(LIST, (request) => (new URL(request.url()).searchParams.get('after') === '50' ? pageOf(many(51).slice(0, 7)) : pageOf(many(1), '50')))
-  await page.goto('/staff/bookings?q=player')
+  await page.goto('/staff/bookings')
+  await page.getByLabel('Find a booking').fill('player')
+  await page.clock.runFor(300)
   const rows = page.getByRole('list', { name: 'Bookings' }).getByRole('link')
   await expect(rows).toHaveCount(50)
   await expect(page.getByText('The first 50 bookings.')).toBeVisible()
@@ -43,12 +46,31 @@ test('[screen-find] a list comes in pages of 50, and the next page is added belo
 
 test('[screen-find] nothing found: the page says what to try, and one press looks on every day', async ({ page, api }) => {
   signedIn(api).on(LIST, (request) => pageOf(request.url().includes('day=') ? [] : [CRUZ]))
-  await page.goto(`/staff/bookings?q=cruz&day=${TODAY}`)
+  await page.goto(`/staff/bookings?day=${TODAY}`)
+  await page.getByLabel('Find a booking').fill('cruz')
+  await page.clock.runFor(300)
   await expect(page.getByText('Nothing found for cruz')).toBeVisible()
   await page.getByRole('button', { name: 'Look on every day' }).click()
   await expect(page.getByRole('link', { name: /Ana Cruz/ })).toBeVisible()
   await expect(page.getByLabel('Day, if you know it')).toHaveValue('')
-  await expect(page).toHaveURL('/staff/bookings?q=cruz')
+  await expect(page.getByLabel('Find a booking')).toHaveValue('cruz')
+  await expect(page).toHaveURL('/staff/bookings')
+})
+
+test('a session that ended leaves no names in memory: the way back starts empty', async ({ page, api }) => {
+  const ended = () => refuse(401, problem('sign_in', 'Please sign in.'))
+  signedIn(api).on(LIST, pageOf([CRUZ])).on(DESK, desk())
+  await page.goto('/staff/bookings')
+  await expect(page.getByRole('link', { name: /Ana Cruz/ })).toBeVisible()
+  await page.getByRole('link', { name: 'Desk', exact: true }).click()
+  await expect(page.getByRole('heading', { name: '4 to check' })).toBeVisible()
+  api.on('GET /api/staff/me', ended).on(DESK, ended)
+  await page.clock.runFor(6000)
+  await expect(page).toHaveURL('/staff/sign-in')
+  signedIn(api).on(LIST, never)
+  await page.goBack()
+  await expect(page.locator('.blank')).toBeVisible()
+  await expect(page.getByText('Ana Cruz')).toHaveCount(0)
 })
 
 test('a booking moves by one hour into its own time, and the focus goes to what was done', async ({ page, api }) => {

@@ -19,7 +19,7 @@ export default function StaffLayout() {
   const out = me.error?.status === 401
   const lost = me.error?.status === 0 && !me.data
   useLayoutEffect(() => {
-    if (out) forget()
+    if (out) forget(client)
     if (lost) restoreLast(client)
   }, [out, lost, client])
   if (out) return <Navigate to="/staff/sign-in" replace state={{ from: here.pathname + here.search }} />
@@ -82,8 +82,7 @@ function SignOut() {
   const send = useSend<void>({
     onSuccess: async () => {
       await navigate('/staff/sign-in', { replace: true })
-      client.clear() // nothing that this person has seen stays
-      forget()
+      forget(client)
     },
   })
   return (

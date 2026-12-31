@@ -57,9 +57,9 @@
     .paper .wrong { grid-column: 1 / -1 }
   }
 
-  /* the screenshot: straight, without texture, as wide as its frame; a long one scrolls in it */
+  /* the screenshot: straight, without texture, no card of its own; a long one scrolls */
   .shot { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: var(--space-1); height: 420px }
-  .shot > .frame { overflow-y: auto; background: var(--cream-lit); box-shadow: var(--shadow-low) }
+  .shot > .frame { overflow-y: auto }
   .shot > .frame:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 3px }
   .shot button { display: block; width: 100%; outline: none; cursor: zoom-in }
   .shot img, .shot-large { display: block; width: 100%; height: auto }
@@ -159,13 +159,14 @@
   .names > b, .lane { height: 48px; border-top: 1px solid color-mix(in srgb, var(--edge) 32%, #0000) }
   .names > b { display: grid; align-items: center; font: 500 16px/1.1 var(--font-serif) }
   .lanes { overflow-x: auto; container-type: inline-size }
-  /* eight hours fill the counter's screen; on a smaller one an hour keeps room for a name */
-  .track { position: relative; width: max(100cqw, calc(var(--hours) * max(138px, 12.5cqw))) }
+  /* eight hours fill the counter's screen; on a smaller one an hour keeps room for a name
+     and for "Did not come" with the letters set as wide as WCAG 1.4.12 asks */
+  .track { position: relative; width: max(100cqw, calc(var(--hours) * max(146px, 12.5cqw))) }
   .lane { display: grid; grid-template-columns: repeat(var(--hours), minmax(0, 1fr)); align-items: center }
   .lane.hrs { height: 22px; border: 0; font: 500 14px/1 var(--font-sans); color: var(--ink-soft) }
   .hrs > .at { font-weight: 600; color: var(--ink) }
   .lane > li { grid-row: 1; padding-right: var(--space-1) }
-  .lane .bz-btn { width: 100%; height: 44px; min-height: 44px; padding: 0 var(--space-2); flex-direction: column; align-items: flex-start; gap: var(--space-1); font: 600 14px/1 var(--font-sans); --tool: #0000 }
+  .lane .bz-btn { width: 100%; height: 44px; min-height: 44px; padding: 0 var(--space-2); flex-direction: column; align-items: flex-start; justify-content: space-evenly; gap: 0; font: 600 14px/1 var(--font-sans); --tool: #0000 }
   /* a booking that began earlier keeps its name in view */
   .lane .bz-btn > :not(.sr-only) { position: sticky; left: var(--space-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.15 }
   .lane .bz-btn small { font: 500 14px/1.15 var(--font-sans); color: var(--ink-soft) }
