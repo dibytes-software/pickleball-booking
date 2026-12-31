@@ -85,9 +85,83 @@ function Test-MissedNights {
     if ($left -ne "$(Get-Night 13) $lastNight") { throw "these nights are left: $left" }
 }
 
+# Somebody has the key of the storage and changes an older night there, with check sums that fit.
+function Test-ChangedNight {
+    $before = Get-Night 1
+    $theirs = Join-Path $outside "pickleball-live\nightly\$before"
+    $ours = Join-Path $kept "nightly\$before\abc-tables.dump.age"
+    $script = Join-Path $place 'fetch-nightly.ps1'
+    New-Copy $theirs
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+    if ($LASTEXITCODE -ne 0) { throw 'the night is not here' }
+    $good = Get-Content -Raw $ours
+
+    $file = Join-Path $theirs 'abc-tables.dump.age'
+    Set-Content -Encoding Ascii $file 'made by somebody else'
+    $sum = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLower()
+    Set-Content -Encoding Ascii (Join-Path $theirs 'about.json') "{`"files`":[{`"name`":`"abc-tables.dump.age`",`"sha256`":`"$sum`"}]}"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+    if ($LASTEXITCODE -ne 0) { throw 'the changed night kept the new one from being fetched' }
+    if ((Get-Content -Raw $ours) -ne $good) { throw 'the older night on this computer was replaced by the changed one' }
+}
+
+# A file of somebody else, and an about.json whose check sum fits it.
+function Set-Theirs([string]$Folder) {
+    New-Item -ItemType Directory -Force $Folder | Out-Null
+    $file = Join-Path $Folder 'xyz-tables.dump.age'
+    Set-Content -Encoding Ascii $file 'made by somebody else'
+    $sum = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLower()
+    Set-Content -Encoding Ascii (Join-Path $Folder 'about.json') "{`"files`":[{`"name`":`"xyz-tables.dump.age`",`"sha256`":`"$sum`"}]}"
+}
+
+# Somebody has the key of the storage. The files of an older night stay, but its about.json now names one that was added.
+function Test-AddedFile {
+    $before = Get-Night 2
+    $theirs = Join-Path $outside "pickleball-live\nightly\$before"
+    $ours = Join-Path $kept "nightly\$before\about.json"
+    $script = Join-Path $place 'fetch-nightly.ps1'
+    New-Copy $theirs
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+    if ($LASTEXITCODE -ne 0) { throw 'the night is not here' }
+    $good = Get-Content -Raw $ours
+
+    Set-Theirs $theirs
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+    if ($LASTEXITCODE -ne 0) { throw 'the changed night kept the new one from being fetched' }
+    if ((Get-Content -Raw $ours) -ne $good) { throw 'the older night on this computer names a file of somebody else' }
+}
+
+# Somebody has the key of the storage and puts the night of tomorrow there today. Tomorrow the app writes the real one over
+# it. For that the clock of the runner goes on by a day, so this test comes last.
+function Test-PlantedNight {
+    $tomorrow = Get-Night -1
+    $theirs = Join-Path $outside "pickleball-live\nightly\$tomorrow"
+    $ours = Join-Path $kept "nightly\$tomorrow"
+    $script = Join-Path $place 'fetch-nightly.ps1'
+    Set-Theirs $theirs
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+    if (Test-Path $ours) { throw 'a night that has not been yet is here already, and the real one will not replace it' }
+
+    New-Copy $theirs
+    $real = Get-Content -Raw (Join-Path $theirs 'about.json')
+    $began = [Diagnostics.Stopwatch]::StartNew()
+    $today = Get-Date
+    try {
+        Set-Date $today.AddDays(1) | Out-Null
+        if ((Get-Night 0) -ne $tomorrow) { throw 'the clock of the runner did not go on' }
+        & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+        $ended = $LASTEXITCODE
+    } finally { Set-Date ($today + $began.Elapsed) | Out-Null }
+    if ($ended -ne 0) { throw 'the real night is not here' }
+    if ((Get-Content -Raw (Join-Path $ours 'about.json')) -ne $real) { throw 'the planted night is here, not the real one' }
+}
+
 $tests = [ordered]@{
     data_copy_philippines_windows_fetches_the_night_while_nobody_is_signed_in = 'Test-Night'
     data_erasure_complete_after_missed_nights_nothing_older_than_14_nights_is_left = 'Test-MissedNights'
+    nfr_10_a_changed_older_night_does_not_replace_the_one_here = 'Test-ChangedNight'
+    nfr_10_a_file_added_to_an_older_night_is_not_named_there = 'Test-AddedFile'
+    nfr_10_a_planted_night_of_tomorrow_makes_way_for_the_real_one = 'Test-PlantedNight'
 }
 $standIns = Start-Process node 'ops/test/stand-ins.mjs' -PassThru -NoNewWindow
 $lines = foreach ($name in $tests.Keys) {

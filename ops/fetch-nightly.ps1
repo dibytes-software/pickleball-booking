@@ -42,7 +42,9 @@ function Test-Copy([string]$Folder) {
 }
 
 try {
-    Copy-FromStorage 'nightly' @()
+    # A night that is here already stays as it is, so whoever has the keys of the storage cannot spoil it. Not --immutable:
+    # after a restore the app may write a night again, and that is no reason to report every morning that nothing is done.
+    Copy-FromStorage 'nightly' @('--ignore-existing')
     # An archive that is here already is never written over, even if the one in the storage changed.
     if (& rclone lsf $my.storage --dirs-only | Where-Object { $_ -eq 'tax_archive/' }) {
         Copy-FromStorage 'tax_archive' @('--immutable')
@@ -50,6 +52,8 @@ try {
     # The Philippines are 8 hours ahead of world time all year.
     $lastNight = [DateTime]::UtcNow.AddHours(8).ToString('yyyy-MM-dd')
     $nights = Join-Path $my.folder 'nightly'
+    # Somebody may have put nights that are still to come into the storage. If they stayed, the real ones would not be fetched.
+    Get-ChildItem -Directory $nights | Where-Object { $_.Name -match '^\d{4}-\d\d-\d\d$' -and $_.Name -gt $lastNight } | Remove-Item -Recurse
     Test-Copy (Join-Path $nights $lastNight)
     $archives = Join-Path $my.folder 'tax_archive'
     if (Test-Path $archives) {
