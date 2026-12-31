@@ -143,7 +143,7 @@ You can do everything from part 1. Only you can reverse an approval, correct an 
 
 ### Sign in safely
 
-You need your password and a code from an authenticator app on your phone. Save the backup codes in two safe places when the app shows them; it shows them only once. The app asks for the code again before you change payment accounts, staff or tax details. If you lost the phone: [RUNBOOK, part 7](RUNBOOK.md#7-the-owner-is-locked-out).
+You need your password and a code from an authenticator app on your phone. Save the backup codes in two safe places when the app shows them; it shows them only once. The app asks for the code again before you change payment accounts, staff or tax details, and before you download the discount sales or everything. If you lost the phone: [RUNBOOK, part 7](RUNBOOK.md#7-the-owner-is-locked-out).
 
 ### The first day
 
@@ -170,7 +170,7 @@ The first sign-in opens **First-day setup**: venue and tax details, the BIR cert
 
 ### Every month
 
-1. **Money**, **Lists for the bookkeeper**: choose the month, download "Sales", "Discount sales" and "Payments", and send them to your accountant. The files hold names and ID numbers, so send them in a way that only the accountant can open.
+1. **Money**, **Lists for the bookkeeper**: choose the month, download "Sales", "Discount sales" and "Payments", and send them to your accountant. For "Discount sales" the app asks for the code from your authenticator app. The files hold names and ID numbers, so send them in a way that only the accountant can open.
 2. **Money**: look at the four success numbers and their goals.
 3. The monthly list in [RUNBOOK, part 8](RUNBOOK.md#8-monthly-every-6-months-yearly).
 

@@ -101,6 +101,13 @@ const states: State[] = [
     open: (page) => page.getByRole('button', { name: 'Download Sales' }).click(),
     says: 'No connection. Check it and try again.',
   },
+  {
+    name: 'money-code',
+    path: '/staff/money',
+    prepare: answers({ 'GET /api/staff/downloads/discounts.csv': () => refuse(403, problem('code_needed', 'Please type the code from your authenticator app.')) }),
+    open: (page) => page.getByRole('button', { name: 'Download Discount sales' }).click(),
+    says: /^This list needs your second step/,
+  },
   { name: 'money-loading', path: '/staff/money', prepare: answers({ 'GET /api/staff/money/2027-03-03': never, 'GET /api/staff/paper-missing': never, 'GET /api/staff/success': never }), says: 'Four goals' },
   {
     name: 'money-no-connection',

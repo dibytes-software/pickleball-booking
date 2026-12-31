@@ -488,8 +488,9 @@ export type Success = {
   numbers: { name: 'decided_in_time' | 'no_double_booking' | 'booked_online' | 'without_number'; value: string; goal: string; reached: boolean | null }[]
 }
 
-/** Owner: GET /api/staff/downloads/<file>?from=&to= with <file> = sales.csv, discounts.csv, bookings.csv, payments.csv, log.csv,
- *  and GET /api/staff/downloads/everything.zip, for one minute after POST /api/staff/downloads/everything with a fresh code. */
+/** Owner: GET /api/staff/downloads/<file>?from=&to= with <file> = sales.csv, discounts.csv, bookings.csv, payments.csv, log.csv
+ *  (discounts.csv holds ID numbers and needs a fresh code), and GET /api/staff/downloads/everything.zip, for one minute
+ *  after POST /api/staff/downloads/everything with a fresh code. */
 
 // ---------------------------------------------------------------- settings (owner)
 

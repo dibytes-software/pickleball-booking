@@ -746,6 +746,7 @@ async fn threat_text_as_code_in_the_tax_archive(db: PgPool) {
 
 const EVERYTHING: &str = "/api/staff/downloads/everything.zip";
 const ASK: &str = "/api/staff/downloads/everything";
+const DISCOUNTS: &str = "/api/staff/downloads/discounts.csv?from=2027-03-01&to=2027-03-03";
 
 /// The cookie that an owner gets for a fresh code.
 async fn pass(kit: &Kit, owner: &As) -> String {
@@ -774,7 +775,11 @@ async fn threat_stolen_session_does_not_open_the_data_of_everybody(db: PgPool) {
         panic!("a session with codes")
     };
     let stolen = As::Staff(token.clone());
-    for (method, address) in [(Method::GET, EVERYTHING), (Method::POST, ASK)] {
+    for (method, address) in [
+        (Method::GET, EVERYTHING),
+        (Method::POST, ASK),
+        (Method::GET, DISCOUNTS),
+    ] {
         let answer = kit.send(method, address, &stolen, Uuid::now_v7(), Value::Null);
         let (status, body) = answer.await;
         assert_eq!(
