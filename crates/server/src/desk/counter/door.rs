@@ -6,18 +6,18 @@ use axum::extract::State;
 use axum::{Extension, Json};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
-use rules::{Amounts, AtTheDoor, DiscountKind, DoorAnswer, Money, PaymentMethod};
+use rules::{Amounts, AtTheDoor, DiscountKind, DoorAnswer, Money, PaymentMethod, input};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use super::walk_in::{Received, receive, reference};
+use super::walk_in::{Paper, Received, cite, filled, receive, reference};
 use super::{Change, not_possible};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
 use crate::bookings::{self, BookingLine};
-use crate::error::{At, Sent};
+use crate::error::{At, Sent, check};
 use crate::once::Once;
 use crate::{App, Problem, sales};
 
@@ -44,6 +44,8 @@ struct Card {
     id_number: String,
     name: String,
     to_pay_without: Money,
+    /// Noted for the invoice on paper that is cancelled without the card.
+    paper_number: Option<String>,
 }
 
 /// POST /api/staff/check-in. The scan itself counts.
@@ -103,6 +105,7 @@ async fn scan(
             id_number: door.id_number.clone().unwrap_or_default(),
             name: line.name.clone(),
             to_pay_without: rules::to_pay_without_card(&door.paid),
+            paper_number: door.paper_number.clone(),
         }),
         _ => None,
     };
@@ -227,6 +230,8 @@ async fn let_in(
 pub struct NoCardRequest {
     method: PaymentMethod,
     reference_number: Option<String>,
+    /// Read from the paper. Needed when the booking has such a number.
+    paper_number: Option<String>,
 }
 
 /// POST /api/staff/bookings/{code}/no-card. The player pays the difference, a credit memo cancels the discounted
@@ -240,6 +245,8 @@ pub async fn no_card(
 ) -> Result<Json<Value>, Problem> {
     let mut wrong = BTreeMap::new();
     let number = reference(&mut wrong, form.method, &form.reference_number);
+    let paper = filled(&form.paper_number).map(input::paper_number);
+    let paper = paper.and_then(|paper| check(&mut wrong, "paper_number", paper));
     if !wrong.is_empty() {
         return Err(Problem::fields(wrong));
     }
@@ -266,6 +273,9 @@ pub async fn no_card(
             "Part of this payment was sent back already. Ask the owner what the player has to pay now.",
         ));
     }
+    if door.paper_number.is_some() {
+        as_on_paper(&mut change.tx, now, id, &door, paper.as_deref()).await?;
+    }
     let due = rules::to_pay_without_card(&door.paid);
     let money = Received {
         method: form.method,
@@ -278,8 +288,8 @@ pub async fn no_card(
     let memo = sales::credit_memo(&mut change.tx, now, id, &door.paid, reason).await?;
     let full = rules::amounts(door.paid.listed, None);
     without_discount(&mut change.tx, now, &me, id, &full).await?;
-    let paper = sales::paper_for_sale(&mut change.tx, now, id).await?;
-    bookings::mail_paper(&mut change.tx, now, id, paper.id).await?;
+    let invoice = sales::paper_for_sale(&mut change.tx, now, id).await?;
+    bookings::mail_paper(&mut change.tx, now, id, invoice.id).await?;
     let entry = Entry {
         by: By::Staff(&me),
         action: "check_in.no_card",
@@ -289,11 +299,33 @@ pub async fn no_card(
         })),
         new: Some(json!({
             "discount": null, "total": full.total, "paid_now": due, "method": form.method,
-            "credit_memo": memo.and_then(|memo| memo.number), "invoice": paper.number, "paper_number": null,
+            "credit_memo": memo.and_then(|memo| memo.number), "invoice": invoice.number, "paper_number": null,
+            "cancelled_paper": paper.filter(|_| door.paper_number.is_some()),
         })),
         reason: None,
     };
     change.finish(&me, entry).await
+}
+
+/// The noted number may be mistyped, and then it belongs to another paper. So the one that is cancelled next is the one
+/// that the person at the door reads from the paper.
+async fn as_on_paper(
+    db: &mut PgConnection,
+    now: Timestamp,
+    booking: Uuid,
+    door: &Door,
+    typed: Option<&str>,
+) -> Result<(), Problem> {
+    let Some(number) = typed else {
+        let noted = door.paper_number.as_deref().unwrap_or_default();
+        let fix = format!("Type the number that stands on the paper invoice. {noted} was noted");
+        return Err(Problem::fields([("paper_number", fix)].into()));
+    };
+    let paper = Paper {
+        number: number.to_owned(),
+        date: rules::day_of(now),
+    };
+    cite(db, booking, &paper).await
 }
 
 /// The full price, and checked in. A paper invoice over the discounted price does not count any more, so before the

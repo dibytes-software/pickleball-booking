@@ -68,6 +68,7 @@ async fn gv_57_an_invoice_stays_to_the_end_of_the_tenth_year(db: PgPool) {
     kit.at("2015-03-02 10:00");
     kit.permit(41).await;
     booked(&kit, "Ana", 2, "2015-03-03 19:00", "confirmed").await;
+    crate::sales::make_files(&kit.app).await.expect("its file");
     let mut tx = kit.app.db.begin().await.expect("begin");
     let entry = Entry {
         by: By::System,
@@ -81,7 +82,8 @@ async fn gv_57_an_invoice_stays_to_the_end_of_the_tenth_year(db: PgPool) {
         .await
         .expect("entry");
     tx.commit().await.expect("commit");
-    let records = "select count(*) from sales_document union all select count(*) from payment
+    let records = "select count(*) from sales_document union all select count(*) from document_file
+        union all select count(*) from payment
         union all select count(*) from booking
         union all select count(*) from activity_log where action = 'payment.approved'";
     for (day, rows) in [("2025-12-31", 1), ("2026-01-01", 0)] {
@@ -90,7 +92,7 @@ async fn gv_57_an_invoice_stays_to_the_end_of_the_tenth_year(db: PgPool) {
             .fetch_all(&kit.admin)
             .await
             .expect("counts");
-        assert_eq!(left, [rows; 4], "{day}");
+        assert_eq!(left, [rows; 5], "{day}");
     }
     let broken = "select count(*) from activity_log_broken";
     assert_eq!(kit.count(broken).await, 0);
