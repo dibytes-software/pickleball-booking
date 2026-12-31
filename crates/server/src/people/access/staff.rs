@@ -138,7 +138,7 @@ pub async fn change(
     .ok_or_else(Problem::not_found)?;
     let was = json!({"name": old.name, "email": old.email, "role": old.role, "active": old.active});
     let is = json!({"name": name, "email": email.value, "role": form.role, "active": form.active});
-    let (before, after) = differences(was, is);
+    let (before, mut after) = differences(was, is);
     if after.is_empty() {
         let answer = settings::all(&mut tx, now).await?;
         let answer = once.after(&mut tx, &answer).await?;
@@ -183,6 +183,8 @@ pub async fn change(
     if form.active && !ready && (changed("active") || changed("role") || changed("email")) {
         send_link(&app, &mut tx, now, (id, &email.value), Purpose::Invite).await?;
     }
+    // Only what differs stands there, so say whose account it is (FR-51).
+    after.insert("person".to_owned(), old.name.into());
     let change = (action, Some(before.into()), Some(after.into()));
     let answer = finish(&mut tx, now, &me, &once, change).await?;
     tx.commit().await?;

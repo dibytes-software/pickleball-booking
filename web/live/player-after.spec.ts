@@ -95,7 +95,7 @@ test('[FR-11] proof after the 15 minutes: the free court is hers again and waits
   for (const [name, slot] of [['Ana Flores', 'Court 4, Tue 9 Mar, 7 to 8 PM'], ['Ana Hizon', 'Court 3, Tue 9 Mar, 9 to 10 PM']]) {
     const entry = ben.getByRole('listitem').filter({ hasText: name })
     await expect(entry).toContainText('₱400.00')
-    await expect(entry).toContainText(`The proof came late, and the hours were gone. It was ${slot}.`)
+    await expect(entry).toContainText(`Paid, slot gone. It was ${slot}.`)
   }
 })
 

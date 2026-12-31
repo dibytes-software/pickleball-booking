@@ -37,7 +37,7 @@ pub fn routes(routes: Routes) -> Routes {
     const GET: Method = Method::GET;
     const POST: Method = Method::POST;
     routes
-        .on(Staff, GET, "/api/staff/bookings", find::find)
+        .on(Staff, POST, "/api/staff/bookings/find", find::find)
         .on(Staff, GET, "/api/staff/bookings/{code}", open)
         .on(Staff, POST, "/api/staff/blocks/look", blocks::look)
         .on(Staff, GET, "/api/staff/blocks", blocks::list)
