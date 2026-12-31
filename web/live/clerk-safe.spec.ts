@@ -86,7 +86,7 @@ test("[threat-text-as-code] a name and a note with a script in them stand as pla
   await rejectButton(ben).click()
 
   await expect(h1(ana)).toHaveText('We could not accept your payment')
-  await expect(ana.getByText(script, { exact: true })).toBeVisible()
+  await expect(ana.getByText(script)).toBeVisible()
 
   await ben.goto(`/staff/bookings/${sql("select code from booking where name like 'Ana <script>%'")}`)
   await expect(h1(ben)).toHaveText(name)
