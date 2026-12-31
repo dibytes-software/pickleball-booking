@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.5](https://github.com/dibytes-software/pickleball-booking/compare/v1.0.4...v1.0.5) (2026-12-31)
+
+### Bug Fixes
+
+* the list of discounts with its ID numbers asks for a fresh code ([#166](https://github.com/dibytes-software/pickleball-booking/issues/166)) ([c4732b7](https://github.com/dibytes-software/pickleball-booking/commit/c4732b72ab88e7a5b44469593239eb45652ded62)), closes [#122](https://github.com/dibytes-software/pickleball-booking/issues/122)
+
 ## [1.0.4](https://github.com/dibytes-software/pickleball-booking/compare/v1.0.3...v1.0.4) (2026-12-31)
 
 ### Bug Fixes
