@@ -69,9 +69,6 @@ pub fn take(bytes: &[u8]) -> Result<Picture, PictureError> {
 
 /// The same for the venue's photo, payment QR pictures and certificates, at most `max_bytes` large.
 pub fn take_photo(bytes: &[u8], max_bytes: usize) -> Result<Picture, PictureError> {
-    if bytes.len() > MAX_BYTES {
-        return Err(PictureError::TooManyBytes);
-    }
     let seen = open(bytes)?;
     let (width, height, new) = encode(&seen, max_bytes)?;
     Ok(Picture {
@@ -84,9 +81,16 @@ pub fn take_photo(bytes: &[u8], max_bytes: usize) -> Result<Picture, PictureErro
     })
 }
 
-/// Opens the file by what is in it, never by its name, and returns what a person sees: upright, on white, and
-/// no larger than the next steps need.
-fn open(bytes: &[u8]) -> Result<RgbImage, PictureError> {
+/// What the first bytes already tell: too large, or no picture. Costs next to nothing.
+pub fn look(bytes: &[u8]) -> Result<(), PictureError> {
+    header(bytes).map(drop)
+}
+
+/// Reads the file by what is in it, never by its name, and only its header.
+fn header(bytes: &[u8]) -> Result<impl ImageDecoder, PictureError> {
+    if bytes.len() > MAX_BYTES {
+        return Err(PictureError::TooManyBytes);
+    }
     let format = image::guess_format(bytes).map_err(|_| PictureError::NotAPicture)?;
     if !matches!(
         format,
@@ -99,12 +103,18 @@ fn open(bytes: &[u8]) -> Result<RgbImage, PictureError> {
     let mut reader = ImageReader::with_format(Cursor::new(bytes), format);
     reader.limits(limits);
 
-    // Up to here only the header was read.
-    let mut decoder = reader.into_decoder()?;
+    let decoder = reader.into_decoder()?;
     let (width, height) = decoder.dimensions();
     if u64::from(width) * u64::from(height) > MAX_PIXELS {
         return Err(PictureError::TooManyPixels);
     }
+    Ok(decoder)
+}
+
+/// What a person sees: upright, on white, and no larger than the next steps need.
+fn open(bytes: &[u8]) -> Result<RgbImage, PictureError> {
+    let mut decoder = header(bytes)?;
+    let (width, height) = decoder.dimensions();
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
 
     let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
