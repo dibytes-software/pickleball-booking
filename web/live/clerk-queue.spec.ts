@@ -171,6 +171,8 @@ test('[SC-3, FR-28, NFR-13] Ben clears the queue: oldest first with urgent ones 
   await expect.poll(() => subjects(ana.email)).toEqual(['We are checking your payment', 'Court 2 is yours'])
 
   // 4. the number of the next one was used before, so it needs a reason
+  await expect(open).toContainText('Approved: Ana Reihe')
+  await enter(ben, /^Leo Reihe/, 'Shift+Tab')
   await lies(ben, 'Leo Reihe')
   await expect(open).toContainText('This reference number was used on 3 Dec.')
   await enter(ben, 'Money arrived, approve')
