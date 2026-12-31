@@ -89,8 +89,13 @@ pub fn routes(routes: Routes) -> Routes {
         ("/api/staff/downloads/log.csv", List::Log),
     ];
     files.into_iter().fold(routes, |routes, (path, list)| {
+        // Names with ID numbers: a stolen session does not open that one.
+        let who = match list {
+            List::Discounts => Who::OwnerWithCode,
+            _ => Who::Owner,
+        };
         let download =
             move |app: State<App>, asked: Asked<lists::Period>| lists::download(list, app, asked);
-        routes.on(Who::Owner, Method::GET, path, download)
+        routes.on(who, Method::GET, path, download)
     })
 }
