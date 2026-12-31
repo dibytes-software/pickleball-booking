@@ -158,11 +158,11 @@ test('audit: a sales list that is printed again has only the rows of the new fil
     .on('GET /api/staff/me', carla())
     .on('GET /api/staff/success', { from: '2027-03-01', to: '2027-03-03', numbers: [] })
     .on('GET /api/staff/settings', settings())
-    .on('GET /api/staff/downloads/sales.csv', () => `\uFEFF${[NAMES, onPaper(typed, 'Ana'), onPaper('', 'Mia'), onPaper('', 'Leo')].join('\n')}\n`)
+    .on('GET /api/staff/downloads/sales.csv', () => `\uFEFF${[NAMES, onPaper('', 'Ana'), onPaper(typed, 'Mia'), onPaper('', 'Leo')].join('\n')}\n`)
   await page.goto('/staff/money')
   expect(await prints(page)).toEqual(['|Ana|400.00', '|Mia|400.00', '|Leo|400.00', '||1200.00'])
-  typed = '000204' // Ben has typed the first of the three missing numbers meanwhile
-  expect(await prints(page)).toEqual(['000204|Ana|400.00', '|Mia|400.00', '|Leo|400.00', '||1200.00'])
+  typed = '000204' // Ben has typed the second of the three missing numbers meanwhile
+  expect(await prints(page)).toEqual(['|Ana|400.00', '000204|Mia|400.00', '|Leo|400.00', '||1200.00'])
 })
 
 test('audit: names on the printed sales list stay text in their own cell, and the list goes with the page', async ({ page, api }) => {
@@ -174,10 +174,10 @@ test('audit: names on the printed sales list stay text in their own cell, and th
     .on('GET /api/staff/settings', settings())
     .on('GET /api/staff/downloads/sales.csv', () => `\uFEFF${[NAMES, ...names.map((name, i) => onPaper(`00020${i}`, `"${name.replaceAll('"', '""')}"`))].join('\n')}\n`)
   await page.goto('/staff/money')
-  const title = await page.title()
+  await expect(page).toHaveTitle('Money')
   expect(await prints(page)).toEqual([...names.map((name, i) => `00020${i}|${name}|400.00`), '||1600.00'])
   await expect(page.locator('.on-paper :is(img, script, a)')).toHaveCount(0)
-  expect(await page.title()).toBe(title)
+  await expect(page).toHaveTitle('Money')
   await page.getByRole('link', { name: 'Bookings', exact: true }).click()
   await expect(page.locator('.on-paper')).toHaveCount(0)
 })
