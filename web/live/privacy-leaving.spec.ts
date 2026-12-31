@@ -56,7 +56,7 @@ test('[SC-12] [FR-62] Carla downloads everything, and an empty PostgreSQL 18 has
 
   // the database, with exactly the commands that the file itself names
   const commands = readFileSync(`${folder}/READ-ME.txt`, 'utf8').match(/^ {2}(psql|pg_restore) .+$/gm) ?? []
-  expect(commands).toHaveLength(2)
+  expect(commands.at(-1)).toContain('pg_restore')
   await answers(EMPTY)
   execFileSync('bash', ['-ec', commands.join('\n').replaceAll('<address of the database>', EMPTY)], { cwd: folder })
   const books = sql(BOOKS)
