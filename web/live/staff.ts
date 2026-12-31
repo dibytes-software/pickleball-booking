@@ -149,9 +149,13 @@ export async function startInvoices(carla: Owner) {
   await expect(page.getByRole('heading', { name: 'Emailed invoices are on' })).toBeVisible()
 }
 
-/** Presses a button that saves a file, and gives its name and what is in it. */
-export async function download(page: Page, button: string) {
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: button, exact: true }).click()])
+/** Presses a button that saves a file, and gives its name and what is in it. With the owner in place of the page, the
+ *  page has to ask for a code first. */
+export async function download(from: Page | Owner, button: string) {
+  const asks = 'code' in from
+  const page = asks ? from.page : from
+  const press = () => (asks ? pressWithCode(from, button) : page.getByRole('button', { name: button, exact: true }).click())
+  const [file] = await Promise.all([page.waitForEvent('download'), press()])
   return { name: file.suggestedFilename(), bytes: readFileSync(await file.path()) }
 }
 

@@ -110,7 +110,11 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "POST /api/staff/bookings/{}/reverse",
             "POST /api/staff/bookings/{}/correct-invoice",
             "GET /api/staff/success",
-            "GET /api/staff/downloads/{}",
+            "GET /api/staff/downloads/sales.csv",
+            "GET /api/staff/downloads/bookings.csv",
+            "GET /api/staff/downloads/payments.csv",
+            "GET /api/staff/downloads/log.csv",
+            "GET /api/staff/downloads/everything.zip",
             "GET /api/staff/settings",
             "POST /api/staff/settings/pictures",
             "POST /api/staff/settings/courts",
@@ -125,7 +129,8 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "POST /api/staff/privacy/find",
         ],
     ),
-    // Payment accounts, staff, tax details, deleting a person, and the data of everybody in one file.
+    // Payment accounts, staff, tax details, deleting a person, the data of everybody in one file, and the list of
+    // discounts with its ID numbers.
     (
         Who::OwnerWithCode,
         &[
@@ -138,6 +143,7 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "PUT /api/staff/bir",
             "POST /api/staff/privacy/delete",
             "POST /api/staff/downloads/everything",
+            "GET /api/staff/downloads/discounts.csv",
         ],
     ),
 ];

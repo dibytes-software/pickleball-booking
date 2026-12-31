@@ -98,6 +98,32 @@ test('a list for the bookkeeper is asked for with its days and named after them'
   expect(new URL(api.called('GET /api/staff/downloads/discounts.csv')[0].url()).search).toBe('?from=2027-02-01&to=2027-02-28')
 })
 
+test('the list with ID numbers asks for a code first', async ({ page, api }) => {
+  const list = 'GET /api/staff/downloads/discounts.csv'
+  const no = 'This code is not right, or it was used already. Please wait for the next one and type it.'
+  clerk(api)
+    .on('GET /api/staff/me', carla())
+    .on('GET /api/staff/success', { from: '2027-03-01', to: '2027-03-03', numbers: [] })
+    .on(list, () => refuse(403, problem('code_needed', no)))
+  await page.goto('/staff/money')
+  const button = page.getByRole('button', { name: 'Download Discount sales' })
+  const code = page.getByLabel('Code', { exact: true })
+  await button.click()
+  await expect(code).toBeFocused()
+  await expect(page.getByText(no)).toHaveCount(0) // nobody has typed one yet
+  await code.fill('111 111')
+  await button.click()
+  await expect(page.getByText(no)).toHaveCount(1)
+  await expect(code).toBeFocused()
+  await expect(code).toHaveValue('111 111')
+  api.on(list, { made: 'up' })
+  await code.fill('123 456')
+  const [download] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')])
+  expect(download.suggestedFilename()).toBe('discounts-2027-03-01-to-2027-03-03.csv')
+  expect(api.called(list).map((asked) => asked.headers()['second-step'])).toEqual([undefined, '111111', '123456'])
+  await expect(code).toHaveCount(0)
+})
+
 test('the sales list on paper has the rows of the file and their total, on A4 in landscape, and nothing else of the page', async ({ page, api }) => {
   const names = 'Date,Document,Number,Corrects invoice,Paper invoice number,Paper invoice date,Customer,TIN,Address,Description,Price before VAT,Discount,Net sales,Sales with VAT,Sales free of VAT,VAT,Total,Booking code'
   const sale = '2027-02-01,Invoice,000001,,,,"Reyes, Ana ""Annie""",123-456-789-00000,"1 Sample Street\nMakati",Court 2,357.14,0.00,357.14,357.14,0.00,42.86,400.00,KT7-42Q'
