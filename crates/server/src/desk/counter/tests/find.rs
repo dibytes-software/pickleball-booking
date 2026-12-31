@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use super::check_in::{qr, scan};
 use super::*;
 
 /// The codes of one page, and where the next begins.
@@ -146,7 +147,7 @@ async fn fr_28_a_mistyped_address_and_the_email_again(db: PgPool) {
     let entry = &r["history"][0];
     assert_eq!(
         entry["sentence"],
-        "Contact corrected: corrected email, mobile, email from a…@example.com to A…@courts.example, mobile from …567 to …568"
+        "Contact corrected: corrected email, mobile, email from a…@example.com to A…@courts.example, mobile from …567 to …568, new private link"
     );
     // The keys went along.
     let (found, _) = find(&kit, &ben, json!({"q": "09171234568"})).await;
@@ -154,7 +155,8 @@ async fn fr_28_a_mistyped_address_and_the_email_again(db: PgPool) {
 
     let (status, r) = act(&kit, &ben, &code, "send-again", Value::Null).await;
     assert_eq!(status, StatusCode::OK, "{r}");
-    let again = &r["emails"][1];
+    // The new private link went out by itself in between.
+    let again = &r["emails"][2];
     assert_eq!(
         (&again["kind"], &again["to"]),
         (&json!("yours"), &json!("Ana@courts.example"))
@@ -188,10 +190,101 @@ async fn fr_28_the_new_time_and_a_mistyped_address(db: PgPool) {
     let right = json!({"name": "Ana", "email": "ana@courts.example", "mobile": "0917 123 4567"});
     act(&kit, &ben, &code, "contact", right).await;
     let (_, r) = act(&kit, &ben, &code, "send-again", Value::Null).await;
-    assert_eq!(r["emails"][3]["kind"], "yours");
+    assert_eq!(r["emails"][3]["kind"], "new_link");
+    assert_eq!(r["emails"][4]["kind"], "yours");
     let second_copy = "select count(*) from email e join sales_document d on d.id = e.document_id
         where e.to_address = 'ana@courts.example' and d.number = 42 and e.data->'reprint' = 'true'";
     assert_eq!(kit.count(second_copy).await, 1);
+}
+
+/// The private link that the emails of this booking carry now.
+async fn private_link(kit: &Kit, code: &str) -> As {
+    let secret: Vec<u8> = sqlx::query_scalar("select link_secret from booking where code = $1")
+        .bind(code)
+        .fetch_one(&kit.admin)
+        .await
+        .expect("a link");
+    As::Link(crate::auth::link_text(code, &secret))
+}
+
+/// Whoever reads the mail at the wrong address has the link and the QR code, and both stop working.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_28_a_corrected_address_gets_a_new_private_link(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:50:00");
+    let code = booked(&kit, "confirmed", "Ana", 2, &["2027-03-03 19:00"], None).await;
+    let ben = kit.sign_in("Ben").await;
+    let (old_link, old_qr) = (private_link(&kit, &code).await, qr(&kit, &code).await);
+    let correct = |email: Value, mobile: &str| {
+        let form = json!({"name": "Ana", "email": email, "mobile": mobile});
+        act(&kit, &ben, &code, "contact", form)
+    };
+    let links = "select count(*) from email where kind = 'new_link'";
+
+    // The same address, a new mobile number, and no address at all change nothing about the link.
+    for email in [json!("ANA@example.com"), Value::Null] {
+        let (status, r) = correct(email, "0917 123 4568").await;
+        assert_eq!(status, StatusCode::OK, "{r}");
+        assert_eq!(kit.get("/api/booking", &old_link).await.0, StatusCode::OK);
+        assert_eq!(qr(&kit, &code).await, old_qr);
+    }
+    assert_eq!(kit.count(links).await, 0);
+
+    let (status, r) = correct(json!("ana@courts.example"), "0917 123 4568").await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    let mail = &r["emails"].as_array().expect("emails")[1];
+    assert_eq!(
+        (&mail["kind"], &mail["to"]),
+        (&json!("new_link"), &json!("ana@courts.example"))
+    );
+    let replaced = json!({
+        "code": "link_replaced",
+        "message": "This link was replaced. The new one is in the email to the corrected address.",
+    });
+    for path in ["/api/booking", "/api/booking/qr.png"] {
+        let answer = kit.get(path, &old_link).await;
+        assert_eq!(answer, (StatusCode::GONE, replaced.clone()), "{path}");
+    }
+    let new_link = private_link(&kit, &code).await;
+    let (status, booking) = kit.get("/api/booking", &new_link).await;
+    assert_eq!((status, &booking["code"]), (StatusCode::OK, &json!(code)));
+    // A link that never was one is still only not found.
+    let edited = As::Link(crate::auth::link_text(&code, &[7; 32]));
+    let answer = kit.get("/api/booking", &edited).await;
+    assert_eq!(answer.0, StatusCode::NOT_FOUND);
+
+    let said = &scan(&kit, &ben, &old_qr).await["sentence"];
+    assert_eq!(said, "This code was replaced");
+    let new_qr = qr(&kit, &code).await;
+    assert_eq!(scan(&kit, &ben, &new_qr).await["answer"], "in");
+
+    // A second mistake: the first link still says that it was replaced.
+    correct(json!("ana@example.org"), "0917 123 4568").await;
+    for link in [&old_link, &new_link] {
+        let (status, _) = kit.get("/api/booking", link).await;
+        assert_eq!(status, StatusCode::GONE);
+    }
+    assert_eq!(kit.count(links).await, 2);
+    // Nothing about a link stands in the log.
+    let log = "select count(*) from activity_log where new_value->>'new_private_link' = 'true'";
+    assert_eq!(kit.count(log).await, 2);
+}
+
+/// Before any proof there is no email that could go out again, but the new link needs one.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_28_a_corrected_address_while_the_court_is_held(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let code = booked(&kit, "held", "Ana", 2, &["2027-03-03 19:00"], None).await;
+    let ben = kit.sign_in("Ben").await;
+    let right = json!({"name": "Ana", "email": "ana@courts.example", "mobile": "0917 123 4567"});
+    let (status, r) = act(&kit, &ben, &code, "contact", right).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    let (status, r) = act(&kit, &ben, &code, "send-again", Value::Null).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    let kinds = r["emails"].as_array().expect("emails").iter();
+    let kinds: Vec<_> = kinds.map(|mail| &mail["kind"]).collect();
+    assert_eq!(kinds, ["new_link", "new_link"]);
+    assert_eq!(kit.count("select count(*) from door_code").await, 0);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

@@ -486,4 +486,27 @@ mod tests {
             .expect("address");
         assert_eq!(to, "ana.cruz@example.com");
     }
+
+    /// The correction comes between taking the email and writing it. The new link must not go to the old address.
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_28_a_new_link_never_goes_to_the_old_address(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let fake = Fake::start(&mut kit).await;
+        kit.at("2027-03-02 17:00");
+        let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        let id = queued(&kit, letter("checking", booking)).await;
+        let now = kit.app.clock.now();
+        let due = claim(&kit.app, now).await.expect("db").expect("due");
+        sqlx::query("update booking set email = 'ana.cruz@example.com', link_secret = $1")
+            .bind(vec![7_u8; 32])
+            .execute(&kit.admin)
+            .await
+            .expect("corrected");
+        let mut db = kit.app.db.acquire().await.expect("db");
+        let mail = letters::write(&kit.app, &mut db, now, &due).await;
+        assert!(mail.is_err(), "not now");
+        minutes(&kit, "2027-03-02 17:01", 0..1).await;
+        assert_eq!(state(&kit, id).await, ("sent".into(), 2));
+        assert_eq!(fake.sent()[0].body["to"], json!(["ana.cruz@example.com"]));
+    }
 }

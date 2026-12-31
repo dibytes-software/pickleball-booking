@@ -343,7 +343,8 @@ async fn data_derived_single_writer_emails(db: PgPool) {
 }
 
 /// Kind, data, and the state the booking has by the time the email is due. Does it still go out?
-const RULES: [(&str, &str, &str, bool); 19] = [
+const RULES: [(&str, &str, &str, bool); 20] = [
+    ("new_link", "", "to_check", true),
     ("checking", "sent", "to_check", true),
     ("checking", "sent", "confirmed", true),
     ("checking", "sent", "rejected", false),
@@ -599,6 +600,7 @@ async fn queue_new_time(kit: &Kit, all: &mut Vec<Named>, hour: &str) {
         .await
         .expect("code");
     all.push(("new-time", queued(kit, letter("new_time", booking)).await));
+    all.push(("new-link", queued(kit, letter("new_link", booking)).await));
 
     let back = rules::amounts(rules::Money::from(400), None);
     let memo = crate::sales::credit_memo(&mut db, now, booking, &back, "Rain").await;

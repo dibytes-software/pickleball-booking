@@ -1,6 +1,6 @@
 import { noCamera } from '../tests/camera'
 import { buysOnline, card, emailedCode, invoicesOn, newTime, scan, sells, typeCode, walkIn } from './desk'
-import { expect, test } from './players'
+import { expect, h1, linkIn, subjects, test } from './players'
 import { outbox, setClock } from './program'
 import { atDesk, paysOnline } from './staff'
 
@@ -98,6 +98,33 @@ test('[SC-5, FR-25, FR-26] at the door: Ana\'s code is good once and can be undo
   await expect(papers).toHaveCount(3)
   await expect(papers.filter({ hasText: /^Credit memo/ })).toContainText('₱285.71')
   await expect(papers.filter({ hasText: /^Invoice.*₱400\.00$/ })).toHaveCount(1)
+})
+
+test('[FR-28] Ben corrects the address of a paid booking: the old private link says that it was replaced and shows no address, the new one is in an email to the right address, and only the new QR code checks in', async ({ visit }) => {
+  await setClock('2027-06-02 14:00')
+  const ben = await atDesk(visit)
+  const { page: open, person, code } = await buysOnline(visit, ben, 'Ana Neu', '2027-06-02 15:00', { court: 1, arrived: '300' })
+  const old = await emailedCode(ben, person.email)
+  const right = person.email.replace('.com', '.org')
+  await ben.goto(`/staff/bookings/${code}`)
+  await ben.getByRole('button', { name: 'Correct the details' }).click()
+  await ben.getByLabel('Email, if any').fill(right)
+  await ben.getByRole('button', { name: 'Save the details' }).click()
+  await expect(ben.getByText('The contact details are corrected.')).toContainText('new private link')
+
+  // on the page that was open, and from the email that somebody else got
+  for (const page of [open, await visit(linkIn((await outbox(person.email))[0]))]) {
+    await expect(h1(page)).toHaveText('This link was replaced')
+    await expect(page.getByRole('main')).toContainText('The new link is in the email to the corrected address.')
+    await expect(page.getByRole('main')).not.toContainText(/@|Ana|Court 1/)
+  }
+  await expect.poll(() => subjects(right)).toEqual(['Your booking has a new link'])
+  await expect(h1(await visit(linkIn((await outbox(right))[0])))).toHaveText('Court 1 is yours')
+
+  const now = await emailedCode(ben, right)
+  await setClock('2027-06-02 14:50', false)
+  await expect(await scan(ben, old)).toContainText('This code was replaced')
+  await expect(await scan(ben, now)).toContainText('Court 1, 3 to 4 PM, Ana Neu, paid')
 })
 
 test('[FR-17] the transfer that paid for Ramon is shown again: a walk-in with its number is refused until Ben writes why, and so is the difference when Ramon has no card', async ({ visit }) => {

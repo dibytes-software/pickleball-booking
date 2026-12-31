@@ -4,7 +4,7 @@ use super::*;
 
 const SEVEN: &[&str] = &["2027-03-03 19:00"];
 
-async fn scan(kit: &Kit, who: &As, code: &str) -> Value {
+pub async fn scan(kit: &Kit, who: &As, code: &str) -> Value {
     let (status, answer) = kit
         .post("/api/staff/check-in", who, json!({"code": code}))
         .await;
@@ -18,7 +18,7 @@ async fn sentence(kit: &Kit, who: &As, code: &str) -> String {
 }
 
 /// What the player's QR code says.
-async fn qr(kit: &Kit, code: &str) -> String {
+pub async fn qr(kit: &Kit, code: &str) -> String {
     sqlx::query_scalar(
         "select d.token from door_code d join booking b on b.id = d.booking_id
          where b.code = $1 and d.replaced_at is null",
