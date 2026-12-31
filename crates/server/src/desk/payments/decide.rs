@@ -13,10 +13,10 @@ use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
 use super::record::{Used, record, used_before};
-use super::{Standing, input, lock, needed, not_possible, optional, settle, tell};
+use super::{Standing, input, lock, needed, not_possible, settle, tell};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
-use crate::error::{At, Sent, broke_rule, check};
+use crate::error::{At, Sent, broke_rule, check, optional};
 use crate::once::Once;
 use crate::people::settings::NO_NAME;
 use crate::{App, Problem, bookings};
@@ -121,21 +121,18 @@ pub async fn reference(
 pub struct Approve {
     amount_arrived: String,
     reuse_reason: Option<String>,
-    paper_number: Option<String>,
 }
 
 impl Approve {
-    /// The amount, the reason and the paper number.
-    fn checked(&self) -> Result<(Money, Option<String>, Option<String>), Problem> {
+    /// The amount and the reason.
+    fn checked(&self) -> Result<(Money, Option<String>), Problem> {
         let mut wrong = BTreeMap::new();
         let arrived = input::amount_arrived(&self.amount_arrived);
         let arrived = check(&mut wrong, "amount_arrived", arrived);
         let typed = self.reuse_reason.as_deref();
         let reason = optional(&mut wrong, "reuse_reason", typed, input::reason);
-        let typed = self.paper_number.as_deref();
-        let paper = optional(&mut wrong, "paper_number", typed, input::paper_number);
         match arrived {
-            Some(arrived) if wrong.is_empty() => Ok((arrived, reason, paper)),
+            Some(arrived) if wrong.is_empty() => Ok((arrived, reason)),
             _ => Err(Problem::fields(wrong)),
         }
     }
@@ -149,7 +146,7 @@ pub async fn approve(
     once: Once,
     Sent(sent): Sent<Approve>,
 ) -> Result<Json<Value>, Problem> {
-    let (arrived, reason, paper) = sent.checked()?;
+    let (arrived, reason) = sent.checked()?;
 
     let mut tx = app.db.begin().await?;
     if let Some(answer) = once.before(&mut tx, app.clock.now(), &sent).await? {
@@ -173,10 +170,6 @@ pub async fn approve(
     )
     .execute(&mut *tx)
     .await?;
-    let before = match &paper {
-        Some(number) => note_paper_number(&mut tx, now, p.booking, number).await?,
-        None => None,
-    };
     let document = bookings::confirm(&mut tx, now, p.booking).await?;
     if extra > Money::ZERO {
         settle::add(&mut tx, now, p.booking, id, "extra_amount", extra).await?;
@@ -185,10 +178,10 @@ pub async fn approve(
         by: By::Staff(&me),
         action: "payment.approved",
         booking: Some(p.booking),
-        old: before.map(|number| json!({"paper_number": number})),
+        old: None,
         new: Some(json!({
             "amount_due": p.due, "amount_arrived": arrived, "reference_number": p.reference_number,
-            "used_before": reused, "invoice": document.number, "paper_number": paper,
+            "used_before": reused, "invoice": document.number,
         })),
         reason: reason.as_deref(),
     };
@@ -201,38 +194,6 @@ fn not_approved(why: ApprovalProblem) -> Problem {
         ApprovalProblem::ReasonNeeded => "reason_needed",
     };
     Problem::refused(code, why.to_string())
-}
-
-/// Before the BIR permit the clerk may already have written the paper invoice. Gives the number that stood there.
-async fn note_paper_number(
-    db: &mut PgConnection,
-    now: Timestamp,
-    booking: Uuid,
-    number: &str,
-) -> Result<Option<String>, Problem> {
-    let since = sqlx::query_scalar!("select invoices_since from venue")
-        .fetch_optional(&mut *db)
-        .await?
-        .flatten();
-    if rules::makes_invoice(since.map(|t| t.to_jiff()), now) {
-        let fix = "Invoices go out by email now. Leave this empty".to_owned();
-        return Err(Problem::fields([("paper_number", fix)].into()));
-    }
-    let noted = sqlx::query_scalar!(
-        "update booking set paper_number = $2, paper_date = $3 where id = $1 returning old.paper_number",
-        booking,
-        number,
-        rules::day_of(now).to_sqlx()
-    )
-    .fetch_one(db)
-    .await;
-    match noted {
-        Err(e) if broke_rule(&e, "booking_paper_number") => Err(Problem::conflict(
-            "number_used",
-            format!("Paper invoice {number} already belongs to another booking."),
-        )),
-        before => Ok(before?),
-    }
 }
 
 #[derive(Deserialize, Serialize)]

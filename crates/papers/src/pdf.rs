@@ -1,6 +1,7 @@
 use std::sync::LazyLock;
 
 use jiff::tz::TimeZone;
+use rules::words::pesos;
 use serde_json::{Value, json};
 use typst::foundations::{Datetime, Dict, IntoValue};
 use typst_as_lib::{TypstEngine, TypstTemplateMainFile};
@@ -101,8 +102,8 @@ fn view(paper: &Paper) -> Value {
             json!({
                 "text": line.text,
                 "hours": line.hours.to_string(),
-                "price": peso(line.price),
-                "amount": peso(line.amount),
+                "price": pesos(line.price),
+                "amount": pesos(line.amount),
             })
         })
         .collect();
@@ -118,7 +119,7 @@ fn view(paper: &Paper) -> Value {
         "notes": notes(paper),
         "lines": lines,
         "amounts": amounts(paper),
-        "total": peso(paper.total),
+        "total": pesos(paper.total),
         "details": details(paper),
         "approvals": approvals(paper),
     })
@@ -168,12 +169,12 @@ fn amounts(paper: &Paper) -> [(&'static str, String); 6] {
         None => "Discount",
     };
     [
-        ("Price before VAT", peso(paper.before_vat)),
-        (discount, peso(less)),
-        ("Sales with VAT", peso(with_vat)),
-        ("Sales free of VAT", peso(free)),
-        ("Zero-rated sales", peso(Money::ZERO)),
-        ("VAT, 12%", peso(paper.vat)),
+        ("Price before VAT", pesos(paper.before_vat)),
+        (discount, pesos(less)),
+        ("Sales with VAT", pesos(with_vat)),
+        ("Sales free of VAT", pesos(free)),
+        ("Zero-rated sales", pesos(Money::ZERO)),
+        ("VAT, 12%", pesos(paper.vat)),
     ]
 }
 
@@ -183,7 +184,7 @@ fn details(paper: &Paper) -> Vec<Value> {
     if let Some(d) = &paper.discount {
         let mut rows = vec![
             format!("{}, ID number {}", d.card, d.id_number),
-            format!("20% off the price before VAT: {}", peso(d.amount)),
+            format!("20% off the price before VAT: {}", pesos(d.amount)),
         ];
         if d.vat_exempt {
             rows.push("VAT-exempt: this sale is free of VAT.".into());
@@ -195,7 +196,7 @@ fn details(paper: &Paper) -> Vec<Value> {
             .payments
             .iter()
             .map(|p| {
-                let paid = format!("{} by {}, {}", peso(p.amount), p.method, p.date);
+                let paid = format!("{} by {}, {}", pesos(p.amount), p.method, p.date);
                 match &p.reference {
                     Some(reference) => format!("{paid}, reference number {reference}"),
                     None => paid,
@@ -225,18 +226,4 @@ fn approvals(paper: &Paper) -> Option<Vec<String>> {
             format!("Permit number {}.", a.permit),
         ]
     })
-}
-
-/// "₱1,071.43"
-fn peso(amount: Money) -> String {
-    let text = format!("{amount:.2}");
-    let (pesos, centavos) = text.split_at(text.len() - 3);
-    let mut out = String::from("₱");
-    for (i, digit) in pesos.chars().enumerate() {
-        if i > 0 && (pesos.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out + centavos
 }

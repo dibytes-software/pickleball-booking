@@ -6,6 +6,7 @@ use axum::extract::rejection::{JsonRejection, PathRejection, QueryRejection};
 use axum::extract::{FromRequest, FromRequestParts};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use rules::input::Checked;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -151,6 +152,17 @@ pub fn check<T>(
     checked
         .map_err(|fix| wrong.insert(field, fix.to_string()))
         .ok()
+}
+
+/// The cleaned value of a field that may stay empty.
+pub fn optional<T>(
+    wrong: &mut BTreeMap<&'static str, String>,
+    field: &'static str,
+    typed: Option<&str>,
+    clean: fn(&str) -> Checked<T>,
+) -> Option<T> {
+    let typed = typed.filter(|text| !text.trim().is_empty())?;
+    check(wrong, field, clean(typed))
 }
 
 /// Did the database refuse because of this rule (name of a primary or unique index, or of a check)?

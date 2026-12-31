@@ -20,6 +20,7 @@ use uuid::Uuid;
 use super::booking::player_booking;
 use crate::activity::{self, By, Entry};
 use crate::auth::{self, Linked};
+use crate::desk::payments::settle;
 use crate::error::check;
 use crate::mail::{self, Letter};
 use crate::once::Once;
@@ -299,17 +300,7 @@ async fn save(
     .execute(&mut *db)
     .await?;
     if !has_court {
-        sqlx::query!(
-            "insert into to_settle (id, booking_id, payment_id, why, amount, created_at)
-             values ($1, $2, $3, 'slot_gone', $4, $5)",
-            Uuid::now_v7(),
-            held.id,
-            payment,
-            held.total,
-            now.to_sqlx(),
-        )
-        .execute(db)
-        .await?;
+        settle::add(db, now, held.id, payment, "slot_gone", held.total).await?;
     }
     Ok(())
 }
