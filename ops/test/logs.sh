@@ -54,8 +54,15 @@ no_secret_in_what_a_browser_loads() {
   ! grep -rlFf "$tmp/secrets" "$tmp/loaded"
 }
 
+# The row "logs-without-personal-data" speaks of six scenarios. Each part of the job runs some of them, so there is a name
+# for each one that ran here, and ops/proof-rows.json asks for all six.
+scenarios() {
+  grep -oE ' name="\[[^]]*\]' results/live.xml 2> /dev/null | grep -oE 'SC-[1-6]\b' | sort -u |
+    sed 's/SC-/logs_without_personal_data_after_sc_/' | tr '\n' ' '
+}
+
 check configuration_no_secret_reaches_the_browser no_secret_in_what_a_browser_loads
 check threat_leak_in_logs_errors_repeat_nothing_that_was_typed node ops/test/errors.mjs "$PUBLIC_URL" "$log"
 check nfr_27_every_log_line_has_time_level_and_request_number every_line_has_its_parts
-check nfr_27_nothing_about_people_or_keys_in_the_logs nothing_about_people
+check "nfr_27_nothing_about_people_or_keys_in_the_logs $(scenarios)" nothing_about_people
 exit $failed

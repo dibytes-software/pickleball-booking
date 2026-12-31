@@ -487,7 +487,7 @@ export type Success = {
 }
 
 /** Owner: GET /api/staff/downloads/<file>?from=&to= with <file> = sales.csv, discounts.csv, bookings.csv, payments.csv, log.csv,
- *  and GET /api/staff/downloads/everything.zip */
+ *  and GET /api/staff/downloads/everything.zip, for one minute after POST /api/staff/downloads/everything with a fresh code. */
 
 // ---------------------------------------------------------------- settings (owner)
 

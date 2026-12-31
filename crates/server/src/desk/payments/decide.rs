@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use sqlx::{Connection, PgConnection, Postgres, Transaction};
 use uuid::Uuid;
 
-use super::record::{record, used_before};
+use super::record::{Used, record, used_before};
 use super::{Standing, input, lock, needed, not_possible, optional, settle, tell};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
@@ -29,7 +29,7 @@ async fn decided(
     payment: Uuid,
     otherwise: &str,
 ) -> Problem {
-    match record(app, db, now, payment).await {
+    match record(app, db, now, payment, None).await {
         Ok(record) => {
             let message = match &record.decision {
                 Some(d) => words::already_decided(d.what == "approved", &d.by, d.at),
@@ -66,9 +66,11 @@ async fn finish(
     payment: Uuid,
     once: Once,
     entry: Entry<'_>,
+    used: Option<Vec<Used>>,
 ) -> Result<Json<Value>, Problem> {
+    let answer = record(app, &mut tx, now, payment, used).await?;
+    // Last, because everybody else who writes to the log waits from here on.
     activity::write(&mut tx, now, entry).await?;
-    let answer = record(app, &mut tx, now, payment).await?;
     let answer = once.after(&mut tx, &answer).await?;
     tx.commit().await?;
     Ok(Json(answer))
@@ -112,7 +114,7 @@ pub async fn reference(
         new: Some(json!({"reference_number": number.value})),
         reason: None,
     };
-    finish(&app, tx, now, id, once, entry).await
+    finish(&app, tx, now, id, once, entry, None).await
 }
 
 #[derive(Deserialize, Serialize)]
@@ -155,7 +157,8 @@ pub async fn approve(
     }
     let (p, now) = lock(&app, &mut tx, id).await?;
     still_to_decide(&app, &mut tx, now, &p).await?;
-    let reused = !used_before(&app, &mut tx, id).await?.is_empty();
+    let used = used_before(&app, &mut tx, id).await?;
+    let reused = !used.is_empty();
     let extra = rules::check_approval(p.due, arrived, reused, reason.as_deref());
     let extra = extra.map_err(not_approved)?;
     let reason = reason.filter(|_| reused);
@@ -189,7 +192,7 @@ pub async fn approve(
         })),
         reason: reason.as_deref(),
     };
-    finish(&app, tx, now, id, once, entry).await
+    finish(&app, tx, now, id, once, entry, Some(used)).await
 }
 
 fn not_approved(why: ApprovalProblem) -> Problem {
@@ -323,7 +326,7 @@ pub async fn reject(
         })),
         reason: Some(sent.reason.sentence(note.as_deref())),
     };
-    finish(&app, tx, now, id, once, entry).await
+    finish(&app, tx, now, id, once, entry, None).await
 }
 
 /// POST /api/staff/payments/{id}/take-back
@@ -370,7 +373,7 @@ pub async fn take_back(
         new: Some(json!({"state": if has_court { "to_check" } else { "no_court" }})),
         reason: None,
     };
-    finish(&app, tx, now, id, once, entry).await
+    finish(&app, tx, now, id, once, entry, None).await
 }
 
 /// Claims the hours again. Free: to check, as it was before the rejection. Taken, or play has started: To settle.

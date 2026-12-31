@@ -119,7 +119,7 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "POST /api/staff/privacy/find",
         ],
     ),
-    // Payment accounts, staff, tax details, and deleting a person.
+    // Payment accounts, staff, tax details, deleting a person, and the data of everybody in one file.
     (
         Who::OwnerWithCode,
         &[
@@ -131,6 +131,7 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "POST /api/staff/settings/staff/{}/invite",
             "PUT /api/staff/bir",
             "POST /api/staff/privacy/delete",
+            "POST /api/staff/downloads/everything",
         ],
     ),
 ];
