@@ -221,8 +221,13 @@
   ],
   "venue-photo": [
    "the photo comes before",
+   "only the visiting card lies on the photo",
+   "with at most 100 KB",
    "no photo"
   ],
+  "screen-settings": ["leaving with unsaved changes asks first", "asks for the code in place", "changes opening hours and a price", "a new photo of the courts"],
+  "screen-details": ["labels stay, phones show the right keyboard", "the fields of a card and of a company"],
+  "screen-court-hours": ["without a tap", "a day with two prices"],
   "configuration": [
    "secret_in_the_code",
    "without_a_required_setting",

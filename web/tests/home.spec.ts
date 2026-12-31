@@ -21,6 +21,16 @@ test('[screen-court-hours] [FR-1] without a tap: tonight, its prices, the next f
   await expect(page.getByRole('link', { name: 'Book Court 2' })).toBeVisible()
 })
 
+test('[screen-court-hours] on a day with two prices every hour stands under its own', async ({ page, api }) => {
+  const view = tonight()
+  evening(api).on(today, { ...view, hours: view.hours.map((hour, i) => (i + 6 < 20 ? hour : { ...hour, price: '350.00' })) })
+  await page.goto('/')
+  const under = (price: string) => page.getByRole('group', { name: `${price} an hour` })
+  await expect(under('₱400').getByRole('button')).toHaveText([/^5 ?PM/, /^6 ?PM/, /^7 ?PM/])
+  await expect(under('₱350').getByRole('button')).toHaveText([/^8 ?PM/, /^9 ?PM/, /^10 ?PM/])
+  for (const price of ['₱400', '₱350']) await expect(under(price).getByText(`${price} an hour`)).toBeVisible()
+})
+
 for (const wrong of ['2027-02-20', '2027-06-01']) {
   test(`a phone that believes it is ${wrong} asks once, and only for the day that the server has`, async ({ page, api }) => {
     evening(api)
@@ -98,6 +108,46 @@ test('[venue-photo] the photo comes before the textures, is small, has words for
   await expect(photo).toHaveCSS('background-image', 'none')
   await expect(page.getByText('City of Greenville NC, public domain')).toBeVisible()
 })
+
+for (const [width, height] of [[360, 740], [1280, 800]]) {
+  test(`[venue-photo] only the visiting card lies on the photo, over its corner: no other words and no texture (${width})`, async ({ page, api }) => {
+    await page.setViewportSize({ width, height })
+    evening(api)
+    await page.goto('/')
+    await page.locator('html.textures').waitFor({ state: 'attached' })
+    const seen = await page.evaluate(() => {
+      const photo = document.querySelector('[data-slot=venue-photo]')!
+      const card = document.querySelector('.who .name')!
+      const box = photo.getBoundingClientRect()
+      const others: string[] = []
+      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      const range = document.createRange()
+      while (texts.nextNode()) {
+        range.selectNodeContents(texts.currentNode)
+        const lies = [...range.getClientRects()].some((r) => r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top)
+        if (lies && !card.contains(texts.currentNode)) others.push(texts.currentNode.textContent!)
+      }
+      // a layer that lets every press through would hide from elementsFromPoint
+      for (const piece of document.querySelectorAll<HTMLElement>('body *')) piece.style.setProperty('pointer-events', 'auto', 'important')
+      let [points, covered] = [0, 0]
+      for (let x = box.left; x < box.right; x += 6) {
+        for (let y = box.top; y < box.bottom; y += 6) {
+          const pile = document.elementsFromPoint(x, y)
+          if (!pile.includes(photo)) continue // the photo lies askew in its box
+          const above = pile.slice(0, pile.indexOf(photo))
+          points += 1
+          if (above.includes(card)) covered += 1
+          const textured = above.filter((piece) => !card.contains(piece) && [null, '::before', '::after'].some((part) => getComputedStyle(piece, part).backgroundImage !== 'none'))
+          others.push(...textured.map((piece) => piece.outerHTML.slice(0, 80)))
+        }
+      }
+      return { share: covered / points, others }
+    })
+    expect(seen.others).toEqual([])
+    expect(seen.share).toBeGreaterThan(0)
+    expect(seen.share).toBeLessThan(0.5)
+  })
+}
 
 test('players never download the pages of the staff', async ({ page, api }) => {
   evening(api)
