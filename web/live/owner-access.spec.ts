@@ -23,6 +23,7 @@ const code = (page: Page) => page.getByLabel('Code', { exact: true })
 async function forgets(page: Page, who: string) {
   await page.goto('/staff/sign-in')
   await page.getByRole('link', { name: 'I forgot my password' }).click()
+  await expect(h1(page)).toHaveText('Get a new password') // the page before has a field "Email" too
   await page.getByLabel('Email').fill(`${who.toLowerCase()}@example.com`)
   await page.getByRole('button', { name: 'Send me a link' }).click()
   await expect(h1(page)).toHaveText('Look in your mailbox')

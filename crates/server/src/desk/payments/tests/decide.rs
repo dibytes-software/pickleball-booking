@@ -560,3 +560,24 @@ async fn a_paper_number_typed_with_the_approval_counts_once(db: PgPool) {
     let missing = "select count(*) from booking where paper_needed and paper_number is null";
     assert_eq!(kit.count(missing).await, 1);
 }
+
+/// Approved, reversed and approved with another number on paper: the log keeps the first one.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_55_a_second_paper_number_is_logged_with_the_first(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-02 17:12:00");
+    let (ben, carla) = (kit.sign_in("Ben").await, kit.sign_in("Carla").await);
+    let ana = proof(&kit, Proof::default()).await;
+    let approval = |paper: &str| json!({"amount_arrived": "400.00", "paper_number": paper});
+    let (status, answer) = step(&kit, &ben, &ana, "approve", approval("000123")).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let path = format!("/api/staff/bookings/{}/reverse", ana.code);
+    let why = json!({"reason": "Wrong payment"});
+    let (status, answer) = kit.post(&path, &carla, why).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let (status, answer) = step(&kit, &ben, &ana, "approve", approval("000125")).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let first = "select count(*) from activity_log where action = 'payment.approved'
+        and old_value->>'paper_number' = '000123' and new_value->>'paper_number' = '000125'";
+    assert_eq!(kit.count(first).await, 1);
+}

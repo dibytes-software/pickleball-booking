@@ -162,7 +162,10 @@ fn may(r: &BookingRecord, me: &Me) -> Vec<&'static str> {
         ),
         ("undo_missed", confirmed && b.missed_at.is_some()),
         ("undo_check_in", confirmed && b.checked_in_at.is_some()),
-        ("send_again", r.email.is_some() && !r.emails.is_empty()),
+        (
+            "send_again",
+            r.email.is_some() && (confirmed || !r.emails.is_empty()),
+        ),
         ("paper_number", r.paper_needed && r.paper_number.is_none()),
         ("correct_invoice", confirmed && invoiced && me.is_owner()),
     ];
