@@ -1,0 +1,16 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "watch-2",
+ "dimension": "monitoring",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "the test copy at Railway, which only the owner can start",
+ "tests": [
+  {
+   "level": "script",
+   "name": "watch_2_without_an_hourly_copy_there_is_no_signal",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  }
+ ]
+}

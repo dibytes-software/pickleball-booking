@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-48",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-48] the closing totals of 3 March: cash ₱1,500.00, GCash ₱685.71 in and ₱400.00 out, Maya ₱320.00, bank ₱0.00, net ₱2,105.71",
+   "ok": true,
+   "from": "tests-live-papers/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::totals::tests::fr_48_a_wrong_amount_that_arrived_and_went_back",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

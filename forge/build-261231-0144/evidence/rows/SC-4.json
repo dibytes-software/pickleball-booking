@@ -1,0 +1,15 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "SC-4",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-23, SC-4] Court 1, 3 to 4 PM, paid in cash is confirmed at once, and nobody can take it online; its code opens the booking on the phone; when Ana was a second faster, Ben is refused and sees the free courts",
+   "ok": true,
+   "from": "tests-live-clerk/live.xml"
+  }
+ ]
+}

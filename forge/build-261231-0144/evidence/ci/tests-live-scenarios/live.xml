@@ -1,0 +1,14 @@
+<testsuites id="" name="" tests="5" failures="0" skipped="0" errors="0" time="99.618922">
+<testsuite name="scenarios-player.spec.ts" timestamp="2026-12-31T10:35:57.704Z" hostname="" tests="5" failures="0" skipped="0" time="98.254" errors="0">
+<testcase name="[SC-1] [FR-56] Ana books tonight&apos;s court and Ben approves: exactly two emails, the second with a payment receipt until the BIR permit is there" classname="scenarios-player.spec.ts" time="17.361">
+</testcase>
+<testcase name="[NFR-13] keyboard only: SC-1" classname="scenarios-player.spec.ts" time="6.921">
+</testcase>
+<testcase name="[SC-13] a senior books: ₱400.00 drops to ₱285.71 before he pays; at the door Ben looks at the card, no other ID counts, and without it he pays ₱114.29 more" classname="scenarios-player.spec.ts" time="24.501">
+</testcase>
+<testcase name="[SC-2] nothing paid: free after 15 minutes; paid at minute 14 and sent at minute 17: hers if it is free, otherwise Ben sends the money back or gives a new time" classname="scenarios-player.spec.ts" time="28.953">
+</testcase>
+<testcase name="[SC-1] Ana books tonight&apos;s court with the permit there: exactly two emails, the second with the BIR invoice" classname="scenarios-player.spec.ts" time="20.518">
+</testcase>
+</testsuite>
+</testsuites>

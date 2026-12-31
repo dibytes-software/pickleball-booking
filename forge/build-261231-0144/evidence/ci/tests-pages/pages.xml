@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites name="vitest tests" tests="37" failures="0" errors="0" time="0.093532079">
+    <testsuite name="src/assets.test.ts" timestamp="2026-12-31T10:32:10.423Z" hostname="runnervmee2he" tests="1" failures="0" errors="0" skipped="0" time="0.004881042">
+        <testcase classname="src/assets.test.ts" name="[licences-and-credits] every file has a source, a creator and a licence, and none is too large" time="0.003885008">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/lib/fields.test.ts" timestamp="2026-12-31T10:32:10.424Z" hostname="runnervmee2he" tests="3" failures="0" errors="0" skipped="0" time="0.022497249">
+        <testcase classname="src/lib/fields.test.ts" name="[FR-4] a name, an email and a mobile number are taken as people type them" time="0.005309352">
+        </testcase>
+        <testcase classname="src/lib/fields.test.ts" name="[FR-13] [FR-14] ID number, company and TIN keep to their limits" time="0.000829795">
+        </testcase>
+        <testcase classname="src/lib/fields.test.ts" name="[FR-10] the proof has a reference number and a picture of up to 10 MB" time="0.014973182">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/lib/format.test.ts" timestamp="2026-12-31T10:32:10.425Z" hostname="runnervmee2he" tests="7" failures="0" errors="0" skipped="0" time="0.00570077">
+        <testcase classname="src/lib/format.test.ts" name="[NFR-15] pesos have two decimals and are added without floats" time="0.002196463">
+        </testcase>
+        <testcase classname="src/lib/format.test.ts" name="[NFR-15] days and hours read like &quot;Sat 6 Mar, 7 to 8 PM&quot;, in Manila time" time="0.000642124">
+        </testcase>
+        <testcase classname="src/lib/format.test.ts" name="the day changes at midnight in Manila, not in London" time="0.000425141">
+        </testcase>
+        <testcase classname="src/lib/format.test.ts" name="a day is called by the word people use" time="0.000298081">
+        </testcase>
+        <testcase classname="src/lib/format.test.ts" name="a mobile number stands in groups, and one that we do not know stays as it is" time="0.000418913">
+        </testcase>
+        <testcase classname="src/lib/format.test.ts" name="the last word of a court never stands alone on the next line" time="0.000310587">
+        </testcase>
+        <testcase classname="src/lib/format.test.ts" name="the countdown shows whole seconds and never less than nothing" time="0.000218829">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/lib/send.test.ts" timestamp="2026-12-31T10:32:10.426Z" hostname="runnervmee2he" tests="5" failures="0" errors="0" skipped="0" time="0.030616382">
+        <testcase classname="src/lib/send.test.ts" name="[FR-5] [FR-10] the same form keeps its key, a changed or refused one gets a new key" time="0.021389535">
+        </testcase>
+        <testcase classname="src/lib/send.test.ts" name="a problem from the server becomes an ApiError with its fields" time="0.003846381">
+        </testcase>
+        <testcase classname="src/lib/send.test.ts" name="an answer that first.js asked for is used once, then the page asks for itself" time="0.001717055">
+        </testcase>
+        <testcase classname="src/lib/send.test.ts" name="no answer, and an answer that is not ours, are told in words" time="0.000840833">
+        </testcase>
+        <testcase classname="src/lib/send.test.ts" name="[NFR-16] nothing is kept in the cache, and the link goes in a header" time="0.001614216">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/lib/slots.test.ts" timestamp="2026-12-31T10:32:10.427Z" hostname="runnervmee2he" tests="6" failures="0" errors="0" skipped="0" time="0.005733141">
+        <testcase classname="src/lib/slots.test.ts" name="[FR-2] hours are chosen in a row: the next one is added, any other starts over" time="0.002297281">
+        </testcase>
+        <testcase classname="src/lib/slots.test.ts" name="[FR-2] a fifth hour cannot be chosen, and the page says so" time="0.000293363">
+        </testcase>
+        <testcase classname="src/lib/slots.test.ts" name="an hour at the edge is given back, the last one stays" time="0.000345687">
+        </testcase>
+        <testcase classname="src/lib/slots.test.ts" name="one court has to be free the whole time" time="0.000800356">
+        </testcase>
+        <testcase classname="src/lib/slots.test.ts" name="[FR-1] hours stand under their price, and hours that are over are gone" time="0.000579394">
+        </testcase>
+        <testcase classname="src/lib/slots.test.ts" name="[FR-47] the price list joins hours with one price, and never across a closed hour" time="0.000222893">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/pages/staff/access/nextPage.test.ts" timestamp="2026-12-31T10:32:10.427Z" hostname="runnervmee2he" tests="1" failures="0" errors="0" skipped="0" time="0.00258058">
+        <testcase classname="src/pages/staff/access/nextPage.test.ts" name="after signing in the due password comes first, then the setup, then the page that was asked for" time="0.00149896">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/pages/staff/desk/desk.test.ts" timestamp="2026-12-31T10:32:10.427Z" hostname="runnervmee2he" tests="7" failures="0" errors="0" skipped="0" time="0.007589308">
+        <testcase classname="src/pages/staff/desk/desk.test.ts" name="waiting time in words" time="0.002047595">
+        </testcase>
+        <testcase classname="src/pages/staff/desk/desk.test.ts" name="how soon play starts" time="0.000732012">
+        </testcase>
+        <testcase classname="src/pages/staff/desk/desk.test.ts" name="a proof that was used before names each booking once, with its date" time="0.00057069">
+        </testcase>
+        <testcase classname="src/pages/staff/desk/desk.test.ts" name="hours in a row of one booking are one piece; a neighbour, a gap and another court are not" time="0.000426106">
+        </testcase>
+        <testcase classname="src/pages/staff/desk/desk.test.ts" name="the table shows the opening hours, and what was sold outside them" time="0.000856673">
+        </testcase>
+        <testcase classname="src/pages/staff/desk/desk.test.ts" name="at the counter the running hour is still for sale, and on paper also the hours before it" time="0.000443249">
+        </testcase>
+        <testcase classname="src/pages/staff/desk/desk.test.ts" name="an amount is read as people type it, and never guessed" time="0.001087184">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/pages/staff/settings/priceList.test.ts" timestamp="2026-12-31T10:32:10.428Z" hostname="runnervmee2he" tests="4" failures="0" errors="0" skipped="0" time="0.006639435">
+        <testcase classname="src/pages/staff/settings/priceList.test.ts" name="every open hour needs a weekend price, and a weekday price only when it is open from Monday to Friday" time="0.001982921">
+        </testcase>
+        <testcase classname="src/pages/staff/settings/priceList.test.ts" name="typed prices land on their hour, and hours without a field keep their price" time="0.001749695">
+        </testcase>
+        <testcase classname="src/pages/staff/settings/priceList.test.ts" name="each wrong price is named by its own field" time="0.001013766">
+        </testcase>
+        <testcase classname="src/pages/staff/settings/priceList.test.ts" name="opening hours: closed days are left out, and a day closes after it opens" time="0.000722501">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/routes.test.ts" timestamp="2026-12-31T10:32:10.429Z" hostname="runnervmee2he" tests="1" failures="0" errors="0" skipped="0" time="0.004229459">
+        <testcase classname="src/routes.test.ts" name="[design-conformance] the app, routes.txt and the Navigation table name the same 17 pages" time="0.002839982">
+        </testcase>
+    </testsuite>
+    <testsuite name="src/styles/baize.test.ts" timestamp="2026-12-31T10:32:10.429Z" hostname="runnervmee2he" tests="2" failures="0" errors="0" skipped="0" time="0.003064713">
+        <testcase classname="src/styles/baize.test.ts" name="[design-conformance] the tokens are the ones of Baize, word for word" time="0.001419404">
+        </testcase>
+        <testcase classname="src/styles/baize.test.ts" name="[design-conformance] the pieces are the ones of Baize, word for word, without the pictures inside" time="0.000571074">
+        </testcase>
+    </testsuite>
+</testsuites>

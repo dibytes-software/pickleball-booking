@@ -1,0 +1,39 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "GV-35",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "pure",
+   "name": "gv_35_screenshots_of_a_small_phone_are_recognised_too",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "gv_35_the_same_screenshot_again_is_recognised_and_another_receipt_is_not",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::decide::gv_35_reused_picture",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "gv_35_pictures_of_another_shape_are_never_the_same",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "gv_35_the_quick_comparison_answers_like_the_plain_one",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-46",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-46] in the session of the owner the GCash number cannot be changed without a fresh code",
+   "ok": true,
+   "from": "tests-live-owner/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::settings::tests::changes::fr_46_a_change_needs_a_code_and_is_told_to_every_owner",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

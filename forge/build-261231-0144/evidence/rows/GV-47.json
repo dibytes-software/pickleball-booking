@@ -1,0 +1,27 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "GV-47",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-31, GV-47] Carla reverses an approval with a reason: the payment is back in the queue, the court stays taken, the code is refused at the door, a credit memo exists and Ana gets an email; Ben has no such button, and his session is refused",
+   "ok": true,
+   "from": "tests-live-books/live.xml"
+  },
+  {
+   "level": "pure",
+   "name": "gv_47_not_valid",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::check_in::gv_47_not_valid",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

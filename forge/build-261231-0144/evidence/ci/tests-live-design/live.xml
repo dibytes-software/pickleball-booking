@@ -1,0 +1,120 @@
+<testsuites id="" name="" tests="1" failures="0" skipped="0" errors="0" time="109.56811">
+<testsuite name="design-scan.spec.ts" timestamp="2026-12-31T10:36:12.786Z" hostname="" tests="1" failures="0" skipped="0" time="108.709" errors="0">
+<testcase name="[design-conformance] [design-floor] [design-motion] design_scan" classname="design-scan.spec.ts" time="108.709">
+<system-out>
+<![CDATA[engine=builtin mode=operate pages=104 viewports=1280x800,390x844,360x740,320x640
+  http://localhost:8080/staff/password#aLwVd-VE67mQNdi1Q_VoSkCJfsIKUDTC72Xw3_j-ngQ @1280x800: counted=0 advisory=0 shot=design-scan/invited/pictures/localhost_8080_staff_password_aLwVd_VE67mQNdi1Q_VoSkCJfsIKUD--1280x800.png
+  http://localhost:8080/staff/password#aLwVd-VE67mQNdi1Q_VoSkCJfsIKUDTC72Xw3_j-ngQ @390x844: counted=0 advisory=1 shot=design-scan/invited/pictures/localhost_8080_staff_password_aLwVd_VE67mQNdi1Q_VoSkCJfsIKUD--390x844.png
+  http://localhost:8080/staff/password#aLwVd-VE67mQNdi1Q_VoSkCJfsIKUDTC72Xw3_j-ngQ @360x740: counted=0 advisory=1 shot=design-scan/invited/pictures/localhost_8080_staff_password_aLwVd_VE67mQNdi1Q_VoSkCJfsIKUD--360x740.png
+  http://localhost:8080/staff/password#aLwVd-VE67mQNdi1Q_VoSkCJfsIKUDTC72Xw3_j-ngQ @320x640: counted=0 advisory=1 shot=design-scan/invited/pictures/localhost_8080_staff_password_aLwVd_VE67mQNdi1Q_VoSkCJfsIKUD--320x640.png
+  http://localhost:8080/staff/setup @1280x800: counted=0 advisory=0 shot=design-scan/first-day/pictures/localhost_8080_staff_setup--1280x800.png
+  http://localhost:8080/staff/setup @390x844: counted=0 advisory=1 shot=design-scan/first-day/pictures/localhost_8080_staff_setup--390x844.png
+  http://localhost:8080/staff/setup @360x740: counted=0 advisory=1 shot=design-scan/first-day/pictures/localhost_8080_staff_setup--360x740.png
+  http://localhost:8080/staff/setup @320x640: counted=0 advisory=1 shot=design-scan/first-day/pictures/localhost_8080_staff_setup--320x640.png
+  http://localhost:8080/staff/setup @1280x800: counted=0 advisory=0 shot=design-scan/first-day-moving/pictures/localhost_8080_staff_setup--1280x800.png
+  http://localhost:8080/ @1280x800: counted=0 advisory=1 shot=design-scan/player/pictures/localhost_8080--1280x800.png
+  http://localhost:8080/ @390x844: counted=0 advisory=0 shot=design-scan/player/pictures/localhost_8080--390x844.png
+  http://localhost:8080/ @360x740: counted=0 advisory=0 shot=design-scan/player/pictures/localhost_8080--360x740.png
+  http://localhost:8080/ @320x640: counted=0 advisory=0 shot=design-scan/player/pictures/localhost_8080--320x640.png
+  http://localhost:8080/book?from=2027-03-05T12%3A00%3A00.000Z&hours=1&court=2 @1280x800: counted=0 advisory=0 shot=design-scan/player/pictures/localhost_8080_book_from_2027_03_05T12_3A00_3A00_000Z_hours_--1280x800.png
+  http://localhost:8080/book?from=2027-03-05T12%3A00%3A00.000Z&hours=1&court=2 @390x844: counted=0 advisory=1 shot=design-scan/player/pictures/localhost_8080_book_from_2027_03_05T12_3A00_3A00_000Z_hours_--390x844.png
+  http://localhost:8080/book?from=2027-03-05T12%3A00%3A00.000Z&hours=1&court=2 @360x740: counted=0 advisory=1 shot=design-scan/player/pictures/localhost_8080_book_from_2027_03_05T12_3A00_3A00_000Z_hours_--360x740.png
+  http://localhost:8080/book?from=2027-03-05T12%3A00%3A00.000Z&hours=1&court=2 @320x640: counted=0 advisory=1 shot=design-scan/player/pictures/localhost_8080_book_from_2027_03_05T12_3A00_3A00_000Z_hours_--320x640.png
+  http://localhost:8080/booking#3V8-H3X.GZoKGLWboAj6rJLeJFYbHe9dzf783I3MqmVDjhDp_rM @1280x800: counted=0 advisory=0 shot=design-scan/player/pictures/localhost_8080_booking_3V8_H3X_GZoKGLWboAj6rJLeJFYbHe9dzf783--1280x800.png
+  http://localhost:8080/booking#3V8-H3X.GZoKGLWboAj6rJLeJFYbHe9dzf783I3MqmVDjhDp_rM @390x844: counted=0 advisory=1 shot=design-scan/player/pictures/localhost_8080_booking_3V8_H3X_GZoKGLWboAj6rJLeJFYbHe9dzf783--390x844.png
+  http://localhost:8080/booking#3V8-H3X.GZoKGLWboAj6rJLeJFYbHe9dzf783I3MqmVDjhDp_rM @360x740: counted=0 advisory=1 shot=design-scan/player/pictures/localhost_8080_booking_3V8_H3X_GZoKGLWboAj6rJLeJFYbHe9dzf783--360x740.png
+  http://localhost:8080/booking#3V8-H3X.GZoKGLWboAj6rJLeJFYbHe9dzf783I3MqmVDjhDp_rM @320x640: counted=0 advisory=1 shot=design-scan/player/pictures/localhost_8080_booking_3V8_H3X_GZoKGLWboAj6rJLeJFYbHe9dzf783--320x640.png
+  http://localhost:8080/booking#F4A-P6X.osWW7_ZbFJPSS5HkilfAd5XqakEtbONZG1vu-lvdWXw @1280x800: counted=0 advisory=0 shot=design-scan/player/pictures/localhost_8080_booking_F4A_P6X_osWW7_ZbFJPSS5HkilfAd5XqakEtb--1280x800.png
+  http://localhost:8080/booking#F4A-P6X.osWW7_ZbFJPSS5HkilfAd5XqakEtbONZG1vu-lvdWXw @390x844: counted=0 advisory=0 shot=design-scan/player/pictures/localhost_8080_booking_F4A_P6X_osWW7_ZbFJPSS5HkilfAd5XqakEtb--390x844.png
+  http://localhost:8080/booking#F4A-P6X.osWW7_ZbFJPSS5HkilfAd5XqakEtbONZG1vu-lvdWXw @360x740: counted=0 advisory=0 shot=design-scan/player/pictures/localhost_8080_booking_F4A_P6X_osWW7_ZbFJPSS5HkilfAd5XqakEtb--360x740.png
+  http://localhost:8080/booking#F4A-P6X.osWW7_ZbFJPSS5HkilfAd5XqakEtbONZG1vu-lvdWXw @320x640: counted=0 advisory=0 shot=design-scan/player/pictures/localhost_8080_booking_F4A_P6X_osWW7_ZbFJPSS5HkilfAd5XqakEtb--320x640.png
+  http://localhost:8080/booking#KQG-F6Q.OylsY2hzq_zvhE6RazgaknuNKXEkqo2EWtCDIUbN_Nw @1280x800: counted=0 advisory=0 shot=design-scan/player-later/pictures/localhost_8080_booking_KQG_F6Q_OylsY2hzq_zvhE6RazgaknuNKXEkq--1280x800.png
+  http://localhost:8080/booking#KQG-F6Q.OylsY2hzq_zvhE6RazgaknuNKXEkqo2EWtCDIUbN_Nw @390x844: counted=0 advisory=0 shot=design-scan/player-later/pictures/localhost_8080_booking_KQG_F6Q_OylsY2hzq_zvhE6RazgaknuNKXEkq--390x844.png
+  http://localhost:8080/booking#KQG-F6Q.OylsY2hzq_zvhE6RazgaknuNKXEkqo2EWtCDIUbN_Nw @360x740: counted=0 advisory=0 shot=design-scan/player-later/pictures/localhost_8080_booking_KQG_F6Q_OylsY2hzq_zvhE6RazgaknuNKXEkq--360x740.png
+  http://localhost:8080/booking#KQG-F6Q.OylsY2hzq_zvhE6RazgaknuNKXEkqo2EWtCDIUbN_Nw @320x640: counted=0 advisory=0 shot=design-scan/player-later/pictures/localhost_8080_booking_KQG_F6Q_OylsY2hzq_zvhE6RazgaknuNKXEkq--320x640.png
+  http://localhost:8080/about @1280x800: counted=0 advisory=1 shot=design-scan/player-later/pictures/localhost_8080_about--1280x800.png
+  http://localhost:8080/about @390x844: counted=0 advisory=1 shot=design-scan/player-later/pictures/localhost_8080_about--390x844.png
+  http://localhost:8080/about @360x740: counted=0 advisory=1 shot=design-scan/player-later/pictures/localhost_8080_about--360x740.png
+  http://localhost:8080/about @320x640: counted=0 advisory=1 shot=design-scan/player-later/pictures/localhost_8080_about--320x640.png
+  http://localhost:8080/staff/sign-in @1280x800: counted=0 advisory=0 shot=design-scan/player-later/pictures/localhost_8080_staff_sign_in--1280x800.png
+  http://localhost:8080/staff/sign-in @390x844: counted=0 advisory=1 shot=design-scan/player-later/pictures/localhost_8080_staff_sign_in--390x844.png
+  http://localhost:8080/staff/sign-in @360x740: counted=0 advisory=1 shot=design-scan/player-later/pictures/localhost_8080_staff_sign_in--360x740.png
+  http://localhost:8080/staff/sign-in @320x640: counted=0 advisory=1 shot=design-scan/player-later/pictures/localhost_8080_staff_sign_in--320x640.png
+  http://localhost:8080/staff/password#D4fPDPhKTn3g__xPBpQPGOXQuJ9e-Sou3R2ersWEBqo @1280x800: counted=0 advisory=0 shot=design-scan/player-later/pictures/localhost_8080_staff_password_D4fPDPhKTn3g_xPBpQPGOXQuJ9e_So--1280x800.png
+  http://localhost:8080/staff/password#D4fPDPhKTn3g__xPBpQPGOXQuJ9e-Sou3R2ersWEBqo @390x844: counted=0 advisory=1 shot=design-scan/player-later/pictures/localhost_8080_staff_password_D4fPDPhKTn3g_xPBpQPGOXQuJ9e_So--390x844.png
+  http://localhost:8080/staff/password#D4fPDPhKTn3g__xPBpQPGOXQuJ9e-Sou3R2ersWEBqo @360x740: counted=0 advisory=1 shot=design-scan/player-later/pictures/localhost_8080_staff_password_D4fPDPhKTn3g_xPBpQPGOXQuJ9e_So--360x740.png
+  http://localhost:8080/staff/password#D4fPDPhKTn3g__xPBpQPGOXQuJ9e-Sou3R2ersWEBqo @320x640: counted=0 advisory=1 shot=design-scan/player-later/pictures/localhost_8080_staff_password_D4fPDPhKTn3g_xPBpQPGOXQuJ9e_So--320x640.png
+  http://localhost:8080/staff @1280x800: counted=0 advisory=1 shot=design-scan/clerk/pictures/localhost_8080_staff--1280x800.png
+  http://localhost:8080/staff @390x844: counted=0 advisory=1 shot=design-scan/clerk/pictures/localhost_8080_staff--390x844.png
+  http://localhost:8080/staff @360x740: counted=0 advisory=1 shot=design-scan/clerk/pictures/localhost_8080_staff--360x740.png
+  http://localhost:8080/staff @320x640: counted=0 advisory=1 shot=design-scan/clerk/pictures/localhost_8080_staff--320x640.png
+  http://localhost:8080/staff?payment=01a2cbac-81f5-721c-b603-31cca6157bcb @1280x800: counted=0 advisory=1 shot=design-scan/clerk/pictures/localhost_8080_staff_payment_01a2cbac_81f5_721c_b603_31cca61--1280x800.png
+  http://localhost:8080/staff?payment=01a2cbac-81f5-721c-b603-31cca6157bcb @390x844: counted=0 advisory=2 shot=design-scan/clerk/pictures/localhost_8080_staff_payment_01a2cbac_81f5_721c_b603_31cca61--390x844.png
+  http://localhost:8080/staff?payment=01a2cbac-81f5-721c-b603-31cca6157bcb @360x740: counted=0 advisory=2 shot=design-scan/clerk/pictures/localhost_8080_staff_payment_01a2cbac_81f5_721c_b603_31cca61--360x740.png
+  http://localhost:8080/staff?payment=01a2cbac-81f5-721c-b603-31cca6157bcb @320x640: counted=0 advisory=2 shot=design-scan/clerk/pictures/localhost_8080_staff_payment_01a2cbac_81f5_721c_b603_31cca61--320x640.png
+  http://localhost:8080/staff/check-in @1280x800: counted=0 advisory=0 shot=design-scan/clerk/pictures/localhost_8080_staff_check_in--1280x800.png
+  http://localhost:8080/staff/check-in @390x844: counted=0 advisory=1 shot=design-scan/clerk/pictures/localhost_8080_staff_check_in--390x844.png
+  http://localhost:8080/staff/check-in @360x740: counted=0 advisory=1 shot=design-scan/clerk/pictures/localhost_8080_staff_check_in--360x740.png
+  http://localhost:8080/staff/check-in @320x640: counted=0 advisory=1 shot=design-scan/clerk/pictures/localhost_8080_staff_check_in--320x640.png
+  http://localhost:8080/staff/bookings @1280x800: counted=0 advisory=0 shot=design-scan/clerk/pictures/localhost_8080_staff_bookings--1280x800.png
+  http://localhost:8080/staff/bookings @390x844: counted=0 advisory=1 shot=design-scan/clerk/pictures/localhost_8080_staff_bookings--390x844.png
+  http://localhost:8080/staff/bookings @360x740: counted=0 advisory=1 shot=design-scan/clerk/pictures/localhost_8080_staff_bookings--360x740.png
+  http://localhost:8080/staff/bookings @320x640: counted=0 advisory=1 shot=design-scan/clerk/pictures/localhost_8080_staff_bookings--320x640.png
+  http://localhost:8080/staff/bookings/KQG-F6Q @1280x800: counted=0 advisory=0 shot=design-scan/clerk-later/pictures/localhost_8080_staff_bookings_KQG_F6Q--1280x800.png
+  http://localhost:8080/staff/bookings/KQG-F6Q @390x844: counted=0 advisory=1 shot=design-scan/clerk-later/pictures/localhost_8080_staff_bookings_KQG_F6Q--390x844.png
+  http://localhost:8080/staff/bookings/KQG-F6Q @360x740: counted=0 advisory=1 shot=design-scan/clerk-later/pictures/localhost_8080_staff_bookings_KQG_F6Q--360x740.png
+  http://localhost:8080/staff/bookings/KQG-F6Q @320x640: counted=0 advisory=1 shot=design-scan/clerk-later/pictures/localhost_8080_staff_bookings_KQG_F6Q--320x640.png
+  http://localhost:8080/staff/to-settle @1280x800: counted=0 advisory=0 shot=design-scan/clerk-later/pictures/localhost_8080_staff_to_settle--1280x800.png
+  http://localhost:8080/staff/to-settle @390x844: counted=0 advisory=1 shot=design-scan/clerk-later/pictures/localhost_8080_staff_to_settle--390x844.png
+  http://localhost:8080/staff/to-settle @360x740: counted=0 advisory=1 shot=design-scan/clerk-later/pictures/localhost_8080_staff_to_settle--360x740.png
+  http://localhost:8080/staff/to-settle @320x640: counted=0 advisory=1 shot=design-scan/clerk-later/pictures/localhost_8080_staff_to_settle--320x640.png
+  http://localhost:8080/staff/money @1280x800: counted=0 advisory=0 shot=design-scan/clerk-later/pictures/localhost_8080_staff_money--1280x800.png
+  http://localhost:8080/staff/money @390x844: counted=0 advisory=1 shot=design-scan/clerk-later/pictures/localhost_8080_staff_money--390x844.png
+  http://localhost:8080/staff/money @360x740: counted=0 advisory=1 shot=design-scan/clerk-later/pictures/localhost_8080_staff_money--360x740.png
+  http://localhost:8080/staff/money @320x640: counted=0 advisory=1 shot=design-scan/clerk-later/pictures/localhost_8080_staff_money--320x640.png
+  http://localhost:8080/staff/settings @1280x800: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_settings--1280x800.png
+  http://localhost:8080/staff/settings @390x844: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_settings--390x844.png
+  http://localhost:8080/staff/settings @360x740: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_settings--360x740.png
+  http://localhost:8080/staff/settings @320x640: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_settings--320x640.png
+  http://localhost:8080/staff/bir @1280x800: counted=0 advisory=0 shot=design-scan/owner/pictures/localhost_8080_staff_bir--1280x800.png
+  http://localhost:8080/staff/bir @390x844: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_bir--390x844.png
+  http://localhost:8080/staff/bir @360x740: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_bir--360x740.png
+  http://localhost:8080/staff/bir @320x640: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_bir--320x640.png
+  http://localhost:8080/staff/log @1280x800: counted=0 advisory=0 shot=design-scan/owner/pictures/localhost_8080_staff_log--1280x800.png
+  http://localhost:8080/staff/log @390x844: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_log--390x844.png
+  http://localhost:8080/staff/log @360x740: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_log--360x740.png
+  http://localhost:8080/staff/log @320x640: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_log--320x640.png
+  http://localhost:8080/staff/privacy @1280x800: counted=0 advisory=0 shot=design-scan/owner/pictures/localhost_8080_staff_privacy--1280x800.png
+  http://localhost:8080/staff/privacy @390x844: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_privacy--390x844.png
+  http://localhost:8080/staff/privacy @360x740: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_privacy--360x740.png
+  http://localhost:8080/staff/privacy @320x640: counted=0 advisory=1 shot=design-scan/owner/pictures/localhost_8080_staff_privacy--320x640.png
+  http://localhost:8080/ @1280x800: counted=0 advisory=1 shot=design-scan/player-moving/pictures/localhost_8080--1280x800.png
+  http://localhost:8080/book?from=2027-03-05T12%3A00%3A00.000Z&hours=1&court=2 @1280x800: counted=0 advisory=0 shot=design-scan/player-moving/pictures/localhost_8080_book_from_2027_03_05T12_3A00_3A00_000Z_hours_--1280x800.png
+  http://localhost:8080/booking#3V8-H3X.GZoKGLWboAj6rJLeJFYbHe9dzf783I3MqmVDjhDp_rM @1280x800: counted=0 advisory=0 shot=design-scan/player-moving/pictures/localhost_8080_booking_3V8_H3X_GZoKGLWboAj6rJLeJFYbHe9dzf783--1280x800.png
+  http://localhost:8080/booking#F4A-P6X.osWW7_ZbFJPSS5HkilfAd5XqakEtbONZG1vu-lvdWXw @1280x800: counted=0 advisory=0 shot=design-scan/player-moving/pictures/localhost_8080_booking_F4A_P6X_osWW7_ZbFJPSS5HkilfAd5XqakEtb--1280x800.png
+  http://localhost:8080/booking#KQG-F6Q.OylsY2hzq_zvhE6RazgaknuNKXEkqo2EWtCDIUbN_Nw @1280x800: counted=0 advisory=0 shot=design-scan/player-later-moving/pictures/localhost_8080_booking_KQG_F6Q_OylsY2hzq_zvhE6RazgaknuNKXEkq--1280x800.png
+  http://localhost:8080/about @1280x800: counted=0 advisory=1 shot=design-scan/player-later-moving/pictures/localhost_8080_about--1280x800.png
+  http://localhost:8080/staff/sign-in @1280x800: counted=0 advisory=0 shot=design-scan/player-later-moving/pictures/localhost_8080_staff_sign_in--1280x800.png
+  http://localhost:8080/staff/password#D4fPDPhKTn3g__xPBpQPGOXQuJ9e-Sou3R2ersWEBqo @1280x800: counted=0 advisory=0 shot=design-scan/player-later-moving/pictures/localhost_8080_staff_password_D4fPDPhKTn3g_xPBpQPGOXQuJ9e_So--1280x800.png
+  http://localhost:8080/staff @1280x800: counted=0 advisory=1 shot=design-scan/clerk-moving/pictures/localhost_8080_staff--1280x800.png
+  http://localhost:8080/staff?payment=01a2cbac-81f5-721c-b603-31cca6157bcb @1280x800: counted=0 advisory=1 shot=design-scan/clerk-moving/pictures/localhost_8080_staff_payment_01a2cbac_81f5_721c_b603_31cca61--1280x800.png
+  http://localhost:8080/staff/check-in @1280x800: counted=0 advisory=0 shot=design-scan/clerk-moving/pictures/localhost_8080_staff_check_in--1280x800.png
+  http://localhost:8080/staff/bookings @1280x800: counted=0 advisory=0 shot=design-scan/clerk-moving/pictures/localhost_8080_staff_bookings--1280x800.png
+  http://localhost:8080/staff/bookings/KQG-F6Q @1280x800: counted=0 advisory=0 shot=design-scan/clerk-later-moving/pictures/localhost_8080_staff_bookings_KQG_F6Q--1280x800.png
+  http://localhost:8080/staff/to-settle @1280x800: counted=0 advisory=0 shot=design-scan/clerk-later-moving/pictures/localhost_8080_staff_to_settle--1280x800.png
+  http://localhost:8080/staff/money @1280x800: counted=0 advisory=0 shot=design-scan/clerk-later-moving/pictures/localhost_8080_staff_money--1280x800.png
+  http://localhost:8080/staff/settings @1280x800: counted=0 advisory=1 shot=design-scan/owner-moving/pictures/localhost_8080_staff_settings--1280x800.png
+  http://localhost:8080/staff/bir @1280x800: counted=0 advisory=0 shot=design-scan/owner-moving/pictures/localhost_8080_staff_bir--1280x800.png
+  http://localhost:8080/staff/log @1280x800: counted=0 advisory=0 shot=design-scan/owner-moving/pictures/localhost_8080_staff_log--1280x800.png
+  http://localhost:8080/staff/privacy @1280x800: counted=0 advisory=0 shot=design-scan/owner-moving/pictures/localhost_8080_staff_privacy--1280x800.png
+  rule tap-target-44=51
+  rule unsized-image=14
+  rule identical-card-grid=2
+counted=0 errors=0 advisory=67
+SLOP: 0
+SLOP_GATE: PASS
+]]>
+</system-out>
+</testcase>
+</testsuite>
+</testsuites>

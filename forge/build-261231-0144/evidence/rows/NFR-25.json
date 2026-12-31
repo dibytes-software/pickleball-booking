@@ -1,0 +1,11 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "NFR-25",
+ "dimension": "monitoring",
+ "status": "fail",
+ "missing": [
+  "pure or server or script or live"
+ ],
+ "waiting": "the watching service outside Railway, on the live site",
+ "tests": []
+}

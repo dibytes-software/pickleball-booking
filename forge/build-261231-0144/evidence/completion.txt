@@ -1,0 +1,2 @@
+COMPLETION: BLOCKED
+{"verdict":"BLOCKED","passed":187,"total":203,"unresolved":["SC-9: blocked","NFR-28: blocked","rollback-keeps-data: blocked","NFR-30: fail","NFR-31: blocked","NFR-24: blocked","watch-1: blocked","watch-2: blocked","watch-3: blocked","watch-4: blocked","watch-5: blocked","NFR-21: blocked","threat-database-attack: blocked","NFR-23: blocked","data-restore-drill: blocked","data-copy-philippines: blocked"],"plan_sha256":"05186e2f1fc4a23bad6647955fc5ee8e7833a105e64e3e2e97b0f2ae29c90486"}

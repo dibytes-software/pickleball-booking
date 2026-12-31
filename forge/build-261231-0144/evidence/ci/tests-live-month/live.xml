@@ -1,0 +1,16 @@
+<testsuites id="" name="" tests="5" failures="0" skipped="0" errors="0" time="96.73573700000001">
+<testsuite name="month-end.spec.ts" timestamp="2026-12-31T10:36:01.024Z" hostname="" tests="3" failures="0" skipped="0" time="38.263" errors="0">
+<testcase name="[SC-8, SC-13] closing the day and the month: Ben compares the totals for cash, GCash, Maya and bank, and types the missing paper numbers; at month end Carla sees her four numbers and downloads the invoice list, and the discount sales with names, ID numbers, full prices and invoice numbers" classname="month-end.spec.ts" time="17.217">
+</testcase>
+<testcase name="[FR-41] one month of sales, with discounts, a refund and a reversal: the file adds up to all invoices minus all credit memos, to the centavo, and the days before and after are not in it" classname="month-end.spec.ts" time="13.065">
+</testcase>
+<testcase name="[FR-49] Carla switches between this month and the last 90 days: the four numbers are right, and each says whether its goal is reached" classname="month-end.spec.ts" time="7.981">
+</testcase>
+</testsuite>
+<testsuite name="month-permit.spec.ts" timestamp="2026-12-31T10:36:01.024Z" hostname="" tests="2" failures="0" skipped="0" time="57.588" errors="0">
+<testcase name="[FR-42] on the test copy Carla prints a sample invoice and a sample credit memo, both marked SAMPLE and without a real number, the activity log and the sales list; the process chart and the system description come with the delivery" classname="month-permit.spec.ts" time="15.888">
+</testcase>
+<testcase name="[SC-14] getting the BIR approvals: Carla prints the samples and the log, types the certificate and weeks later the permit, and invoices with both numbers go out by email; until then, and when the papers come back, Ben writes paper invoices, which stay valid; before a major change she files again" classname="month-permit.spec.ts" time="41.7">
+</testcase>
+</testsuite>
+</testsuites>

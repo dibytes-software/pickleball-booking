@@ -1,0 +1,27 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-38",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-38] with certificate, permit and number range typed and confirmed, the next approval emails an invoice with all of them; the sale before keeps its paper invoice; one number alone changes nothing",
+   "ok": true,
+   "from": "tests-live-owner/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::fr_38_back_to_paper_invoices_after_a_move_to_another_host",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::bir::tests::fr_38_no_way_back_and_older_sales_stay_as_they_are",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

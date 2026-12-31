@@ -1,0 +1,207 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "NFR-27",
+ "dimension": "monitoring",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-access/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-access/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-books/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-books/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_after_sc_6",
+   "ok": true,
+   "from": "tests-live-books/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-changes/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-changes/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-clerk/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-clerk/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_after_sc_4",
+   "ok": true,
+   "from": "tests-live-clerk/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-design/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-design/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-door/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-door/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_after_sc_5",
+   "ok": true,
+   "from": "tests-live-door/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-month/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-month/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-owner/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-owner/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-papers/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-papers/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-player/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-player/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_after_sc_1",
+   "ok": true,
+   "from": "tests-live-player/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-privacy/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-privacy/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-queue/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-queue/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_after_sc_3",
+   "ok": true,
+   "from": "tests-live-queue/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_every_log_line_has_time_level_and_request_number",
+   "ok": true,
+   "from": "tests-live-scenarios/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_nothing_about_people_or_keys_in_the_logs",
+   "ok": true,
+   "from": "tests-live-scenarios/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_after_sc_1",
+   "ok": true,
+   "from": "tests-live-scenarios/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "nfr_27_after_sc_2",
+   "ok": true,
+   "from": "tests-live-scenarios/logs.txt"
+  }
+ ]
+}

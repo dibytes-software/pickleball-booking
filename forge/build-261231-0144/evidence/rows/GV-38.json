@@ -1,0 +1,27 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "GV-38",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "desk::counter::tests::walk_in::gv_38_a_rejected_sale_gives_its_paper_back",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::money_back::gv_38_a_walk_in_goes_the_same_way",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::money_back::gv_38_reverse_an_approval",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

@@ -1,0 +1,33 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "NFR-29",
+ "dimension": "devops",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "nfr_29_nothing_reaches_the_test_copy_unless_every_job_passed",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_29_a_red_step_cannot_be_forgiven",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_29_the_test_copy_gets_a_version_also_when_main_has_other_workflows",
+   "ok": true,
+   "from": "tests-parts/put-live.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_29_put_live_takes_only_a_version_that_passed_on_the_test_copy",
+   "ok": true,
+   "from": "tests-parts/put-live.txt"
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+run 3, 10 minutes, milliseconds: p(50) 1.9  p(95) 3.4  p(99) 5.9  max 49.4
+requests 27010, failed 0, dropped 0, holds 200
+  day     p(50) 2.7  p(95) 3.5  p(99) 6.3  max 40.2
+  venue   p(50) 1.2  p(95) 1.6  p(99) 3.3  max 7.2
+  quote   p(50) 1.1  p(95) 1.7  p(99) 3.5  max 13.8
+  hold    p(50) 5.2  p(95) 9.4  p(99) 34.0  max 49.4
+  booking p(50) 1.8  p(95) 2.8  p(99) 4.8  max 10.6
+test nfr_1_run_3 ... ok
+test data_workload_pinned_run_3 ... ok
+test nfr_2_run_3 ... ok
+test data_slo_open_load_run_3 ... ok

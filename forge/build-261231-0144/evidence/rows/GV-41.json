@@ -1,0 +1,33 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "GV-41",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-37, FR-40, GV-41] three approvals before the permit: the emails hold payment receipts with the required words; a paper number takes a booking off the missing list and counts only once; with two numbers typed exactly one booking is left",
+   "ok": true,
+   "from": "tests-live-papers/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::by_hand::tests::gv_41_before_the_permit",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::check_in::gv_41_a_cancelled_paper_number_stays_used",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::by_hand::tests::gv_41_one_paper_in_two_spellings",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

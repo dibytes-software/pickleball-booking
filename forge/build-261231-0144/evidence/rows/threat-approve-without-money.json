@@ -1,0 +1,15 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "threat-approve-without-money",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "desk::payments::tests::decide::threat_approve_without_money",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

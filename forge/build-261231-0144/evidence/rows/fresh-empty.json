@@ -1,0 +1,15 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "fresh-empty",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[fresh-empty, FR-59] a new system holds no court, price, player, booking or sample: every list is empty, \"/\" says that booking is not open yet, and the first sign-in of the owner leads to the setup",
+   "ok": true,
+   "from": "tests-live-owner/live.xml"
+  }
+ ]
+}

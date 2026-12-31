@@ -1,0 +1,45 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "data-workload-pinned",
+ "dimension": "data",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "data_workload_pinned_run_1",
+   "ok": true,
+   "from": "tests-load-1/load.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_workload_pinned_run_2",
+   "ok": true,
+   "from": "tests-load-2/load.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_workload_pinned_run_3",
+   "ok": true,
+   "from": "tests-load-3/load.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_workload_pinned_run_4",
+   "ok": true,
+   "from": "tests-load-4/load.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_workload_pinned_run_5",
+   "ok": true,
+   "from": "tests-load-5/load.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_workload_pinned_verdict_on_the_record",
+   "ok": true,
+   "from": "tests-verdicts/verdicts.txt"
+  }
+ ]
+}

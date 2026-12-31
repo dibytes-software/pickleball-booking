@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-56",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-1] [FR-56] Ana books tonight's court and Ben approves: exactly two emails, the second with a payment receipt until the BIR permit is there",
+   "ok": true,
+   "from": "tests-live-scenarios/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::tests::fr_56_exactly_two_emails_for_sc_1",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-15",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-15] the proofs of 5:01, 5:02 and 5:03 PM stand in this order, the urgent one is marked in its place, and a new one appears within 5 seconds",
+   "ok": true,
+   "from": "tests-live-queue/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::desk::fr_15_the_desk_in_one_look",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

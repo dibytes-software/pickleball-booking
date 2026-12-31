@@ -1,0 +1,21 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-7",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-7] at 15:00 her page says without a reload that the hold ran out, and a second browser holds the hour at once",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-7] [FR-11] at 0:00 the page says that the hold ran out, keeps what was typed and still takes proof",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

@@ -1,0 +1,39 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "venue-photo",
+ "dimension": "ux",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[screen-settings, venue-photo] a new photo of the courts is saved by itself and says so, and however large it was, \"/\" shows it with at most 100 KB",
+   "ok": true,
+   "from": "tests-live-owner/live.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[venue-photo] no photo is loaded on /book and /booking",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[venue-photo] the photo comes before the textures, is small, has words for those who cannot see it, and a credit",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[venue-photo] only the visiting card lies on the photo, over its corner: no other words and no texture (360)",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[venue-photo] only the visiting card lies on the photo, over its corner: no other words and no texture (1280)",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  }
+ ]
+}

@@ -31,13 +31,15 @@ Reading a package's source is free: `~/.cargo/registry/src/*/<name>-<version>/`.
 
 `bash ops/ci-wait.sh` waits for the run of your last push and prints only what failed. Run it in the background and go on with something else.
 
+Beside CI, two runs start every Monday morning and by hand: `load.yml` (the load of NFR-1, five years of data) and `coverage.yml` (at least 80 of 100 lines reached by tests; it says which files are weak).
+
 ## Branches
 
 - You have your own folder (a git worktree) and branch. Work only there. Never touch `C:\dev\pickleball-booking` itself or another agent's folder.
 - You own the files named in your task. Need a change elsewhere? Make it if it is a few obvious lines, otherwise ask in your report.
 - Commit small and often: `feat: …`, `fix: …`, `test: …`, `docs: …`, `ci: …`. No signature lines from tools.
 - When a piece works: `git fetch && git merge origin/main`, push, wait for green, then `gh pr create` with a title such as `feat: holds and proof` and `gh pr merge --squash`. Then go on from the new `origin/main`. Merge early, at the latest after each finished group of features, because others build on it.
-- The title decides the version: `fix:` gives v1.0.1, `feat:` gives v1.1.0, `feat!:` gives v2.0.0, and `docs:`, `test:` or `ci:` give none. After the green run of `main`, `release.yml` writes the version and `CHANGELOG.md` and starts the checks once more for that commit. Only then can the owner put that version live.
+- The title decides the version: `fix:` raises the last number, `feat:` the middle one, `feat!:` the first, and `docs:`, `test:` or `ci:` give none. After the green run of `main`, `release.yml` writes the version and `CHANGELOG.md` and starts the checks once more for that commit. Only then can the owner put that version live.
 - Is `main` red after your merge? Repair it before anything else.
 - Never force-push, never rewrite `main`, never skip a check, never weaken a test to get it green.
 

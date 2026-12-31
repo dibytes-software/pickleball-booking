@@ -1,0 +1,27 @@
+{
+ "note": "CI run 52948598459 of a0e1cf5",
+ "id": "FR-6",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-6, SC-1] two browsers press \"Hold\" for the same hour: one gets the countdown, the other sees \"Someone was faster\" and free times",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::race::fr_6_the_database_refuses_double_bookings",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-6] whoever was slower is offered another court for the same hour, and nothing typed is lost",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}
