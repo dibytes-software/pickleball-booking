@@ -16,6 +16,7 @@ import { Ledger } from '@/ui/pieces'
 import { Warning } from '@/ui/states'
 import { EXTRAS, Extras, extrasOf } from '../../extras'
 import { PaidWith } from '../PaidWith'
+import { Reused, type Used } from '../Reused'
 import { useSlot } from './PickSlot'
 import { slotTime } from './words'
 
@@ -24,6 +25,7 @@ const WALK_IN = z.object({
   email: fields.maybe(fields.email),
   mobile: fields.maybe(fields.mobile),
   reference_number: fields.referenceNumber.optional(),
+  reuse_reason: fields.reason.optional(),
   'paper.number': fields.paperNumber.optional(),
   'paper.date': fields.day.optional(),
   ...EXTRAS,
@@ -41,6 +43,7 @@ function Enter({ day, off, onClose, onDone }: Props & { onDone: (answer: WalkInA
   const client = useQueryClient()
   const [paper, setPaper] = useState(false)
   const [method, setMethod] = useState<Method>('cash')
+  const [used, setUsed] = useState<Used>([]) // for this number and this way of paying
   const [discount, setDiscount] = useState<DiscountKind | null>(null)
   const { fields: slotFields, slot } = useSlot({ start: day, paper })
   const form = useForm(WALK_IN)
@@ -60,6 +63,7 @@ function Enter({ day, off, onClose, onDone }: Props & { onDone: (answer: WalkInA
     },
     onError: (error) => {
       form.mark(error.fields)
+      if (error.code === 'reason_needed') setUsed(error.data as Used)
       if (error.code === 'taken') void client.invalidateQueries({ queryKey: ['desk'] })
     },
   })
@@ -76,10 +80,12 @@ function Enter({ day, off, onClose, onDone }: Props & { onDone: (answer: WalkInA
       reference_number: typed.reference_number ?? null,
       ...extrasOf(typed),
       paper: paper ? { number: typed['paper.number'] ?? '', date: typed['paper.date'] ?? slot.day } : null,
+      reuse_reason: typed.reuse_reason,
     }
     send.mutate({ path: '/api/staff/walk-ins', body })
   }
-  const problem = (send.error && Object.keys(send.error.fields).length === 0 && send.error) || quote.error
+  const refused = send.error && send.error.code !== 'reason_needed' && Object.keys(send.error.fields).length === 0 && send.error
+  const problem = refused || quote.error
 
   return (
     <Panel title="Add a walk-in" form={form.ref} onClose={onClose} onSubmit={submit}>
@@ -104,7 +110,16 @@ function Enter({ day, off, onClose, onDone }: Props & { onDone: (answer: WalkInA
         total="To collect"
         hint="Look at the card first: it has to be in this player's name."
       />
-      <PaidWith method={method} onMethod={setMethod} error={form.errors.reference_number} />
+      <PaidWith
+        method={method}
+        onMethod={(next) => {
+          setMethod(next)
+          setUsed([])
+        }}
+        onNumber={() => setUsed([])}
+        error={form.errors.reference_number}
+      />
+      <Reused used={used} error={form.errors.reuse_reason} asked />
       {amounts && !discount && <Ledger lines={[['To collect', peso(amounts.total)]]} />}
       {problem && <Warning>{problem.message}</Warning>}
       {off && <p className="small">No connection. Write the sale on paper and add it here later.</p>}

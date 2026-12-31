@@ -1,9 +1,9 @@
 import type { Page } from '@playwright/test'
 import type { DoorAnswer } from '../src/lib/api'
 import { noCamera, showToCamera } from './camera'
-import { bookingLine, door, senior } from './desk.fixtures'
+import { bookingLine, door, REASON_NEEDED, senior } from './desk.fixtures'
 import { me, slot, venue } from './fixtures'
-import { never, noConnection, type Api } from './harness'
+import { never, noConnection, refuse, type Api } from './harness'
 import { screens, type State } from './look'
 
 const CHECK_IN = 'POST /api/staff/check-in'
@@ -56,6 +56,17 @@ screens([
     open: async (page) => {
       await type(page)
       await page.getByRole('button', { name: 'No card, ₱114.29 to pay' }).click()
+    },
+  },
+  {
+    ...answered('check-in-no-card-used-before', senior(), 'This reference number was used on 3 Dec.'),
+    prepare: (api) => staff(api).on(CHECK_IN, senior()).on('POST /api/staff/bookings/KT7-42Q/no-card', () => refuse(400, REASON_NEEDED)),
+    open: async (page) => {
+      await type(page)
+      await page.getByRole('button', { name: 'No card, ₱114.29 to pay' }).click()
+      await page.getByRole('button', { name: 'GCash' }).click()
+      await page.getByLabel('Reference number').fill('5021 334 771 209')
+      await page.getByRole('button', { name: '₱114.29 is paid, check in' }).click()
     },
   },
   answered('check-in-already', door('already_in', 'Already checked in at 6:52 PM by Ben'), 'Already checked in at 6:52 PM by Ben'),

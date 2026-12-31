@@ -1,7 +1,7 @@
 //! The private page of one booking. Whoever has the link may see it, so everything here belongs to that one booking.
 
 use axum::extract::State;
-use axum::http::{StatusCode, header};
+use axum::http::header;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use jiff::Timestamp;
@@ -122,18 +122,14 @@ pub async fn document(
     At(id): At<Uuid>,
 ) -> Result<impl IntoResponse, Problem> {
     let row = sqlx::query!(
-        r#"select d.kind as "kind!", d.number as "number?", f.pdf as "pdf?"
-           from sales_document d left join document_file f on f.document_id = d.id where d.id = $1 and d.booking_id = $2"#,
+        "select kind, number from sales_document where id = $1 and booking_id = $2",
         id,
         booking
     )
     .fetch_optional(&app.db)
     .await?
     .ok_or_else(Problem::not_found)?;
-    let pdf = row.pdf.ok_or_else(|| {
-        let message = "This paper is being printed. Please try again in a minute.";
-        Problem::new(StatusCode::NOT_FOUND, "not_ready", message)
-    })?;
+    let pdf = sales::pdf(&app, id, false).await?;
     let name = sales::file_name(&row.kind, row.number);
     Ok(sales::pdf_answer(&name, pdf))
 }

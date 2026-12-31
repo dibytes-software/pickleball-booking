@@ -1,6 +1,6 @@
 import type { CheckInRequest, NoCardRequest } from '../src/lib/api'
 import { noCamera, showToCamera } from './camera'
-import { bookingLine, counter, door, record, senior } from './desk.fixtures'
+import { bookingLine, counter, door, REASON_NEEDED, record, senior } from './desk.fixtures'
 import { me, problem, venue } from './fixtures'
 import { expect, noConnection, refuse, test, type Api } from './harness'
 
@@ -116,6 +116,31 @@ test('[screen-check-in] what was typed instead of a code is looked up under Book
   await page.getByRole('link', { name: 'Look under Bookings' }).click()
   await expect(page.getByLabel('Find a booking')).toHaveValue('Ana Cruz')
   await expect(page).toHaveURL('/staff/bookings')
+})
+
+test('[screen-check-in] no card: a number that was used before asks why, and another way of paying takes the question away', async ({ page, api }) => {
+  const NO_CARD = 'POST /api/staff/bookings/KT7-42Q/no-card'
+  staff(api).on(CHECK_IN, senior()).on(NO_CARD, () => refuse(400, REASON_NEEDED))
+  await noCamera(page, 'NotFoundError')
+  await page.goto('/staff/check-in')
+  await page.getByLabel('Booking code').fill('KT7-42Q')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'No card, ₱114.29 to pay' }).click()
+  await page.getByRole('button', { name: 'GCash' }).click()
+  await page.getByLabel('Reference number').fill('5021 334 771 209')
+  const [paid, why] = [page.getByRole('button', { name: '₱114.29 is paid, check in' }), page.getByLabel('To approve anyway, write why')]
+  await paid.click()
+  await expect(why).toBeFocused()
+  await expect(page.getByText('This reference number was used on 3 Dec.')).toBeVisible()
+  await expect(page.getByText('This proof was used before.')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Maya' }).click()
+  await expect(why).toHaveCount(0)
+  await paid.click()
+  await why.fill('Paid twice, both arrived')
+  api.on(NO_CARD, record({ booking: yes().booking! }))
+  await paid.click()
+  await expect(page.getByText('Court 2, 7 to 8 PM, Ana Reyes, paid')).toBeVisible()
+  expect(api.called(NO_CARD).at(-1)!.postDataJSON() as NoCardRequest).toEqual({ method: 'maya', reference_number: '5021 334 771 209', reuse_reason: 'Paid twice, both arrived' })
 })
 
 test('[screen-check-in] a mistaken check-in is undone where it happened', async ({ page, api }) => {
