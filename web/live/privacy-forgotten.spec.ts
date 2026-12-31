@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { look } from './desk'
 import { bookAddress, bookingCode, expect, h1, hold, someone, subjects, test } from './players'
 import { allRows, cleanUp, newSystem, setClock, sql } from './program'
 import { approve, asOwner, atDesk, openPayment, payment, paysOnline, pressWithCode, receipt, startInvoices } from './staff'
@@ -69,13 +70,13 @@ test("[FR-61] the clean-up of the night: a hold that ran out 31 days ago and a s
   await hold(await visit(bookAddress('2027-03-01 21:00', 2)), { ...someone('Leo'), name: 'Leo Vega' })
   const holds = async () => {
     const ben = await atDesk(visit)
-    await ben.goto('/staff/bookings?q=Leo%20Vega')
+    await look(ben, 'Leo Vega')
     return ben.getByRole('main')
   }
   await cleanUp('2027-03-31') // 30 days
   await expect(await holds()).toContainText('Hold ran out')
   await cleanUp('2027-04-01') // 31 days
-  await expect(await holds()).toContainText('Nothing found.')
+  await expect(await holds()).toContainText('Nothing found for Leo Vega')
 
   await setClock('2027-08-31 17:00')
   let { page: carla } = await asOwner(visit)

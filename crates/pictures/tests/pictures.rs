@@ -9,7 +9,9 @@ use image::{
     ExtendedColorType, GrayImage, ImageEncoder, ImageFormat, ImageReader, Rgb, RgbImage, Rgba,
     RgbaImage,
 };
-use pictures::{MAX_BYTES, PictureError, SAME_PICTURE_LIMIT, difference, take, take_photo};
+use pictures::{
+    MAX_BYTES, PictureError, SAME_PICTURE_LIMIT, difference, is_same, take, take_photo,
+};
 
 fn png(image: &RgbImage) -> Vec<u8> {
     let mut out = Cursor::new(Vec::new());
@@ -286,6 +288,70 @@ fn gv_35_pictures_of_another_shape_are_never_the_same() {
         assert!(difference(&phone.fingerprint, &other.fingerprint) >= SAME_PICTURE_LIMIT);
     }
     assert!(difference(&phone.fingerprint, b"no fingerprint") >= SAME_PICTURE_LIMIT);
+}
+
+/// The plain way: unpack both, then compare cell by cell.
+fn cell_by_cell(a: &[u8], b: &[u8]) -> u32 {
+    let unpack = |print: &[u8]| {
+        let (mut cells, mut runs) = (Vec::new(), print[8..].iter());
+        while let Some(byte) = runs.next() {
+            let length = match byte & 15 {
+                15 => usize::from(*runs.next().unwrap()) + 16,
+                n => usize::from(n) + 1,
+            };
+            cells.resize(cells.len() + length, byte >> 4);
+        }
+        assert_eq!(cells.len(), 128 * 277);
+        cells
+    };
+    let (a, b) = (unpack(a), unpack(b));
+    a.iter()
+        .zip(&b)
+        .filter(|(a, b)| a.abs_diff(**b) >= 3)
+        .count() as u32
+}
+
+#[test]
+fn gv_35_the_quick_comparison_answers_like_the_plain_one() {
+    let mut prints = Vec::new();
+    for sheet in receipts(true).iter().chain(&receipts(false)) {
+        prints.push(take(&png(sheet)).unwrap().fingerprint);
+        // From hardly changed to not recognised any more, so that there are pairs on both sides of every limit.
+        for (width, height, quality) in [(737, 1595, 75), (585, 1266, 70), (390, 844, 40)] {
+            let copy = imageops::resize(sheet, width, height, FilterType::Lanczos3);
+            prints.push(take(&jpeg(&copy, quality)).unwrap().fingerprint);
+        }
+    }
+    let (mut same, mut others) = (0, 0);
+    for a in &prints {
+        for b in &prints {
+            let cells = cell_by_cell(a, b);
+            assert_eq!(difference(a, b), cells);
+            for limit in [1, SAME_PICTURE_LIMIT, cells, cells + 1] {
+                assert_eq!(is_same(a, b, limit), cells < limit, "{cells} of {limit}");
+            }
+            *(if cells < SAME_PICTURE_LIMIT {
+                &mut same
+            } else {
+                &mut others
+            }) += 1;
+        }
+    }
+    assert!(
+        same > prints.len() && others > prints.len(),
+        "{same} {others}"
+    );
+
+    let whole = &prints[0];
+    for broken in [
+        &whole[..whole.len() - 1],
+        &[&whole[..], &[0x0f]].concat(),
+        &whole[..8],
+        b"",
+    ] {
+        assert!(!is_same(whole, broken, SAME_PICTURE_LIMIT));
+        assert!(!is_same(broken, whole, SAME_PICTURE_LIMIT));
+    }
 }
 
 #[test]

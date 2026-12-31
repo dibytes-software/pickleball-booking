@@ -85,6 +85,12 @@ knows_itself_alive() {
   docker inspect booking-under-test --format '{{json .State.Health}}'
   return 1
 }
+# In the program for tests the same request moves the clock. Here nobody knows the address.
+no_clock_for_tests() {
+  [ "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/healthz)" = 200 ]
+  [ "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/test/clock -H 'content-type: application/json' \
+    -H 'origin: http://localhost:8080' -d '{"at":"2027-03-03T19:00:00+08:00","runs":true}')" = 405 ]
+}
 
 check configuration_does_not_start_without_a_required_setting names_each_missing_setting
 check configuration_test_copy_needs_the_owners_address test_copy_needs_the_owners_address
@@ -95,4 +101,5 @@ check image_can_make_a_copy can_make_a_copy
 check image_starts_answers_and_stops starts_answers_and_stops
 away
 check image_knows_itself_alive knows_itself_alive
+check image_has_no_clock_for_tests no_clock_for_tests
 exit $failed

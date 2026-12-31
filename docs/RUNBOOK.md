@@ -352,7 +352,7 @@ The only owner, without phone and codes:
 ## 9. Closing down
 
 1. Block all courts from the last day on, and settle every open booking under **To settle**.
-2. **Settings**, **Personal data**, **Download everything**. It is one file with the whole database, spreadsheets and every invoice. Open it, and look at the last invoice. `READ-ME.txt` in it says how to load the database into an empty PostgreSQL 18.
+2. **Settings**, **Personal data**, **Download everything**. It asks for the code from your authenticator app. It is one file with the whole database, spreadsheets and every invoice. The download begins after some minutes. Open it, and look at the last invoice. `READ-ME.txt` in it says how to load the database into an empty PostgreSQL 18. It also holds links and passwords, so keep it like `copies-key.txt`.
 3. Copy the folder `tax_archive` and `copies-key.txt` to two disks. Keep them **10 years after the year of the last sale**, in the Philippines.
 4. Tell your accountant. The BIR certificate, permit and unused invoice numbers have to be cancelled.
 5. Tell players on the start page and by the venue's own channels whom they can write to.
@@ -375,7 +375,7 @@ These can only be shown on a real test copy. Everything for them is prepared; no
 | NFR-31 | During the restore of way A: enter both lines of step 3 with the new service's name | `/readyz` says `ready`, and the password is sealed again | |
 | data-copy-philippines | Restart the computer in the Philippines in the evening and let nobody sign in | After 6 AM the new night is in the folder, and `nightly-copy` is green | |
 | NFR-21 | Replace every secret in the table of part 6 | Within 1 hour, the app works, the old ones are refused | |
-| NFR-21 | `psql` with the address of `postgres` from your own computer | No connection | |
+| NFR-21, threat-database-attack | `psql` with the address of `postgres` from your own computer | No connection | |
 | NFR-30 | Let the test copy run for 7 days with some bookings each day, then open **Usage** | 20 dollars a month or less | |
 | NFR-24, watch-1 | Service `app`, three dots, **Remove** the deployment | A message within 10 minutes | |
 | watch-2 | Enter a wrong `COPY_KEY_SECRET` | A message within 100 minutes after the last copy | |

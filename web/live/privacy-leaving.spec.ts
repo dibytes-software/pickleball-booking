@@ -42,11 +42,7 @@ test('[SC-12] [FR-62] Carla downloads everything, and an empty PostgreSQL 18 has
   // 1. she downloads everything
   await page.goto('/staff/settings')
   await page.getByRole('link', { name: 'Personal data' }).click()
-  await page.getByRole('heading', { name: 'Everything as one file' }).waitFor()
-  const link = page.getByRole('link', { name: 'Download everything' })
-  // ponytail: a link today, and a button that asks for a code as soon as that is merged. Then only the button stays here.
-  const press = async () => ((await link.isVisible()) ? link.click() : pressWithCode(carla, 'Download everything'))
-  const [file] = await Promise.all([page.waitForEvent('download'), press()])
+  const [file] = await Promise.all([page.waitForEvent('download'), pressWithCode(carla, 'Download everything')])
   expect(file.suggestedFilename()).toBe('everything-2027-08-16.zip')
   const folder = info.outputPath('everything')
   execFileSync('unzip', ['-q', await file.path(), '-d', folder])
@@ -73,6 +69,7 @@ test('[SC-12] [FR-62] Carla downloads everything, and an empty PostgreSQL 18 has
     expect.stringMatching(/^payment\|rejected\|1\|/),
   ])
   expect(sql(BOOKS, EMPTY)).toBe(books)
+  expect(sql('select count(*) from document_file', EMPTY)).toBe('0') // the PDFs lie in files/ already
 
   // six months after the last game: nobody can be reached or found any more, and no private link works
   await cleanUp('2028-02-17')
