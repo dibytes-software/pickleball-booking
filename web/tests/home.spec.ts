@@ -41,6 +41,22 @@ test('with forced colours the chosen day, hour and court still differ from the o
   for (const [chosen, other] of [['Today', 'Tomorrow'], [/^7 ?PM/, /^8 ?PM/], ['Court 2', 'Court 5']]) expect(await back(chosen)).not.toBe(await back(other))
 })
 
+test('at 360 pixels the three days stand in one row and the main button in the first view; a wide page has no loose link', async ({ page, api }) => {
+  evening(api)
+  const box = async (role: 'button' | 'link' | 'main', name?: string) => (await page.getByRole(role, { name }).boundingBox())!
+  await page.setViewportSize({ width: 360, height: 740 })
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: 'Book Court 2' })).toBeInViewport({ ratio: 1 })
+  const days = await Promise.all(['Today', 'Tomorrow', 'Another day'].map((name) => box('button', name)))
+  expect(new Set(days.map(({ y }) => y)).size).toBe(1)
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  const [main, mine, more] = [await box('main'), await box('link', 'My booking'), await box('link', 'Prices, rules and privacy')]
+  expect(Math.abs(mine.x + mine.width - main.x - main.width)).toBeLessThan(2)
+  expect(mine.y + mine.height).toBeLessThanOrEqual((await page.getByRole('heading', { level: 1 }).boundingBox())!.y)
+  expect(more.y).toBeLessThan(560)
+})
+
 test('[FR-2] day 30, Court 2 and four hours in a row lead to the details; a fifth hour and a gap do not', async ({ page, api }) => {
   evening(api).on(`GET /api/days/${LAST_DAY}`, dayView(LAST_DAY)).on('GET /api/days/2027-03-05', dayView('2027-03-05'))
   await page.goto('/')
