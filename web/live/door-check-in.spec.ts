@@ -55,18 +55,21 @@ test('[SC-5, FR-25, FR-26] at the door: Ana\'s code is good once and can be undo
   const door = await atDesk(visit, 'Ben', '/staff/check-in')
   await door.setViewportSize({ width: 360, height: 740 })
   const undo = door.getByRole('button', { name: 'Undo the check-in' })
+  // The button says "Undoing" until the server answers. Whoever leaves the page before that stops the request.
+  const takeBack = async () => {
+    await Promise.all([door.waitForResponse('**/undo-check-in'), undo.click()])
+    await expect(undo).toHaveCount(0)
+  }
   const paid = 'Court 2, 7 to 8 PM, Ana Puerta, paid'
   await expect(await scan(door, hers)).toContainText(paid)
-  await undo.click()
-  await expect(undo).toHaveCount(0)
+  await takeBack()
 
   // the camera fails
   await noCamera(door, 'NotFoundError')
   await door.goto('/staff/check-in')
   await expect(door.getByText('There is no camera to use here. Type the code.')).toBeVisible()
   await expect(await typeCode(door, ana.code)).toContainText(paid)
-  await undo.click()
-  await expect(undo).toHaveCount(0)
+  await takeBack()
   await door.goto('/staff/bookings')
   await door.getByLabel('Find a booking').fill('Ana Puerta')
   await door.getByRole('list', { name: 'Bookings' }).getByRole('link', { name: ana.code }).click()
