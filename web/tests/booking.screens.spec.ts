@@ -53,5 +53,11 @@ screens([
     prepare: (api) => api.on('GET /api/venue', venue()).on('GET /api/booking', () => refuse(404, problem('not_found', 'Not found.'))),
     says: 'We cannot find this booking',
   },
+  {
+    name: 'booking-replaced-link',
+    path,
+    prepare: (api) => api.on('GET /api/venue', venue()).on('GET /api/booking', () => refuse(410, problem('link_replaced', 'This link was replaced.'))),
+    says: 'This link was replaced',
+  },
   { name: 'booking-no-link', path: '/booking', prepare: (api) => api.on('GET /api/venue', venue()), says: 'Open the link from our email' },
 ])

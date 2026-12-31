@@ -10,6 +10,7 @@
 //! | not_accepted | the payment is still rejected, and no newer one of these waits |
 //! | closed_court | the money for the closed hours still waits for an answer |
 //! | new_time | the booking is confirmed, and no newer one of these waits |
+//! | new_link | the booking has a link, and no newer one of these waits |
 //! | money_back, account_changed, trouble | always |
 //! | set_password | its link still works, and no newer link was sent |
 //! | todays_bookings | the venue has not closed that day |
@@ -96,7 +97,7 @@ pub async fn write(
     }
     .unzip();
     let booking = match due.booking {
-        Some(id) => booking(app, db, id).await?,
+        Some(id) => booking(app, db, id, due.id).await?,
         None => None,
     };
     let writer = Writer {
@@ -112,6 +113,7 @@ pub async fn write(
         ("not_accepted", Some(b)) => writer.not_accepted(b),
         ("closed_court", Some(b)) => writer.closed_court(b),
         ("new_time", Some(b)) => writer.new_time(b),
+        ("new_link", Some(b)) => writer.new_link(b),
         ("money_back", Some(b)) => writer.money_back(b),
         ("waited_long", Some(b)) => writer.waited_long(b),
         ("set_password", _) => writer.set_password(),
@@ -174,7 +176,12 @@ struct Booking {
     answered: bool,
 }
 
-async fn booking(app: &App, db: &mut PgConnection, id: Uuid) -> Result<Option<Booking>, Problem> {
+async fn booking(
+    app: &App,
+    db: &mut PgConnection,
+    id: Uuid,
+    email: Uuid,
+) -> Result<Option<Booking>, Problem> {
     let Some(line) = bookings::lines(db, &[id]).await?.pop() else {
         return Ok(None);
     };
@@ -182,12 +189,18 @@ async fn booking(app: &App, db: &mut PgConnection, id: Uuid) -> Result<Option<Bo
         r#"select b.link_secret, b.proof_at, b.discount_kind, b.card_seen_at,
              (select d.token from door_code d where d.booking_id = b.id and d.replaced_at is null) as door,
              (select bool_and(t.closed_at is not null) from to_settle t
-              where t.booking_id = b.id and t.why = 'closed_court') as answered
+              where t.booking_id = b.id and t.why = 'closed_court') as answered,
+             exists (select from email e where e.id = $2 and e.staff_id is null and e.to_address <> b.email) as "moved!"
            from booking b where b.id = $1"#,
-        id
+        id,
+        email
     )
     .fetch_one(&mut *db)
     .await?;
+    if b.moved {
+        // The new link must not go to the old address. The next try takes the new one.
+        return Err(Problem::broken("address corrected while its email left"));
+    }
     let card = b.discount_kind.and_then(|kind| kind.parse().ok());
     let without_card = rules::to_pay_without_card(&bookings::paid_for(db, id).await?);
     Ok(Some(Booking {
@@ -485,6 +498,27 @@ impl Writer<'_> {
             "Your new time",
             first.into_iter().chain(self.ending(b)).collect(),
         )
+    }
+
+    /// The address of the booking was corrected.
+    fn new_link(&self, b: &Booking) -> Option<Sheet> {
+        if self.due.newer || b.link.is_none() {
+            return None;
+        }
+        let mut pieces = vec![say(
+            "Your booking has this email address now, and with it a new private link. An older link no longer works.",
+        )];
+        if b.is(&["confirmed"]) {
+            pieces.push(say(
+                "Please use this QR code at the door. An older one no longer works.",
+            ));
+            pieces.push(b.at_the_door());
+            pieces.push(b.facts([]));
+        } else {
+            pieces.push(b.facts([b.code()]));
+        }
+        pieces.extend(self.ending(b));
+        sheet("Your booking has a new link", pieces)
     }
 
     fn money_back(&self, b: &Booking) -> Option<Sheet> {

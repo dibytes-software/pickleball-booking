@@ -6,7 +6,7 @@ use std::time::Duration;
 use axum::body::Bytes;
 use axum::extract::multipart::{MultipartError, MultipartRejection};
 use axum::extract::{Multipart, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::{Extension, Json};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
@@ -18,12 +18,14 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::booking::player_booking;
+use super::hold::{Person, refuse_too_many_hours, take_turns};
 use crate::activity::{self, By, Entry};
 use crate::auth::{self, Linked};
 use crate::desk::payments::settle;
 use crate::error::check;
 use crate::mail::{self, Letter};
 use crate::once::Once;
+use crate::people::access::client_address;
 use crate::{App, Problem, bookings};
 
 /// The largest picture and a little for the other fields.
@@ -64,6 +66,7 @@ struct Held {
 pub async fn send(
     State(app): State<App>,
     Extension(Linked(id)): Extension<Linked>,
+    headers: HeaderMap,
     once: Once,
     form: Result<Multipart, MultipartRejection>,
 ) -> Result<Json<Value>, Problem> {
@@ -71,7 +74,10 @@ pub async fn send(
     let proof = checked(&app, form).await?;
     // Two late proofs for the same hour would otherwise each lock their own booking and then wait for the other's.
     bookings::sweep(&app).await?;
+    let connection = client_address(&app, &headers);
     let mut tx = app.db.begin().await?;
+    let person = person(&mut tx, id).await?;
+    take_turns(&mut tx, &person, connection).await?;
     let held = lock(&mut tx, id).await?;
     // The clock counts from here, because someone else may have had the booking until now.
     let now = app.clock.now();
@@ -84,7 +90,15 @@ pub async fn send(
         let message = "We already have your proof for this booking.";
         return Err(Problem::conflict("already_sent", message));
     }
-    let has_court = keeps_court(&mut tx, now, &held).await?;
+    let taken_again = keeps_court(&mut tx, now, &held).await?;
+    if let Some(hours @ 1..) = taken_again {
+        // Like a new hold. Otherwise a hold that ran out would be a way around the limit.
+        refuse_too_many_hours(&app, &mut tx, now, &person, connection, hours).await?;
+        app.players
+            .holds
+            .add(connection, id, rules::hold_ends_at(now));
+    }
+    let has_court = taken_again.is_some();
     save(&mut tx, now, &held, &proof, has_court).await?;
     tell(&mut tx, now, &held, has_court).await?;
     let answer = player_booking(&mut tx, now, id).await?;
@@ -102,6 +116,19 @@ pub async fn send(
     let answer = once.after(&mut tx, &answer).await?;
     tx.commit().await?;
     Ok(Json(answer))
+}
+
+async fn person(db: &mut PgConnection, id: Uuid) -> sqlx::Result<Person> {
+    let row = sqlx::query!(
+        "select email_key, mobile_key from booking where id = $1",
+        id
+    )
+    .fetch_one(db)
+    .await?;
+    Ok((
+        row.email_key.unwrap_or_default(),
+        row.mobile_key.unwrap_or_default(),
+    ))
 }
 
 async fn lock(db: &mut PgConnection, id: Uuid) -> Result<Held, Problem> {
@@ -223,16 +250,21 @@ pub async fn made_anew(
     work.await.map_err(|_| Problem::broken("picture"))
 }
 
-/// In time: the hours stay hers. Late: she gets them back if nobody has them and play has not started.
-async fn keeps_court(db: &mut PgConnection, now: Timestamp, held: &Held) -> sqlx::Result<bool> {
+/// In time: the hours stay hers. Late: she gets them back if nobody has them and play has not started. Says how many
+/// were taken again, which is 0 in time. `None`: she has no court.
+async fn keeps_court(
+    db: &mut PgConnection,
+    now: Timestamp,
+    held: &Held,
+) -> sqlx::Result<Option<usize>> {
     // A hold that was ended has lost its hours, whatever its time says: a block ends it early.
     let ends_at = if held.state == "held" {
         held.hold_ends_at
     } else {
         held.hold_ends_at.min(now)
     };
-    let has_court = match rules::proof_timing(now, ends_at, held.starts_at) {
-        ProofTiming::InTime => true,
+    let taken_again = match rules::proof_timing(now, ends_at, held.starts_at) {
+        ProofTiming::InTime => Some(0),
         ProofTiming::Late => {
             let hours = sqlx::query_scalar!(
                 "select starts_at from booking_line where booking_id = $1 order by 1",
@@ -245,14 +277,14 @@ async fn keeps_court(db: &mut PgConnection, now: Timestamp, held: &Held) -> sqlx
             bookings::free_hours(db, held.id).await?;
             let court = Some(held.court);
             let taken = bookings::take_hours(db, held.id, court, &hours).await?;
-            taken.is_some()
+            taken.map(|_| hours.len())
         }
-        ProofTiming::PlayStarted => false,
+        ProofTiming::PlayStarted => None,
     };
-    if !has_court {
+    if taken_again.is_none() {
         bookings::free_hours(db, held.id).await?;
     }
-    Ok(has_court)
+    Ok(taken_again)
 }
 
 /// The new state, the payment with its picture, and without a court the entry on the "To settle" list.
