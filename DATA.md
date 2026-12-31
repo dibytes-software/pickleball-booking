@@ -127,7 +127,7 @@ Pages are not copies either. The desk asks again every 5 seconds and shows the t
 - Late proof locks the booking first, then claims the hours again. The key decides, as for everybody else.
 - A number on paper is used once. The unique key on the booking refuses it while a booking has it, and `cancelled_paper_number` after its invoice was cancelled. A number that was only mistyped is free again, and so is the number of a rejected booking, which only stays noted there. Zeros in front and letter case do not count: `paper_key` makes "000123" and "123" one number.
 - The number series is one row per document kind. It is updated in the same transaction as the document, so a failed approval gives its number back. Two approvals wait for each other for a few milliseconds.
-- The limit of 2 unpaid holds takes a lock per email and mobile number, because two tabs could otherwise both see "one so far".
+- The limits of 2 unpaid holds and of 8 open court hours take a lock per email and mobile number, because two tabs could otherwise both see "one so far". The limits for one internet connection are counted in memory; a restart forgets them ([#133](https://github.com/dibytes-software/pickleball-booking/issues/133)).
 
 ## Evolution
 
@@ -154,7 +154,7 @@ Pages are not copies either. The desk asks again every 5 seconds and shows the t
 
 The clean-up runs every night at 3 AM and writes what it deleted, as counts, to the log. The exact dates are in GV-57.
 
-Deleting a person on request clears email, mobile number, private link and picture at once. A name, an ID number and a reference number that belong to an invoice stay, because the tax rules ask for them, and the page says so.
+Deleting a person on request clears email, mobile number, private link, replaced links (`booking.old_links`) and picture at once. A name, an ID number and a reference number that belong to an invoice stay, because the tax rules ask for them, and the page says so.
 
 ## Trade-offs
 
