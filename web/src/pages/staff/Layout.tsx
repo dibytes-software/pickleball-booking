@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLayoutEffect, type ReactNode } from 'react'
-import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, useOutletContext } from 'react-router'
+import { Navigate, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate, useOutletContext } from 'react-router'
 import type { Me } from '@/lib/api'
 import { meQuery, venueQuery } from '@/lib/queries'
 import { useSend } from '@/lib/send'
@@ -50,9 +50,9 @@ export function StaffPage({ title, beside, children }: { title: string; beside?:
   const bar = (
     <nav className="top" aria-label="Main">
       {venue.data?.trade_name && (
-        <Link to="/staff" className="wordmark bz-foil">
+        <NavLink to="/staff" end className="wordmark bz-foil">
           {venue.data.trade_name}
-        </Link>
+        </NavLink>
       )}
       <NavLink to="/staff" end>
         Desk

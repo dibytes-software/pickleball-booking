@@ -109,3 +109,22 @@ test('[FR-47] within 2 taps of the first page: name, address, phone, email, pric
   await certificate.click()
   await expect((await large).locator('img')).toBeVisible()
 })
+
+test('no page of the player asks for anything that the program refuses, whatever date and time zone the phone has', async ({ visit }) => {
+  await setClock('2027-04-06 20:10')
+  const details = bookAddress('2027-04-06 21:00')
+  const page = await visit(details, { timezoneId: 'Pacific/Honolulu' })
+  await hold(page)
+  const asked: string[] = []
+  page.on('response', (answer) => asked.push(`${answer.status()} ${new URL(answer.url()).pathname}`))
+  const addresses = ['/', '/about', details, page.url()]
+  for (const wrong of ['2027-03-20 12:00', '2027-06-20 12:00']) {
+    await page.clock.setSystemTime(new Date(momentIn(wrong)))
+    for (const address of addresses) {
+      await page.goto(address, { waitUntil: 'networkidle' })
+      await expect(h1(page)).toBeVisible()
+    }
+  }
+  expect(asked).toContain('200 /api/days/2027-04-06')
+  expect(asked.filter((answer) => /^[45]/.test(answer))).toEqual([])
+})
