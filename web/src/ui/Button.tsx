@@ -1,4 +1,4 @@
-import { Slot } from 'radix-ui'
+import { Slot } from '@radix-ui/react-slot'
 import { useEffect, useState, type ComponentProps, type MouseEvent } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -20,7 +20,7 @@ export type ButtonProps = ComponentProps<'button'> & {
 export function Button({ look = 'quiet', wide, busy, asChild, className, onClick, children, ...rest }: ButtonProps) {
   const main = look === 'main' || look === 'main-on-paper'
   const shared = { className: cn('bz-btn', LOOKS[look], wide && 'wide', className), 'data-primary': main || undefined }
-  if (asChild) return <Slot.Root {...shared} onClick={onClick} {...rest}>{children}</Slot.Root>
+  if (asChild) return <Slot {...shared} onClick={onClick} {...rest}>{children}</Slot>
   const press = (event: MouseEvent<HTMLButtonElement>) => (busy ? event.preventDefault() : onClick?.(event))
   return (
     <button type="button" {...shared} aria-disabled={busy ? true : undefined} onClick={press} {...rest}>
