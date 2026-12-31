@@ -141,8 +141,8 @@ function Form({ hours, asked }: { hours: Moment[]; asked: number | null }) {
         />
         <p className="small">
           We need your details to keep the court for you and to reach you. Email and mobile number are deleted 6 months after you play.{' '}
-          <Link to="/about#privacy" className="bz-link">
-            How we use your details
+          <Link to="/about#privacy" target="_blank" className="bz-link">
+            How we use your details<span className="sr-only">, opens in a new tab</span>
           </Link>
         </p>
         {problem && (
