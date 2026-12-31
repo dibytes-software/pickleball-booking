@@ -106,7 +106,9 @@
   body:has(> .on-paper) { display: block; min-height: 0 }
   body:has(> .on-paper) > :not(.on-paper) { display: none }
 }
-.on-paper { page: sales; width: 100%; table-layout: fixed; border-collapse: collapse; font: 500 7.5pt/1.25 var(--font-serif); color: var(--green) }
+.on-paper { page: sales; font: 500 7pt/1.25 var(--font-serif); color: var(--green) }
+.on-paper table { width: 100%; table-layout: fixed; border-collapse: collapse }
+.on-paper table + table { break-before: page }
 .on-paper :is(th, td) { padding: 1mm .8mm; border-bottom: .5pt solid; text-align: left; vertical-align: top; overflow-wrap: anywhere }
 .on-paper th { font-weight: 600 }
 .on-paper th[colspan] { font-size: 9.5pt }

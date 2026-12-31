@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Day } from '@/lib/api'
 import { addDays } from '@/lib/format'
+import { addDays } from '@/lib/format'
 import { file } from '@/lib/http'
 import { save } from '@/lib/save'
 import { Button } from '@/ui/Button'
@@ -11,9 +12,11 @@ import { Warning } from '@/ui/states'
 import { settingsQuery } from '../settings/settings'
 import { SalesOnPaper, type Paper } from './SalesOnPaper'
 
+/** The longest quarter. A year of a full venue is more than a browser can print at once: half a year fails. */
+const MOST_DAYS = 92
 const LISTS = [
   { file: 'sales', name: 'Sales', what: 'Every invoice and credit memo' },
-  { file: 'print', name: 'Sales list on paper', what: 'The same rows and their total, to print on A4' },
+  { file: 'print', name: 'Sales list on paper', what: 'The same rows and their total, to print on A4. Up to 3 months at a time' },
   { file: 'discounts', name: 'Discount sales', what: 'Names and ID numbers, as the tax rules ask' },
   { file: 'bookings', name: 'Bookings', what: 'By the day of play' },
   { file: 'payments', name: 'Payments', what: 'Money that came in and refunds' },
@@ -59,7 +62,7 @@ export function Downloads({ today }: { today: Day }) {
               <span className="block small">{what}</span>
             </span>
             <Button
-              disabled={!days.from || !days.to || days.from > days.to}
+              disabled={!days.from || !days.to || days.from > days.to || (list === 'print' && days.to > addDays(days.from, MOST_DAYS - 1))}
               busy={get.isPending && get.variables === list && 'Loading'}
               aria-label={get.isPending && get.variables === list ? undefined : `${list === 'print' ? 'Print' : 'Download'} ${name}`}
               onClick={() => !get.isPending && get.mutate(list)}
