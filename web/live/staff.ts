@@ -148,6 +148,14 @@ export async function receipt(page: Page, reference: string) {
   return picture
 }
 
+/** Adds what the wallet shows and its number, and presses "Send proof". */
+export async function sendsReceipt(page: Page, reference: string, buffer?: Buffer) {
+  const screenshot = { name: 'screenshot.png', mimeType: 'image/png', buffer: buffer ?? (await receipt(page, reference)) }
+  await page.getByLabel('Add your screenshot').setInputFiles(screenshot)
+  await page.getByLabel('Reference number').fill(reference)
+  await proofButton(page).click()
+}
+
 /** `card`: the ID number of a senior citizen, for the legal discount. */
 export type Proof = { court: number; hours?: number; reference?: string; picture?: Buffer; card?: string }
 
@@ -161,10 +169,7 @@ export async function paysOnline(visit: Visit, name: string, from: string, { cou
     await page.getByLabel('ID number').fill(card)
   }
   await hold(page, person)
-  const buffer = picture ?? (await receipt(page, reference))
-  await page.getByLabel('Add your screenshot').setInputFiles({ name: 'screenshot.png', mimeType: 'image/png', buffer })
-  await page.getByLabel('Reference number').fill(reference)
-  await proofButton(page).click()
+  await sendsReceipt(page, reference, picture)
   await expect(h1(page)).toHaveText("We're checking your payment")
   return { page, person, reference }
 }
