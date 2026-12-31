@@ -217,7 +217,7 @@ for (const [why, answer, words] of [
     await save.click()
     await expect(page.getByRole('alert')).toHaveText(words)
     await page.clock.runFor(11_000) // the page asks for the booking again meanwhile
-    expect(api.called('GET /api/booking').length).toBeGreaterThan(1)
+    await expect.poll(() => api.called('GET /api/booking').length).toBeGreaterThan(1)
     await expect(page.getByRole('alert')).toHaveText(words)
 
     api.on('GET /api/booking/documents/d1', { pdf: true })

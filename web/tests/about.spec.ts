@@ -33,12 +33,13 @@ test('[FR-4] "How we use your details" leads right to that part', async ({ page,
     .on('POST /api/quote', (request) => quote(request.postDataJSON() as QuoteRequest))
   await page.context().route('**/api/**', api.handle) // the new tab asks too
   await page.goto('/book?from=2027-03-03T11:00:00Z&hours=1&court=2')
-  await page.getByLabel('Name').fill('Ana Reyes')
+  const name = page.getByRole('textbox', { name: 'Name' })
+  await name.fill('Ana Reyes')
   const opened = page.waitForEvent('popup')
   await page.getByRole('link', { name: 'How we use your details' }).click()
   const about = await opened
   const part = about.getByRole('heading', { name: 'How we use your details' })
   await expect(part).toBeInViewport()
   await expect(part).toBeFocused()
-  await expect(page.getByLabel('Name')).toHaveValue('Ana Reyes') // what was typed is still there
+  await expect(name).toHaveValue('Ana Reyes') // what was typed is still there
 })
