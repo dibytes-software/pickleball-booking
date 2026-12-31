@@ -7,6 +7,7 @@
 | Audited commit | `a0e1cf528ff4b8fb847aa76658cb717f3a5cc242`, v1.0.2 |
 | Proof | GitHub Actions run 52948598459, every job green, 1587 tests; load run 52951681868, green |
 | The audit's own attacks | run 52936204046 on `part/security`, made on v1.0.0, whose program and pages are the same: two attacks red on purpose. One check of the load test was red by its own fault, see `evidence/attack-tests.txt` |
+| Checked again | M1, L9 and the new private link at `c5571cb`, v1.0.5: `recheck.md` |
 | Where it ran | GitHub's runners, with made-up people and a database that lives for one run |
 | `Cargo.lock` | sha256 `d6a3419dd1e5bd5ae0bf04161fafd160bc7bbeb56140611349385f6be3ee14b6` |
 | `web/package-lock.json` | sha256 `b2a0b7483bd100abd72822ee334fe4a507c011bdf4ee87fbc378dfeab4a9bf5c` |
@@ -31,13 +32,13 @@ Which test proves which row stands in `evidence/rows/`.
 | | Open | Repaired and checked again |
 |---|---|---|
 | Critical, high | 0 | 0 |
-| Medium | 2 (M1, M3) | 3 (M2, M4, M5) |
-| Low | 4 (M2-rest, L6, L8, L9) | 7 (L1 to L5, L7, L10) |
-| Information | 4 (I1 to I4) | |
+| Medium | 1 (M3) | 4 (M1, M2, M4, M5) |
+| Low | 10 (M1-rest, M2-rest, L6, L8, L9-rest, L11 to L15) | 8 (L1 to L5, L7, L9, L10) |
+| Information | 7 (I1 to I7) | |
 
-Details are in `findings.md`, what to do next in `recommendations.md`.
+Details are in `findings.md`, those of M1-rest, L9-rest, L11 to L15 and I5 to I7 in `recheck.md`, what to do next in `recommendations.md`.
 
-M1 needs a word here. The threat "someone holds every court" counts as proven, because the approved limits work exactly as written. The audit's attack still took 80 of the 85 court hours of a day from one connection, because those limits do not count bookings with an unchecked proof. The approved rule is the gap, and only the owner can change it.
+M1 needs a word here. At v1.0.2 the audit's attack took 80 of the 85 court hours of a day from one connection, because the approved limits did not count bookings with an unchecked proof. Since v1.0.4 they do, and the same attack ends at 24 hours. Four connections together still take the day (M1-rest).
 
 ## Checks without a result
 

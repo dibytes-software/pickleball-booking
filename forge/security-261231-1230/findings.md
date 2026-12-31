@@ -2,17 +2,9 @@
 
 At commit `a0e1cf5`, v1.0.2. Severity means the harm to this one venue. "Read" means that the code path was read from end to end, without a test. The attack tests are on `part/security` and never come to `main`; their results are in `evidence/attack-tests.txt`.
 
+M1 and L9 were repaired after this record. `recheck.md` checks that at v1.0.5 and holds what is new: M1-rest, L9-rest, L11 to L15 and I5 to I7.
+
 ## Open
-
-### M1. One connection can take a whole day with invented proofs (medium)
-
-- **Class:** OWASP A06:2025 Insecure Design; ASVS 2.4.1; STRIDE denial of service
-- **Where:** `crates/server/src/public/hold.rs:202`, in `refuse_too_many`. It counts bookings with `state = 'held'` only.
-- **Attack:** hold four hours with an invented name, send any picture as proof, repeat. With the proof the booking becomes `to_check`. It no longer counts for the limit, and its hours stay taken until a clerk rejects it.
-- **Result:** 80 of the 85 court hours of the next day were gone after 20 minutes, with the real limits and one connection. Each proof also sends an email to an address that the attacker chooses.
-- **Proof:** `audit_invented_proofs_do_not_take_a_whole_day`, red
-- **Why not high:** clerks see every such booking in their queue and free the hours by rejecting it. No money and no data is lost.
-- **Smallest repair:** also count bookings in `to_check` that nobody has decided, with their own limit for each connection and person. GV-22 says that a proof makes room for the next hold, so **the owner has to decide**: issue 124. It recommends 24 hours for one connection and 8 for one person, unpaid and unchecked together.
 
 ### M3. main, test-copy and live are not protected at GitHub (medium)
 
@@ -47,14 +39,6 @@ At commit `a0e1cf5`, v1.0.2. Severity means the harm to this one venue. "Read" m
 - **Since then:** the runbook (part 5, B, step 3) says to take a night from the Philippines from before the theft. That is the right step, and it holds since M5 is repaired. L8 needs nothing more than this step.
 - **Rests that stay with L8:** nobody hears that an older night in the storage was changed, because only the newest is compared. And a run between midnight and 4 AM takes a planted folder of that day for the real night. And a tax archive planted before its month is over keeps its place, for ten years under the bucket lock; the nightly check then turns red, because its invoices and log do not agree with the database, and the real archive lies beside it. All of this needs the storage key first, and was read, not tried.
 
-### L9. The list of discounts with ID numbers needs no fresh code (low)
-
-- **Class:** OWASP A01:2025 Broken Access Control; ASVS 7.5.3; STRIDE information disclosure
-- **Where:** `crates/server/src/sales/mod.rs:86`, columns in `crates/server/src/sales/lists.rs:86`
-- **Attack:** with the owner's open session, for example on an unattended computer, load `discounts.csv` for up to 11 years. It holds the names and government ID numbers of seniors and persons with disability. Read, not tried.
-- **Why low:** it needs the owner's session. The other lists leave emails and mobile numbers out on purpose.
-- **Smallest repair:** the same fresh code as "Download everything". The approved rules do not ask for one here, so the owner may also accept it. Issue 122 waits for that decision.
-
 ### For information
 
 - **I1.** `migrations/0005_rights.sql:58` gives the app update and delete on every table that is added later. No table was added since. A new table with records for the tax office has to take these rights away itself. `docs/HANDBOOK.md` says so now, in the part about the server.
@@ -66,6 +50,8 @@ At commit `a0e1cf5`, v1.0.2. Severity means the harm to this one venue. "Read" m
 
 | Finding | Repair | Test on `main` |
 |---|---|---|
+| M1. One connection could take a whole day with invented proofs (medium) | `crates/server/src/public/hold.rs:263`, pull request 165 | `audit_invented_proofs_do_not_take_a_whole_day`, `fr_8_late_proofs_are_no_way_around_the_open_hours`, `fr_8_open_hours_also_hold_at_the_same_moment` |
+| L9. The list of discounts with ID numbers needed no fresh code (low) | `crates/server/src/sales/mod.rs:94`, pull request 166 | `threat_stolen_session_does_not_open_the_data_of_everybody` |
 | M2. "Download everything" needed no fresh code (medium) | `crates/server/src/copies/mod.rs:52`, `pass.rs` | `threat_stolen_session_does_not_open_the_data_of_everybody` |
 | M5. A night that was changed or planted in the storage took the place of the good one in the Philippines, without an alarm (medium, found and repaired in the second round) | `ops/fetch-nightly.ps1:47` and `:56`, pull request 146 | `nfr_10_a_changed_older_night_does_not_replace_the_one_here`, `nfr_10_a_file_added_to_an_older_night_is_not_named_there`, `nfr_10_a_planted_night_of_tomorrow_makes_way_for_the_real_one` |
 | M4. A used reference number gave no warning at the counter (medium) | `crates/server/src/desk/counter/walk_in.rs:206` | `fr_17_a_used_number_at_the_counter_needs_a_reason`, `fr_17_one_number_at_two_counters_at_once` |
@@ -81,5 +67,4 @@ Five repairs that others had under way during part 1 were read again and hold: j
 
 ## Known and decided, so not findings
 
-- An old private link still opens the booking after a mistyped email address is corrected (issue 37, waits for the owner).
 - Wrong sign-in tries do not age out by themselves before a right one or the lock.

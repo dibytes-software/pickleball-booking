@@ -39,9 +39,9 @@ The approved threats stand in `forge/requirements-261230-1357/requirements.md`, 
 
 | | Main danger | Protection | Rest |
 |---|---|---|---|
-| Spoofing | Guessed or stolen sign-in | Lock, limits, second step for the owner, one session per person | None found (L1, L2 repaired) |
+| Spoofing | Guessed or stolen sign-in | Lock, limits, second step for the owner, one session per person | L14, L15 (L1, L2 repaired) |
 | Tampering | Changed invoices, log or release | Rights of the login, chained log, release script | M3, L8, I1 |
-| Repudiation | "I did not approve that" | Every decision in the log, reasons for reused numbers | I3, I4 |
-| Information disclosure | Links, contact details, ID numbers | Guard, links after `#`, fresh code, no personal data in logs | M2-rest, L9, I2 |
-| Denial of service | All courts taken, picture queue full | Limits per person and connection | M1, L6 |
+| Repudiation | "I did not approve that" | Every decision in the log, reasons for reused numbers | I3, I4, I5 |
+| Information disclosure | Links, contact details, ID numbers | Guard, links after `#`, fresh code, no personal data in logs | M2-rest, L9-rest, L11, I2, I7 |
+| Denial of service | All courts taken, picture queue full | Limits per person and connection | M1-rest, L6, L12, L13, I6 |
 | Elevation of privilege | A clerk acts as the owner | One right for each address, tested one by one | None found |
