@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Day } from '@/lib/api'
 import { addDays } from '@/lib/format'
@@ -8,9 +8,15 @@ import { Button } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Card } from '@/ui/pieces'
 import { Warning } from '@/ui/states'
+import { settingsQuery } from '../settings/settings'
+import { SalesOnPaper, type Paper } from './SalesOnPaper'
 
+/** The longest month. When all courts are full it has 2,500 rows, for which Chromium needs 4 s and 0.9 GB; a quarter
+ *  would need 9 s and 1.9 GB. */
+const MOST_DAYS = 31
 const LISTS = [
   { file: 'sales', name: 'Sales', what: 'Every invoice and credit memo' },
+  { file: 'print', name: 'Sales list on paper', what: 'The same rows and their total, to print on A4. One month at a time' },
   { file: 'discounts', name: 'Discount sales', what: 'Names and ID numbers, as the tax rules ask' },
   { file: 'bookings', name: 'Bookings', what: 'By the day of play' },
   { file: 'payments', name: 'Payments', what: 'Money that came in and refunds' },
@@ -20,12 +26,19 @@ const LISTS = [
 /** Spreadsheet files for the bookkeeper, for any days. */
 export function Downloads({ today }: { today: Day }) {
   const [days, setDays] = useState({ from: `${today.slice(0, 7)}-01`, to: today })
+  const [paper, setPaper] = useState<Paper>()
+  const client = useQueryClient()
   const get = useMutation({
-    mutationFn: async (list: string) =>
-      save(await file(`/api/staff/downloads/${list}.csv?from=${days.from}&to=${days.to}`), `${list}-${days.from}-to-${days.to}.csv`),
+    mutationFn: async (list: string) => {
+      const content = await file(`/api/staff/downloads/${list === 'print' ? 'sales' : list}.csv?from=${days.from}&to=${days.to}`)
+      if (list !== 'print') return save(content, `${list}-${days.from}-to-${days.to}.csv`)
+      const { venue } = await client.ensureQueryData(settingsQuery)
+      setPaper({ ...days, venue, csv: await content.text() })
+    },
   })
   const change = (part: Partial<typeof days>) => {
     get.reset()
+    setPaper(undefined)
     setDays((before) => ({ ...before, ...part }))
   }
   const lastMonth = addDays(`${today.slice(0, 7)}-01`, -1) // its last day
@@ -49,20 +62,21 @@ export function Downloads({ today }: { today: Day }) {
               <span className="block small">{what}</span>
             </span>
             <Button
-              disabled={!days.from || !days.to || days.from > days.to}
+              disabled={!days.from || !days.to || days.from > days.to || (list === 'print' && days.to > addDays(days.from, MOST_DAYS - 1))}
               busy={get.isPending && get.variables === list && 'Loading'}
-              aria-label={get.isPending && get.variables === list ? undefined : `Download ${name}`}
+              aria-label={get.isPending && get.variables === list ? undefined : `${list === 'print' ? 'Print' : 'Download'} ${name}`}
               onClick={() => !get.isPending && get.mutate(list)}
             >
-              Download
+              {list === 'print' ? 'Print' : 'Download'}
             </Button>
           </li>
         ))}
       </ul>
       {get.error && !get.error.fields.to && <Warning>{get.error.message}</Warning>}
       <p role="status" className="empty:hidden">
-        {get.isSuccess && 'The file is on your device.'}
+        {get.isSuccess && get.variables !== 'print' && 'The file is on your device.'}
       </p>
+      {paper && <SalesOnPaper paper={paper} />}
     </Card>
   )
 }

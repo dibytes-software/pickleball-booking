@@ -1,0 +1,17 @@
+{
+ "commit": "607fc1058b3ac9397d7c89093066833b170cc780",
+ "run": "52900701218",
+ "note": "security audit",
+ "id": "threat-other-booking",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "public::tests::private::threat_other_booking_opens_for_nobody",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}
