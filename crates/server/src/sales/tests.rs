@@ -408,7 +408,7 @@ async fn fr_34_an_invoice_with_every_item_of_the_table(db: PgPool) {
         );
     }
     for (path, who, status) in [
-        (path.as_str(), &As::Player, StatusCode::UNAUTHORIZED),
+        (path.as_str(), &As::Player, StatusCode::NOT_FOUND),
         ("/api/staff/documents/x", &ben, StatusCode::NOT_FOUND),
         (
             "/api/staff/documents/00000000-0000-7000-8000-000000000009",

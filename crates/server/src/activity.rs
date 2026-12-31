@@ -272,6 +272,12 @@ mod tests {
             (json!({"discount": "valor"}), "discount Medal of Valor"),
             (json!({"state": "to_check"}), "state payment to check"),
             (json!({"why": "wrong_amount"}), "why wrong amount"),
+            (json!({"court": "Court 2"}), "Court 2"),
+            (json!({"court": "Garden"}), "court Garden"),
+            (
+                json!({"courts": ["Court 1", "Court 2"]}),
+                "Court 1, Court 2",
+            ),
         ] {
             let said = sentence("test.done", None, Some(&stored));
             assert_eq!(said, format!("Test done: {words}"));

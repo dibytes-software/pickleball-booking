@@ -22,10 +22,11 @@ async fn open(kit: &Kit, who: &As, id: Uuid) -> Answer {
     (parts.status, parts.headers, body.to_vec())
 }
 
-/// Refused with 401, and nothing of a picture in the answer.
+/// "Not found", as for a payment that never was, and nothing of a picture in the answer.
 async fn assert_closed(kit: &Kit, who: &As, w: &Waiting, why: &str) {
     let (status, headers, body) = open(kit, who, w.payment).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED, "{why}");
+    assert_eq!(status, StatusCode::NOT_FOUND, "{why}");
+    assert_eq!(body, open(kit, who, Uuid::now_v7()).await.2, "{why}");
     assert_eq!(headers[header::CONTENT_TYPE], "application/json", "{why}");
     assert!(image::guess_format(&body).is_err(), "{why}");
 }
