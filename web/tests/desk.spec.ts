@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { ApproveRequest, BlockRequest, RejectRequest, WalkInRequest } from '../src/lib/api'
 import { momentOf } from '../src/lib/format'
-import { ANA, block, counter, decided, desk, deskDay, door, hits, LEO, line, MIA, payment, RAMON, REASON_NEEDED, reused, walkedIn } from './desk.fixtures'
+import { ANA, block, counter, decided, desk, deskDay, door, hits, LEO, line, MIA, payment, RAMON, REASON_NEEDED, record, reused, walkedIn } from './desk.fixtures'
 import { problem, TODAY } from './fixtures'
 import { expect, noConnection, refuse, test } from './harness'
 
@@ -17,7 +17,7 @@ const approve = (page: Page) => page.getByRole('button', { name: 'Money arrived,
 test.beforeEach(({ page }) => page.setViewportSize(WIDE))
 
 test('[screen-desk] the queue, the open payment with its screenshot and five courts are in view at 1280 by 800', async ({ page, api }) => {
-  counter(api).on('GET /api/staff/payments/p1', reused())
+  counter(api).on('GET /api/staff/payments/p1', { ...reused(), paper_invoice: true })
   await page.goto('/staff')
   await expect(card(page).getByRole('heading', { name: 'Leo Santos' })).toBeVisible()
   for (const what of [
@@ -110,6 +110,51 @@ test('[screen-desk] a number that was used before names the booking and its date
   await expect.poll(() => api.called(APPROVE).map((request) => request.postDataJSON() as ApproveRequest)).toEqual([
     { amount_arrived: '400.00', reuse_reason: 'Paid twice by mistake, both arrived' },
   ])
+})
+
+test('[screen-desk] before the permit the paper number is asked after the approval, and says when it belongs to another booking', async ({ page, api }) => {
+  const NUMBER = 'POST /api/staff/bookings/LE9-4QT/paper-number'
+  counter(api)
+    .on(APPROVE, { ...decided(LEO, 'approved'), paper_invoice: true })
+    .on(NUMBER, () => refuse(409, problem('number_used', 'Paper invoice 000124 already belongs to another booking.')))
+  await page.goto('/staff')
+  await approve(page).click()
+  const number = card(page).getByLabel('Number on the paper invoice, now or later')
+  await expect(number).toBeVisible()
+  await expect(card(page).getByRole('heading', { name: 'Mia Cruz' })).toBeFocused()
+  expect(await page.evaluate(() => document.documentElement.scrollHeight), 'the courts stay in view').toBeLessThanOrEqual(800)
+  await number.fill('000124')
+  await page.keyboard.press('Enter')
+  await expect(number).toHaveAccessibleDescription('Paper invoice 000124 already belongs to another booking.')
+  api.on(NUMBER, record({ paper_number: '000125' }))
+  await number.fill('000125')
+  await page.getByRole('button', { name: 'Save number' }).click()
+  await expect(card(page).locator('.said')).toContainText('Paper invoice 000125 belongs to this booking now.')
+  expect(api.called(NUMBER).at(-1)!.postDataJSON()).toEqual({ number: '000125', date: TODAY })
+})
+
+test('[screen-desk] what somebody has typed is not lost without a question, and what stays or is saved asks nothing', async ({ page, api }) => {
+  counter(api).on('GET /api/staff/payments/p1', reused()).on(APPROVE, decided(LEO, 'approved'))
+  const question = page.getByRole('dialog', { name: 'Leave without saving?' })
+  const [mia, why] = [page.getByRole('link', { name: /^Mia Cruz ₱/ }), page.getByLabel('To approve anyway, write why')]
+  await page.goto('/staff?payment=p1')
+  await why.fill('Paid twice by mistake')
+  await page.getByRole('button', { name: 'Add a walk-in' }).click()
+  const name = page.getByRole('dialog', { name: 'Add a walk-in' }).getByLabel('Name', { exact: true })
+  await expect(name).toBeFocused()
+  await name.fill('Ramon')
+  await mia.click()
+  await question.getByRole('button', { name: 'Stay here' }).click()
+  await expect(name).toHaveValue('Ramon')
+  await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(name).toHaveCount(0)
+  await expect(why).toHaveValue('Paid twice by mistake')
+  await mia.click()
+  await expect(question).toBeVisible()
+  await question.getByRole('button', { name: 'Stay here' }).click()
+  await approve(page).click()
+  await expect(card(page).getByRole('heading', { name: 'Mia Cruz' })).toBeFocused()
+  await expect(question).toHaveCount(0)
 })
 
 test('[screen-desk] rejecting shows what the player reads, and can be taken back', async ({ page, api }) => {
