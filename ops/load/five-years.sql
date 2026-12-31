@@ -210,9 +210,7 @@ insert into copy_made (kind, period, object_name, bytes, sha256, row_counts, mad
   from (select 'tax_archive' as kind, to_char(month, 'YYYY-MM') as period, now() as at
       from generate_series(:'today'::date - interval '62 months', :'today'::date - interval '1 month', interval '1 month') month
     union all select 'nightly', :'today', now()
-    -- The app starts with the time of the computer, and then start.sh sets its clock to 5 PM.
-    union all select 'hourly', to_char(at at time zone 'Asia/Manila', 'YYYY-MM-DD"T"HH24MI'), at
-      from unnest(array[now(), :'five_pm'::timestamptz]) at) done
+    union all select 'hourly', to_char(:'five_pm'::timestamptz at time zone 'Asia/Manila', 'YYYY-MM-DD"T"HH24MI'), :'five_pm'::timestamptz) done
   on conflict do nothing;
 insert into job_run (name, period, started_at, done_at)
   select name, period, now(), now() from unnest(array['nightly_check', 'clean_up']) name,
