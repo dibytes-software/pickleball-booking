@@ -41,12 +41,22 @@ export function Field({ label, name, error, hint, as = 'input', children, ...con
 }
 
 /** A picture to add. The browser's own file button cannot take our look, so its label is the button and the name of the
- *  chosen file stands under it, with `preview` also the picture. */
+ *  chosen file stands under it, with `preview` also the picture. A file that
+ *  the browser cannot read has none; the form says what is wrong with it. */
 export function FileField({ label, name, error, preview, accept = 'image/jpeg,image/png,image/webp', onChange, ...input }: Omit<FieldProps, 'hint' | 'as'> & { preview?: true }) {
   const id = useId()
-  const [chosen, setChosen] = useState<File>()
-  const [picture, setPicture] = useState<string>()
-  useEffect(() => () => void (picture && URL.revokeObjectURL(picture)), [picture])
+  const [chosen, setChosen] = useState('')
+  const [picture, setPicture] = useState<ImageBitmap>()
+  const show = (field: HTMLInputElement) => {
+    const file = field.files?.[0]
+    setChosen(file?.name ?? '')
+    setPicture(undefined)
+    if (!preview || !file) return
+    createImageBitmap(file, { resizeHeight: 240 }).then(
+      (drawn) => field.files?.[0] === file && setPicture(drawn),
+      () => undefined,
+    )
+  }
   return (
     <div className="bz-field file">
       <input
@@ -59,9 +69,7 @@ export function FileField({ label, name, error, preview, accept = 'image/jpeg,im
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-note`}
         onChange={(event) => {
-          const file = event.target.files?.[0]
-          setChosen(file)
-          setPicture(preview && file && accept.includes(file.type) ? URL.createObjectURL(file) : undefined)
+          show(event.target)
           onChange?.(event)
         }}
       />
@@ -69,8 +77,10 @@ export function FileField({ label, name, error, preview, accept = 'image/jpeg,im
         {label}
       </label>
       <div id={`${id}-note`}>
-        {picture && <img src={picture} alt="" />}
-        {chosen && <p className="small">{chosen.name}</p>}
+        {picture && (
+          <canvas aria-hidden="true" width={picture.width} height={picture.height} ref={(canvas) => canvas?.getContext('2d')?.drawImage(picture, 0, 0)} />
+        )}
+        {chosen && <p className="small">{chosen}</p>}
         {error && <p className="small wrong">{error}</p>}
       </div>
     </div>
