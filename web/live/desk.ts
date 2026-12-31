@@ -3,7 +3,7 @@ import { decodeQR } from 'qr/decode.js'
 import { showToCamera } from '../tests/camera'
 import { chooseHours, expect, h1, hour } from './players'
 import { outbox, setClock, sql, textOf } from './program'
-import { approve, asOwner, paysOnline, startInvoices, type Proof, type Visit } from './staff'
+import { approve, asOwner, paysOnline, startInvoices, type Owner, type Proof, type Visit } from './staff'
 
 /** Somebody books online, and the clerk approves on the desk. `code` is the booking code on the player's page. */
 export async function buysOnline(visit: Visit, clerk: Page, name: string, from: string, { arrived, ...proof }: Proof & { arrived?: string }) {
@@ -137,6 +137,16 @@ export async function moneyBack(page: Page, name: string, { amount, day, referen
   await panel.getByLabel('Sent on').fill(day)
   await panel.getByLabel('Reason').fill(`${name} asked for the money`)
   return panel.getByRole('button', { name: 'The money is sent, record it' })
+}
+
+/** Carla takes an approval back. The payment then waits in the queue again. */
+export async function reverse({ page }: Owner, code: string, reason: string) {
+  await page.goto(`/staff/bookings/${code}`)
+  await page.getByRole('button', { name: 'Reverse the approval' }).click()
+  const panel = page.getByRole('dialog', { name: 'Reverse the approval' })
+  await panel.getByLabel('Reason').fill(reason)
+  await panel.getByRole('button', { name: 'Reverse the approval' }).click()
+  await expect(page.getByText('The approval is reversed. The payment waits at the desk again.')).toBeVisible()
 }
 
 /** The line of somebody on /staff/to-settle. */

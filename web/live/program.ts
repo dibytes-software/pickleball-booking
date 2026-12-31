@@ -143,13 +143,18 @@ export function refusalOf(text: string): string {
 
 /** The program on a new database, at this moment in Manila, with the test venue of venue.sql, or with nothing at all as
  *  on the first day. Everything from before is gone, so a test that calls it does so first. `limits: 1` gives each
- *  internet connection the limits of the live site; the usual hundredfold lets many tests share a runner. */
-export async function newSystem(manila: string, { venue = true, limits = 100 } = {}) {
+ *  internet connection the limits of the live site; the usual hundredfold lets many tests share a runner. `testCopy`
+ *  makes it the copy for trying things out, which sends every email to Carla. */
+export async function newSystem(manila: string, { venue = true, limits = 100, testCopy = false } = {}) {
   const program = await stop()
   const name = new URL(DATABASE).pathname.slice(1)
   psql(DATABASE.replace(/[^/]+$/, 'postgres'), '-c', `drop database ${name} with (force)`, '-c', `create database ${name}`)
   await forget()
-  start(program, momentIn(manila), { LIMIT_FACTOR: String(limits), ...(venue && { VENUE_SQL: 'web/live/venue.sql' }) })
+  start(program, momentIn(manila), {
+    LIMIT_FACTOR: String(limits),
+    ...(venue && { VENUE_SQL: 'web/live/venue.sql' }),
+    ...(testCopy && { TEST_COPY: 'true', MAIL_ONLY_TO: 'carla@example.com' }),
+  })
 }
 
 /** The rows of a list for the bookkeeper. Each value has the name of its column. */
