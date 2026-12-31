@@ -1,0 +1,43 @@
+{
+  "branches": [
+    "main"
+  ],
+  "plugins": [
+    [
+      "@semantic-release/commit-analyzer",
+      {
+        "preset": "conventionalcommits"
+      }
+    ],
+    [
+      "@semantic-release/release-notes-generator",
+      {
+        "preset": "conventionalcommits"
+      }
+    ],
+    [
+      "@semantic-release/changelog",
+      {
+        "changelogFile": "CHANGELOG.md",
+        "changelogTitle": "# Changelog"
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "prepareCmd": "sed -i -E 's/^version = \".*\"$/version = \"${nextRelease.version}\"/' Cargo.toml && sed -i -E '/^name = \"(papers|pictures|rules|server)\"$/{n;s/^version = .*/version = \"${nextRelease.version}\"/}' Cargo.lock"
+      }
+    ],
+    [
+      "@semantic-release/git",
+      {
+        "assets": [
+          "CHANGELOG.md",
+          "Cargo.toml",
+          "Cargo.lock"
+        ]
+      }
+    ],
+    "@semantic-release/github"
+  ]
+}
