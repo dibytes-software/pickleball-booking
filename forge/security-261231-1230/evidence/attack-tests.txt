@@ -1,7 +1,7 @@
 # The audit's own attacks and the retests of repaired findings.
-# GitHub Actions run 52901572283, branch part/security, commit 1ed43e3fa01f90fbb49bc8bfdd2d666c7ccca847:
-# main 607fc1058b3ac9397d7c89093066833b170cc780 plus four tests that are not on main. The branch is never merged.
-# Lines copied from the logs of the jobs "test (1)" and "test (2)". Runner of GitHub, made-up data only.
+# GitHub Actions run 52936204046, branch part/security, commit 117e63527fcec08cd2d8df62bfe1fda40567b24f:
+# v1.0.0 (705974cc31fca804523be7f9f78dde6b17f70e5b) plus four tests that are not on main. The branch is never merged.
+# Lines copied from the logs of the jobs "test (1)", "test (2)" and "manila". Runner of GitHub, made-up data only.
 
 ## Still open: red on purpose
 FAIL public::tests::holds::audit_invented_proofs_do_not_take_a_whole_day
@@ -12,7 +12,11 @@ FAIL copies::tests::audit_everything_holds_no_link_that_still_works
 ## Repaired: green now
 PASS copies::tests::threat_stolen_session_does_not_open_the_data_of_everybody (M2)
 PASS desk::counter::tests::walk_in::fr_17_a_used_number_at_the_counter_needs_a_reason (M4)
+PASS desk::counter::tests::walk_in::fr_17_one_number_at_two_counters_at_once (M4)
 PASS desk::counter::tests::check_in::fr_17_a_used_number_for_the_difference_needs_a_reason (M4)
+ok   nfr_10_a_changed_older_night_does_not_replace_the_one_here (M5)
+ok   nfr_10_a_file_added_to_an_older_night_is_not_named_there (M5)
+ok   nfr_10_a_planted_night_of_tomorrow_makes_way_for_the_real_one (M5)
 PASS people::access::tests::audit_a_new_password_ends_the_cookie_of_before (L1)
 PASS people::access::tests::threat_stolen_session_ends_with_a_new_password (L1)
 PASS people::access::tests::audit_a_reset_link_refuses_the_password_that_is_due (L2)
@@ -22,7 +26,16 @@ PASS copies::tests::threat_text_as_code_in_the_tax_archive (L4)
 
 ## Whole jobs
 test (1): 213 tests run: 212 passed, 1 failed (M1)
-test (2): 207 tests run: 206 passed, 1 failed (M2-rest)
+test (2): 206 tests run: 205 passed, 1 failed (M2-rest)
+load: red, and not on purpose: data_derived_reconciles_emails_and_files_within_60_seconds. The load test started the app
+      with the time of the computer, 5:08 PM in Manila, and then set its clock back to 5 PM. Emails made before that waited
+      for a time that was still to come. The run of v1.0.0 started the app at 4:27 PM and was green. The fault was in the
+      load test; since v1.0.2 it starts the app at 5 PM. The app itself was right, and it is no matter of security.
 
-# Before the repairs all eight attack tests of part 1 were red for the expected reason:
-# run 52865021403, commit 6642d8a.
+# v1.0.2 has the same crates/, web/ and migrations/ as v1.0.0 (compared by their hashes in git), so these results hold for
+# it too. The green tests that are not named "audit_" ran again on v1.0.2 itself, in run 52948598459.
+
+# Before the repairs, red for the expected reason:
+# run 52865021403, commit 6642d8a: all eight attack tests of part 1.
+# run 52914780677, commit 42b8c98: a changed older night (M5). This run was cancelled later; its job "manila" had ended.
+# run 52916243262: a planted night of tomorrow (M5) and the sales list printed twice (L10).

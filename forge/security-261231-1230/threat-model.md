@@ -22,8 +22,8 @@ The approved threats stand in `forge/requirements-261230-1357/requirements.md`, 
 | Player who does not want to pay | An own booking | Used reference numbers, a race for one hour, invented proofs |
 | Somebody at the counter's computer | An open session | Downloads, changes without a fresh code, browser history |
 | Clerk, or former clerk | An own account | Owner's addresses, approving without money, old sessions and links |
-| Whoever has a stolen part | A copy, a storage key, a cookie, the app's database login | Opening copies, forging copies, cutting the log |
-| Supplier of a part or workflow | A place in the build | Known flaws, loose versions, rights of the workflows |
+| Whoever has a stolen part | A copy, a storage key, a cookie, the app's database login | Opening copies, forging copies, changing older nights, cutting the log |
+| Supplier of a part or workflow | A place in the build | Known flaws, loose versions, rights of the workflows, text of a commit or a title on its way to the release |
 
 ## Where trust changes
 

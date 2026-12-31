@@ -1,6 +1,6 @@
 # Findings
 
-At commit `607fc10`. Severity means the harm to this one venue. "Read" means that the code path was read from end to end, without a test. The attack tests are on `part/security` and never come to `main`; their results are in `evidence/attack-tests.txt`.
+At commit `a0e1cf5`, v1.0.2. Severity means the harm to this one venue. "Read" means that the code path was read from end to end, without a test. The attack tests are on `part/security` and never come to `main`; their results are in `evidence/attack-tests.txt`.
 
 ## Open
 
@@ -20,7 +20,7 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Where:** settings of the repository, `evidence/github-settings.txt`; the workflow `.github/workflows/live.yml`
 - **Attack:** whoever can write to the repository pushes to `live` directly, or starts `live.yml` from another branch with that branch's version of the file. The release script, which refuses commits that are not green, is walked around.
 - **Why not high:** one person can write today, and there is no live site yet.
-- **Smallest repair, by the owner:** rules for `main`, `test-copy` and `live`, and an environment `live` that the owner approves. Known as issue 68. It has to be done before the live site opens or a second person can write.
+- **Smallest repair, by the owner:** rules for `main`, `test-copy` and `live`, and an environment `live` that the owner approves. Known as issue 68. Two things to watch there: the job that makes a version writes to `main`, and an exception for GitHub Actions as a whole would let a workflow on any branch do the same, so this job needs a key of its own. And no tag may be called `main`. It has to be done before the live site opens or a second person can write.
 
 ### M2-rest. database.dump still holds private links that work (low)
 
@@ -34,7 +34,7 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 ### L6. A few connections can keep the one place for pictures busy (low)
 
 - **Class:** OWASP A06:2025; ASVS 15.3.4; STRIDE denial of service
-- **Where:** `crates/server/src/public/proof.rs:35`
+- **Where:** `crates/server/src/public/proof.rs:36`
 - **Attack:** the slowest file takes about 4 seconds, and one connection may send ten in ten minutes. About 15 connections could fill the whole time. Players then wait 45 seconds and are asked to try again. Read and calculated, not measured.
 - **Also:** tests wait 5 seconds and the real program 45, so no test shows the real wait.
 - **Smallest repair:** a place in the line for each connection. The comment in the code already names it. Issue 122: it waits until it happens.
@@ -55,15 +55,6 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Why low:** it needs the owner's session. The other lists leave emails and mobile numbers out on purpose.
 - **Smallest repair:** the same fresh code as "Download everything". The approved rules do not ask for one here, so the owner may also accept it. Issue 122 waits for that decision.
 
-### L10. The sales list shows a sale twice when it is printed again (low, new)
-
-- **Class:** OWASP A08:2025; STRIDE tampering. A mistake in the program; no attacker is needed.
-- **Where:** `web/src/pages/staff/money/SalesOnPaper.tsx:68`. The key of a row is the kind and the numbers of the document, and all paper invoices without a typed number share one key.
-- **Steps:** print the list while two or more paper numbers are missing, type one that does not stand in the first row, print again without changing the days.
-- **Result:** the paper shows that sale twice, with and without its number. The total counts it once. This list goes to the tax office. The downloaded file is right.
-- **Proof:** `audit: a sales list that is printed again has only the rows of the new file`, red in run 52916243262
-- **Smallest repair:** the place of the row as its key, in both loops: `key={at}`. The list never changes its order while it is shown.
-
 ### For information
 
 - **I1.** `migrations/0005_rights.sql:58` gives the app update and delete on every table that is added later. No table was added since. A new table with records for the tax office has to take these rights away itself. `docs/HANDBOOK.md` says so now, in the part about the server.
@@ -77,12 +68,13 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 |---|---|---|
 | M2. "Download everything" needed no fresh code (medium) | `crates/server/src/copies/mod.rs:52`, `pass.rs` | `threat_stolen_session_does_not_open_the_data_of_everybody` |
 | M5. A night that was changed or planted in the storage took the place of the good one in the Philippines, without an alarm (medium, found and repaired in the second round) | `ops/fetch-nightly.ps1:47` and `:56`, pull request 146 | `nfr_10_a_changed_older_night_does_not_replace_the_one_here`, `nfr_10_a_file_added_to_an_older_night_is_not_named_there`, `nfr_10_a_planted_night_of_tomorrow_makes_way_for_the_real_one` |
-| M4. A used reference number gave no warning at the counter (medium) | `crates/server/src/desk/counter/walk_in.rs:220` | `fr_17_a_used_number_at_the_counter_needs_a_reason`, `fr_17_one_number_at_two_counters_at_once` |
+| M4. A used reference number gave no warning at the counter (medium) | `crates/server/src/desk/counter/walk_in.rs:206` | `fr_17_a_used_number_at_the_counter_needs_a_reason`, `fr_17_one_number_at_two_counters_at_once` |
 | L1. A new password left the old cookie alive (low) | `crates/server/src/people/access/sign_in.rs:271` | `threat_stolen_session_ends_with_a_new_password` |
 | L2. The reset link took the password that was due (low) | `crates/server/src/people/access/links.rs:250` | `fr_54_a_reset_link_refuses_the_password_that_is_due` |
 | L3. The lock told who works here (low) | `crates/server/src/people/access/limits.rs:98` | `threat_guess_password_the_lock_does_not_tell_who_works_here` |
 | L4. The tax archive could hold formulas (low) | `crates/server/src/copies/archive.rs:138` | `threat_text_as_code_in_the_tax_archive` |
 | L5. Names and mobile numbers stood in web addresses (low) | `web/src/pages/staff/record/queries.ts:15` sends them in the body | Read |
+| L10. The sales list showed a sale twice when it was printed again, after a missing paper number was typed (low, found and repaired in the second round) | `web/src/pages/staff/money/SalesOnPaper.tsx:41` and `:69`, pull request 148 | `a sales list that is printed again has only the rows of the new file` |
 | L7. Nothing proved that the image has no clock for tests (low) | `ops/test/image.sh:104` | `image_has_no_clock_for_tests` |
 
 Five repairs that others had under way during part 1 were read again and hold: jobs that die silently, saved invoice files, deleted entries at the end of the log, the hourly copy, and "Download everything".

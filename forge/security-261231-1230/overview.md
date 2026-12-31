@@ -1,15 +1,15 @@
 # Security audit of the court booking app
 
-**Verdict: BLOCKED.** No critical or high finding is open, and no check failed. Four of the 34 checks have no result yet: three need the test copy at Railway, which does not exist, and one waits for the printed sales list. This is not a clearance for the live site.
+**Verdict: BLOCKED.** No critical or high finding is open, and no check failed. Three of the 34 checks have no full result yet, because they need the test copy at Railway, which does not exist. This is not a clearance for the live site.
 
 | | |
 |---|---|
-| Audited commit | `607fc1058b3ac9397d7c89093066833b170cc780` on `main` |
-| Proof | GitHub Actions run 52900701218, every job green, 1560 tests |
-| The audit's own attacks | run 52901572283 on `part/security`, two tests red on purpose |
+| Audited commit | `a0e1cf528ff4b8fb847aa76658cb717f3a5cc242`, v1.0.2 |
+| Proof | GitHub Actions run 52948598459, every job green, 1587 tests; load run 52951681868, green |
+| The audit's own attacks | run 52936204046 on `part/security`, made on v1.0.0, whose program and pages are the same: two attacks red on purpose. One check of the load test was red by its own fault, see `evidence/attack-tests.txt` |
 | Where it ran | GitHub's runners, with made-up people and a database that lives for one run |
-| `Cargo.lock` | sha256 `c42ceccee9fc0405b7dd640be37fd8cbc0f4285cdb1b2eaf0d29643251f5334d` |
-| `web/package-lock.json` | sha256 `3b3c7e5a78aed6a713673208c3f4a0208473308923b78d0d58d512715db87060` |
+| `Cargo.lock` | sha256 `d6a3419dd1e5bd5ae0bf04161fafd160bc7bbeb56140611349385f6be3ee14b6` |
+| `web/package-lock.json` | sha256 `b2a0b7483bd100abd72822ee334fe4a507c011bdf4ee87fbc378dfeab4a9bf5c` |
 | Method | STRIDE, OWASP Top 10:2025, a selection of ASVS 5.0.0 at level 2; limit: high |
 | Not used | the scanner Strix, because the task leaves it out |
 
@@ -31,8 +31,8 @@ Which test proves which row stands in `evidence/rows/`.
 | | Open | Repaired and checked again |
 |---|---|---|
 | Critical, high | 0 | 0 |
-| Medium | 2 (M1, M3) | 2 (M2, M4) |
-| Low | 4 (M2-rest, L6, L8, L9) | 6 (L1 to L5, L7) |
+| Medium | 2 (M1, M3) | 3 (M2, M4, M5) |
+| Low | 4 (M2-rest, L6, L8, L9) | 7 (L1 to L5, L7, L10) |
 | Information | 4 (I1 to I4) | |
 
 Details are in `findings.md`, what to do next in `recommendations.md`.
@@ -46,7 +46,6 @@ M1 needs a word here. The threat "someone holds every court" counts as proven, b
 | NFR-21 | All secrets replaced in the running program, the old ones refused | The same on the test copy, as the approved sentence asks |
 | threat-database-attack | The app's own login cannot change the log or the invoices | A connection from the internet to the real database |
 | NFR-23 | Every button that the step lists name exists in the app | The owner follows the lists on the test copy |
-| printed-sales-list | Nothing | The page itself, see `evidence/printed-sales-list.txt` |
 
 These rows stay in the list as blocked. What ran on the runner is named as that and as nothing more.
 
@@ -70,4 +69,6 @@ Nothing here was checked, and none of it counts as passed. All of it needs accou
 
 It read the code and attacked the test program. It did not touch any outside service. ASVS numbers are a selection, not a claim that the whole standard is met. No audit proves that an app cannot be attacked.
 
-Three more changes reached `main` while this was written (up to `d669cf9`). They change pages, page tests and `ops/proof-rows.json`; the server, the migrations, the workflows and the image are the same. They are part of the next look, together with the printed sales list.
+The second round read every change on `main` since the first one (`607fc10`), among them the program that makes the versions. Its packages have exact versions and a cut-off date, but no lock file of their own; their inner packages were not read.
+
+Between v1.0.0 and v1.0.2 only the way of building changed. The Dockerfile compiles the packages of others from a copy of `Cargo.lock` in which our own four numbers are 0.0.0. The program itself is built from the real file, with `--locked`, and every outside package in it is the same as before. The new step in the job `image` runs a line from `.releaserc.json` in a shell. Whoever can change that line can change the workflow too, and the job has only the right to read and no secrets.

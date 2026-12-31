@@ -1,6 +1,6 @@
 # Attack surface
 
-At commit `607fc10`. The full table of addresses and rights is `crates/server/src/people/access/rights.rs`. The test `nfr_16_every_address_has_the_right_that_the_table_gives_it` fails when an address is missing there or has another right.
+At commit `a0e1cf5`, v1.0.2. The full table of addresses and rights is `crates/server/src/people/access/rights.rs`. The test `nfr_16_every_address_has_the_right_that_the_table_gives_it` fails when an address is missing there or has another right.
 
 ## Addresses
 
@@ -26,7 +26,8 @@ At commit `607fc10`. The full table of addresses and rights is `crates/server/sr
 | App's database login | No update or delete on invoices, files and log | I1 |
 | Second storage | Encrypted copies, key elsewhere | L8, I4 |
 | Download of everything | Fresh code, pass for one minute | M2-rest |
-| Branches and workflows at GitHub | Read-only token by default, parts and actions pinned | M3 |
+| Branches and workflows at GitHub | Read-only token by default, parts and actions pinned. The job that makes a version may write; it runs only after a green push to `main` | M3 |
+| Printed sales list | Only the owner; the same file as the download, names as text | None open |
 | Packages | Lock files, scan on every change and every week | None open |
 
 ## Not reached
