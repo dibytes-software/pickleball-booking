@@ -168,5 +168,9 @@ export function rowsOf(csv: Buffer): Record<string, string>[] {
   return more.map((row) => Object.fromEntries(names.map((name, i) => [name, row[i]])))
 }
 
+/** What one column of such a list adds up to, counted in centavos. */
+export const sumOf = (rows: Record<string, string>[], column = 'Total') =>
+  (rows.reduce((all, row) => all + Math.round(Number(row[column]) * 100), 0) / 100).toFixed(2)
+
 /** The words of a PDF, such as an attachment: `textOf(Buffer.from(file.content, 'base64'))`. */
 export const textOf = (pdf: Buffer) => execFileSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' })

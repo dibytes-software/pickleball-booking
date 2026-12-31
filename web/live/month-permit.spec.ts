@@ -2,13 +2,14 @@ import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { buysOnline, card, moneyBack, papers, sells } from './desk'
 import { expect, test } from './players'
-import { newSystem, rowsOf, setClock, sql, textOf } from './program'
+import { newSystem, rowsOf, setClock, sql, sumOf, textOf } from './program'
 import { approveButton, asOwner, atDesk, CERTIFICATE, download, openPayment, payment, paysOnline, PERMIT, pressWithCode, startInvoices, type Owner } from './staff'
 
 // From July 2027 on, each test on new systems with the test venue. SC-14 ends in October, so the file after this one
 // has to begin on a new system too.
 
-const words = (pdf: Buffer) => textOf(pdf).replace(/\s+/g, ' ')
+// a list lets a long word go on in the next line, with a sign that nobody sees
+const words = (pdf: Buffer) => textOf(pdf).replaceAll('\u200b', '').replace(/\s+/g, ' ')
 
 /** Presses the link of a sample, which opens a PDF in a new tab to print it there, and gives the words of that PDF. */
 async function sample(page: Page, name: string) {
@@ -30,9 +31,10 @@ async function printed(page: Page, button: string) {
 const sales = async (page: Page, from: string) => {
   await page.goto('/staff/money')
   await page.getByLabel('From').fill(from)
-  const rows = rowsOf((await download(page, 'Download Sales')).bytes)
-  return rows.map((row) => [row.Document, row.Number, row.Customer, row.Total])
+  return rowsOf((await download(page, 'Download Sales')).bytes)
 }
+const inShort = (rows: Record<string, string>[]) => rows.map((row) => [row.Document, row.Number, row.Customer, row.Total])
+const AMOUNTS = ['Price before VAT', 'Discount', 'Net sales', 'Sales with VAT', 'Sales free of VAT', 'VAT', 'Total']
 
 /** What comes with the program for the filing. */
 const filing = readFileSync(new URL('../../docs/BIR-FILING.md', import.meta.url), 'utf8')
@@ -74,10 +76,17 @@ test('[FR-42] on the test copy Carla prints a sample invoice and a sample credit
   await page.goto('/staff/bir')
   await page.getByRole('link', { name: 'Lists under Money' }).click()
   await expect(page.getByRole('button', { name: 'Download Sales' })).toBeVisible()
-  expect(await sales(page, '2027-07-01')).toEqual([
+  const file = await sales(page, '2027-07-01')
+  expect(inShort(file)).toEqual([
     ['Invoice', '000001', 'Ana Reyes', '400.00'],
     ['Credit memo', '000001', 'Ana Reyes', '-150.00'],
   ])
+  // The same days on paper: every row, and under them what the file adds up to.
+  const paper = words((await download(page, 'Download Printable sales list')).bytes)
+  expect(paper).toContain('Sales list, 1 July 2027 to 12 July 2027')
+  for (const row of file) for (const part of [row.Number, row.Customer, AMOUNTS.map((name) => row[name]).join(' ')]) expect(paper).toContain(part)
+  expect(sumOf(file)).toBe('250.00')
+  expect(paper).toContain(`Total ${AMOUNTS.map((name) => sumOf(file, name)).join(' ')}`)
 
   const [, chart, description] = filing.split(/^# (?:Process chart|System description)$/m)
   for (const part of ['From booking to invoice', 'Invoice numbers', 'Corrections and money back', 'Activity log']) expect(chart).toContain(part)
@@ -165,7 +174,7 @@ test('[SC-14] getting the BIR approvals: Carla prints the samples and the log, t
   }
 
   // The paper invoices from before stay valid: they stand in the books, and nobody gets a second paper for them.
-  expect(await sales(carla.page, '2027-07-01')).toEqual([
+  expect(inShort(await sales(carla.page, '2027-07-01'))).toEqual([
     ['Paper invoice', '000123', 'Ana Reyes', '400.00'],
     ['Paper invoice', '000124', 'Leo Reyes', '400.00'],
     ['Invoice', '000001', 'Mia Reyes', '400.00'],

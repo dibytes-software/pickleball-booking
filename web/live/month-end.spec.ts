@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import { buysOnline, card, moneyBack, reverse, sells } from './desk'
 import { expect, test } from './players'
-import { newSystem, rowsOf, setClock, sql } from './program'
+import { newSystem, rowsOf, setClock, sql, sumOf } from './program'
 import { approve, approveButton, asOwner, atDesk, download, openPayment, payment, paysOnline, startInvoices } from './staff'
 
 // June to August 2027, each test on a new system with the test venue.
@@ -22,9 +22,6 @@ async function typeNumbers(ben: Page, numbers: Record<string, string>) {
   await ben.reload()
   await expect(missing).toContainText('None. Every paid booking has its invoice number.')
 }
-
-/** Adds up to the centavo. */
-const sum = (rows: Record<string, string>[]) => (rows.reduce((all, { Total }) => all + Math.round(Number(Total) * 100), 0) / 100).toFixed(2)
 
 test('[SC-8, SC-13] closing the day and the month: Ben compares the totals for cash, GCash, Maya and bank, and types the missing paper numbers; at month end Carla sees her four numbers and downloads the invoice list, and the discount sales with names, ID numbers, full prices and invoice numbers', async ({ visit }) => {
   test.setTimeout(120_000)
@@ -70,7 +67,7 @@ test('[SC-8, SC-13] closing the day and the month: Ben compares the totals for c
     ['2027-07-30', 'Paper invoice', '000204', 'Leo Santos', '400.00'],
     ['2027-07-30', 'Paper invoice', '000205', 'Ana Reyes', '400.00'],
   ])
-  expect(sum(sales)).toBe('2205.71') // as Ben counted it
+  expect(sumOf(sales)).toBe('2205.71') // as Ben counted it
   const discounts = await download(carla, 'Download Discount sales')
   expect(discounts.name).toBe('discounts-2027-07-01-to-2027-07-31.csv')
   expect(rowsOf(discounts.bytes).map((sale) => [sale.Name, sale['Legal discount'], sale['ID number'], sale['Price with VAT'], sale.Discount, sale.Total, sale.Number])).toEqual([
@@ -126,7 +123,7 @@ test('[FR-41] one month of sales, with discounts, a refund and a reversal: the f
     ['Invoice', 'Ana Last', '450.00'],
   ])
   // 2,290.00 of invoices minus 470.55 of credit memos
-  expect(sum(sales)).toBe('1819.45')
+  expect(sumOf(sales)).toBe('1819.45')
   expect(sql("select kind, sum(total) from sales_document where issued_on between '2027-07-01' and '2027-07-31' group by kind order by kind")).toBe(
     'credit_memo|470.55\ninvoice|2290.00',
   )
