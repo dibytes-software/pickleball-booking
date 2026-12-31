@@ -64,6 +64,6 @@ test('[design-conformance] [design-floor] [design-motion] design_scan', async ({
   expect([...new Set(seen)].toSorted()).toEqual(readFileSync('routes.txt', 'utf8').trim().split(/\s+/).toSorted())
   const said = await run('bash', [`${SCANNER}/score-design.sh`, 'scan', together]).catch((failed: { stdout: string; stderr: string }) => failed)
   process.stdout.write(`${said.stderr}${said.stdout}`)
-  // A skipped test proves no row (ops/proof.cjs). With the first clean scan this line becomes an `expect`.
-  test.skip(!said.stdout.includes('SLOP_GATE: PASS'), 'the scan still has findings, see the artifact design-scan')
+  // Each finding with its page and place is in the artifact "design-scan", scan.json.
+  expect(said.stdout, said.stderr).toContain('SLOP_GATE: PASS')
 })
