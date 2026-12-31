@@ -60,7 +60,7 @@ function Parts({ settings }: { settings: Settings }) {
       <nav aria-label="Settings">
         {STEPS.map(({ step, name }) => (
           <Button key={step} asChild look={step === open ? 'up' : 'quiet'} className="part">
-            <Link to={`?part=${step}`} aria-current={step === open || undefined}>
+            <Link to={`?part=${step}`} aria-current={step === open ? 'page' : undefined}>
               {name}
             </Link>
           </Button>

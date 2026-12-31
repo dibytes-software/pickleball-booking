@@ -1,0 +1,79 @@
+advisory identical-card-grid | 5 same-size sibling cards (icon/heading/text template) | main.grid.gap-frame > section.bz-card.bz-green > div.grid.gap-2 > div.hours | 6PM Started 7PM 3 free 8PM 3 free 9PM 2 free 10PM 4 free
+     /@1280x800
+advisory identical-card-grid | 6 same-size sibling cards (icon/heading/text template) | div.staff > main.grid.gap-frame > section.bz-card.bz-cream > ul.found | Mia Cuatro 7YD-RMH Court 1, today, 6 to 7 PM ₱400.00 Checked in Ana Uno MR7-4R4 
+     /staff/bookings@390x844 /staff/bookings@320x640
+advisory identical-card-grid | 7 same-size sibling cards (icon/heading/text template) | div.staff > main.grid.gap-frame > section.bz-card.bz-cream > ul.found | Mia Cuatro 7YD-RMH Court 1, today, 6 to 7 PM ₱400.00 Checked in Ana Uno MR7-4R4 
+     /staff/bookings@1280x800
+advisory tap-target-44 | 1 target(s) under 44×44px on a mobile viewport | div#root > div.staff > nav.top > a | Desk
+     /staff/check-in@390x844 /staff/check-in@320x640 /staff/bookings@390x844 /staff/bookings@320x640 /staff/bookings/MR7-4R4@390x844 /staff/bookings/MR7-4R4@320x640 /staff/to-settle@390x844 /staff/to-settle@320x640 /staff/money@390x844 /staff/money@320x640 /staff/settings@390x844 /staff/settings@320x640 /staff/bir@390x844 /staff/bir@320x640 /staff/log@390x844 /staff/log@320x640 /staff/privacy@390x844 /staff/privacy@320x640
+advisory tap-target-44 | 1 target(s) under 44×44px on a mobile viewport | div#root > div.staff > nav.top > a.active | Desk
+     /staff@390x844 /staff@320x640 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+advisory tap-target-44 | 1 target(s) under 44×44px on a mobile viewport | form.bz-card.bz-cream > div > label.bz-check > input | 
+     /staff/sign-in@390x844 /staff/sign-in@320x640 /staff/password@390x844 /staff/password@320x640 /staff/password@390x844 /staff/password@320x640
+advisory tap-target-44 | 1 target(s) under 44×44px on a mobile viewport | input#_r_0_ | 
+     /booking@390x844 /booking@320x640
+advisory tap-target-44 | 2 target(s) under 44×44px on a mobile viewport | div#root > div.staff > nav.top > a | Desk
+     /staff/setup@390x844 /staff/setup@320x640
+advisory tap-target-44 | 2 target(s) under 44×44px on a mobile viewport | form.bz-card.bz-cream > div > label.bz-check > input | 
+     /book?from=2027-03-05T12%@390x844 /book?from=2027-03-05T12%@320x640
+advisory unsized-image | no width/height/aspect-ratio (CLS risk) | div.halves > div.grid.content-start > div.grid.gap-2 > img.added | /api/pictures/00000000-0000-7000-8000-000000000001
+     /staff/settings@1280x800
+advisory unsized-image | no width/height/aspect-ratio (CLS risk) | figure.shot > div.frame > button > img | /api/staff/payments/01a2c953-6c7d-7701-b5df-104cc7e037dc/picture
+     /staff@1280x800
+advisory unsized-image | no width/height/aspect-ratio (CLS risk) | figure.shot > div.frame > button > img | /api/staff/payments/01a2c953-7504-70c2-b87a-b5cb8dd0a864/picture
+     /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+advisory unsized-image | no width/height/aspect-ratio (CLS risk) | main.grid.gap-frame > section.bz-card.bz-cream > a > img.certificate | /api/pictures/00000000-0000-7000-8000-000000000001
+     /about@1280x800 /about@390x844 /about@320x640
+error console-error | 1 console/page error(s) |  | Failed to load resource: the server responded with a status of 400 (Bad Request)
+     /@1280x800 /@390x844 /@320x640
+error motion-console-error | press (no-preference): Failed to load resource: the server responded with a status of 400 (Bad Request) | [data-court=any] | 
+     /@1280x800 /@390x844 /@320x640
+error motion-console-error | press (reduce): Failed to load resource: the server responded with a status of 400 (Bad Request) | [data-court=any] | 
+     /@1280x800 /@390x844 /@320x640
+error motion-missing | press (no-preference): Declared animation was not observed after its trigger | [data-court=any] | 
+     /@1280x800 /@390x844 /@320x640
+error text-spacing-loss | 2 element(s) clip or spill out of a fixed box under WCAG 1.4.12 text spacing (line-height 1.5, letter .12em, word .16em, paragraph 2em) | span "Held" | span "Held" | small "15 min left"
+     /staff@1280x800 /staff?payment=01a2c953-75@1280x800
+warn clipped-text | text wider than its box with overflow hidden and no ellipsis | main.grid.gap-frame > div.desk > section.bz-card.bz-navy > p.sr-only | 3 to check
+     /staff@1280x800 /staff@390x844 /staff@320x640 /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+warn clipped-text | text wider than its box with overflow hidden and no ellipsis | main.grid.gap-frame > section.bz-card.bz-cream > table > caption.sr-only | Prices for one court and one hour, VAT included
+     /about@1280x800 /about@390x844 /about@320x640
+warn clipped-text | text wider than its box with overflow hidden and no ellipsis | section.grid.content-start > section.bz-card.bz-cream > table > caption.sr-only | Money on Fri 5 Mar
+     /staff/money@1280x800 /staff/money@390x844 /staff/money@320x640
+warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.grid.gap-2 > li.line-up.flex-wrap > a.bz-link > span.sr-only | , opens as a PDF in a new tab
+     /staff/bookings/MR7-4R4@1280x800 /staff/bookings/MR7-4R4@390x844 /staff/bookings/MR7-4R4@320x640
+warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-cream > span.sr-only | Court 1, 9 to 10 PM
+     /staff@1280x800 /staff@390x844 /staff@320x640 /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-cream > span.sr-only | Court 5, 7 to 8 PM
+     /staff@1280x800 /staff@390x844 /staff@320x640 /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-green > span.sr-only | Court 1, 6 to 7 PM
+     /staff@1280x800 /staff@390x844 /staff@320x640 /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-green > span.sr-only | Court 2, 7 to 8 PM
+     /staff@1280x800 /staff@390x844 /staff@320x640 /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-green > span.sr-only | Court 3, 8 to 10 PM
+     /staff@1280x800 /staff@390x844 /staff@320x640 /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-navy > span.sr-only | Court 4, 9 to 11 PM
+     /staff@1280x800 /staff@390x844 /staff@320x640 /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.held > span.sr-only | Court 1, 8 to 9 PM
+     /staff@1280x800 /staff@390x844 /staff@320x640 /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+warn nav-no-current | nav link to the current page lacks aria-current="page" — "you are here" is invisible to assistive tech | div#root > div.staff > nav.top > a.wordmark.bz-foil | Test Courts
+     /staff@1280x800 /staff@390x844 /staff@320x640 /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+warn nav-no-current | nav link to the current page lacks aria-current="page" — "you are here" is invisible to assistive tech | main.grid.gap-frame > div.parts > nav > a.bz-btn.part | BIR certificate
+     /staff/settings@1280x800
+warn nav-no-current | nav link to the current page lacks aria-current="page" — "you are here" is invisible to assistive tech | main.grid.gap-frame > div.parts > nav > a.bz-btn.part | Venue and tax
+     /staff/settings@390x844 /staff/settings@320x640
+warn nav-no-current | nav link to the current page lacks aria-current="page" — "you are here" is invisible to assistive tech | nav > ol.grid.content-start > li.grid > a.bz-btn.part | 2. BIR certificate Missing
+     /staff/setup@1280x800 /staff/setup@390x844 /staff/setup@320x640
+warn nested-cards | card inside a card (1+) — flatten; use spacing/dividers | div.desk > section.bz-card.bz-green > figure.shot > div.frame | 
+     /staff@1280x800 /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640
+warn nested-cards | card inside a card (1+) — flatten; use spacing/dividers | div.grid.content-start > section.bz-card.bz-cream > ul.lines > li.line-up | Invoice Open the sample
+     /staff/bir@1280x800 /staff/bir@390x844 /staff/bir@320x640
+warn nested-cards | card inside a card (1+) — flatten; use spacing/dividers | div.money > section.bz-card.bz-cream > ul.lines > li | Ana Uno Fri 5 Mar, 7 to 8 PM ₱400.00 Save
+     /staff/money@1280x800 /staff/money@390x844 /staff/money@320x640
+warn nested-cards | card inside a card (1+) — flatten; use spacing/dividers | main.grid.gap-frame > section.bz-card.bz-cream > ol.lines.log > li | Fri 5 Mar 2027, 6:23 PM Carla Staff password set: link invitation.
+     /staff/log@1280x800 /staff/log@390x844 /staff/log@320x640
+warn nested-cards | card inside a card (1+) — flatten; use spacing/dividers | main.grid.gap-frame > section.bz-card.bz-cream > ul.found > li | Ana Uno MR7-4R4 Court 2, today, 7 to 8 PM ₱400.00 Paid
+     /staff/bookings@1280x800 /staff/bookings@390x844 /staff/bookings@320x640
+warn no-focus-style | no :focus / :focus-visible rule found in accessible stylesheets (keyboard users get browser default or nothing) |  | 
+     /@1280x800 /@390x844 /@320x640 /book?from=2027-03-05T12%@1280x800 /book?from=2027-03-05T12%@390x844 /book?from=2027-03-05T12%@320x640 /booking@1280x800 /booking@390x844 /booking@320x640 /booking@1280x800 /booking@390x844 /booking@320x640 /booking@1280x800 /booking@390x844 /booking@320x640 /about@1280x800 /about@390x844 /about@320x640 /staff/sign-in@1280x800 /staff/sign-in@390x844 /staff/sign-in@320x640 /staff/password@1280x800 /staff/password@390x844 /staff/password@320x640 /staff@1280x800 /staff@390x844 /staff@320x640 /staff?payment=01a2c953-75@1280x800 /staff?payment=01a2c953-75@390x844 /staff?payment=01a2c953-75@320x640 /staff/check-in@1280x800 /staff/check-in@390x844 /staff/check-in@320x640 /staff/bookings@1280x800 /staff/bookings@390x844 /staff/bookings@320x640 /staff/bookings/MR7-4R4@1280x800 /staff/bookings/MR7-4R4@390x844 /staff/bookings/MR7-4R4@320x640 /staff/to-settle@1280x800 /staff/to-settle@390x844 /staff/to-settle@320x640 /staff/money@1280x800 /staff/money@390x844 /staff/money@320x640 /staff/settings@1280x800 /staff/settings@390x844 /staff/settings@320x640 /staff/bir@1280x800 /staff/bir@390x844 /staff/bir@320x640 /staff/log@1280x800 /staff/log@390x844 /staff/log@320x640 /staff/privacy@1280x800 /staff/privacy@390x844 /staff/privacy@320x640 /staff/password@1280x800 /staff/password@390x844 /staff/password@320x640 /staff/setup@1280x800 /staff/setup@390x844 /staff/setup@320x640
+63 pictures
