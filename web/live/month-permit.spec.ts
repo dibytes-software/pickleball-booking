@@ -82,7 +82,7 @@ test('[FR-42] on the test copy Carla prints a sample invoice and a sample credit
   ])
   // The same days on paper: cell by cell the rows of the file, then what they add up to, and nothing else of the page.
   const paper = await printed(page, 'Print Sales list on paper')
-  expect(paper).toContain('Sales list, Thu 1 Jul 2027 to Mon 12 Jul 2027')
+  for (const part of ['Test Courts Inc.', 'TIN 123-456-789-00000', 'Sales list, Thu 1 Jul 2027 to Mon 12 Jul 2027', 'Page 1 of 1']) expect(paper).toContain(part)
   expect(paper).not.toContain('Lists for the bookkeeper')
   const lines = await page.locator('.on-paper tbody tr').evaluateAll((all) => all.map((one) => [...one.children].map((cell) => cell.textContent)))
   expect(lines.slice(0, -1)).toEqual(file.map((row) => Object.values(row)))
