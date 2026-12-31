@@ -243,7 +243,7 @@ test('[SC-2] nothing paid: free after 15 minutes; paid at minute 14 and sent at 
   const entry = (name: string) => ben.getByRole('listitem').filter({ hasText: name })
   for (const [court, person] of [[2, leo], [3, mia]] as const) {
     await expect(entry(person.name)).toContainText('₱400.00')
-    await expect(entry(person.name)).toContainText(`The proof came late, and the hours were gone. It was Court ${court}, Mon 26 Apr, 9 to 10 PM.`)
+    await expect(entry(person.name)).toContainText(`Paid, slot gone. It was Court ${court}, Mon 26 Apr, 9 to 10 PM.`)
   }
   await entry(leo.name).getByRole('button', { name: 'Refund' }).click()
   await expect(ben.getByLabel('Amount sent back')).toHaveValue('400.00')
