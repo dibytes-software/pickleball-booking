@@ -8,7 +8,7 @@ import { Card, Mark } from '@/ui/pieces'
 import { SHUT, useAddress } from './address'
 import { slotTime, waited } from './words'
 
-const waits = (time: string) => (time === 'just now' ? 'sent just now' : `waits ${time}`)
+const waits = (time: string) => (time === 'just now' ? time : `waits ${time}`)
 
 /** Payments to check, oldest first. The mark "Urgent" never changes a place, and the open one lies face up. */
 export function Queue({ desk, open, now, heading }: { desk: Desk; open: Id | undefined; now: number; heading: Ref<HTMLHeadingElement> }) {

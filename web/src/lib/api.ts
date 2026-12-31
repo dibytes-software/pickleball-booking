@@ -35,7 +35,7 @@ export type Page<T> = { rows: T[]; next: string | null }
 // ---------------------------------------------------------------- words shared by all pages
 
 export type Method = 'cash' | 'gcash' | 'maya' | 'bank'
-export type OnlineMethod = Exclude<Method, 'cash'>
+type OnlineMethod = Exclude<Method, 'cash'>
 export type DiscountKind = 'senior' | 'pwd' | 'athlete' | 'valor'
 export type Discount = { kind: DiscountKind; id_number: string }
 export type Company = { name: string; address: string; tin: string }
@@ -292,7 +292,7 @@ export type CorrectReferenceRequest = { reference_number: string }
 
 /** POST /api/staff/payments/:id/approve. All decisions answer PaymentRecord.
  *  409 "decided": "Already approved by Ben, 5:12 PM", data = PaymentRecord. 400 "too_little". 400 "reason_needed" (used before). */
-export type ApproveRequest = { amount_arrived: Money; reuse_reason?: string; paper_number?: string }
+export type ApproveRequest = { amount_arrived: Money; reuse_reason?: string }
 /** POST /api/staff/payments/:id/reject */
 export type RejectRequest = { reason: RejectReason; note?: string; amount_arrived: Money }
 /** POST /api/staff/payments/:id/take-back — a wrong rejection. The payment is to check again, or stands on To settle. */
@@ -332,7 +332,6 @@ export type BlockHits = {
 /** POST /api/staff/blocks. 409 "hits_changed", data = BlockHits. Answers Block. */
 export type BlockRequest = BlockLookRequest & { reason: string; seen: string }
 /** PUT /api/staff/blocks/:id — shorter or fewer courts, never more. DELETE /api/staff/blocks/:id removes it. */
-export type BlockChangeRequest = BlockLookRequest
 /** GET /api/staff/blocks — running and coming ones: Page<Block> */
 export type Block = {
   id: Id

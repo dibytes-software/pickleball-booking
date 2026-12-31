@@ -19,7 +19,7 @@ use crate::activity::{self, By, Entry};
 use crate::auth::{self, Me};
 use crate::bookings::{self, Company, Discount, New, Quote, QuoteRequest};
 use crate::desk::payments::used_before;
-use crate::error::{Sent, broke_rule, check};
+use crate::error::{Sent, broke_rule, check, optional};
 use crate::once::Once;
 use crate::{App, Problem, venue};
 
@@ -41,7 +41,7 @@ pub struct WalkInRequest {
 }
 
 #[derive(Deserialize, Serialize)]
-pub(super) struct Paper {
+pub struct Paper {
     pub number: String,
     pub date: Date,
 }
@@ -58,17 +58,16 @@ impl WalkInRequest {
     fn checked(&self, me: &Me, today: Date) -> Result<(New, Received, Option<Paper>), Problem> {
         let mut wrong = BTreeMap::new();
         let name = check(&mut wrong, "name", input::name(&self.name));
-        let email = filled(&self.email).map(input::email);
-        let email = email.and_then(|email| check(&mut wrong, "email", email));
-        let mobile = filled(&self.mobile).map(input::mobile);
-        let mobile = mobile.and_then(|mobile| check(&mut wrong, "mobile", mobile));
+        let email = optional(&mut wrong, "email", self.email.as_deref(), input::email);
+        let mobile = optional(&mut wrong, "mobile", self.mobile.as_deref(), input::mobile);
         let company = self.company.as_ref().map(|c| c.checked(&mut wrong));
         let discount = self.discount.as_ref().map(|d| d.checked(&mut wrong));
         if company.is_some() && discount.is_some() {
             wrong.insert("company", input::COMPANY_OR_DISCOUNT.to_owned());
         }
         let number = reference(&mut wrong, self.method, &self.reference_number);
-        let reuse_reason = why_again(&mut wrong, &self.reuse_reason);
+        let why = self.reuse_reason.as_deref();
+        let reuse_reason = optional(&mut wrong, "reuse_reason", why, input::reason);
         let paper = self.paper.as_ref().map(|paper| {
             let number = check(
                 &mut wrong,
@@ -142,11 +141,6 @@ pub async fn quote(
     Ok(Json(quote))
 }
 
-/// An optional field that was not left empty.
-pub(super) fn filled(typed: &Option<String>) -> Option<&str> {
-    typed.as_deref().filter(|text| !text.trim().is_empty())
-}
-
 /// Cash has no reference number, everything else needs one.
 pub(super) fn reference(
     wrong: &mut BTreeMap<&'static str, String>,
@@ -158,14 +152,6 @@ pub(super) fn reference(
     }
     let typed = typed.as_deref().unwrap_or_default();
     check(wrong, "reference_number", input::reference_number(typed))
-}
-
-/// Why a number counts that was used before.
-pub(super) fn why_again(
-    wrong: &mut BTreeMap<&'static str, String>,
-    typed: &Option<String>,
-) -> Option<String> {
-    filled(typed).and_then(|typed| check(wrong, "reuse_reason", input::reason(typed)))
 }
 
 /// Money that a person took or saw in the wallet just now.
@@ -285,11 +271,7 @@ pub async fn enter(
 }
 
 /// The invoice that follows cites this number and its day (GV-43).
-pub(super) async fn cite(
-    db: &mut PgConnection,
-    booking: Uuid,
-    paper: &Paper,
-) -> Result<(), Problem> {
+pub async fn cite(db: &mut PgConnection, booking: Uuid, paper: &Paper) -> Result<(), Problem> {
     let written = sqlx::query!(
         "update booking set paper_number = $2, paper_date = $3 where id = $1",
         booking,

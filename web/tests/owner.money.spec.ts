@@ -66,6 +66,23 @@ test('a clerk gets no goals and no lists, and the page does not ask for them', a
   expect(api.called('GET /api/staff/success')).toHaveLength(0)
 })
 
+test('many missing paper numbers push nothing down beside them, and on a phone they come before the lists', async ({ page, api }) => {
+  const many = Array.from({ length: 8 }, (_, i) => line(`Ana ${i}`, '2027-03-03', 7, { code: `AN${i}-7KD` }))
+  clerk(api)
+    .on('GET /api/staff/me', carla())
+    .on('GET /api/staff/success', { from: '2027-03-01', to: '2027-03-03', numbers: [] })
+    .on('GET /api/staff/paper-missing', { rows: many, next: null })
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/staff/money')
+  await expect(page.getByLabel(/^Paper number for Ana/)).toHaveCount(8)
+  await expect(page.getByRole('row', { name: /^All/ })).toBeVisible()
+  const top = async (name: string) => (await page.getByRole('heading', { name }).boundingBox())!.y
+  expect(await top('Missing paper numbers')).toBeLessThan(200)
+  expect(await top('Lists for the bookkeeper')).toBeLessThan(800)
+  await page.setViewportSize({ width: 360, height: 740 })
+  expect(await top('Missing paper numbers')).toBeLessThan(await top('Lists for the bookkeeper'))
+})
+
 test('a list for the bookkeeper is asked for with its days and named after them', async ({ page, api }) => {
   clerk(api).on('GET /api/staff/me', carla()).on('GET /api/staff/success', { from: '2027-03-01', to: '2027-03-03', numbers: [] }).on('GET /api/staff/downloads/discounts.csv', { made: 'up' })
   await page.goto('/staff/money')

@@ -73,7 +73,7 @@ function Countdown({ booking: { slot }, left, now }: { booking: PlayerBooking; l
           {minutesLeft(left)}
         </span>
         <span>
-          left to pay for {tied(slot.court)}, {dayWord(slot.starts_at, now).replace(/^To/, 'to')}, {tied(hoursLabel(slot.starts_at, slot.ends_at))}
+          left to pay for {tied(slot.court)}, {dayWord(slot.starts_at, now).replace(/^To/, 'to')}, {hoursLabel(slot.starts_at, slot.ends_at)}
         </span>
       </h1>
       <p role="status" className="sr-only">
@@ -84,7 +84,7 @@ function Countdown({ booking: { slot }, left, now }: { booking: PlayerBooking; l
 }
 
 function RanOut({ booking: { slot, closed_by_venue, takes_proof }, now }: { booking: PlayerBooking; now: number }) {
-  const what = `${tied(slot.court)}, ${dayWord(slot.starts_at, now).replace(/^To/, 'to')}, ${tied(hoursLabel(slot.starts_at, slot.ends_at))}`
+  const what = `${tied(slot.court)}, ${dayWord(slot.starts_at, now).replace(/^To/, 'to')}, ${hoursLabel(slot.starts_at, slot.ends_at)}`
   return (
     <Card>
       <h1 className="heading">{closed_by_venue ? 'We closed this court' : 'Your 15 minutes are over'}</h1>
@@ -107,9 +107,11 @@ function RanOut({ booking: { slot, closed_by_venue, takes_proof }, now }: { book
 
 const Figure = ({ label, figure, copy, what, note }: { label: string; figure: string; copy: string; what: string; note?: string }) => (
   <div className="copy">
-    <span className="label">{label}</span>
-    <b className="figure">{figure}</b>
-    {note && <span className="small">{note}</span>}
+    <div>
+      <span className="label">{label}</span>
+      <b className="figure">{figure}</b>
+      {note && <span className="small">{note}</span>}
+    </div>
     <CopyButton key={copy} value={copy} what={what} />
   </div>
 )

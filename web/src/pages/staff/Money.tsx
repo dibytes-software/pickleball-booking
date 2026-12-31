@@ -8,7 +8,7 @@ import { Downloads } from './money/Downloads'
 import { Goals } from './money/Goals'
 import { PaperNumbers } from './money/PaperNumbers'
 
-/** Closing the day: the totals and the missing paper numbers. For the owner also the goals and the bookkeeper's lists. */
+/** Closing the day: the totals and the missing paper numbers. For the owner also the bookkeeper's lists and the goals. */
 export default function Money() {
   const me = useMe()
   const [search, setSearch] = useSearchParams()
@@ -29,8 +29,8 @@ export default function Money() {
         <PaperNumbers today={today} />
         {me.role === 'owner' && (
           <>
-            <Goals period={search.get('period') === '90d' ? '90d' : 'month'} show={(period) => show('period', period)} />
             <Downloads today={today} />
+            <Goals period={search.get('period') === '90d' ? '90d' : 'month'} show={(period) => show('period', period)} />
           </>
         )}
       </div>

@@ -69,11 +69,6 @@ pub fn day_hours(starts: &[Timestamp]) -> String {
     }
 }
 
-/// "3 Dec"
-pub fn short_date(date: Date) -> String {
-    date.strftime("%-d %b").to_string()
-}
-
 /// On pages, where the year matters: "Wed 3 Mar 2027"
 pub fn day_with_year(date: Date) -> String {
     date.strftime("%a %-d %b %Y").to_string()
@@ -82,11 +77,6 @@ pub fn day_with_year(date: Date) -> String {
 /// On papers: "3 March 2027".
 pub fn long_date(date: Date) -> String {
     date.strftime("%-d %B %Y").to_string()
-}
-
-/// How an invoice cites the paper one: "000124 of 3 March 2027" (GV-43).
-pub fn cited_paper(number: &str, date: Date) -> String {
-    format!("{number} of {}", long_date(date))
 }
 
 /// The second of two clerks sees this: "Already approved by Ben, 5:12 PM" (GV-36).

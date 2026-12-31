@@ -59,15 +59,15 @@ export const time = (moment: Moment | number) => {
   const date = manila(moment)
   return clockHour(date.getUTCHours()).replace(' ', `:${String(date.getUTCMinutes()).padStart(2, '0')} `)
 }
-/** "7 to 8 PM", "11 AM to 1 PM" */
+/** "7 to 8 PM" in one piece; "11 AM to 1 PM" may break beside "to". For the screen: the spaces inside are no-break ones. */
 export const hoursLabel = (starts: Moment, ends: Moment) => {
   const [from, half] = clockHour(hourOf(starts)).split(' ')
   const to = clockHour(hourOf(ends) || 24)
-  return to.endsWith(half) ? `${from} to ${to}` : `${from} ${half} to ${to}`
+  return to.endsWith(half) ? whole(`${from} to ${to}`) : `${whole(`${from} ${half}`)} to ${whole(to)}`
 }
-/** "Court 2" and "7 to 8 PM" in a sentence: the last word never stands alone on the next line. */
+/** "Court 2" in a sentence: the last word never stands alone on the next line. */
 export const tied = (words: string) => words.replace(/ (?=\S+$)/, '\u00a0')
-/** A phone or account number, never cut in the middle. */
+/** A phone or account number, or a time: never cut in the middle. */
 export const whole = (number: string) => number.replaceAll(' ', '\u00a0')
 /** "Sat 6 Mar, 7 to 8 PM" */
 export const when = (starts: Moment, ends: Moment) => `${shortDay(dayOf(starts))}, ${hoursLabel(starts, ends)}`

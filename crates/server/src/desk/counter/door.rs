@@ -12,12 +12,12 @@ use serde_json::{Value, json};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use super::walk_in::{Paper, Received, cite, filled, receive, reference, why_again};
+use super::walk_in::{Paper, Received, cite, receive, reference};
 use super::{Change, not_possible};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
 use crate::bookings::{self, BookingLine};
-use crate::error::{At, Sent, check};
+use crate::error::{At, Sent, optional};
 use crate::once::Once;
 use crate::{App, Problem, sales};
 
@@ -246,9 +246,10 @@ pub async fn no_card(
 ) -> Result<Json<Value>, Problem> {
     let mut wrong = BTreeMap::new();
     let number = reference(&mut wrong, form.method, &form.reference_number);
-    let reuse_reason = why_again(&mut wrong, &form.reuse_reason);
-    let paper = filled(&form.paper_number).map(input::paper_number);
-    let paper = paper.and_then(|paper| check(&mut wrong, "paper_number", paper));
+    let why = form.reuse_reason.as_deref();
+    let reuse_reason = optional(&mut wrong, "reuse_reason", why, input::reason);
+    let paper = form.paper_number.as_deref();
+    let paper = optional(&mut wrong, "paper_number", paper, input::paper_number);
     if !wrong.is_empty() {
         return Err(Problem::fields(wrong));
     }
