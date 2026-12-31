@@ -85,7 +85,7 @@ Whether the venue reaches these goals can only be seen 90 days after opening. Wh
 | FR-61 | Automatic clean-up | `privacy-forgotten` |
 | FR-62 | Leaving with all data | `privacy-leaving` |
 
-**FR-50** works: every list can be downloaded, and no formula runs when a spreadsheet opens it. But for a player named `=1+1` the cell shows `'=1+1`, with the apostrophe that stops the formula, and the specification says "shows that text". A `.csv` file cannot do both. So the owner has to say whether the apostrophe may stay or the lists become Excel files. The live test for it is written and waits on the branch `part/live-owner-4`.
+**FR-50** works: every list can be downloaded, and no formula runs when a spreadsheet opens it. But for a player named `=1+1` the cell shows `'=1+1`, with the apostrophe that stops the formula, and the specification says "shows that text". A `.csv` file cannot do both. So the owner has to say ([#152](https://github.com/dibytes-software/pickleball-booking/issues/152)) whether the apostrophe may stay or the lists become Excel files. The live test for it is written and waits on the branch `part/live-owner-4`.
 
 ## Quality requirements
 

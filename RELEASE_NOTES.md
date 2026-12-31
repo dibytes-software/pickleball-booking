@@ -2,7 +2,7 @@
 
 For the owner, in plain words, the newest version on top. Read it before you press "Put live". A version that needs new papers first says **File with the BIR first**; then go to [docs/BIR-FILING.md](docs/BIR-FILING.md#before-a-major-change) and wait with it.
 
-## First version, not live yet
+## v1.0.0, the first version, not live yet
 
 **File with the BIR first:** yes, this is the first filing.
 
@@ -26,6 +26,7 @@ For the owner, in plain words, the newest version on top. Read it before you pre
 - When a wrong email address is corrected, the private link that went to the wrong address still opens the booking ([#37](https://github.com/dibytes-software/pickleball-booking/issues/37)).
 - A senior who got a goodwill refund and then comes without the card: the app refuses to work out the difference until you decide how much that is ([#38](https://github.com/dibytes-software/pickleball-booking/issues/38)).
 - A name in Chinese, Japanese or Korean letters is missing on the PDF of an invoice or receipt. On the pages it is right ([#13](https://github.com/dibytes-software/pickleball-booking/issues/13)).
+- In the lists for the bookkeeper, a name that begins with = has an apostrophe in front, so that the spreadsheet does not run it ([#152](https://github.com/dibytes-software/pickleball-booking/issues/152)).
 - "Looks like a screenshot sent before" is a hint. Now and then it points at two pictures that only look alike. A reference number that was used before is always exact.
 - Staff who have not accepted their invitation yet get no alerts.
 - The sales list prints one month at a time, and the log prints only the 50 entries on the screen. Page numbers on paper need Chrome or Edge 131 or newer. On an iPhone with a system older than iOS 18.2, choose "Landscape" by hand.
