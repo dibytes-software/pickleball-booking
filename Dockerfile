@@ -8,7 +8,16 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
-FROM rust:1.99.0-slim-trixie@sha256:2752b332db73fdbb7dc576f06c82ed1f312005784ef913d7e04a28f5f55dc581 AS packages
+FROM rust:1.99.0-slim-trixie@sha256:2752b332db73fdbb7dc576f06c82ed1f312005784ef913d7e04a28f5f55dc581 AS rust
+
+# A version changes nothing but its number in these two files. Without the number the layer with the packages stays.
+FROM rust AS numbers
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+RUN sed -i 's/^version = ".*"$/version = "0.0.0"/' Cargo.toml \
+ && sed -i '/^name = "\(papers\|pictures\|rules\|server\)"$/{n;s/.*/version = "0.0.0"/}' Cargo.lock
+
+FROM rust AS packages
 # sqlx checks every query against real tables while it compiles, so a throwaway PostgreSQL lives in this stage.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates postgresql-common \
@@ -16,8 +25,8 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends postgresql-18
 ENV DATABASE_URL="postgres:///booking?host=/var/run/postgresql&user=root"
 WORKDIR /src
-# The packages of others, compiled once. This layer is made again only when a Cargo file changes.
-COPY Cargo.toml Cargo.lock ./
+# The packages of others, compiled once. This layer is made again only when a Cargo file changes in more than its number.
+COPY --from=numbers /src/Cargo.toml /src/Cargo.lock ./
 COPY crates/papers/Cargo.toml crates/papers/
 COPY crates/pictures/Cargo.toml crates/pictures/
 COPY crates/rules/Cargo.toml crates/rules/
