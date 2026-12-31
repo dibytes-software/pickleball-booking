@@ -18,7 +18,7 @@ COPY_PUBLIC_KEY=$(age-keygen -y "$tmp/key")
 export COPY_ENDPOINT COPY_BUCKET COPY_KEY_ID COPY_KEY_SECRET COPY_PUBLIC_KEY
 open_the_venue || exit 1
 
-lay() { rclone lsf "copies:pickleball/$1/about.json" 2> /dev/null | grep -q about.json; }
+all_copied() { [ "$(ask "select count(*) from copy_made where (kind, period) in (('nightly', '$today'), ('tax_archive', '$month'))")" = 2 ]; }
 # Every booking, payment and invoice with its amount, as a table. usage: books <database> <file>
 books() {
   psql "$(database "$1")" -X -q -v ON_ERROR_STOP=1 --csv -P csv_fieldsep=$'\t' > "$2" <<'SQL'
@@ -29,8 +29,10 @@ order by 1
 SQL
 }
 
+# The app makes the copy of the night first, then the archive of last month, and notes each one when it lies there.
 clock "${today}T04:30:00"
-wait_for lay "nightly/$today" || { echo "no nightly copy"; tail -20 "$out/app.log"; exit 1; }
+month=$(date -d "${today:0:7}-01 -1 month" +%Y-%m)
+wait_for all_copied || { echo "no nightly copy or no tax archive"; tail -20 "$out/app.log"; exit 1; }
 
 # ---- the drills
 checks_agree() {
@@ -97,7 +99,7 @@ fetch() { # usage: fetch <folder>: what the computer in the Philippines does eve
 night_arrives() {
   fetch "$tmp/manila"
   [ "$(signals nightly-copy true)" = 1 ]
-  [ -f "$tmp/manila/tax_archive/$(date -d "${today:0:7}-01 -1 month" +%Y-%m)/about.json" ]
+  [ -f "$tmp/manila/tax_archive/$month/about.json" ]
   grep -rq "Ana Cruz" "$tmp/manila" && { echo "readable without the key"; return 1; }
   empty from_nightly
   bash ops/restore.sh "$tmp/manila/nightly/$today" "$tmp/key" "$(database from_nightly)"
