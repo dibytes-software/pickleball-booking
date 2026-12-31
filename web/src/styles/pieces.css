@@ -47,9 +47,10 @@ main { grid-template-columns: minmax(0, 1fr) } /* nothing inside makes the page 
 }
 /* a low phone, 360 by 640: everything a little lower, so that an evening's hours, courts and main button are in the first view */
 @media (max-width: 1023px) and (max-height: 700px) {
-  .who { min-height: 102px }
+  .who { min-height: 102px; padding: 0 }
   .print { top: 40px; height: 60px }
   .name { min-height: 86px; padding: var(--space-2) var(--space-frame); gap: var(--space-2) }
+  .name .wordmark { font-size: 24px } /* a name on two lines fits as well */
   .home > main > .bz-card { padding-top: var(--space-frame) }
   .home .bz-btn.hour { min-height: 52px }
 }
