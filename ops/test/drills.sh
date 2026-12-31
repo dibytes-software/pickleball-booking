@@ -44,7 +44,7 @@ checks_agree() {
 # The commands of "B. From a copy", as the owner types them. usage: as_in_the_runbook <the hour> <empty database>
 as_in_the_runbook() {
   local commands
-  commands=$(node ops/test/runbook.mjs "B. From a copy" bash copies:pickleball-live copies:pickleball 2027-03-03T19 "$1" \
+  commands=$(node ops/test/runbook.mjs "B. From a copy" bash copies:pickleball-live copies:pickleball 2027-03-03T1905 "$1" \
     /c/booking "$PWD" '~/copy' "$tmp/typed/copy" /path/to/copies-key.txt "$tmp/key" 'postgresql://…' "$(database "$2")")
   mkdir "$tmp/typed"
   (cd "$tmp/typed" && bash -euo pipefail -c "$commands")

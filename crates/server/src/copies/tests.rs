@@ -130,7 +130,7 @@ async fn data_derived_reconciles_a_copy_agrees_and_a_damaged_one_is_found(db: Pg
     sale(&outside.kit, "2027-03-03").await;
     outside.make_at("2027-03-03 19:30").await;
 
-    let about = outside.about("hourly/2027-03-03T19");
+    let about = outside.about("hourly/2027-03-03T1930");
     assert_eq!(about["tables"]["booking"]["rows"], 1);
     assert_eq!(about["tables"]["staff"]["rows"], 3);
     for left_out in ["screenshot", "document_file"] {
@@ -140,7 +140,7 @@ async fn data_derived_reconciles_a_copy_agrees_and_a_damaged_one_is_found(db: Pg
     assert_eq!(nightly["tables"]["document_file"]["rows"], 1);
     assert_eq!(nightly["tables"]["screenshot"], Value::Null);
 
-    let dump = outside.file("hourly/2027-03-03T19", "tables.dump.age");
+    let dump = outside.file("hourly/2027-03-03T1930", "tables.dump.age");
     assert!(outside.open(&dump).starts_with(b"PGDMP"));
     let app = &outside.kit.app;
     for what in super::check::ALL {
@@ -316,11 +316,11 @@ async fn data_derived_single_writer_for_copies(db: PgPool) {
 async fn nfr_9_one_copy_an_hour_and_old_ones_go(db: PgPool) {
     let outside = Outside::new(db).await;
     outside.make_at("2027-03-03 02:10").await;
-    outside.make_at("2027-03-03 02:50").await;
-    outside.make_at("2027-03-03 03:00").await;
+    outside.make_at("2027-03-03 03:04").await;
+    outside.make_at("2027-03-03 03:05").await;
     assert_eq!(
         outside.periods("hourly"),
-        ["2027-03-03T02", "2027-03-03T03"]
+        ["2027-03-03T0210", "2027-03-03T0305"]
     );
     assert!(
         !outside.folder.path().join("nightly").exists(),
@@ -328,10 +328,10 @@ async fn nfr_9_one_copy_an_hour_and_old_ones_go(db: PgPool) {
     );
 
     outside.make_at("2027-03-03 04:00").await;
-    outside.make_at("2027-03-05 03:59").await;
+    outside.make_at("2027-03-05 03:05").await;
     assert_eq!(
         outside.periods("hourly"),
-        ["2027-03-03T03", "2027-03-03T04", "2027-03-05T03"],
+        ["2027-03-03T0305", "2027-03-03T0400", "2027-03-05T0305"],
         "48 hours"
     );
     outside.make_at("2027-03-16 04:00").await;
@@ -425,14 +425,14 @@ async fn fr_55_after_a_restore_the_check_knows_why_the_log_is_shorter(db: PgPool
     outside.make_at("2027-03-03 05:00").await;
     let back = "begin; set local booking.purge = 'on';
         delete from activity_log where id = (select max(id) from activity_log);
-        delete from copy_made where period = '2027-03-03T05'; commit";
+        delete from copy_made where period = '2027-03-03T0500'; commit";
     let run = async || {
         sqlx::raw_sql(back).execute(&kit.admin).await.expect("back");
         entries(kit, 3).await;
     };
     run().await;
     let says = after_restore(&kit.app, &seen(0, 0)).await.expect("noted");
-    let copies = "gone here: 1. The oldest is hourly/2027-03-03T05.";
+    let copies = "gone here: 1. The oldest is hourly/2027-03-03T0500.";
     assert!(says.ends_with(copies), "{says}");
     outside.make_at("2027-03-04 04:00").await;
     assert_eq!(log_check(kit).await, (0, 0));

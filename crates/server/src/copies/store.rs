@@ -1,4 +1,4 @@
-//! The place outside Railway where copies lie: one folder for each copy, such as `hourly/2027-03-03T17`.
+//! The place outside Railway where copies lie: one folder for each copy, such as `hourly/2027-03-03T1705`.
 //! In it are encrypted files and `about.json`, which is not encrypted, says what the files hold, and comes last.
 //! A folder without it is a copy that was cut off.
 
@@ -66,7 +66,7 @@ pub struct Listed {
 
 pub struct Store(Arc<dyn ObjectStore>);
 
-/// "hourly/2027-03-03T17/about.json" is of "2027-03-03T17".
+/// "hourly/2027-03-03T1705/about.json" is of "2027-03-03T1705".
 fn period_of(at: &Path) -> Option<String> {
     at.parts().nth(1).map(|p| p.as_ref().to_owned())
 }
