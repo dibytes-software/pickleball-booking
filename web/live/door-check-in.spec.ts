@@ -1,8 +1,8 @@
 import { noCamera } from '../tests/camera'
-import { buysOnline, card, emailedCode, invoicesOn, newTime, scan, sells, typeCode, walkIn } from './desk'
+import { buysOnline, card, emailedCode, invoicesOn, moneyBack, newTime, scan, sells, typeCode, walkIn } from './desk'
 import { expect, test } from './players'
-import { outbox, setClock } from './program'
-import { atDesk, paysOnline } from './staff'
+import { outbox, setClock, textOf } from './program'
+import { atDesk, download, paysOnline } from './staff'
 
 // 31 May to 2 June 2027, Monday to Wednesday, belong to this file. The permit is in since 2 March.
 
@@ -126,4 +126,35 @@ test('[FR-17] the transfer that paid for Ramon is shown again: a walk-in with it
   await why.fill('He paid the rest in the same transfer')
   await pay.click()
   await expect(answer).toContainText('Court 4, 8 to 9 PM, Ramon Doble, paid')
+})
+
+test('[FR-26] Ramon got ₱50.00 back as goodwill and has no card: he pays the ₱114.29 of his discount and keeps the ₱50.00; a credit memo over ₱235.71 cancels what is left of the first invoice, and the new one is over ₱350.00', async ({ visit }) => {
+  await setClock('2027-06-02 18:30')
+  const ben = await atDesk(visit)
+  const { page: his, code } = await buysOnline(visit, ben, 'Ramon Regalo', '2027-06-02 21:00', { court: 1, card: 'QC-0012345', arrived: '285.71' })
+  await ben.goto(`/staff/bookings/${code}`)
+  await ben.getByRole('button', { name: 'Record a refund' }).click()
+  await (await moneyBack(ben, 'Ramon Regalo', { amount: '50', day: '2027-06-02', reference: '9001223355' })).click()
+  await expect(ben.getByText('The refund of ₱50.00 to Ramon Regalo is recorded.')).toBeVisible()
+
+  await noCamera(ben, 'NotFoundError')
+  await ben.goto('/staff/check-in')
+  const answer = await typeCode(ben, code)
+  await answer.getByRole('button', { name: 'No card, ₱114.29 to pay' }).click()
+  await answer.getByRole('button', { name: '₱114.29 is paid, check in' }).click()
+  await expect(answer).toContainText('Court 1, 9 to 10 PM, Ramon Regalo, paid')
+
+  // the PDFs on his own page, oldest first
+  await his.reload()
+  const save = his.getByRole('button', { name: /^Save (invoice|credit memo) \d/ })
+  await expect(save).toHaveCount(4)
+  const buttons = (await save.allInnerTexts()).map((name) => name.trim())
+  expect(buttons.map((name) => name.replace(/ \d+$/, ''))).toEqual(['Save invoice', 'Save credit memo', 'Save credit memo', 'Save invoice'])
+  const first = buttons[0].match(/\d+$/)![0].padStart(6, '0')
+  const rest = [`Corrects Invoice ${first} of 2 June 2027 Reason: No card at the door`, 'Total ₱235.71']
+  const full = ['Part of the price of Court 1, Wed 2 June 2027, 9 to 10 PM', 'Price before VAT ₱312.50', 'VAT, 12% ₱37.50', 'Total ₱350.00', '₱235.71', '₱114.29']
+  for (const [at, parts] of [['Total ₱285.71'], ['Total ₱50.00'], rest, full].entries()) {
+    const words = textOf((await download(his, buttons[at])).bytes).replace(/\s+/g, ' ')
+    for (const part of parts) expect(words, buttons[at]).toContain(part)
+  }
 })
