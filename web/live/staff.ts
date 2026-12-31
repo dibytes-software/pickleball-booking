@@ -8,7 +8,7 @@ import { command, moveClock, programTime, sql } from './program'
  *  test invites. */
 export const PASSWORD = 'made-up for the live tests'
 
-type Visit = (address?: string) => Promise<Page>
+export type Visit = (address?: string) => Promise<Page>
 
 /** Email and password on /staff/sign-in. Clerks are in then; Carla is asked for her code next. */
 export async function signIn(page: Page, who: 'Ben' | 'Mia' | 'Leo' | 'Carla') {
@@ -143,13 +143,18 @@ export async function sendsReceipt(page: Page, reference: string, buffer?: Buffe
   await proofButton(page).click()
 }
 
-type Proof = { court: number; hours?: number; reference?: string; picture?: Buffer }
+/** `card`: the ID number of a senior citizen, for the legal discount. */
+export type Proof = { court: number; hours?: number; reference?: string; picture?: Buffer; card?: string }
 
 /** Somebody books on the first page's way and sends proof. Gives the page of the booking. Each test gives its people
  *  a family name of their own, because the queue also holds what other tests left there. */
-export async function paysOnline(visit: Visit, name: string, from: string, { court, hours, reference = String(randomInt(1e12, 1e13)), picture }: Proof) {
+export async function paysOnline(visit: Visit, name: string, from: string, { court, hours, reference = String(randomInt(1e12, 1e13)), picture, card }: Proof) {
   const person = { ...someone(name.split(' ')[0]), name }
   const page = await visit(bookAddress(from, court, hours))
+  if (card) {
+    await page.getByLabel('Senior, PWD or athlete ID, 20% off').check()
+    await page.getByLabel('ID number').fill(card)
+  }
   await hold(page, person)
   await sendsReceipt(page, reference, picture)
   await expect(h1(page)).toHaveText("We're checking your payment")
@@ -173,7 +178,7 @@ export async function approve(page: Page, name: string, arrived = '400') {
   await approveButton(page).click()
 }
 
-/** Opens the payment and chooses why it is rejected; `reject` presses the button too. */
+/** Opens the payment and chooses why it is rejected. Then press `rejectButton`. */
 export async function chooseReason(page: Page, name: string, reason: string) {
   await openPayment(page, name)
   await page.getByRole('button', { name: 'Reject with a reason' }).click()

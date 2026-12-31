@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync } from 'node:fs'
 import { bookAddress, expect, h1, hold, someone, subjects, test } from './players'
 import { answers, cleanUp, newSystem, rowsOf, sql, textOf } from './program'
-import { approve, asOwner, chooseReason, download, paysOnline, rejectButton, startInvoices } from './staff'
+import { approve, asOwner, chooseReason, download, paysOnline, pressWithCode, rejectButton, startInvoices } from './staff'
 
 // A PostgreSQL 18 of its own with nothing in it, as Carla gets one at another company.
 const EMPTY = 'postgres://postgres:ci-only@localhost:5434/postgres'
@@ -42,7 +42,11 @@ test('[SC-12] [FR-62] Carla downloads everything, and an empty PostgreSQL 18 has
   // 1. she downloads everything
   await page.goto('/staff/settings')
   await page.getByRole('link', { name: 'Personal data' }).click()
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download everything' }).click()])
+  await page.getByRole('heading', { name: 'Everything as one file' }).waitFor()
+  const link = page.getByRole('link', { name: 'Download everything' })
+  // ponytail: a link today, and a button that asks for a code as soon as that is merged. Then only the button stays here.
+  const press = async () => ((await link.isVisible()) ? link.click() : pressWithCode(carla, 'Download everything'))
+  const [file] = await Promise.all([page.waitForEvent('download'), press()])
   expect(file.suggestedFilename()).toBe('everything-2027-08-16.zip')
   const folder = info.outputPath('everything')
   execFileSync('unzip', ['-q', await file.path(), '-d', folder])

@@ -1,0 +1,98 @@
+import { noCamera } from '../tests/camera'
+import { buysOnline, card, emailedCode, invoicesOn, newTime, scan, sells, typeCode } from './desk'
+import { expect, test } from './players'
+import { outbox, setClock } from './program'
+import { atDesk, paysOnline } from './staff'
+
+// 31 May to 2 June 2027, Monday to Wednesday, belong to this file. The permit is in since 2 March.
+
+test.beforeEach(({ visit }) => invoicesOn(visit))
+
+test('[FR-29] "Did not come" is refused at 6:59 PM; at 7:20 PM Ben\'s name and the time are noted, money and invoice stay as they are, and he can undo it', async ({ visit }) => {
+  await setClock('2027-05-31 18:30')
+  const ben = await atDesk(visit)
+  await ben.goto(`/staff/bookings/${await sells(ben, { name: 'Leo Tarde', hours: ['7 PM'], court: 2 })}`)
+  const mark = ben.getByRole('button', { name: 'Did not come', exact: true })
+  const [money, papers] = [card(ben, 'Money'), card(ben, 'Papers')]
+  await expect(papers).toContainText('Invoice')
+  await expect(mark).toHaveCount(0)
+
+  await setClock('2027-05-31 19:00')
+  await ben.reload()
+  await expect(mark).toBeVisible()
+  await setClock('2027-05-31 18:59', false) // the button is there, and the server says that it is too early
+  await mark.click()
+  await expect(ben.getByText('Play has not started yet.')).toBeVisible()
+
+  await setClock('2027-05-31 19:20', false)
+  await ben.reload()
+  const before = [await money.textContent(), await papers.textContent()]
+  await mark.click()
+  await expect(ben.getByText('Marked as did not come at 7:20 PM.')).toBeVisible()
+  await expect(card(ben, 'History').getByRole('listitem').first()).toHaveText(/^Marked "Did not come"7:20 PM, Ben$/)
+  expect([await money.textContent(), await papers.textContent()]).toEqual(before)
+
+  await ben.getByRole('button', { name: 'Undo "Did not come"' }).click()
+  await expect(mark).toBeVisible()
+  await expect(ben.getByText('Marked as did not come')).toHaveCount(0)
+})
+
+test('[SC-5, FR-25, FR-26] at the door: Ana\'s code is good once and can be undone; without a camera her booking code or her name do the same; a wrong day, a replaced code and a payment not approved each say so; a senior has to show the senior citizen card or pays ₱114.29 for a new invoice', async ({ visit }) => {
+  test.setTimeout(120_000)
+  await setClock('2027-06-01 17:00')
+  const ben = await atDesk(visit)
+  const ana = await buysOnline(visit, ben, 'Ana Puerta', '2027-06-01 19:00', { court: 2 })
+  const leo = await buysOnline(visit, ben, 'Leo Puerta', '2027-06-02 19:00', { court: 2 })
+  const ramon = await buysOnline(visit, ben, 'Ramon Puerta', '2027-06-01 19:00', { court: 3, card: 'QC-0012345', arrived: '285.71' })
+  const { person: mia } = await paysOnline(visit, 'Mia Puerta', '2027-06-01 20:00', { court: 4 })
+  const [hers, old, his] = [await emailedCode(ben, ana.person.email), await emailedCode(ben, leo.person.email), await emailedCode(ben, ramon.person.email)]
+  await ben.goto(`/staff/bookings/${leo.code}`)
+  await ben.getByRole('button', { name: 'Move', exact: true }).click()
+  await (await newTime(ben, 'Leo Puerta', { day: '2027-06-02', at: '7 PM', court: 3 })).click()
+  const moved = await emailedCode(ben, leo.person.email, 2)
+
+  await setClock('2027-06-01 18:52', false)
+  const door = await atDesk(visit, 'Ben', '/staff/check-in')
+  await door.setViewportSize({ width: 360, height: 740 })
+  const undo = door.getByRole('button', { name: 'Undo the check-in' })
+  const paid = 'Court 2, 7 to 8 PM, Ana Puerta, paid'
+  await expect(await scan(door, hers)).toContainText(paid)
+  await undo.click()
+  await expect(undo).toHaveCount(0)
+
+  // the camera fails
+  await noCamera(door, 'NotFoundError')
+  await door.goto('/staff/check-in')
+  await expect(door.getByText('There is no camera to use here. Type the code.')).toBeVisible()
+  await expect(await typeCode(door, ana.code)).toContainText(paid)
+  await undo.click()
+  await expect(undo).toHaveCount(0)
+  await door.goto('/staff/bookings')
+  await door.getByLabel('Find a booking').fill('Ana Puerta')
+  await door.getByRole('list', { name: 'Bookings' }).getByRole('link', { name: ana.code }).click()
+  await door.getByRole('link', { name: 'Check in', exact: true }).click()
+  await expect(door.locator('.answer')).toContainText(paid)
+
+  // each no says why
+  await setClock('2027-06-01 18:55', false)
+  await expect(await scan(door, hers)).toContainText('Already checked in at 6:52 PM by Ben')
+  await expect(await scan(door, old)).toContainText('This code was replaced')
+  await expect(await scan(door, moved)).toContainText('This is for Wed 2 Jun, 7 PM')
+  const [checking] = await outbox(mia.email)
+  await expect(await typeCode(door, checking.text!.match(/\b[A-Z\d]{3}-[A-Z\d]{3}\b/)![0])).toContainText('Not approved')
+
+  // a discount: first the card
+  const answer = await scan(door, his)
+  await expect(answer.getByRole('heading')).toHaveText('Look at the card first')
+  await expect(answer).toContainText('Senior citizen')
+  await expect(answer).toContainText('QC-0012345')
+  await expect(answer).toContainText('Only the senior citizen card counts, no other ID.')
+  await answer.getByRole('button', { name: 'No card, ₱114.29 to pay' }).click()
+  await answer.getByRole('button', { name: '₱114.29 is paid, check in' }).click()
+  await expect(answer).toContainText('Court 3, 7 to 8 PM, Ramon Puerta, paid')
+  await door.goto(`/staff/bookings/${ramon.code}`)
+  const papers = card(door, 'Papers').getByRole('listitem')
+  await expect(papers).toHaveCount(3)
+  await expect(papers.filter({ hasText: /^Credit memo/ })).toContainText('₱285.71')
+  await expect(papers.filter({ hasText: /^Invoice.*₱400\.00$/ })).toHaveCount(1)
+})

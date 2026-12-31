@@ -8,8 +8,7 @@ database.dump   A standard copy of the whole PostgreSQL 18 database, payment pic
 
 To load the copy into an empty PostgreSQL 18 database, with its own tools:
 
-  psql --command "create role booking_app" <address of the database>
-  pg_restore --no-owner --exit-on-error --dbname <address of the database> database.dump
+  pg_restore --no-owner --no-privileges --exit-on-error --dbname <address of the database> database.dump
 
 This download holds names, phone numbers and emails of your players. Keep it where only you can open it, and delete it
 when you no longer need it.
