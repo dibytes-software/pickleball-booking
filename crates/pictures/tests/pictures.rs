@@ -295,3 +295,77 @@ fn a_screenshot_is_stored_small_and_stays_readable() {
     assert_eq!((new.width, new.height), (924, 2000));
     assert!(new.fingerprint.len() < 4000);
 }
+
+#[test]
+fn measure_the_slowest_files() {
+    use image::ImageBuffer;
+    use std::time::Instant;
+    let mut seed = 7u32;
+    let mut noise = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        seed
+    };
+    let mut paper = |w: u32, h: u32, amount: u32| {
+        RgbImage::from_fn(w, h, |x, y| {
+            let n = noise() % amount.max(1);
+            Rgb([
+                (x * 200 / w + n) as u8,
+                (y * 200 / h + n) as u8,
+                (90 + n) as u8,
+            ])
+        })
+    };
+    let fits = |image: &RgbImage| {
+        [90, 80, 70, 60, 50, 40, 30, 20, 10]
+            .into_iter()
+            .map(|quality| jpeg(image, quality))
+            .find(|file| file.len() <= MAX_BYTES)
+            .unwrap()
+    };
+    let screenshot = png(&paper(1170, 2532, 2));
+    let phone = fits(&paper(4032, 3024, 50));
+    let largest = fits(&paper(8000, 5000, 50));
+    let mut deep = ImageBuffer::<Rgba<u16>, Vec<u16>>::new(8000, 5000);
+    let mut flat = RgbaImage::new(8000, 5000);
+    for (x, y, pixel) in deep.enumerate_pixels_mut() {
+        *pixel = Rgba([(x * 8) as u16, (y * 13) as u16, 9, 40_000]);
+    }
+    for (x, y, pixel) in flat.enumerate_pixels_mut() {
+        *pixel = Rgba([(x / 40) as u8, (y / 40) as u8, 9, 160]);
+    }
+    let mut sixteen = Cursor::new(Vec::new());
+    deep.write_with_encoder(PngEncoder::new(&mut sixteen))
+        .unwrap();
+    let sixteen = sixteen.into_inner();
+    let mut webp = Vec::new();
+    flat.write_with_encoder(WebPEncoder::new_lossless(&mut webp))
+        .unwrap();
+    let cut = sixteen[..sixteen.len() - 200].to_vec();
+    let mut told = String::new();
+    for (name, file) in [
+        ("screenshot png", screenshot),
+        ("phone 12 MP jpg", phone),
+        ("40 MP jpg", largest),
+        ("40 MP 16 bit png", sixteen),
+        ("40 MP webp", webp),
+        ("40 MP png cut", cut),
+    ] {
+        let mut fastest = f64::MAX;
+        let mut how = String::new();
+        for _ in 0..3 {
+            let start = Instant::now();
+            how = match take(&file) {
+                Ok(new) => format!("{}x{} {} KB", new.width, new.height, new.bytes.len() / 1024),
+                Err(e) => format!("{e:?}"),
+            };
+            fastest = fastest.min(start.elapsed().as_secs_f64());
+        }
+        told += &format!(
+            "Error: MEASURED {name}: {} KB, {fastest:.2} s, {how}\n",
+            file.len() / 1024
+        );
+    }
+    panic!("{told}");
+}
