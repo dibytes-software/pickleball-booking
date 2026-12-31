@@ -243,7 +243,8 @@ test('[manage-core-records, screen-settings] Carla adds, changes and switches of
 
 test('[screen-settings, venue-photo] a new photo of the courts is saved by itself and says so, and however large it was, "/" shows it with at most 100 KB', async ({ visit }) => {
   await newSystem('2027-07-20 09:00')
-  const { page } = await asOwner(visit, '/staff/settings?part=venue')
+  const carla = await asOwner(visit, '/staff/settings?part=venue')
+  const { page } = carla
   const player = await visit()
   const photo = player.getByRole('img', { name: 'The courts of Test Courts' })
   const before = await photo.getAttribute('src')
@@ -261,7 +262,7 @@ test('[screen-settings, venue-photo] a new photo of the courts is saved by itsel
   await expect(page.getByText('The picture is here. It counts as soon as you save.')).toBeVisible()
   await player.reload()
   await expect(photo).toHaveAttribute('src', before!)
-  await press(page, 'Save changes')
+  await pressWithCode(carla, 'Save changes') // the tax details stand on the same part
   await expect(page.getByText('Saved.')).toBeVisible()
 
   await player.reload()
