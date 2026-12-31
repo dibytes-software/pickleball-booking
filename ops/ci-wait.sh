@@ -3,9 +3,9 @@
 set -uo pipefail
 # GitHub answers 5000 questions an hour, for everybody who works here together. So ask rarely, and when it refuses, wait.
 ask() { for _ in $(seq 60); do gh "$@" 2> /dev/null && return; sleep 60; done; echo "GitHub does not answer: gh $*" >&2; return 1; }
-sha=$(git rev-parse HEAD); wf=${1:-ci.yml}
+sha=$(git rev-parse HEAD); wf=${1:-ci.yml}; branch=$(git rev-parse --abbrev-ref '@{u}' 2>/dev/null)
 [ "$sha" = "$(git rev-parse '@{u}' 2>/dev/null)" ] || { echo "HEAD is not pushed yet"; exit 2; }
-for _ in $(seq 10); do id=$(ask run list --workflow "$wf" --commit "$sha" --limit 1 --json databaseId --jq '.[0].databaseId'); [ -n "$id" ] && break; sleep 10; done
+for _ in $(seq 10); do id=$(ask run list --workflow "$wf" --commit "$sha" --branch "${branch#origin/}" --limit 1 --json databaseId --jq '.[0].databaseId'); [ -n "$id" ] && break; sleep 10; done
 [ -n "${id:-}" ] || { echo "no run for $sha"; exit 2; }
 until [ "$(ask api "repos/{owner}/{repo}/actions/runs/$id" --jq .status)" = completed ]; do sleep 40; done
 result=$(ask run view "$id" --json conclusion,url,jobs --jq '"run '"$id"': \(.conclusion)  \(.url)", (.jobs[] | "  \(.name): \(.conclusion), \(((.completedAt|fromdate)-(.startedAt|fromdate))) s")')

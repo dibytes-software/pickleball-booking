@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
+          id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --branch "$GITHUB_REF_NAME" --limit 1 --json databaseId --jq '.[0].databaseId')
           gh run download "$id" --name app --dir program || { echo "CI has not built the program of this commit"; exit 1; }
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: bash ops/test/postgres-tools.sh # the app needs them to make a copy
@@ -76,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
+          id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --branch "$GITHUB_REF_NAME" --limit 1 --json databaseId --jq '.[0].databaseId')
           gh run download "$id" --name app --dir program || { echo "CI has not built the program of this commit"; exit 1; }
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: bash ops/test/postgres-tools.sh

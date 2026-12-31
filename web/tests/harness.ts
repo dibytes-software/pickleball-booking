@@ -3,7 +3,7 @@ import { test as base, type Page, type Request, type Route } from '@playwright/t
 import type { ApiProblem } from '../src/lib/api'
 import { NOW } from './fixtures'
 
-/** What the server says to one address: a value (200), or a function that looks at the request. */
+/** What the server says to one address: a value (200), or a function that looks at the request. A text is a file. */
 type Answer = object | ((request: Request) => unknown)
 
 const QR = readFileSync(new URL('./qr.svg', import.meta.url))
@@ -46,6 +46,7 @@ export class Api {
       return route.fulfill({ status: 500, json: { code: 'wrong', message: `No answer in this test for ${name}` } })
     }
     const said = (await (typeof answer === 'function' ? answer(request) : answer)) as { [STATUS]?: number; body?: unknown }
+    if (typeof said === 'string') return route.fulfill({ body: said, contentType: 'text/csv; charset=utf-8' })
     if (said[STATUS] === 0) return route.abort('connectionfailed')
     if (said[STATUS]) return route.fulfill({ status: said[STATUS], json: said.body })
     return route.fulfill({ json: said })

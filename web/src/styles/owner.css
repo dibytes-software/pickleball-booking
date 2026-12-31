@@ -38,7 +38,7 @@
   .added { max-width: 100%; max-height: 240px; border: 1px solid var(--edge); border-radius: var(--radius-stock) }
   @media (min-width: 1024px) { .halves { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 
-  /* ---- money: the day and its missing numbers, then the goals and the lists ---- */
+  /* ---- money: the day and its missing numbers, then the lists and the goals ---- */
   .money { display: grid; gap: var(--space-4) var(--space-frame) }
   .money > * { min-width: 0 }
   .money > section > .line-up { align-items: center }
@@ -66,7 +66,12 @@
   }
   .lines:has(.paper-line) { container-type: inline-size }
   @container (min-width: 620px) { .paper-line { grid-template-columns: minmax(0, 1fr) 110px 190px 84px } }
-  @media (min-width: 1024px) { .money { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start } }
+  @media (min-width: 1024px) {
+    /* two columns that flow on their own: many missing numbers push nothing down on the left */
+    .money { display: flow-root }
+    .money > * { float: left; clear: left; width: calc(50% - var(--space-frame) / 2); margin-bottom: var(--space-4) }
+    .money > :nth-child(even) { float: right; clear: right }
+  }
 
   /* ---- the log ---- */
   .log > li { display: grid; gap: var(--space-1); break-inside: avoid }
@@ -93,3 +98,24 @@
   .prices td { padding: var(--space-1) var(--space-2) var(--space-1) 0; width: 38%; vertical-align: baseline }
   .prices input { text-align: right }
 }
+
+/* ---- the sales list on paper: A4 on its side, and the heading on every page. Browsers that do not know the words in
+   @page (Safari, Firefox) still print everything; there the number of the page comes from their own print window ---- */
+@page sales {
+  size: A4 landscape;
+  margin: 12mm 8mm 8mm;
+  @top-right { content: "Page " counter(page) " of " counter(pages); font: 500 9pt Newsreader, serif; color: #1f3633; vertical-align: bottom }
+}
+@media not print { .on-paper { display: none } }
+@media print {
+  body:has(> .on-paper) { display: block; min-height: 0 }
+  body:has(> .on-paper) > :not(.on-paper) { display: none }
+}
+.on-paper { page: sales; font: 500 7pt/1.25 var(--font-serif); color: var(--green) }
+.on-paper table { width: 100%; table-layout: fixed; border-collapse: collapse }
+.on-paper table + table { break-before: page }
+.on-paper :is(th, td) { padding: 1mm .8mm; border-bottom: .5pt solid; text-align: left; vertical-align: top; overflow-wrap: anywhere }
+.on-paper th { font-weight: 500 }
+.on-paper thead th { font-weight: 600 }
+.on-paper th[colspan] { font-size: 9.5pt }
+.on-paper :is(th, td):nth-child(n + 11):nth-child(-n + 17) { text-align: right }
