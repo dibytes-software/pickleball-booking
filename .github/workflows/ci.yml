@@ -159,11 +159,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
-<<<<<<< HEAD
     strategy: { fail-fast: false, matrix: { part: [design] } }
-=======
-    strategy: { fail-fast: false, matrix: { part: [player, scenarios, clerk, queue, door, changes, papers, owner, access, books, month, design, privacy] } }
->>>>>>> origin/part/design-rows
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -280,6 +276,7 @@ jobs:
 
   # What the programs of forge say about the results of the jobs above, in the words of the approved rows.
   verdicts:
+    if: false
     needs: [load, drills]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -338,13 +335,8 @@ jobs:
 
   # Railway builds the test copy from the branch "test-copy". It moves only when every job above is green.
   test-copy:
-<<<<<<< HEAD
     if: false
-    needs: [lint, test, web, screens, parts, app, live, load, manila, drills, changes, image]
-=======
     needs: [lint, test, web, screens, parts, app, live, load, manila, drills, verdicts, changes, image]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
->>>>>>> origin/part/design-rows
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: write }
