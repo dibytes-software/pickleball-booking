@@ -1,49 +1,13 @@
-error motion-missing | press (no-preference): Declared animation was not observed after its trigger | [data-court=any] | 
-     /@1280x800 /@390x844 /@360x740 /@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | a.waiting > span.line-up > span > span.sr-only | GCash,
-     /staff@1280x800 /staff@1280x800 /staff@390x844 /staff@390x844 /staff@360x740 /staff@360x740 /staff@320x640 /staff@320x640 /staff?payment=01a2c9c3-dc@1280x800 /staff?payment=01a2c9c3-dc@1280x800
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | a.waiting > span.line-up > span > span.sr-only | waits
-     /staff@1280x800 /staff@390x844 /staff@360x740 /staff@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | a.waiting.bz-cream > span.line-up > span > span.sr-only | GCash,
-     /staff@1280x800 /staff@390x844 /staff@360x740 /staff@320x640 /staff?payment=01a2c9c3-dc@1280x800
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | a.waiting.bz-cream > span.line-up > span > span.sr-only | waits
-     /staff?payment=01a2c9c3-dc@1280x800
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | main.grid.gap-frame > div.desk > section.bz-card.bz-navy > p.sr-only | 3 to check
-     /staff@1280x800 /staff@390x844 /staff@360x740 /staff@320x640 /staff?payment=01a2c9c3-dc@1280x800 /staff?payment=01a2c9c3-dc@390x844 /staff?payment=01a2c9c3-dc@360x740 /staff?payment=01a2c9c3-dc@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | main.grid.gap-frame > section.bz-card.bz-cream > table > caption.sr-only | Prices for one court and one hour, VAT included
-     /about@1280x800 /about@390x844 /about@360x740 /about@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | section.grid.content-start > section.bz-card.bz-cream > table > caption.sr-only | Money on Fri 5 Mar
-     /staff/money@1280x800 /staff/money@390x844 /staff/money@360x740 /staff/money@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.grid.gap-2 > li.line-up.flex-wrap > a.bz-link > span.sr-only | , opens as a PDF in a new tab
-     /staff/bookings/83K-9JR@1280x800 /staff/bookings/83K-9JR@390x844 /staff/bookings/83K-9JR@360x740 /staff/bookings/83K-9JR@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-cream > span.sr-only | Court 1, 9 to 10 PM
-     /staff@1280x800 /staff@390x844 /staff@360x740 /staff@320x640 /staff?payment=01a2c9c3-dc@1280x800 /staff?payment=01a2c9c3-dc@390x844 /staff?payment=01a2c9c3-dc@360x740 /staff?payment=01a2c9c3-dc@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-cream > span.sr-only | Court 5, 7 to 8 PM
-     /staff@1280x800 /staff@390x844 /staff@360x740 /staff@320x640 /staff?payment=01a2c9c3-dc@1280x800 /staff?payment=01a2c9c3-dc@390x844 /staff?payment=01a2c9c3-dc@360x740 /staff?payment=01a2c9c3-dc@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-green > span.sr-only | Court 1, 6 to 7 PM
-     /staff@1280x800 /staff@390x844 /staff@360x740 /staff@320x640 /staff?payment=01a2c9c3-dc@1280x800 /staff?payment=01a2c9c3-dc@390x844 /staff?payment=01a2c9c3-dc@360x740 /staff?payment=01a2c9c3-dc@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-green > span.sr-only | Court 2, 7 to 8 PM
-     /staff@1280x800 /staff@390x844 /staff@360x740 /staff@320x640 /staff?payment=01a2c9c3-dc@1280x800 /staff?payment=01a2c9c3-dc@390x844 /staff?payment=01a2c9c3-dc@360x740 /staff?payment=01a2c9c3-dc@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-green > span.sr-only | Court 3, 8 to 10 PM
-     /staff@1280x800 /staff@390x844 /staff@360x740 /staff@320x640 /staff?payment=01a2c9c3-dc@1280x800 /staff?payment=01a2c9c3-dc@390x844 /staff?payment=01a2c9c3-dc@360x740 /staff?payment=01a2c9c3-dc@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.bz-navy > span.sr-only | Court 4, 9 to 11 PM
-     /staff@1280x800 /staff@390x844 /staff@360x740 /staff@320x640 /staff?payment=01a2c9c3-dc@1280x800 /staff?payment=01a2c9c3-dc@390x844 /staff?payment=01a2c9c3-dc@360x740 /staff?payment=01a2c9c3-dc@320x640
-warn clipped-text | text wider than its box with overflow hidden and no ellipsis | ul.lane > li > a.bz-btn.held > span.sr-only | Court 1, 8 to 9 PM
-     /staff@1280x800 /staff@390x844 /staff@360x740 /staff@320x640 /staff?payment=01a2c9c3-dc@1280x800 /staff?payment=01a2c9c3-dc@390x844 /staff?payment=01a2c9c3-dc@360x740 /staff?payment=01a2c9c3-dc@320x640
-warn nav-no-current | nav link to the current page lacks aria-current="page" — "you are here" is invisible to assistive tech | main.grid.gap-frame > div.parts > nav > a.bz-btn.part | BIR certificate
-     /staff/settings@1280x800
-warn nav-no-current | nav link to the current page lacks aria-current="page" — "you are here" is invisible to assistive tech | main.grid.gap-frame > div.parts > nav > a.bz-btn.part | Venue and tax
-     /staff/settings@390x844 /staff/settings@360x740 /staff/settings@320x640
-warn nav-no-current | nav link to the current page lacks aria-current="page" — "you are here" is invisible to assistive tech | nav > ol.grid.content-start > li.grid > a.bz-btn.part | 2. BIR certificate Missing
-     /staff/setup@1280x800 /staff/setup@390x844 /staff/setup@360x740 /staff/setup@320x640
-warn nested-cards | card inside a card (1+) — flatten; use spacing/dividers | div.grid.content-start > section.bz-card.bz-cream > ul.lines > li.line-up | Invoice Open the sample
-     /staff/bir@1280x800 /staff/bir@390x844 /staff/bir@360x740 /staff/bir@320x640
-warn nested-cards | card inside a card (1+) — flatten; use spacing/dividers | div.money > section.bz-card.bz-cream > ul.lines > li | Ana Uno Fri 5 Mar, 7 to 8 PM ₱400.00 Save
-     /staff/money@1280x800 /staff/money@390x844 /staff/money@360x740 /staff/money@320x640
-warn nested-cards | card inside a card (1+) — flatten; use spacing/dividers | main.grid.gap-frame > section.bz-card.bz-cream > ol.lines.log > li | Fri 5 Mar 2027, 6:23 PM Carla Staff password set: link invitation.
-     /staff/log@1280x800 /staff/log@390x844 /staff/log@360x740 /staff/log@320x640
-warn nested-cards | card inside a card (1+) — flatten; use spacing/dividers | main.grid.gap-frame > section.bz-card.bz-cream > ul.found > li | Ana Uno 83K-9JR Court 2, today, 7 to 8 PM ₱400.00 Paid
-     /staff/bookings@1280x800 /staff/bookings@390x844 /staff/bookings@360x740 /staff/bookings@320x640
-warn no-focus-style | no :focus / :focus-visible rule found in accessible stylesheets (keyboard users get browser default or nothing) |  | 
-     /staff/password@1280x800 /staff/password@390x844 /staff/password@360x740 /staff/password@320x640 /staff/setup@1280x800 /staff/setup@390x844 /staff/setup@360x740 /staff/setup@320x640 /@1280x800 /@390x844 /@360x740 /@320x640 /book?from=2027-03-05T12%@1280x800 /book?from=2027-03-05T12%@390x844 /book?from=2027-03-05T12%@360x740 /book?from=2027-03-05T12%@320x640 /booking@1280x800 /booking@390x844 /booking@360x740 /booking@320x640 /booking@1280x800 /booking@390x844 /booking@360x740 /booking@320x640 /booking@1280x800 /booking@390x844 /booking@360x740 /booking@320x640 /about@1280x800 /about@390x844 /about@360x740 /about@320x640 /staff/sign-in@1280x800 /staff/sign-in@390x844 /staff/sign-in@360x740 /staff/sign-in@320x640 /staff/password@1280x800 /staff/password@390x844 /staff/password@360x740 /staff/password@320x640 /staff@1280x800 /staff@390x844 /staff@360x740 /staff@320x640 /staff?payment=01a2c9c3-dc@1280x800 /staff?payment=01a2c9c3-dc@390x844 /staff?payment=01a2c9c3-dc@360x740 /staff?payment=01a2c9c3-dc@320x640 /staff/check-in@1280x800 /staff/check-in@390x844 /staff/check-in@360x740 /staff/check-in@320x640 /staff/bookings@1280x800 /staff/bookings@390x844 /staff/bookings@360x740 /staff/bookings@320x640 /staff/bookings/83K-9JR@1280x800 /staff/bookings/83K-9JR@390x844 /staff/bookings/83K-9JR@360x740 /staff/bookings/83K-9JR@320x640 /staff/to-settle@1280x800 /staff/to-settle@390x844 /staff/to-settle@360x740 /staff/to-settle@320x640 /staff/money@1280x800 /staff/money@390x844 /staff/money@360x740 /staff/money@320x640 /staff/settings@1280x800 /staff/settings@390x844 /staff/settings@360x740 /staff/settings@320x640 /staff/bir@1280x800 /staff/bir@390x844 /staff/bir@360x740 /staff/bir@320x640 /staff/log@1280x800 /staff/log@390x844 /staff/log@360x740 /staff/log@320x640 /staff/privacy@1280x800 /staff/privacy@390x844 /staff/privacy@360x740 /staff/privacy@320x640
-84 pictures
+Third look. Main at 6119d36, CI run 52916239483, artifact look-design (GitHub deletes it after 3 days).
+
+SLOP: 0
+SLOP_GATE: PASS
+104 pictures: 21 addresses at 1280x800, 390x844, 360x740 and 320x640, and 20 of them again at 1280x800 with motion allowed.
+Exception in use: --ignore gradient-text, as the row design-floor allows.
+
+Notes that do not count (67, as many as in the second look):
+tap-target-44        51  boxes to tick, 26 pixels inside a label that can be pressed whole, and Desk in the bar, 37 wide and 44 high
+unsized-image        14  the screenshot, the certificate and the chosen photo, whose size nobody knows before
+identical-card-grid   2  the hours on the first page, which are a grid of equal pieces on purpose
+
+What the scan cannot see: it opens each address afresh, so it never met D-36, and it types nothing, so it never met D-35.
