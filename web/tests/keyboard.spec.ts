@@ -2,24 +2,7 @@ import type { Page } from '@playwright/test'
 import type { QuoteRequest } from '../src/lib/api'
 import { confirmed, held, holdAnswer, quote, TODAY, toCheck, tonight, venue } from './fixtures'
 import { expect, test, type Api } from './harness'
-
-/** Presses Tab until this has the focus. Whatever has the focus on the way has to show it. */
-async function reach(page: Page, name: string) {
-  for (let press = 0; press < 40; press++) {
-    await page.keyboard.press('Tab')
-    const { text, visible } = await page.locator(':focus').evaluate((element) => {
-      const label = (element as HTMLInputElement).labels?.[0]
-      const shown = label && element.matches('.sr-only') ? label : element
-      return {
-        text: (element.getAttribute('aria-label') ?? label?.textContent ?? element.textContent ?? '').trim(),
-        visible: getComputedStyle(shown).outlineStyle !== 'none',
-      }
-    })
-    expect(visible, `the focus on "${text}" can be seen`).toBe(true)
-    if (text === name) return
-  }
-  throw new Error(`Tab does not reach "${name}"`)
-}
+import { reach } from './reach'
 
 /** SC-1 as Ana lives it, from the first page to the QR code, without a mouse. The answers are canned. */
 async function book(page: Page, api: Api) {
