@@ -87,7 +87,7 @@ export function Papers({ record: { documents, paper_number, paper_date, paper_ne
           {documents.map((paper) => (
             <li key={paper.id} className="line-up flex-wrap">
               <a href={`/api/staff/documents/${paper.id}`} target="_blank" rel="noreferrer" className="bz-link">
-                {nameOf(paper)}, PDF<span className="sr-only">, opens in a new tab</span>
+                {nameOf(paper)}, PDF<span className="sr-only"> in a new tab</span>
               </a>
               <span className="small">
                 {paper.corrects !== null && `corrects invoice ${paper.corrects}, `}

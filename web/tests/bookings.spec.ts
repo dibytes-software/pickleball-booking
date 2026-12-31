@@ -190,7 +190,7 @@ test('Ben reads the mobile number out in groups and calls it with a press, and s
   signedIn(api).on(ONE, anas()).on(SETTLE, pageOf(ANAS))
   await page.goto('/staff/bookings/KT7-42Q')
   await expect(page.getByRole('link', { name: '0917 000 0001' })).toHaveAttribute('href', 'tel:09170000001')
-  await expect(page.getByRole('link', { name: 'Invoice 118, PDF, opens in a new tab' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Invoice 118, PDF in a new tab' })).toBeVisible()
   await page.goto('/staff/to-settle')
   await expect(page.getByRole('link', { name: '0917 000 0004' }).first()).toHaveAttribute('href', 'tel:09170000004')
   await expect(page.getByText('0917 000 0004, leo@example.com').first()).toBeVisible()
