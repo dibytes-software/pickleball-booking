@@ -30,7 +30,8 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Result:** the copies outside and in the Philippines are lost together, without an alarm. `DATA.md` counts on the copy in the Philippines when Railway and Cloudflare are lost. The tax archives stay as they are.
 - **Proof:** `audit_a_changed_older_night_does_not_replace_the_one_here`, red
 - **Why not high:** the attacker needs the storage key first, and harm comes only when the database is lost as well.
-- **Smallest repair:** `Copy-FromStorage 'nightly' @('--immutable')`. Then the good night stays and the watcher hears of it.
+- **Repair, in work (pull request 146):** `--ignore-existing`, so a night that is here stays. `--immutable` would report "NOT DONE" for up to 14 mornings after a restore. A changed `about.json` and added files are kept out (run 52916243262).
+- **A gap in the first form of that repair:** a night with a date to come could be planted in advance, and the real one no longer replaced it. Proof: `nfr_10_a_planted_night_of_tomorrow_makes_way_for_the_real_one`, red in the same run. Nights later than tonight have to go straight after the fetch.
 
 ### M2-rest. database.dump still holds private links that work (low)
 
@@ -55,6 +56,7 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Where:** `ops/restore.sh:33`. The check sums come from `about.json`, which lies in the same folder as the files.
 - **Attack:** whoever has the key for the second storage makes a false copy, encrypts it with the public key and writes fitting check sums. `restore.sh` loads it without a word. Read, not tried.
 - **Since then:** the runbook (part 5, B, step 3) says to take a night from the Philippines from before the theft. That is the right step, but it holds only when M5 is repaired. After that, L8 needs nothing more than this step.
+- **Two rests that stay with L8:** nobody hears that an older night in the storage was changed, because only the newest is compared. And a run between midnight and 4 AM takes a planted folder of that day for the real night. Both need the storage key first.
 
 ### L9. The list of discounts with ID numbers needs no fresh code (low)
 
@@ -63,6 +65,15 @@ At commit `607fc10`. Severity means the harm to this one venue. "Read" means tha
 - **Attack:** with the owner's open session, for example on an unattended computer, load `discounts.csv` for up to 11 years. It holds the names and government ID numbers of seniors and persons with disability. Read, not tried.
 - **Why low:** it needs the owner's session. The other lists leave emails and mobile numbers out on purpose.
 - **Smallest repair:** the same fresh code as "Download everything". The approved rules do not ask for one here, so the owner may also accept it. Issue 122 waits for that decision.
+
+### L10. The sales list shows a sale twice when it is printed again (low, new)
+
+- **Class:** OWASP A08:2025; STRIDE tampering. A mistake in the program; no attacker is needed.
+- **Where:** `web/src/pages/staff/money/SalesOnPaper.tsx:68`. The key of a row is the kind and the numbers of the document, and all paper invoices without a typed number share one key.
+- **Steps:** print the list while two or more paper numbers are missing, type one that does not stand in the first row, print again without changing the days.
+- **Result:** the paper shows that sale twice, with and without its number. The total counts it once. This list goes to the tax office. The downloaded file is right.
+- **Proof:** `audit: a sales list that is printed again has only the rows of the new file`, red in run 52916243262
+- **Smallest repair:** the place of the row as its key, in both loops: `key={at}`. The list never changes its order while it is shown.
 
 ### For information
 

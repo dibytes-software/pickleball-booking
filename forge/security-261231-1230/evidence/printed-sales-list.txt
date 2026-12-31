@@ -1,8 +1,15 @@
-Not run. The printed sales list (branch part/print-sales) is not on main at 607fc10, so nothing was checked.
+The printed sales list (pull requests 126 and 127), read at main 219e321 and 95da215.
+Results: run 52912554331 on main (green), run 52916243262 on part/security (the audit's own tests). Made-up data only.
 
-To check when it is on main:
-1. Its address has a line in the table of rights, and only the owner gets past the guard (NFR-16).
-2. A name such as <script> or =1+1 is plain text on the page and on paper (threat-text-as-code).
-3. It shows the same rows as sales.csv and nothing more, above all no ID numbers of the discounts.
-4. The answer is not stored by the browser, and no name stands in the address (threat-leak-in-logs, L5).
-5. The content policy stays as it is: no script or style inside the page (NFR-20).
+1. Who may open it: PASS. It has no address of its own. It prints the answer of GET /api/staff/downloads/sales.csv,
+   which only the owner gets (nfr_16_every_address_has_the_right_that_the_table_gives_it).
+2. Names as code: PASS. <img>, <script>, a line break with a made-up row in it and =1+1 stay text in their own cell
+   ("audit: names on the printed sales list stay text in their own cell, and the list goes with the page").
+3. The same rows as sales.csv and nothing more: FAIL. The first print is right: cell by cell the rows of the file, without
+   the ID numbers of the discounts ([FR-42] ... Carla prints a sample invoice). Printed again after a paper number
+   was typed, a sale stands there twice (finding L10). Received: Ana, Mia, 000204 Mia, Leo. Expected: Ana, 000204 Mia, Leo.
+4. What stays in the browser: PASS. The answer is not stored, the address holds only the two days, and the list leaves the
+   page with the page (same test as 2). Whoever is signed out loses the page and the list with it (read).
+5. The content policy: PASS. It did not change, and the list needs no exception from it.
+
+To do: check 3 again when L10 is repaired. Until then this check fails.
