@@ -13,11 +13,13 @@ import { BlockPanel } from './desk/Block'
 import { Courts } from './desk/Courts'
 import type { Said } from './desk/Decide'
 import { OpenPayment } from './desk/OpenPayment'
+import { PaperNumber } from './desk/PaperNumber'
 import { deskQuery, paymentQuery, without } from './desk/queries'
 import { Queue } from './desk/Queue'
 import { WalkIn } from './desk/WalkIn'
 import { slotTime } from './desk/words'
 import { StaffPage, useMe } from './Layout'
+import { LeaveGuard, SURE } from './LeaveGuard'
 import { keepLast } from './offline'
 
 export default function Desk() {
@@ -82,10 +84,10 @@ function Counter({ query, answer }: { query: UseQueryResult<DeskAnswer>; answer:
     wasAsked.current = asked.payment
   }, [asked.payment])
 
-  const shut = () => go(SHUT)
+  const shut = () => go(SHUT, SURE)
   const show = (id: Id | undefined) => {
     keep(id)
-    if (asked.payment) go({ payment: id })
+    if (asked.payment) go({ payment: id }, SURE)
     if (!id) heading.current?.focus()
   }
   const next = desk.to_check.find((line) => line.id !== open)?.id
@@ -98,51 +100,57 @@ function Counter({ query, answer }: { query: UseQueryResult<DeskAnswer>; answer:
     void client.invalidateQueries({ queryKey: ['desk'] })
   }
 
+  // another day of the courts changes no form, and under a panel the open payment keeps what was typed
+  const keeps = (to: URLSearchParams) =>
+    asked.panel ? to.get('panel') === asked.panel && to.get('block') === (asked.block ?? null) : (to.get('payment') ?? kept) === open
+
   return (
-    <div className="desk" data-open={asked.payment !== undefined || asked.panel !== undefined || (!open && last !== undefined) || undefined}>
-      <Stale query={query} />
-      <Queue desk={desk} open={open} now={now} heading={heading} />
-      {asked.panel === 'walk-in' && <WalkIn day={day} off={off} onClose={shut} />}
-      {asked.panel === 'block' && <BlockPanel key={asked.block} id={asked.block} day={day} off={off} onClose={shut} />}
-      {(open || last) && (
-        // under a panel it keeps what was typed
-        <Card className="pay" hidden={asked.panel !== undefined}>
-          <div role="status" className="said">
-            {last && <LastDecision last={last} off={off} more={open !== undefined} onBack={(record) => decided(record, { what: 'back' })} />}
+    <LeaveGuard keepsParts={keeps}>
+      <div className="desk" data-open={asked.payment !== undefined || asked.panel !== undefined || (!open && last !== undefined) || undefined}>
+        <Stale query={query} />
+        <Queue desk={desk} open={open} now={now} heading={heading} />
+        {asked.panel === 'walk-in' && <WalkIn day={day} off={off} onClose={shut} />}
+        {asked.panel === 'block' && <BlockPanel key={asked.block} id={asked.block} day={day} off={off} onClose={shut} />}
+        {(open || last) && (
+          // under a panel it keeps what was typed
+          <Card className="pay" hidden={asked.panel !== undefined}>
+            <div role="status" className="said">
+              {last && <LastDecision last={last} off={off} more={open !== undefined} onBack={(record) => decided(record, { what: 'back' })} />}
+            </div>
+            {open && (
+              <OpenPayment
+                key={open}
+                id={open}
+                line={desk.to_check.find((line) => line.id === open)}
+                now={now}
+                off={off}
+                focus={asked.payment !== undefined || last !== undefined}
+                onDecided={decided}
+                onNext={() => {
+                  setLast(undefined)
+                  show(next)
+                }}
+              />
+            )}
+          </Card>
+        )}
+        <Courts query={asked.day ? other : query} day={day} now={now} lines={desk.to_check}>
+          <div className="rest">
+            <Rest desk={desk} />
+            {!asked.panel && (
+              <>
+                <Button disabled={off} onClick={() => go({ panel: 'block' })}>
+                  Block courts
+                </Button>
+                <Button disabled={off} onClick={() => go({ panel: 'walk-in' })}>
+                  Add a walk-in
+                </Button>
+              </>
+            )}
           </div>
-          {open && (
-            <OpenPayment
-              key={open}
-              id={open}
-              line={desk.to_check.find((line) => line.id === open)}
-              now={now}
-              off={off}
-              focus={asked.payment !== undefined || last !== undefined}
-              onDecided={decided}
-              onNext={() => {
-                setLast(undefined)
-                show(next)
-              }}
-            />
-          )}
-        </Card>
-      )}
-      <Courts query={asked.day ? other : query} day={day} now={now} lines={desk.to_check}>
-        <div className="rest">
-          <Rest desk={desk} />
-          {!asked.panel && (
-            <>
-              <Button disabled={off} onClick={() => go({ panel: 'block' })}>
-                Block courts
-              </Button>
-              <Button disabled={off} onClick={() => go({ panel: 'walk-in' })}>
-                Add a walk-in
-              </Button>
-            </>
-          )}
-        </div>
-      </Courts>
-    </div>
+        </Courts>
+      </div>
+    </LeaveGuard>
   )
 }
 
@@ -177,9 +185,12 @@ function LastDecision({ last: { record, said }, off, more, onBack }: { last: Las
   }
   if (said.what === 'approved') {
     return (
-      <p>
-        <b>Approved: {name}</b>, {place}. The email goes out now.{said.extra && ' The extra money stands on To settle.'}
-      </p>
+      <>
+        <p>
+          <b>Approved: {name}</b>, {place}. The email goes out now.{said.extra && ' The extra money stands on To settle.'}
+        </p>
+        {record.paper_invoice && <PaperNumber key={record.id} code={record.booking.code} off={off} />}
+      </>
     )
   }
   if (said.what === 'back') {

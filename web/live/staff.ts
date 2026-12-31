@@ -194,6 +194,12 @@ export const inQueue = (page: Page, name: string) => page.locator('.queue li').f
 /** The payment that lies open on the desk. */
 export const payment = (page: Page) => page.locator('.pay')
 export const approveButton = (page: Page) => page.getByRole('button', { name: 'Money arrived, approve' })
+/** Before the permit, right after an approval: the number of the paper invoice. */
+export async function typesPaperNumber(page: Page, number: string) {
+  await page.getByLabel('Number on the paper invoice, now or later').fill(number)
+  await page.getByRole('button', { name: 'Save number' }).click()
+  await expect(payment(page)).toContainText(`Paper invoice ${number} belongs to this booking now.`)
+}
 
 export async function openPayment(page: Page, name: string) {
   await inQueue(page, name).getByRole('link').click()
