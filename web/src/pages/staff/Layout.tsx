@@ -19,8 +19,10 @@ export default function StaffLayout() {
   const out = me.error?.status === 401
   const lost = me.error?.status === 0 && !me.data
   useLayoutEffect(() => {
-    if (out) forget(client)
     if (lost) restoreLast(client)
+    // Only when this page has gone. Earlier it would forget that nobody is signed in, ask again and lead away again,
+    // perhaps after the person has gone on.
+    return out ? () => forget(client) : undefined
   }, [out, lost, client])
   if (out) return <Navigate to="/staff/sign-in" replace state={{ from: here.pathname + here.search }} />
   if (me.isPending) return <Waiting />
