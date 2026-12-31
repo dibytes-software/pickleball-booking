@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link, Outlet, ScrollRestoration, useOutletContext, useRouteError } from 'react-router'
 import type { Venue } from '@/lib/api'
+import { heldLink } from '@/lib/link'
 import { venueQuery } from '@/lib/queries'
 import { Button } from '@/ui/Button'
 import { Page, TestCopy } from '@/ui/Page'
@@ -10,6 +11,13 @@ import { Loading, Message, Problem } from '@/ui/states'
 /** Everything a player sees needs the venue, so it is asked for here, once. */
 export function PlayerLayout() {
   const venue = useQuery(venueQuery)
+  const known = venue.data !== undefined // and with it the server's time
+  useEffect(() => {
+    if (!known) return
+    heldLink() // the link of a hold that has run out leaves the device, whichever page is open
+    const timer = setInterval(heldLink, 5000)
+    return () => clearInterval(timer)
+  }, [known])
   if (venue.isPending) return <Waiting />
   if (!venue.data) {
     return (

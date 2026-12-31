@@ -23,10 +23,12 @@ export default function Booking() {
     const kept = keptLink()
     if (!secret && kept) void navigate(`/booking#${kept}`, { replace: true })
   }, [secret, navigate])
+  const known = booking !== undefined
+  const until = booking?.state === 'held' ? booking.hold_ends_at : null
   useEffect(() => {
-    if (booking) keepLink(secret)
-    else if (unknown) forgetLink()
-  }, [booking, unknown, secret])
+    if (known) keepLink(secret, until)
+    else if (unknown) forgetLink(secret)
+  }, [known, until, unknown, secret])
   // another state is another page: its heading takes the focus, and a screen reader starts to read there
   const step = booking && stepOf(booking.state)
   useEffect(() => {
@@ -91,7 +93,7 @@ const MyBar = ({ paying }: { paying?: boolean }) => (
   <Bar>
     {paying ? (
       <Link to="/" className="bz-link">
-        Cancel
+        See other courts
       </Link>
     ) : (
       <Link to="/booking" className="bz-link" aria-current="page">

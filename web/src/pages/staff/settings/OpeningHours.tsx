@@ -36,6 +36,7 @@ export function OpeningHours({ settings, next, done }: PartProps) {
       for (const field of others) {
         field.value = monday.value
         field.checked = monday.checked
+        field.dispatchEvent(new Event('input', { bubbles: true })) // what was said about it no longer counts
       }
     }
   }
