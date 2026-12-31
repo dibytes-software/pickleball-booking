@@ -157,6 +157,7 @@ function Make({ day, view, off, onClose, onDone }: Props & { view: DeskDay; onDo
     setHits(undefined)
     look.reset()
     make.reset()
+    if (next.courts !== area.courts) form.mend('court_ids')
   }
   const submit = () => {
     const typed = form.read()
