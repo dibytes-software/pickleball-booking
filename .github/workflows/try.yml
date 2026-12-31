@@ -1,0 +1,28 @@
+# Which commits may the key of a workflow put a branch on? Makes branches "try-…" and deletes them again.
+name: Try refs
+on: { push: { branches: [part/ops-try] } }
+permissions: { contents: write }
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env: { GH_TOKEN: "${{ github.token }}", R: "repos/${{ github.repository }}" }
+    steps:
+      - run: |
+          main=$(gh api $R/commits/main --jq .sha)
+          put() { # name, commit
+            if gh api $R/git/refs -f ref=refs/heads/try-$1 -f sha=$2 --silent 2> why; then
+              echo "$1 ${2::7}: taken"; gh api -X DELETE $R/git/refs/heads/try-$1 --silent
+            else echo "$1 ${2::7}: refused, $(cat why)"; fi
+          }
+          bare() { # commit, more: the same files without .github, as a new commit
+            tree=$(gh api $R/git/commits/$1 --jq .tree.sha)
+            less=$(gh api $R/git/trees/$tree --jq '{tree: [.tree[] | select(.path != ".github") | {path, mode, type, sha}]}' | gh api $R/git/trees --input - --jq .sha)
+            gh api $R/git/commits -f message="try" -f tree=$less "${@:2}" --jq .sha
+          }
+          put main $main
+          for old in e4f87331ff96a2ffa1f47eec90c43feccf672ca1 28a6ff1e5410faca7bd28045ed0bd30b3c3fbf07; do
+            put old $old
+            put old-bare-with-parent $(bare $old -f "parents[]=$old")
+            put old-bare-alone $(bare $old)
+          done
