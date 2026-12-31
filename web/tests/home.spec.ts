@@ -21,6 +21,17 @@ test('[screen-court-hours] [FR-1] without a tap: tonight, its prices, the next f
   await expect(page.getByRole('link', { name: 'Book Court 2' })).toBeVisible()
 })
 
+for (const wrong of ['2027-02-20', '2027-06-01']) {
+  test(`a phone that believes it is ${wrong} asks once, and only for the day that the server has`, async ({ page, api }) => {
+    evening(api)
+    await page.clock.setSystemTime(new Date(`${wrong}T09:15:00Z`))
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Play tonight')
+    await expect(page.getByRole('link', { name: 'Book Court 2' })).toBeVisible()
+    expect(api.calls.map(({ name }) => name)).toEqual(['GET /api/venue', today])
+  })
+}
+
 test('[FR-2] day 30, Court 2 and four hours in a row lead to the details; a fifth hour and a gap do not', async ({ page, api }) => {
   evening(api).on(`GET /api/days/${LAST_DAY}`, dayView(LAST_DAY)).on('GET /api/days/2027-03-05', dayView('2027-03-05'))
   await page.goto('/')

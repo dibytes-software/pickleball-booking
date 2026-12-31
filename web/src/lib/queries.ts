@@ -1,5 +1,7 @@
 import { QueryCache, QueryClient, queryOptions } from '@tanstack/react-query'
 import type { Day, DayView, Me, PlayerBooking, Venue } from './api'
+import { serverNow } from './clock'
+import { dayOf } from './format'
 import { api, type ApiError } from './http'
 
 const worthAnotherTry = (failures: number, error: ApiError) => failures < 1 && (error.status === 0 || error.status >= 500)
@@ -36,7 +38,7 @@ export const dayQuery = (day: Day) =>
     queryKey: ['day', day],
     queryFn: () => api<DayView>(`/api/days/${day}`),
     refetchInterval: 20_000,
-    staleTime: 5000, // the page takes the answer that main.tsx asked for, and does not ask again
+    enabled: () => day >= dayOf(serverNow()), // the server refuses a day that is over, as on a page left open overnight
   })
 
 export const bookingQuery = (secret: string) =>
