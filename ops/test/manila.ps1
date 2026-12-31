@@ -3,11 +3,12 @@
 # runs on, so only for a runner of GitHub. usage, as administrator: powershell -File ops/test/manila.ps1
 $ErrorActionPreference = 'Stop'
 if (-not $env:CI) { throw 'Only for a runner of GitHub' }
-$name = 'data_copy_philippines_windows_fetches_the_night_while_nobody_is_signed_in'
 $task = 'Pickleball nightly copy'
 $place = Join-Path $env:RUNNER_TEMP 'booking-copies'
+$kept = Join-Path $place 'kept'
 $outside = Join-Path $env:RUNNER_TEMP 'outside'
-$lastNight = [DateTime]::UtcNow.AddHours(8).ToString('yyyy-MM-dd')
+function Get-Night([int]$Ago) { [DateTime]::UtcNow.AddHours(8).AddDays(-$Ago).ToString('yyyy-MM-dd') }
+$lastNight = Get-Night 0
 
 function Install-Rclone {
     $zip = Join-Path $env:RUNNER_TEMP 'rclone.zip'
@@ -37,7 +38,6 @@ function Test-Night {
     & rclone config create copies alias "remote=$outside" | Out-Null
     New-Item -ItemType Directory $place | Out-Null
     Copy-Item ops\fetch-nightly.ps1 $place
-    $kept = Join-Path $place 'kept'
     @{ storage = 'copies:pickleball-live'; folder = $kept; watcher = 'http://localhost:8025/watch/nightly-copy' } |
         ConvertTo-Json | Set-Content -Encoding Ascii (Join-Path $place 'fetch-nightly.json')
 
@@ -65,11 +65,38 @@ function Test-Night {
     throw 'the watcher heard nothing'
 }
 
+# The computer was off for most of the last weeks, so far fewer than 14 folders are here. Uses what Test-Night has set up.
+function Test-MissedNights {
+    $nights = Join-Path $kept 'nightly'
+    $script = Join-Path $place 'fetch-nightly.ps1'
+    $tonight = Join-Path $outside "pickleball-live\nightly\$lastNight"
+    foreach ($ago in 13, 14, 40) { New-Copy (Join-Path $nights (Get-Night $ago)) }
+
+    # The app is down and made no copy tonight: the old ones may be all that is left.
+    Remove-Item -Recurse $tonight, (Join-Path $nights $lastNight)
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+    if ($LASTEXITCODE -eq 0) { throw 'a night without a copy counted as done' }
+    if (@(Get-ChildItem $nights).Count -ne 3) { throw 'an old copy went although no new one is here' }
+
+    New-Copy $tonight
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+    if ($LASTEXITCODE -ne 0) { throw 'the night is not here' }
+    $left = (Get-ChildItem $nights | Sort-Object Name).Name -join ' '
+    if ($left -ne "$(Get-Night 13) $lastNight") { throw "these nights are left: $left" }
+}
+
+$tests = [ordered]@{
+    data_copy_philippines_windows_fetches_the_night_while_nobody_is_signed_in = 'Test-Night'
+    data_erasure_complete_after_missed_nights_nothing_older_than_14_nights_is_left = 'Test-MissedNights'
+}
 $standIns = Start-Process node 'ops/test/stand-ins.mjs' -PassThru -NoNewWindow
-$result = 'ok'
-try { Test-Night } catch { "$_"; $result = 'FAILED' }
+$lines = foreach ($name in $tests.Keys) {
+    $result = 'ok'
+    try { & $tests[$name] | Out-Host } catch { "$_" | Out-Host; $result = 'FAILED' }
+    "test $name ... $result"
+}
 Stop-Process $standIns.Id
 New-Item -ItemType Directory -Force results | Out-Null
-"test $name ... $result" | Tee-Object -Variable line
-Set-Content -Encoding Ascii results\manila.txt $line
-if ($result -ne 'ok') { exit 1 }
+$lines
+Set-Content -Encoding Ascii results\manila.txt $lines
+if ($lines -match 'FAILED') { exit 1 }
