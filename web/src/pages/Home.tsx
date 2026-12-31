@@ -17,7 +17,7 @@ import { Phone, useVenue } from './Layout'
 
 export default function Home() {
   const venue = useVenue()
-  const now = useNow(30_000)
+  const now = useNow() // every second, so that at midnight it does not ask for yesterday
   const [params, setParams] = useSearchParams()
   const today = dayOf(now)
   const asked = params.get('day') ?? today
