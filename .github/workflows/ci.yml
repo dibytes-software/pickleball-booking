@@ -153,7 +153,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
-    strategy: { fail-fast: false, matrix: { part: [design] } }
+    strategy: { fail-fast: false, matrix: { part: [player, clerk, owner, design] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -182,7 +182,7 @@ jobs:
           sparse-checkout: /scripts/
           sparse-checkout-cone-mode: false
           persist-credentials: false
-      - run: npx playwright test --config live "live/design-walk"
+      - run: npx playwright test --config live "live/${{ matrix.part }}-"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && matrix.part == 'design'
         with: { name: design-scan, path: web/design-scan, retention-days: 3 } # findings, pictures, contact sheets
