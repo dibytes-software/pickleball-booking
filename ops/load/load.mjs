@@ -18,9 +18,10 @@ const steady = (exec, rate, timeUnit, preAllocatedVUs) => ({
   maxVUs: preAllocatedVUs * 4,
   gracefulStop: '90s',
 });
+const scenarios = { look: steady('look', 40, '1s', 50), hold: steady('hold', 20, '1m', 40) };
 export const options = {
   discardResponseBodies: true,
-  scenarios: { look: steady('look', 40, '1s', 50), hold: steady('hold', 20, '1m', 40) },
+  scenarios,
   // The limits of the requirement. They are never changed to make a run pass.
   thresholds: {
     http_req_duration: ['p(50)<=100', 'p(95)<=300', 'p(99)<=1000'],
@@ -105,7 +106,8 @@ export function handleSummary(data) {
 requests ${of('http_reqs', 'count')}, failed ${of('http_req_failed', 'rate')}, dropped ${of('dropped_iterations', 'count')}, holds ${of('holds_made', 'count')}
 ${['day', 'venue', 'quote', 'hold', 'booking'].map((n) => `  ${n.padEnd(8)}${ms(`http_req_duration{name:${n}}`)}`).join('\n')}
 `;
-  // k6 does not hand over the scenarios, but they tell a steady rate from one that waits for answers.
-  const all = JSON.stringify({ ...data, options: { ...data.options, scenarios: options.scenarios } });
+  // k6 does not hand over the scenarios and empties them in `options`, but they tell a steady rate from one that waits
+  // for answers.
+  const all = JSON.stringify({ ...data, options: { ...data.options, scenarios } });
   return { stdout: numbers + lines, 'results/load.txt': numbers + lines, [`results/k6-run-${run}.json`]: all };
 }

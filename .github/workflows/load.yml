@@ -1,11 +1,14 @@
 # The load of NFR-1 and the race for one court hour, five times side by side, each on its own runner with its own
 # database and five years of made-up data. It takes the program that CI built from the same commit, so CI comes first.
 # Started by hand (gh workflow run load.yml --ref <branch>) and once a week.
+# Beside it, once: how long "Download everything" takes after these five years, and how large it is.
 # The numbers come from a runner of GitHub, shared with the database and k6, not from the plan we will pay for at
 # Railway. The program has the same build settings as Railway's; only the clock that tests can set is added.
 name: Load
 on:
   workflow_dispatch:
+    inputs:
+      part: { type: choice, options: [all, load, everything], default: all }
   schedule: [{ cron: '0 23 * * 0' }] # Mondays 7 AM in Manila, two hours after CI
 permissions:
   contents: read
@@ -17,6 +20,7 @@ env:
 
 jobs:
   run:
+    if: inputs.part != 'everything'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy: { fail-fast: false, matrix: { run: [1, 2, 3, 4, 5] } }
@@ -48,3 +52,26 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "tests-load-${{ matrix.run }}", path: results/, retention-days: 90 }
+
+  everything:
+    if: inputs.part != 'load'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_PASSWORD: ci-only, POSTGRES_DB: booking }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 2s --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
+          gh run download "$id" --name app --dir program || { echo "CI has not built the program of this commit"; exit 1; }
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - run: bash ops/test/postgres-tools.sh
+      - run: bash ops/load/start.sh program/pickleball-booking
+      - run: bash ops/load/everything.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: tests-load-everything, path: results/, retention-days: 90 }
