@@ -11,6 +11,8 @@ test('[NFR-20] headers on every answer, nothing from other companies, a cookie t
   const ben = await atDesk(visit)
   const site = new URL(ben.url()).origin
 
+  // A route turns the browser's cache off. It keeps answers without Strict-Transport-Security, and ours are asked for here.
+  await ben.route('**', (route) => route.continue())
   const seen: Response[] = []
   ben.on('response', (answer) => seen.push(answer))
   await ben.reload()

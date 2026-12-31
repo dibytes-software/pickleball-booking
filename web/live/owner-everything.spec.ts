@@ -16,6 +16,8 @@ test('[FR-62] the owner downloads everything, and it loads into an empty Postgre
   const ben = await atDesk(visit)
   await approve(ben, 'Ana Dela Torre')
   await expect(payment(ben)).toContainText('Approved: Ana Dela Torre')
+  // Its PDF is made within 2 seconds after that.
+  await expect.poll(() => sql('select count(*) > 0 from document_file')).toBe('t')
 
   const { page } = await asOwner(visit, '/staff/privacy')
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download everything' }).click()])
