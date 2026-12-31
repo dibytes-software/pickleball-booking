@@ -1,0 +1,41 @@
+{
+ "commit": "607fc1058b3ac9397d7c89093066833b170cc780",
+ "run": "52900701218",
+ "note": "security audit",
+ "id": "threat-text-as-code",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[threat-text-as-code] a name and a note with a script in them stand as plain text on the desk, on the player's page, in the record and in the log",
+   "ok": true,
+   "from": "tests-live-clerk/live.xml"
+  },
+  {
+   "level": "pure",
+   "name": "text_of_players_is_never_read_as_markup",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::tests::threat_text_as_code_in_emails",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::lists::tests::fr_50_a_name_that_looks_like_a_formula",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::threat_text_as_code_in_the_tax_archive",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}
