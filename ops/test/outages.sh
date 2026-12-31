@@ -100,6 +100,67 @@ hard_stop() {
   ask 'select code from booking join booking_line on booking_id = id' | sort > "$tmp/there"
   [ -z "$(sort "$tmp/codes" | comm -23 - "$tmp/there")" ]
 }
+sees() { [ "$(ask "select exists ($1)")" = t ]; }
+# Mia presses "Money arrived, approve". Says the status. usage: approve <payment>|<amount> <the press>
+approve() {
+  status "$PUBLIC_URL/api/staff/payments/${1%|*}/approve" -H 'content-type: application/json' -H "origin: $PUBLIC_URL" \
+    -H 'cookie: __Host-session=made-up-for-mia' -H "idempotency-key: $2" \
+    -d "{\"amount_arrived\":\"${1#*|}\",\"reuse_reason\":\"Every made-up proof has this picture\"}"
+}
+# How many approvals, invoices and emails with an invoice this booking has.
+made_for() {
+  ask "select (select count(*) from payment where booking_id = b.id and decision = 'approved'),
+    (select count(*) from sales_document where booking_id = b.id and kind = 'invoice'),
+    (select count(*) from email where booking_id = b.id and kind = 'yours') from booking b where code = '$1'"
+}
+# The program dies in an approval and starts again. Then Mia presses again, twice, and once more on a page loaded anew.
+# usage: killed_in_an_approval <days ahead> <made_for after the restart> [what somebody else locks, so that it stops there]
+killed_in_an_approval() {
+  local code payment press
+  code=$(node ops/test/people.mjs proof "$1")
+  payment=$(ask "select p.id, amount_due from payment p join booking b on b.id = booking_id where code = '$code'")
+  press=$(cat /proc/sys/kernel/random/uuid)
+  if [ -n "${3:-}" ]; then
+    psql "$DATABASE_OWNER_URL" -X -c "$3; select pg_sleep(60)" > /dev/null 2>&1 &
+    wait_for sees "select from pg_stat_activity where wait_event = 'PgSleep'"
+  fi
+  approve "$payment" "$press" > /dev/null &
+  if [ -n "${3:-}" ]; then
+    wait_for sees "select from pg_stat_activity where usename = 'booking_app' and wait_event_type = 'Lock'"
+  else
+    wait_for sees "select from booking where code = '$code' and state = 'confirmed'"
+  fi
+  kill -9 "$(cat "$out/app.pid")"
+  ask "select pg_terminate_backend(pid) from pg_stat_activity where wait_event = 'PgSleep'" > /dev/null
+  MIGRATE=no bash ops/test/start-app.sh "$program" "$out"
+  [ "$(made_for "$code")" = "$2" ]
+  approve "$payment" "$press" > "$tmp/first" &
+  [ "$(approve "$payment" "$press")" = 200 ]
+  wait $!
+  [ "$(cat "$tmp/first")" = 200 ]
+  [ "$(approve "$payment" "$(cat /proc/sys/kernel/random/uuid)")" = 409 ]
+  [ "$(made_for "$code")" = '1|1|1' ]
+}
+killed_during_approvals() {
+  local n
+  ask "update venue set certificate_number = 'AC_000_032027_000001', certificate_date = current_date,
+      permit_number = 'PERMIT-2027-0001', permit_date = current_date, invoices_since = now();
+    insert into session (staff_id, token_hash, signed_in_at, last_used_at)
+      select id, sha256('made-up-for-mia'), now(), now() from staff where name = 'Mia'"
+  killed_in_an_approval 21 '0|0|0' 'select from payment where decision is null for update'
+  killed_in_an_approval 22 '0|0|0' 'select from number_series for update'
+  killed_in_an_approval 23 '0|0|0' "select pg_advisory_xact_lock(hashtext('activity_log'))"
+  killed_in_an_approval 24 '1|1|1' # all is saved, and nobody has heard of it
+  sees "select 1 from sales_document where kind = 'invoice' having max(number) = count(*)" # no number is lost
+  for n in 21 22 23 24; do wait_for mail_text "leo$n@example.com" 'Court 2 is yours' > /dev/null; done
+  sleep 5 # a second one would come at once
+  for n in 21 22 23 24; do
+    curl -sf "$RESEND_URL/outbox?to=leo$n@example.com" | node -e '
+      const subjects = JSON.parse(require("fs").readFileSync(0, "utf8")).map((m) => m.subject).join(", ")
+      console.log(subjects)
+      if (subjects !== "We are checking your payment, Court 2 is yours") process.exit(1)'
+  done
+}
 # One court hour, taken as a player does; says the private link. usage: book <days from today>
 book() {
   curl -sSf "$PUBLIC_URL/api/bookings" -H 'content-type: application/json' -H "origin: $PUBLIC_URL" -H "idempotency-key: $(cat /proc/sys/kernel/random/uuid)" \
@@ -148,6 +209,7 @@ unset SECRET_KEY_BEFORE
 check nfr_21_the_new_secrets_are_enough_from_then_on all_works 202
 check nfr_21_the_old_secrets_are_refused old_secrets_are_refused
 check "data_durable_ack_nothing_answered_is_lost_in_a_hard_stop watch_1_the_watched_address_is_silent_without_the_app" hard_stop
+check data_idempotent_retry_app_killed_during_an_approval killed_during_approvals
 if [ -n "$before" ]; then
   check data_migrations_safe_old_version_on_the_new_database old_on_new
   check data_migrations_safe_new_version_reads_old_data new_reads_old

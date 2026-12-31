@@ -31,12 +31,17 @@ test('[screen-pay] at 360 pixels the time left, the amount and the account numbe
 test('[screen-pay] [FR-9] Copy puts 400.00 on the clipboard and says so for 2 seconds, also to a screen reader', async ({ page, api }) => {
   shows(api, held())
   await page.goto(path)
+  await page.getByRole('button', { name: 'Copy the amount' }).waitFor()
+  await page.clock.pauseAt('2027-03-03T09:16:00Z') // from here on only runFor moves the time
   await page.getByRole('button', { name: 'Copy the amount' }).click()
   expect(await clipboard(page)).toBe('400.00')
   await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Copied: amount' })).toBeAttached()
-  await page.clock.runFor(2100)
+  await page.clock.runFor(1900)
+  await expect(page.getByRole('button', { name: 'Copied' })).toBeVisible()
+  await page.clock.runFor(200)
   await expect(page.getByRole('button', { name: 'Copy the amount' })).toHaveText('Copy')
+  await page.clock.resume()
 
   await page.getByRole('button', { name: 'Maya' }).click()
   await expect(page.getByText('0917 000 0001', { exact: true })).toBeVisible()
@@ -74,8 +79,9 @@ test('[screen-pay] the countdown runs on the time of the server and is not read 
 test('[FR-10] after a lost connection "Send proof" goes out again with the same key, and the clock stops when it has arrived', async ({ page, api }) => {
   shows(api, held()).on(PROOF, noConnection)
   await page.goto(path)
-  await page.getByLabel('Add your screenshot').setInputFiles(screenshot)
+  await page.getByLabel('Add your screenshot').setInputFiles({ ...screenshot, buffer: await page.screenshot() })
   await expect(page.getByText('screenshot.png')).toBeVisible()
+  await expect(page.locator('.file canvas')).toBeVisible()
   await page.getByLabel('Reference number').fill('5021 334 771209')
   await page.getByRole('button', { name: 'Send proof' }).click()
   await expect(page.getByRole('alert')).toHaveText('No connection. Check it and try again.')

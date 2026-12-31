@@ -572,6 +572,28 @@ async fn nfr_10_the_archive_of_a_month_is_written_once(db: PgPool) {
     assert!(compared.expect("compared").is_right());
 }
 
+/// Two nights as the worker does them: the clean-up at 3 AM, the copies at 4. The years are over already, because the
+/// database deletes no tax record before its day has come.
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_retention_purge_of_a_tax_archive_after_ten_years(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2015-03-03").await;
+    outside.make_at("2015-04-01 04:00").await;
+    // The venue is still in business, so there is an archive to make when the year ends.
+    outside.kit.at("2025-12-05 10:00");
+    entries(&outside.kit, 1).await;
+    for (day, there) in [
+        ("2025-12-31", &["2015-03", "2015-04"][..]),
+        ("2026-01-01", &["2025-12"]),
+    ] {
+        outside.kit.at(&format!("{day} 03:00"));
+        let night = crate::people::settings::clean_up(&outside.kit.app).await;
+        night.expect("clean-up");
+        outside.make_at(&format!("{day} 04:00")).await;
+        assert_eq!(outside.periods("tax_archive"), there, "{day}");
+    }
+}
+
 /// The list of a month is opened in a spreadsheet too. The player's name is =1+1.
 #[sqlx::test(migrations = "../../migrations")]
 async fn threat_text_as_code_in_the_tax_archive(db: PgPool) {

@@ -48,7 +48,7 @@ export function Confirmed({ booking, as }: Props) {
         </p>
         {has_qr && <DoorCode as={as} code={code} />}
         <p className="heading">{code}</p>
-        <div className="choice self-stretch">
+        <div className="pair self-stretch">
           {has_qr && (
             <SaveButton look="main-on-paper" path="/api/booking/qr.png" as={as} name={`${code}.png`}>
               Save to photos
@@ -98,7 +98,7 @@ function Documents({ documents, as }: { documents: DocumentLine[]; as: string })
 
 export const Rejected = ({ booking: { reject_reason, slot, to_settle } }: Props) => (
   <Message title="We could not accept your payment" first>
-    {reject_reason && <p>{reject_reason}</p>}
+    {reject_reason && <p>{reject_reason.replace(/([^.!?])$/, '$1.')}</p>}
     <p>
       {tied(slot.court)} on {shortDay(slot.day)} is free for everyone again.
       {to_settle && ` We have ${peso(to_settle)} of yours and will settle it with you.`} If you think this is wrong, call us at <Phone />.
