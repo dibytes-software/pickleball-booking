@@ -15,6 +15,7 @@ import { Check, Field, useForm } from '@/ui/Field'
 import { Ledger } from '@/ui/pieces'
 import { Warning } from '@/ui/states'
 import { EXTRAS, Extras, extrasOf } from '../../extras'
+import { useTyped } from '../LeaveGuard'
 import { PaidWith } from '../PaidWith'
 import { Reused, type Used } from '../Reused'
 import { useSlot } from './PickSlot'
@@ -47,6 +48,7 @@ function Enter({ day, off, onClose, onDone }: Props & { onDone: (answer: WalkInA
   const [discount, setDiscount] = useState<DiscountKind | null>(null)
   const { fields: slotFields, slot } = useSlot({ start: day, paper })
   const form = useForm(WALK_IN)
+  const typing = useTyped()
   const wish: StaffQuoteRequest = { hours: slot?.hours ?? [], discount, paper }
   const quote = useQuery({
     queryKey: ['staff-quote', wish],
@@ -88,16 +90,10 @@ function Enter({ day, off, onClose, onDone }: Props & { onDone: (answer: WalkInA
   const problem = refused || quote.error
 
   return (
-    <Panel title="Add a walk-in" form={form.ref} onClose={onClose} onSubmit={submit}>
-      <Check onChange={(event) => setPaper(event.target.checked)}>It was sold on paper while the app was down</Check>
-      {paper && (
-        <div className="area">
-          <Field label="Number on the paper invoice" name="paper.number" autoComplete="off" error={form.errors['paper.number']} />
-          <Field label="Date on it" name="paper.date" type="date" defaultValue={day} max={dayOf(serverNow())} error={form.errors['paper.date']} />
-        </div>
-      )}
-      {slotFields}
+    <Panel title="Add a walk-in" form={form.ref} onClose={onClose} onSubmit={submit} {...typing}>
+      {/* first, because the cursor goes there */}
       <Field label="Name" name="name" autoComplete="off" error={form.errors.name} />
+      {slotFields}
       <div className="area">
         <Field label="Email, if any" name="email" type="email" autoComplete="off" error={form.errors.email} />
         <Field label="Mobile, if any" name="mobile" type="tel" autoComplete="off" error={form.errors.mobile} />
@@ -120,6 +116,13 @@ function Enter({ day, off, onClose, onDone }: Props & { onDone: (answer: WalkInA
         error={form.errors.reference_number}
       />
       <Reused used={used} error={form.errors.reuse_reason} asked />
+      <Check onChange={(event) => setPaper(event.target.checked)}>It was sold on paper while the app was down</Check>
+      {paper && (
+        <div className="area">
+          <Field label="Number on the paper invoice" name="paper.number" autoComplete="off" error={form.errors['paper.number']} />
+          <Field label="Date on it" name="paper.date" type="date" defaultValue={day} max={dayOf(serverNow())} error={form.errors['paper.date']} />
+        </div>
+      )}
       {amounts && !discount && <Ledger lines={[['To collect', peso(amounts.total)]]} />}
       {problem && <Warning>{problem.message}</Warning>}
       {off && <p className="small">No connection. Write the sale on paper and add it here later.</p>}

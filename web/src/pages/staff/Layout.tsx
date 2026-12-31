@@ -8,6 +8,7 @@ import { Page, TestCopy } from '@/ui/Page'
 import { Problem } from '@/ui/states'
 import '@/styles/desk.css'
 import { Waiting } from '../Layout'
+import { SURE } from './LeaveGuard'
 import { forget, restoreLast } from './offline'
 
 /** Every page behind the sign-in. Whoever is not signed in goes to the sign-in page, which finds the way back in
@@ -56,14 +57,16 @@ export function StaffPage({ title, beside, children }: { title: string; beside?:
           {venue.data.trade_name}
         </NavLink>
       )}
-      <NavLink to="/staff" end>
-        Desk
-      </NavLink>
-      <NavLink to="/staff/check-in">Check-in</NavLink>
-      <NavLink to="/staff/bookings">Bookings</NavLink>
-      <NavLink to="/staff/to-settle">To settle</NavLink>
-      <NavLink to="/staff/money">Money</NavLink>
-      {me.role === 'owner' && <NavLink to="/staff/settings">Settings</NavLink>}
+      <div className="links">
+        <NavLink to="/staff" end>
+          Desk
+        </NavLink>
+        <NavLink to="/staff/check-in">Check-in</NavLink>
+        <NavLink to="/staff/bookings">Bookings</NavLink>
+        <NavLink to="/staff/to-settle">To settle</NavLink>
+        <NavLink to="/staff/money">Money</NavLink>
+        {me.role === 'owner' && <NavLink to="/staff/settings">Settings</NavLink>}
+      </div>
       <span className="flex items-center gap-frame">
         {beside}
         {me.name}
@@ -83,7 +86,7 @@ function SignOut() {
   const client = useQueryClient()
   const send = useSend<void>({
     onSuccess: async () => {
-      await navigate('/staff/sign-in', { replace: true })
+      await navigate('/staff/sign-in', { replace: true, state: SURE })
       forget(client)
     },
   })

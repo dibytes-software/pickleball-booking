@@ -20,9 +20,11 @@ test('[FR-38] with certificate and permit typed and confirmed, the next approval
   const { person: ramon } = await paysOnline(visit, 'Ramon Una', '2027-07-05 21:00', { court: 2 })
   const ben = await atDesk(visit)
   await openPayment(ben, 'Ana Una')
-  await ben.getByLabel('Paper invoice, now or later').fill('4711')
   await approveButton(ben).click()
   await expect(payment(ben)).toContainText('Approved: Ana Una')
+  await ben.getByLabel('Number on the paper invoice, now or later').fill('4711')
+  await ben.getByRole('button', { name: 'Save number' }).click()
+  await expect(payment(ben)).toContainText('Paper invoice 4711 belongs to this booking now.')
   expect((await paperOf(ana)).name).toBe('payment-receipt.pdf')
 
   const carla = await asOwner(visit, '/staff/bir')
