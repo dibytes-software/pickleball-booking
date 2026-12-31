@@ -71,6 +71,8 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: bash ops/test/postgres-tools.sh
       - run: bash ops/load/start.sh program/pickleball-booking
+      # The database, the file being made and the file that arrives need more room than a runner has free.
+      - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache/CodeQL && df -h /
       - run: bash ops/load/everything.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
