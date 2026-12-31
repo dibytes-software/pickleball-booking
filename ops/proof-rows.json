@@ -49,6 +49,10 @@
  },
  "claims": {
   "logs-without-personal-data": ["_after_sc_1$", "_after_sc_2$", "_after_sc_3$", "_after_sc_4$", "_after_sc_5$", "_after_sc_6$"],
+  "SC-1": [
+   "until the BIR permit is there",
+   "with the BIR invoice"
+  ],
   "NFR-1": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
   "NFR-2": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
   "data-workload-pinned": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],

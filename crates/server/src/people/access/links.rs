@@ -260,15 +260,23 @@ pub async fn use_link(
     }
     let link = open_link(&mut tx, &headers, now).await?;
     // The person first and the link after, in the order in which accounts are changed.
-    sqlx::query!("select id from staff where id = $1 for update", link.staff)
-        .fetch_one(&mut *tx)
-        .await?;
+    let old = sqlx::query_scalar!(
+        "select password_hash from staff where id = $1 for update",
+        link.staff
+    )
+    .fetch_one(&mut *tx)
+    .await?;
     let flaw = passwords::flaw(&mut tx, &form.password, &link.name, &link.email).await?;
     if let Some(fix) = flaw {
         return Err(field("password", fix));
     }
     let typed = form.code.as_deref().unwrap_or_default();
     let step = check_code(&app, &mut tx, &link, typed, now).await?;
+    // Only after the owner's code. Before it, the link alone would tell whether a guess is the password.
+    let turn = passwords::turn().await?;
+    if passwords::matches(turn, &form.password, old.as_deref()).await? {
+        return Err(field("password", "Choose a password that is new"));
+    }
     let hash = passwords::new_hash(&form.password).await?;
     // Of two requests at the same moment only one can take the link away.
     let used = sqlx::query!(

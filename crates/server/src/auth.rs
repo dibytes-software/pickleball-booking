@@ -51,7 +51,7 @@ pub fn not_allowed() -> Problem {
     )
 }
 
-fn sign_in_first() -> Problem {
+pub fn sign_in_first() -> Problem {
     Problem::new(StatusCode::UNAUTHORIZED, "sign_in", "Please sign in.")
 }
 
