@@ -117,7 +117,7 @@ async fn fr_25_a_typed_code_and_a_player_who_came_late(db: PgPool) {
     let r = look(&kit, &ben, &code).await;
     assert_eq!(r["booking"]["missed_at"], Value::Null);
     let said = &r["history"][0]["sentence"];
-    assert_eq!(said, "Checked in: did not come from yes to no");
+    assert_eq!(said, "Checked in: \"Did not come\" undone");
     let (status, _) = act(&kit, &ben, &code, "missed", Value::Null).await;
     assert_eq!(status, StatusCode::CONFLICT, "checked in and missed");
 }
@@ -229,7 +229,9 @@ async fn without_a_permit_the_booking_waits_for_a_new_paper_number(db: PgPool) {
     let (status, answer) = act(&kit, &ben, &code, "no-card", wallet).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(answer["fields"]["reference_number"].is_string());
-    let wallet = json!({"method": "gcash", "reference_number": "9012 345 678901"});
+    let wallet = json!({
+        "method": "gcash", "reference_number": "9012 345 678901", "paper_number": "000124",
+    });
     let (status, r) = act(&kit, &ben, &code, "no-card", wallet).await;
     assert_eq!(status, StatusCode::OK, "{r}");
     assert_eq!(
@@ -358,7 +360,8 @@ async fn gv_41_a_cancelled_paper_number_stays_used(db: PgPool) {
         async move { act(kit, ben, &code, "paper-number", body).await }
     };
     assert_eq!(paper(&ramon, "000123").await.0, StatusCode::OK);
-    let (status, r) = act(&kit, &ben, &ramon, "no-card", json!({"method": "cash"})).await;
+    let cash = json!({"method": "cash", "paper_number": "000123"});
+    let (status, r) = act(&kit, &ben, &ramon, "no-card", cash).await;
     assert_eq!((status, &r["paper_number"]), (StatusCode::OK, &Value::Null));
 
     let used = |(status, answer): (StatusCode, Value)| {
@@ -399,4 +402,76 @@ async fn gv_41_a_cancelled_paper_number_stays_used(db: PgPool) {
         StatusCode::OK,
         "so it is free"
     );
+}
+
+/// 000132 was typed for paper 000123. The person at the door reads the paper, and only that number is cancelled.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_40_the_door_cancels_the_number_on_the_paper(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:52:00");
+    let senior = Some(DiscountKind::Senior);
+    let ramon = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
+    let leo = booked(&kit, "confirmed", "Leo", 4, SEVEN, None).await;
+    let ben = kit.sign_in("Ben").await;
+    let paper = |code: &str, number: &str| {
+        let (kit, ben, code) = (&kit, &ben, code.to_owned());
+        let body = json!({"number": number, "date": "2027-03-03"});
+        async move { act(kit, ben, &code, "paper-number", body).await.0 }
+    };
+    assert_eq!(paper(&ramon, "000132").await, StatusCode::OK);
+    assert_eq!(paper(&leo, "000150").await, StatusCode::OK);
+    let card = scan(&kit, &ben, &ramon).await["card"].clone();
+    assert_eq!(card["paper_number"], "000132");
+
+    let before = look(&kit, &ben, &ramon).await;
+    let cash = json!({"method": "cash"});
+    let (status, answer) = act(&kit, &ben, &ramon, "no-card", cash).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
+    assert_eq!(
+        answer["fields"]["paper_number"],
+        "Type the number that stands on the paper invoice. 000132 was noted"
+    );
+    let of_leo = json!({"method": "cash", "paper_number": "000150"});
+    let (status, answer) = act(&kit, &ben, &ramon, "no-card", of_leo).await;
+    assert_eq!(
+        (status, &answer["code"]),
+        (StatusCode::CONFLICT, &json!("number_used"))
+    );
+    assert_eq!(look(&kit, &ben, &ramon).await, before);
+
+    let right = json!({"method": "cash", "paper_number": "000123"});
+    let (status, r) = act(&kit, &ben, &ramon, "no-card", right).await;
+    assert_eq!((status, &r["paper_number"]), (StatusCode::OK, &Value::Null));
+    let entry = &r["history"][0];
+    assert_eq!(entry["old_value"]["paper_number"], "000132");
+    assert_eq!(entry["new_value"]["cancelled_paper"], "000123");
+    assert_eq!(paper(&leo, "000123").await, StatusCode::CONFLICT);
+    assert_eq!(paper(&leo, "000132").await, StatusCode::OK, "never written");
+}
+
+/// Ramon has no card and shows the transfer for his booking once more, as if he had paid the difference.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_17_a_used_number_for_the_difference_needs_a_reason(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    kit.at("2027-03-03 18:52:00");
+    let senior = Some(DiscountKind::Senior);
+    let ramon = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
+    let ben = kit.sign_in("Ben").await;
+    let before = look(&kit, &ben, &ramon).await;
+    let number = &before["payments"][0]["reference_number"];
+    let mut body = json!({"method": "gcash", "reference_number": number});
+    let (status, answer) = act(&kit, &ben, &ramon, "no-card", body.clone()).await;
+    let used = json!([{"what": "number", "code": ramon, "day": "2027-03-03"}]);
+    assert_eq!(
+        (status, &answer["code"], &answer["data"]),
+        (StatusCode::BAD_REQUEST, &json!("reason_needed"), &used)
+    );
+    assert_eq!(look(&kit, &ben, &ramon).await, before);
+
+    body["reuse_reason"] = json!("Paid both in one transfer");
+    let (status, r) = act(&kit, &ben, &ramon, "no-card", body).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    let why = "select count(*) from activity_log where action = 'check_in.no_card' and reason = 'Paid both in one transfer'";
+    assert_eq!(kit.count(why).await, 1);
 }

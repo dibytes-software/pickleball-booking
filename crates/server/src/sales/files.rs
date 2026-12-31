@@ -1,4 +1,4 @@
-//! The PDF of every document. Only the worker saves one; everyone else reads it, or gets a fresh drawing.
+//! The PDF of every document. Only `make_files` saves one; everyone else reads it, or gets a fresh drawing.
 
 use std::sync::PoisonError;
 
@@ -29,7 +29,9 @@ pub async fn make_files(app: &App) -> Result<(), Problem> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
     };
-    let since = *looked_at();
+    // The earlier one, so that a clock that is set back leaves no document out.
+    let yesterday = today.saturating_sub(1.day());
+    let since = yesterday.min(*looked_at());
     let mut after = Uuid::nil();
     loop {
         let waiting = sqlx::query!(
@@ -44,7 +46,7 @@ pub async fn make_files(app: &App) -> Result<(), Problem> {
         .fetch_all(&app.db)
         .await?;
         let Some(last) = waiting.last() else {
-            *looked_at() = today.saturating_sub(1.day());
+            *looked_at() = yesterday;
             return Ok(());
         };
         after = last.id;

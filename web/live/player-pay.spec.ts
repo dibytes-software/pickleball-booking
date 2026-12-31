@@ -1,13 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { connect, createServer, type AddressInfo } from 'node:net'
 import type { Page } from '@playwright/test'
-import { bookAddress, expect, fillProof, h1, hold, holdButton, hour, proofButton, sendProof, someone, test, typeDetails } from './players'
-import { momentIn, outbox, programTime, restart, setClock } from './program'
+import { bookAddress, expect, fillProof, h1, hold, holdButton, hour, proofButton, sendProof, someone, subjects, test, typeDetails } from './players'
+import { momentIn, programTime, restart, setClock } from './program'
 
 // 15 to 20 April 2027 belong to this file.
 
 const timer = (page: Page) => page.getByRole('timer')
-const subjects = async (to: string) => (await outbox(to)).map((mail) => mail.subject)
 
 test('[FR-7] at 15:00 her page says without a reload that the hold ran out, and a second browser holds the hour at once', async ({ visit }) => {
   await setClock('2027-04-15 19:00')
@@ -59,7 +58,7 @@ test('[FR-9] Copy puts 400.00 on the clipboard; GCash, Maya and bank show name a
 
   await ana.getByRole('button', { name: 'GCash', exact: true }).click()
   const download = ana.waitForEvent('download')
-  await ana.getByRole('button', { name: 'Save the QR code to my photos' }).click()
+  await ana.getByRole('button', { name: 'Save the GCash QR code' }).click()
   const picture = await download
   expect(readFileSync(await picture.path())).toEqual(readFileSync(new URL('./qr.jpg', import.meta.url)))
   expect(picture.suggestedFilename()).toBe('GCash-qr.jpg') // the name says what is in it
@@ -97,7 +96,7 @@ async function shakyLine(program: { hostname: string; port: string }) {
   return Object.assign(line, { server: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() })
 }
 
-test('[FR-10] the connection drops during the upload and once more before the answer; she presses again and exactly one proof is stored', async ({ visit, baseURL }) => {
+test('[FR-10, SC-1] the connection drops during the upload and once more before the answer; she presses again and exactly one proof is stored', async ({ visit, baseURL }) => {
   await setClock('2027-04-19 19:00')
   const line = await shakyLine(new URL(baseURL!))
   const person = someone('Ana')

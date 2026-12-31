@@ -1,15 +1,24 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { Link, Outlet, ScrollRestoration, useOutletContext, useRouteError } from 'react-router'
 import type { Venue } from '@/lib/api'
+import { heldLink } from '@/lib/link'
 import { venueQuery } from '@/lib/queries'
 import { Button } from '@/ui/Button'
 import { Page, TestCopy } from '@/ui/Page'
+import { Call } from '@/ui/pieces'
 import { Loading, Message, Problem } from '@/ui/states'
 
 /** Everything a player sees needs the venue, so it is asked for here, once. */
 export function PlayerLayout() {
   const venue = useQuery(venueQuery)
+  const known = venue.data !== undefined // and with it the server's time
+  useEffect(() => {
+    if (!known) return
+    heldLink() // the link of a hold that has run out leaves the device, whichever page is open
+    const timer = setInterval(heldLink, 5000)
+    return () => clearInterval(timer)
+  }, [known])
   if (venue.isPending) return <Waiting />
   if (!venue.data) {
     return (
@@ -31,6 +40,7 @@ export const useVenue = () => useOutletContext<Venue>()
 
 export const Waiting = () => (
   <main className="player">
+    <h1 className="sr-only">Pickleball</h1>
     <Loading />
   </main>
 )
@@ -44,14 +54,7 @@ const NotOpen = ({ name }: { name: string }) => (
 )
 
 /** The venue's number, to press. */
-export function Phone() {
-  const { phone } = useVenue()
-  return (
-    <a className="bz-link whitespace-nowrap" href={`tel:${phone.replace(/\s/g, '')}`}>
-      {phone}
-    </a>
-  )
-}
+export const Phone = () => <Call number={useVenue().phone} />
 
 /** The head of every player's page but the first: the venue's name leads home. */
 export const Bar = ({ children }: { children?: ReactNode }) => (

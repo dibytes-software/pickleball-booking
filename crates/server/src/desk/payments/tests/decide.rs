@@ -2,7 +2,8 @@
 
 use std::io::Cursor;
 
-use axum::http::{Method, StatusCode};
+use axum::body::Body;
+use axum::http::{Method, Request, StatusCode, header};
 use futures_util::future::join;
 use image::{ImageFormat, Rgb, RgbImage, imageops};
 use serde_json::{Value, json};
@@ -559,4 +560,90 @@ async fn a_paper_number_typed_with_the_approval_counts_once(db: PgPool) {
     assert_eq!(approve(&kit, &ben, &leo, "400.00").await.0, StatusCode::OK);
     let missing = "select count(*) from booking where paper_needed and paper_number is null";
     assert_eq!(kit.count(missing).await, 1);
+}
+
+/// Approved, reversed and approved with another number on paper: the log keeps the first one.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_55_a_second_paper_number_is_logged_with_the_first(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-02 17:12:00");
+    let (ben, carla) = (kit.sign_in("Ben").await, kit.sign_in("Carla").await);
+    let ana = proof(&kit, Proof::default()).await;
+    let approval = |paper: &str| json!({"amount_arrived": "400.00", "paper_number": paper});
+    let (status, answer) = step(&kit, &ben, &ana, "approve", approval("000123")).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let path = format!("/api/staff/bookings/{}/reverse", ana.code);
+    let why = json!({"reason": "Wrong payment"});
+    let (status, answer) = kit.post(&path, &carla, why).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let (status, answer) = step(&kit, &ben, &ana, "approve", approval("000125")).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    let first = "select count(*) from activity_log where action = 'payment.approved'
+        and old_value->>'paper_number' = '000123' and new_value->>'paper_number' = '000125'";
+    assert_eq!(kit.count(first).await, 1);
+}
+
+/// Ben is signed in, and another website sends his approval of a real payment, complete with his cookie.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_other_website(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-02 17:12:00");
+    let ana = proof(&kit, Proof::default()).await;
+    let leo = Proof {
+        name: "Leo",
+        court: 3,
+        number: "9876 543 210987",
+        ..Proof::default()
+    };
+    let leo = proof(&kit, leo).await;
+    let ben = kit.sign_in("Ben").await;
+    let As::Staff(token) = &ben else {
+        panic!("a session")
+    };
+    let send = async |path: &str, origin: Option<&str>, site: Option<&str>| {
+        let mut request = Request::builder()
+            .method(Method::POST)
+            .uri(path)
+            .header(header::COOKIE, format!("{}={token}", crate::auth::COOKIE))
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("idempotency-key", Uuid::now_v7().to_string());
+        for (name, value) in [("origin", origin), ("sec-fetch-site", site)] {
+            if let Some(value) = value {
+                request = request.header(name, value);
+            }
+        }
+        let body = json!({"amount_arrived": "400.00"}).to_string();
+        let (status, body) = kit
+            .raw(request.body(Body::from(body)).expect("request"))
+            .await;
+        (status, String::from_utf8_lossy(&body).into_owned())
+    };
+    let ours = Some("https://courts.example");
+    let approval = |id: Uuid| format!("/api/staff/payments/{id}/approve");
+    for (origin, site) in [
+        (Some("https://evil.example"), Some("cross-site")),
+        (Some("https://evil.example"), None),
+        (Some("https://other.courts.example"), Some("same-site")),
+        (Some("http://courts.example"), None),
+        (Some("null"), Some("cross-site")),
+        (ours, Some("cross-site")),
+        (None, Some("same-origin")),
+        (None, None),
+    ] {
+        for path in [approval(ana.payment).as_str(), "/api/staff/sign-out"] {
+            let (status, body) = send(path, origin, site).await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{origin:?} {site:?} {path}");
+            assert!(body.contains("did not come from our own page"), "{body}");
+        }
+        assert_eq!(state(&kit, &ana).await, "to_check", "{origin:?} {site:?}");
+    }
+    let changed = "select (select count(*) from payment where decision is not null)
+        + (select count(*) from activity_log) + (select count(*) from email)";
+    assert_eq!(kit.count(changed).await, 0);
+    // The very same request from our own page works. Older browsers do not say which kind of site it was.
+    for (waiting, site) in [(&ana, Some("same-origin")), (&leo, None)] {
+        let (status, body) = send(&approval(waiting.payment), ours, site).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        assert_eq!(state(&kit, waiting).await, "confirmed");
+    }
 }

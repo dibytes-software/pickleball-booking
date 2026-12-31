@@ -140,7 +140,7 @@ async fn fr_55_the_log_page_shows_every_entry_and_changes_none(db: PgPool) {
     let newest = &page["rows"][0];
     assert_eq!(newest["who"], "Carla");
     assert_eq!(newest["at"], "2027-03-02T00:00:00Z");
-    assert_eq!(newest["sentence"], "Court added: active yes, name Court 6");
+    assert_eq!(newest["sentence"], "Court added: switched on, name Court 6");
     assert_eq!(page["rows"][1]["sentence"], "Test done: number 51");
     let next = format!(
         "/api/staff/log?after={}",
@@ -332,7 +332,7 @@ async fn fr_60_the_owner_sees_what_is_stored_and_deletes_it(db: PgPool) {
     assert_eq!(status, StatusCode::OK, "{deleted}");
     assert_eq!(
         deleted["stays"][0],
-        "The name on 1 paid booking, with invoices and receipts, until 31 December 2037. The tax rules ask for it."
+        "The name on 1 paid booking, with invoices and receipts, until Thu 31 Dec 2037. The tax rules ask for it."
     );
 
     let private = "select count(*) from booking where email is not null or mobile is not null

@@ -141,8 +141,8 @@ function Form({ hours, asked }: { hours: Moment[]; asked: number | null }) {
         />
         <p className="small">
           We need your details to keep the court for you and to reach you. Email and mobile number are deleted 6 months after you play.{' '}
-          <Link to="/about#privacy" className="bz-link">
-            How we use your details
+          <Link to="/about#privacy" target="_blank" className="bz-link">
+            How we use your details<span className="sr-only">, opens in a new tab</span>
           </Link>
         </p>
         {problem && (
@@ -186,7 +186,7 @@ function Faster({ view, hours, name, span, onTake, onClose }: {
         {name} {at} is taken, {other ? `${tied(other.name)} is still free.` : 'and so is every other court.'}
         {!other && times && ` Still free that day: ${times}.`}
       </p>
-      <div className="choice">
+      <div className="pair">
         {other && (
           <Button look="main-on-paper" onClick={() => onTake(other.id)}>
             Take {other.name}

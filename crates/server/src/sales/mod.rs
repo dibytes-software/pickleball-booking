@@ -24,12 +24,12 @@ mod totals;
 
 pub use files::{file_name, make_files, pdf, pdf_answer};
 pub use issue::{Issued, credit_memo, paper_for_sale};
-pub use lists::{List, write_list};
+pub use lists::{List, text as no_formula, write_list};
 
 pub fn routes(routes: Routes) -> Routes {
     let routes = routes
         .on(
-            Who::Staff,
+            Who::StaffFile,
             Method::GET,
             "/api/staff/documents/{id}",
             files::reprint,

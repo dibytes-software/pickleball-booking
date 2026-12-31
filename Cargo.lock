@@ -4970,6 +4970,7 @@ dependencies = [
  "metrics-exporter-prometheus",
  "object_store",
  "papers",
+ "pbkdf2",
  "pdf-extract",
  "percent-encoding",
  "pictures",

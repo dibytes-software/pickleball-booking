@@ -26,13 +26,15 @@ fn screenshot(format: ImageFormat) -> Vec<u8> {
     file.into_inner()
 }
 
+fn texts(fields: &[(&str, &str)]) -> Vec<u8> {
+    let part = |(name, value): &(&str, &str)| {
+        format!("--edge\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n")
+    };
+    fields.iter().map(part).collect::<String>().into_bytes()
+}
+
 fn form(method: &str, reference: &str, picture: &[u8]) -> Vec<u8> {
-    let mut body = Vec::new();
-    for (name, value) in [("method", method), ("reference_number", reference)] {
-        let part =
-            format!("--edge\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n");
-        body.extend(part.bytes());
-    }
+    let mut body = texts(&[("method", method), ("reference_number", reference)]);
     // What a browser says about a file is never believed.
     body.extend(
         b"--edge\r\nContent-Disposition: form-data; name=\"picture\"; filename=\"proof.jpg\"\r\n",
@@ -165,6 +167,8 @@ async fn gv_17_late_proof_play_has_started(db: PgPool) {
     let booking = proven(&kit, &ana).await;
     assert_eq!(booking["state"], "no_court");
     assert_eq!(booking["to_settle"], "400.00");
+    let gone = "select count(*) from to_settle where why = 'slot_gone' and amount = 400 and closed_at is null";
+    assert_eq!(kit.count(gone).await, 1);
     assert_eq!(kit.count("select count(*) from court_hour").await, 0);
 }
 
@@ -311,4 +315,92 @@ async fn nfr_18_only_pictures_are_taken_and_each_is_made_anew(db: PgPool) {
     assert!(image::load_from_memory(&saved).is_ok());
     let holds = |what: &[u8]| saved.windows(what.len()).any(|w| w == what);
     assert!(!holds(b"Exif") && !holds(b"GPS") && !holds(b"14.5547"));
+}
+
+/// Opening a picture costs the most. A proof with a wrong field, or with a file that is no picture, takes no turn.
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_proof_that_is_refused_anyway_does_not_take_a_turn(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let ana = link(&held(&kit, 1, 2, NINE).await);
+    let place = kit.app.players.pictures.clone().try_acquire_owned();
+    let _place = place.expect("the only place");
+    let picture = screenshot(ImageFormat::Png);
+    for (body, wrong) in [
+        (form("gcash", "12", &picture), "reference_number"),
+        (form("cash", REFERENCE, &picture), "method"),
+        (form("gcash", REFERENCE, b"a letter"), "picture"),
+    ] {
+        let answer = send(&kit, &ana, Uuid::now_v7(), body).await;
+        assert_eq!(refusal(&answer), (400, "check_fields"), "{wrong}");
+        let fields = answer.1["fields"].as_object().expect("fields");
+        assert_eq!(fields.keys().collect::<Vec<_>>(), [wrong]);
+    }
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_own_price_or_state_in_a_proof_is_ignored(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let ana = link(&held(&kit, 1, 2, NINE).await);
+    let mut body = texts(&[
+        ("decision", "approved"),
+        ("state", "confirmed"),
+        ("amount_due", "1.00"),
+        ("amount_arrived", "400.00"),
+        ("role", "owner"),
+    ]);
+    body.extend(form("gcash", REFERENCE, &screenshot(ImageFormat::Png)));
+    let (status, booking) = send(&kit, &ana, Uuid::now_v7(), body).await;
+    assert_eq!(status, StatusCode::OK, "{booking}");
+    assert_eq!(booking["state"], "to_check");
+    assert_eq!(booking["amounts"]["total"], "400.00");
+    let saved = "select count(*) from payment
+                 where decision is null and amount_arrived is null and amount_due = 400";
+    assert_eq!(kit.count(saved).await, 1);
+}
+
+/// The three steps of the scenario. What stands behind each of them has tests of its own.
+#[sqlx::test(migrations = "../../migrations")]
+async fn sc_11_someone_pokes_around(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let hers = link(&held(&kit, 1, 2, NINE).await);
+    proven(&kit, &hers).await;
+    let payment: Uuid = sqlx::query_scalar("select payment_id from screenshot")
+        .fetch_one(&kit.admin)
+        .await
+        .expect("a screenshot");
+    let As::Link(text) = &hers else {
+        panic!("a link")
+    };
+    let (code, secret) = text.split_once('.').expect("code and secret");
+    let other = if secret.starts_with('A') { 'B' } else { 'A' };
+    let edited = As::Link(format!("{code}.{other}{}", &secret[1..]));
+    let picture = |id: Uuid| format!("/api/staff/payments/{id}/picture");
+    for (path, who) in [
+        ("/api/booking".to_owned(), &edited),
+        (picture(payment), &As::Player),
+        (picture(payment), &edited),
+        (picture(Uuid::now_v7()), &As::Player),
+    ] {
+        let answer = kit.get(&path, who).await;
+        let nothing = json!({"code": "not_found", "message": "Not found"});
+        assert_eq!(answer, (StatusCode::NOT_FOUND, nothing), "{path}");
+    }
+
+    let mia = link(&held(&kit, 2, 3, NINE).await);
+    let program = [b"MZ\x90\x00".as_slice(), &[0; 4000]].concat();
+    for file in [program, vec![0xff; 50 * 1024 * 1024]] {
+        let body = form("gcash", REFERENCE, &file);
+        let answer = send(&kit, &mia, Uuid::now_v7(), body).await;
+        assert_eq!(refusal(&answer), (400, "check_fields"));
+    }
+
+    let mut taken = 0;
+    for n in 0..20 {
+        let hour = format!("2027-03-04 {}:00", 10 + n / 5);
+        let form = player(&kit, 10 + n, n as i32 % 5 + 1, &[&hour]);
+        if hold_from(&kit, "192.0.2.1", &form).await.0 == StatusCode::OK {
+            taken += 1;
+        }
+    }
+    assert_eq!(taken, 6, "of 20 courts without paying");
 }

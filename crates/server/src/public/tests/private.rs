@@ -88,8 +88,9 @@ async fn fr_12_private_booking_page(db: PgPool) {
 
     let id = booking["documents"][0]["id"].as_str().expect("a document");
     let path = format!("/api/booking/documents/{id}");
-    let early = kit.get(&path, &ana).await;
-    assert_eq!(refusal(&early), (404, "not_ready"));
+    // She may press the moment the approval shows, before the worker has saved the file.
+    let early = fetch(&kit, &path, &ana).await;
+    assert_eq!(early.0, StatusCode::OK);
     sales::make_files(&kit.app).await.expect("printed");
     let (status, kind, keep, pdf) = fetch(&kit, &path, &ana).await;
     assert_eq!(status, StatusCode::OK);
@@ -103,6 +104,7 @@ async fn fr_12_private_booking_page(db: PgPool) {
         .expect("a file");
     assert!(saved.starts_with(b"%PDF"));
     assert!(pdf == saved, "the player gets the saved file");
+    assert!(early.3 == saved, "and the same bytes before it is saved");
 
     // A reversed approval takes the code for the door away.
     sqlx::query("update booking set state = 'to_check'")
@@ -174,6 +176,17 @@ async fn threat_other_booking_opens_for_nobody(db: PgPool) {
             prove(&kit, who).await,
             (StatusCode::NOT_FOUND, nothing.clone())
         );
+    }
+    // The screenshot opens for staff alone, not even for the link of the player who sent it.
+    let payment: Uuid = sqlx::query_scalar("select payment_id from screenshot")
+        .fetch_one(&kit.admin)
+        .await
+        .expect("a screenshot");
+    let picture = format!("/api/staff/payments/{payment}/picture");
+    let [others @ .., _ben] = &strangers;
+    for who in others.iter().chain([&leo, &ana]) {
+        let answer = kit.get(&picture, who).await;
+        assert_eq!(answer, (StatusCode::NOT_FOUND, nothing.clone()));
     }
     // Leo with his own good link, asking for what is Ana's.
     for path in ["/api/booking/qr.png", &document] {

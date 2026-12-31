@@ -1,6 +1,6 @@
 import type { Block, BlockHits, BookingLine, BookingRecord, Decision, Desk, DeskDay, DeskHour, DoorAnswer, PaymentLine, PaymentRecord, QuoteRequest, WalkInAnswer } from '../src/lib/api'
 import { momentOf } from '../src/lib/format'
-import { amounts, held, me, NOW, quote, SECRET, slot, TODAY, venue } from './fixtures'
+import { amounts, held, me, NOW, problem, quote, SECRET, slot, TODAY, venue } from './fixtures'
 import type { Api } from './harness'
 
 // The evening of the drawing: 5:15 PM, four payments wait, five courts. All names and numbers are invented.
@@ -75,7 +75,10 @@ export const payment = (of: PaymentLine = LEO, changes: Partial<PaymentRecord> =
   account: held().accounts[0],
   ...changes,
 })
-export const reused = () => payment(LEO, { used_before: [{ what: 'number', code: 'M4P-9RD', day: '2026-12-03' }] })
+export const USED: PaymentRecord['used_before'] = [{ what: 'number', code: 'M4P-9RD', day: '2026-12-03' }]
+export const reused = () => payment(LEO, { used_before: USED })
+/** What the server says at the counter about a number that was used before. */
+export const REASON_NEEDED = problem('reason_needed', 'This proof was used before. Write why you approve it', { data: USED })
 
 export const decided = (of: PaymentLine, what: Decision['what'], by = 'Ben', at = NOW): PaymentRecord => {
   const record = payment(of, { decision: { what, by, at, reject_reason: what === 'rejected' ? 'no_money' : null, note: null } })
@@ -90,7 +93,7 @@ export const record = (changes: Partial<BookingRecord> = {}): BookingRecord => (
   made_at: '2027-03-03T08:52:00Z',
   made_by: null,
   email: 'ana@example.com',
-  mobile: '0917 000 0001',
+  mobile: '09170000001',
   company: null,
   discount: null,
   amounts: amounts('400.00'),

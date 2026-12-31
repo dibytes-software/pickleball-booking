@@ -8,7 +8,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
 use rules::input::{self, Keyed};
-use rules::{Channel, Money, PaymentMethod};
+use rules::{ApprovalProblem, Channel, Money, PaymentMethod};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::PgConnection;
@@ -18,6 +18,7 @@ use super::{BookingRecord, day, record};
 use crate::activity::{self, By, Entry};
 use crate::auth::{self, Me};
 use crate::bookings::{self, Company, Discount, New, Quote, QuoteRequest};
+use crate::desk::payments::used_before;
 use crate::error::{Sent, broke_rule, check};
 use crate::once::Once;
 use crate::{App, Problem, venue};
@@ -33,15 +34,16 @@ pub struct WalkInRequest {
     mobile: Option<String>,
     method: PaymentMethod,
     reference_number: Option<String>,
+    reuse_reason: Option<String>,
     discount: Option<Discount>,
     company: Option<Company>,
     paper: Option<Paper>,
 }
 
 #[derive(Deserialize, Serialize)]
-struct Paper {
-    number: String,
-    date: Date,
+pub(super) struct Paper {
+    pub number: String,
+    pub date: Date,
 }
 
 /// `WalkInAnswer` in web/src/lib/api.ts.
@@ -66,6 +68,7 @@ impl WalkInRequest {
             wrong.insert("company", input::COMPANY_OR_DISCOUNT.to_owned());
         }
         let number = reference(&mut wrong, self.method, &self.reference_number);
+        let reuse_reason = why_again(&mut wrong, &self.reuse_reason);
         let paper = self.paper.as_ref().map(|paper| {
             let number = check(
                 &mut wrong,
@@ -100,8 +103,10 @@ impl WalkInRequest {
             made_by: Some(me.id),
         };
         let money = Received {
+            purpose: "booking",
             method: self.method,
             number,
+            reuse_reason,
             on: paper.as_ref().map_or(today, |paper| paper.date),
         };
         Ok((new, money, paper))
@@ -155,31 +160,53 @@ pub(super) fn reference(
     check(wrong, "reference_number", input::reference_number(typed))
 }
 
+/// Why a number counts that was used before.
+pub(super) fn why_again(
+    wrong: &mut BTreeMap<&'static str, String>,
+    typed: &Option<String>,
+) -> Option<String> {
+    filled(typed).and_then(|typed| check(wrong, "reuse_reason", input::reason(typed)))
+}
+
 /// Money that a person took or saw in the wallet just now.
 pub(super) struct Received {
+    /// "booking", or "difference" for a missing card.
+    pub purpose: &'static str,
     pub method: PaymentMethod,
     pub number: Option<Keyed>,
+    pub reuse_reason: Option<String>,
     /// The day it counts for in the closing totals.
     pub on: Date,
 }
 
-/// Saves it, approved at once. `purpose`: "booking", or "difference" for a missing card.
-pub(super) async fn receive(
+/// Saves it, approved at once. A number that was used before needs a reason, as on the desk (FR-17). Gives the reason
+/// if it was needed.
+pub(super) async fn receive<'a>(
+    app: &App,
     db: &mut PgConnection,
     now: Timestamp,
     me: &Me,
     booking: Uuid,
-    purpose: &str,
     amount: Money,
-    money: &Received,
-) -> sqlx::Result<()> {
+    money: &'a Received,
+) -> Result<Option<&'a str>, Problem> {
+    // Two clerks can be shown the same transfer in the same moment. The second one waits here and then sees the first.
+    if let Some(number) = &money.number {
+        sqlx::query!(
+            "select pg_advisory_xact_lock(hashtextextended($1, 0))",
+            format!("reference number {}", number.key)
+        )
+        .execute(&mut *db)
+        .await?;
+    }
+    let id = Uuid::now_v7();
     sqlx::query!(
         "insert into payment (id, booking_id, purpose, method, reference_number, reference_key, amount_due,
            amount_arrived, arrived_on, sent_at, decision, decided_by, decided_at)
          values ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9, 'approved', $10, $9)",
-        Uuid::now_v7(),
+        id,
         booking,
-        purpose,
+        money.purpose,
         money.method.as_str(),
         money.number.as_ref().map(|number| number.value.as_str()),
         money.number.as_ref().map(|number| number.key.as_str()),
@@ -188,9 +215,24 @@ pub(super) async fn receive(
         now.to_sqlx(),
         me.id,
     )
+    .execute(&mut *db)
+    .await?;
+    let used = used_before(app, db, id).await?;
+    if used.is_empty() {
+        return Ok(None);
+    }
+    let Some(reason) = money.reuse_reason.as_deref() else {
+        let why = ApprovalProblem::ReasonNeeded.to_string();
+        return Err(Problem::refused("reason_needed", why).with_data(used));
+    };
+    sqlx::query!(
+        "update payment set reuse_reason = $2 where id = $1",
+        id,
+        reason
+    )
     .execute(db)
     .await?;
-    Ok(())
+    Ok(Some(reason))
 }
 
 /// POST /api/staff/walk-ins
@@ -217,7 +259,7 @@ pub async fn enter(
     if let Some(paper) = &paper {
         cite(&mut tx, made.id, paper).await?;
     }
-    receive(&mut tx, now, &me, made.id, "booking", made.total, &money).await?;
+    let reused = receive(&app, &mut tx, now, &me, made.id, made.total, &money).await?;
     let document = bookings::confirm(&mut tx, now, made.id).await?;
     let line = bookings::lines(&mut tx, &[made.id]).await?.pop();
     let entry = Entry {
@@ -230,7 +272,7 @@ pub async fn enter(
             "method": money.method, "invoice": document.number, "paper_number": paper.map(|paper| paper.number),
             "discount": new.discount.map(|discount| discount.kind),
         })),
-        reason: None,
+        reason: reused,
     };
     activity::write(&mut tx, now, entry).await?;
     let answer = WalkInAnswer {
@@ -243,7 +285,11 @@ pub async fn enter(
 }
 
 /// The invoice that follows cites this number and its day (GV-43).
-async fn cite(db: &mut PgConnection, booking: Uuid, paper: &Paper) -> Result<(), Problem> {
+pub(super) async fn cite(
+    db: &mut PgConnection,
+    booking: Uuid,
+    paper: &Paper,
+) -> Result<(), Problem> {
     let written = sqlx::query!(
         "update booking set paper_number = $2, paper_date = $3 where id = $1",
         booking,

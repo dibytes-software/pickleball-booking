@@ -5,7 +5,7 @@ use std::io::{self, Seek, Write};
 use axum::Extension;
 use axum::body::{Body, Bytes};
 use axum::extract::State;
-use axum::http::header;
+use axum::http::{HeaderMap, header};
 use axum::response::{IntoResponse, Response};
 use futures_util::TryStreamExt;
 use futures_util::stream::try_unfold;
@@ -18,10 +18,10 @@ use zip::{CompressionMethod, ZipWriter};
 
 use super::seal::{self, Sealing};
 use super::store::{Store, Tables};
-use super::{TAX_ARCHIVE, copy_out, count};
+use super::{TAX_ARCHIVE, copy_out, count, pass};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
-use crate::sales::{List, write_list};
+use crate::sales::{self, List, no_formula, write_list};
 use crate::{App, Problem};
 
 impl From<zip::result::ZipError> for Problem {
@@ -32,8 +32,15 @@ impl From<zip::result::ZipError> for Problem {
 
 type Zip<W> = ZipWriter<StreamWriter<W>>;
 
-/// What a stolen download must not open: sessions and links that still work.
-const NOT_IN_DOWNLOADS: [&str; 4] = ["session", "staff_link", "backup_code", "request"];
+/// Without their rows in the download of everything. The first four would let somebody in as staff. The papers are in it
+/// as files, and twice they would make up half of it.
+const NOT_IN_DOWNLOADS: [&str; 5] = [
+    "session",
+    "staff_link",
+    "backup_code",
+    "request",
+    "document_file",
+];
 const PIECE: usize = 64 * 1024;
 
 /// The first closed month without an archive, as its first day. A month waits until all its files are made.
@@ -54,10 +61,14 @@ pub async fn next_month(app: &App, today: Date) -> Result<Option<Date>, Problem>
     Ok(month.map(|m| m.to_jiff()))
 }
 
-/// The questions behind the lists of one month: name of the table, and its rows.
-pub(super) fn lists(month: Date) -> [(&'static str, String); 5] {
+/// The questions behind the lists of one month: name of the table, and its rows. Of a booking with a paper in this month
+/// all payments and refunds are there, so that what was paid agrees with what the papers say. A refund is also there
+/// when it has no paper, as after a sale from before the permit.
+pub fn lists(month: Date) -> [(&'static str, String); 5] {
     let next = month.saturating_add(1.month());
     let sales = format!("issued_on >= '{month}' and issued_on < '{next}'");
+    let of_sales = format!("booking_id in (select booking_id from sales_document where {sales})");
+    let sent_back = format!("made_at >= '{month} 00:00+08' and made_at < '{next} 00:00+08'");
     [
         (
             "sales_document",
@@ -66,13 +77,15 @@ pub(super) fn lists(month: Date) -> [(&'static str, String); 5] {
         (
             "payment",
             format!(
-                "select * from payment where id in (select payment_id from sales_document where {sales}) order by sent_at, id"
+                "select * from payment where {of_sales} or id in (select payment_id from refund where {sent_back})
+                 order by sent_at, id"
             ),
         ),
         (
             "refund",
             format!(
-                "select * from refund where credit_memo_id in (select id from sales_document where {sales}) order by made_at, id"
+                "select * from refund where ({sent_back}) or payment_id in (select id from payment where {of_sales})
+                 order by made_at, id"
             ),
         ),
         (
@@ -104,37 +117,55 @@ pub async fn month(app: &App, store: &Store, today: Date) -> Result<(), Problem>
     for (table, rows) in lists(month) {
         counts.insert(table.into(), count(&mut tx, &rows).await?);
         if table != "document_file" {
+            let sql = format!("copy ({rows}) to stdout (format csv, header)");
+            let mut list = Vec::new(); // a few megabytes for a month
+            copy_out(&mut tx, &sql, &mut list).await?;
             zip.start_file(format!("{table}.csv"), packed())?;
-            copy_out(
-                &mut tx,
-                &format!("copy ({rows}) to stdout (format csv, header)"),
-                &mut zip,
-            )
-            .await?;
+            without_formulas(&list, &mut zip)?;
         }
     }
     let next = month.saturating_add(1.month());
-    invoices(&mut tx, (month, next), &mut zip).await?;
+    invoices(app, &mut tx, (month, next), &mut zip).await?;
     let sealed = zip.finish()?.into_inner().finish()?;
     let period = month.strftime("%Y-%m").to_string();
     let files = vec![("archive.zip", sealed)];
-    store.keep(app, (TAX_ARCHIVE, &period), counts, files).await
+    store
+        .keep(app, (TAX_ARCHIVE, &period), (counts, None), files)
+        .await
+}
+
+/// The same list, in which a text that a spreadsheet would run stays text, as in the downloads for the bookkeeper.
+fn without_formulas(list: &[u8], into: &mut impl Write) -> Result<(), Problem> {
+    let broken = |_: csv::Error| Problem::broken("a list of the tax archive");
+    let mut from = csv::ReaderBuilder::new()
+        .has_headers(false)
+        .from_reader(list);
+    let mut to = csv::Writer::from_writer(into);
+    for row in from.records() {
+        let row = row.map_err(broken)?;
+        to.write_record(row.iter().map(no_formula))
+            .map_err(broken)?;
+    }
+    Ok(to.flush()?)
 }
 
 fn packed() -> SimpleFileOptions {
     SimpleFileOptions::default().compression_method(CompressionMethod::Deflated)
 }
 
-/// Every invoice, credit memo and payment receipt of these days as PDF, one by one from the database.
+/// Every invoice, credit memo and payment receipt of these days as PDF, one by one from the database. One that has no
+/// file yet is drawn here. If that fails there is no ZIP at all, because nobody would see that one is left out.
 async fn invoices<W: Write + Send>(
+    app: &App,
     db: &mut PgConnection,
     (from, before): (Date, Date),
     zip: &mut Zip<W>,
 ) -> Result<(), Problem> {
     use jiff_sqlx::ToSqlx;
     let mut files = sqlx::query!(
-        "select d.id, d.kind, d.number, f.pdf from sales_document d join document_file f on f.document_id = d.id
-         where d.issued_on >= $1 and d.issued_on < $2 order by d.issued_at, d.id",
+        r#"select d.id, d.kind, d.number, f.pdf as "pdf?" from sales_document d
+           left join document_file f on f.document_id = d.id
+           where d.issued_on >= $1 and d.issued_on < $2 order by d.issued_at, d.id"#,
         from.to_sqlx(),
         before.to_sqlx()
     )
@@ -147,17 +178,26 @@ async fn invoices<W: Write + Send>(
             Some(n) => format!("{n:06}"),
             None => file.id.to_string(),
         };
+        let pdf = match file.pdf {
+            Some(pdf) => pdf,
+            None => sales::pdf(app, file.id, false).await?,
+        };
         zip.start_file(format!("files/{kind}-{number}.pdf"), stored)?;
-        zip.write_all(&file.pdf)?;
+        zip.write_all(&pdf)?;
     }
     Ok(())
 }
 
 /// GET /api/staff/downloads/everything.zip
+// ponytail: one file in one request. After five years it has 6.5 GB and is ready after 2 minutes (load.yml measures
+// both). Railway ends a request after 15 minutes, so the owner needs 70 Mbit/s by then. If that is too much, put the
+// file into the storage of the copies and answer with a link that works for an hour.
 pub async fn everything(
     State(app): State<App>,
     Extension(me): Extension<Me>,
+    headers: HeaderMap,
 ) -> Result<Response, Problem> {
+    pass::check(&app, &me, &headers)?;
     let mut tx = app
         .db
         .begin_with("begin isolation level repeatable read")
@@ -171,7 +211,8 @@ pub async fn everything(
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     zip.start_file("database.dump", stored.large_file(true))?;
     let mut zip = seal::dump(&app, &snapshot, &NOT_IN_DOWNLOADS, zip).await?;
-    invoices(&mut tx, (Date::constant(1, 1, 1), Date::MAX), &mut zip).await?;
+    let always = (Date::constant(1, 1, 1), Date::MAX);
+    invoices(&app, &mut tx, always, &mut zip).await?;
     let (from, to) = all_days(&mut tx, rules::day_of(app.clock.now())).await?;
     tx.rollback().await?;
     // The same files as the downloads for the bookkeeper. They are read a moment later than the copy above.

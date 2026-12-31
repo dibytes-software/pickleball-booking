@@ -11,7 +11,7 @@ use crate::testkit::{As, Kit, manila};
 mod choose;
 mod holds;
 mod private;
-mod proofs;
+pub mod proofs;
 mod race;
 
 /// The same form with some fields changed.
@@ -53,7 +53,7 @@ async fn held(kit: &Kit, n: usize, court: i32, hours: &[&str]) -> Value {
 }
 
 /// The private link in the answer to a hold.
-fn link(answer: &Value) -> As {
+pub fn link(answer: &Value) -> As {
     let link = answer["link"].as_str().expect("a link");
     let (page, rest) = link.split_once('#').expect("a private link");
     assert_eq!(page, "https://courts.example/booking");

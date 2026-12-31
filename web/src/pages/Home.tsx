@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import type { Day, DayView, Venue } from '@/lib/api'
 import { useNow } from '@/lib/clock'
-import { add, addDays, clockHour, dayOf, dayWord, endOf, hourOf, hoursLabel, shortDay, shortPeso, weekdayName } from '@/lib/format'
+import { add, addDays, clockHour, dayOf, dayWord, endOf, hourOf, hoursLabel, isDay, shortDay, shortPeso, weekdayName } from '@/lib/format'
 import { dayQuery } from '@/lib/queries'
 import { byPrice, courtsFor, isFree, notOver, opensOn, outline, tap, type Chosen, type Hour } from '@/lib/slots'
 import { cn } from '@/lib/utils'
@@ -17,11 +17,11 @@ import { Phone, useVenue } from './Layout'
 
 export default function Home() {
   const venue = useVenue()
-  const now = useNow(30_000)
+  const now = useNow() // every second, so that at midnight it does not ask for yesterday
   const [params, setParams] = useSearchParams()
   const today = dayOf(now)
   const asked = params.get('day') ?? today
-  const day = asked > today && asked <= venue.last_day ? asked : today
+  const day = isDay(asked) && asked > today && asked <= venue.last_day ? asked : today
   const query = useQuery(dayQuery(day))
   const view = query.data ?? outline(venue, day)
   const hours = notOver(view, now)

@@ -492,7 +492,7 @@ pub async fn put_marked_dates(
 fn checked_dates(dates: &[MarkedDate], today: Date) -> Result<Vec<MarkedDate>, String> {
     let mut seen = BTreeSet::new();
     let checked = dates.iter().map(|d| {
-        let day = words::long_date(d.day);
+        let day = words::day_with_year(d.day);
         if d.day < today {
             return Err(format!("{day} is over. Choose a day from today on."));
         }
@@ -508,11 +508,11 @@ fn checked_dates(dates: &[MarkedDate], today: Date) -> Result<Vec<MarkedDate>, S
     checked.collect()
 }
 
-/// {"25 March 2027": "Maundy Thursday"}
+/// {"Thu 25 Mar 2027": "Maundy Thursday"}
 fn dates_in_words(dates: &[MarkedDate]) -> Words {
     let date = |d: &MarkedDate| {
         let note = Some(d.note.as_str()).filter(|note| !note.is_empty());
-        (words::long_date(d.day), json!(note.unwrap_or("marked")))
+        (words::day_with_year(d.day), json!(note.unwrap_or("marked")))
     };
     dates.iter().map(date).collect()
 }

@@ -74,6 +74,11 @@ pub fn short_date(date: Date) -> String {
     date.strftime("%-d %b").to_string()
 }
 
+/// On pages, where the year matters: "Wed 3 Mar 2027"
+pub fn day_with_year(date: Date) -> String {
+    date.strftime("%a %-d %b %Y").to_string()
+}
+
 /// On papers: "3 March 2027".
 pub fn long_date(date: Date) -> String {
     date.strftime("%-d %B %Y").to_string()

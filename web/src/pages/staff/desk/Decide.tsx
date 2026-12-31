@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { z } from 'zod'
 import type { ApproveRequest, PaymentRecord, RejectReason, RejectRequest } from '@/lib/api'
 import * as fields from '@/lib/fields'
@@ -8,13 +7,15 @@ import { useSend } from '@/lib/send'
 import { Button } from '@/ui/Button'
 import { Field, useForm } from '@/ui/Field'
 import { Off, Warning } from '@/ui/states'
+import { useTyped } from '../LeaveGuard'
+import { Reused } from '../Reused'
 import { paymentQuery } from './queries'
-import { REJECT, reuse } from './words'
+import { REJECT } from './words'
 
 /** What the desk says about the last decision. "late": somebody else was first, and the server's sentence says who. */
 export type Said = { what: 'approved' | 'rejected'; extra?: boolean } | { what: 'late'; sentence: string }
 
-type Props = { record: PaymentRecord; now: number; off: boolean; onDecided: (record: PaymentRecord, said: Said) => void }
+type Props = { record: PaymentRecord; off: boolean; onDecided: (record: PaymentRecord, said: Said) => void }
 
 /** The clerk says what arrived. Nothing is ever approved by itself. */
 export function Decide(props: Props) {
@@ -40,53 +41,29 @@ const approval = (reused: boolean) =>
   z.object({
     amount_arrived: fields.amount,
     reuse_reason: reused ? fields.reason : fields.reason.optional(),
-    paper_number: z.string().trim().transform((typed) => typed || undefined).optional(),
   })
 
 function Approve({ onReject, ...props }: Props & { onReject: () => void }) {
-  const { record, now, off } = props
-  const used = reuse(record.used_before, now)
-  const form = useForm(approval(used.length > 0))
+  const { record, off } = props
+  const form = useForm(approval(record.used_before.length > 0))
+  const typed = useTyped()
   const send = useDecision(props, form.mark, (body) => ({
     what: 'approved',
     extra: Number((body as ApproveRequest).amount_arrived) > Number(record.amount_due),
   }))
   return (
     <form
+      {...typed}
       ref={form.ref}
       noValidate
       className="decide"
       onSubmit={(event) => {
         event.preventDefault()
-        const typed = form.read()
-        if (typed) send.mutate({ path: `/api/staff/payments/${record.id}/approve`, body: typed satisfies ApproveRequest })
+        const body = form.read()
+        if (body) send.mutate({ path: `/api/staff/payments/${record.id}/approve`, body: body satisfies ApproveRequest })
       }}
     >
-      {record.paper_invoice && (
-        <div className="paper">
-          <Field label="Paper invoice, now or later" name="paper_number" autoComplete="off" error={form.errors.paper_number} />
-        </div>
-      )}
-      {used.length > 0 && (
-        <fieldset className="warn reused">
-          <div>
-            {used.slice(0, 3).map(({ code, sentence }) => (
-              <p key={code}>
-                <b>{sentence}</b>{' '}
-                <span className="small">
-                  Booking{' '}
-                  <Link to={`/staff/bookings/${code}`} className="bz-link">
-                    {code}
-                  </Link>
-                  .
-                </span>
-              </p>
-            ))}
-            {used.length > 3 && <p className="small">And {used.length - 3} more.</p>}
-          </div>
-          <Field label="To approve anyway, write why" name="reuse_reason" autoComplete="off" error={form.errors.reuse_reason} />
-        </fieldset>
-      )}
+      <Reused used={record.used_before} error={form.errors.reuse_reason} />
       {send.error && Object.keys(send.error.fields).length === 0 && <Warning>{send.error.message}</Warning>}
       {off && <Off />}
       <div className="approve">
@@ -114,18 +91,20 @@ function Reject({ onBack, ...props }: Props & { onBack: () => void }) {
   const { record, off } = props
   const [why, setWhy] = useState<RejectReason | ''>('')
   const form = useForm(rejection)
+  const typed = useTyped()
   const send = useDecision(props, form.mark, () => ({ what: 'rejected' }))
   useEffect(() => form.ref.current?.querySelector('select')?.focus(), [form.ref])
   const { name } = record.booking
   return (
     <form
+      {...typed}
       ref={form.ref}
       noValidate
       className="decide"
       onSubmit={(event) => {
         event.preventDefault()
-        const typed = form.read()
-        if (typed) send.mutate({ path: `/api/staff/payments/${record.id}/reject`, body: typed satisfies RejectRequest })
+        const body = form.read()
+        if (body) send.mutate({ path: `/api/staff/payments/${record.id}/reject`, body: body satisfies RejectRequest })
       }}
     >
       <div className="typed">

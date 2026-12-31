@@ -28,8 +28,11 @@ use crate::{App, Problem, bookings};
 /// The largest picture and a little for the other fields.
 pub const MAX_BODY: usize = pictures::MAX_BYTES + 64 * 1024;
 
-/// How long a proof waits for its turn to have the picture opened.
-const LONGEST_WAIT: Duration = Duration::from_secs(5);
+/// How long a proof waits for its turn to have the picture opened. A screenshot takes 0.7 seconds and the slowest file
+/// about 4, so the ten proofs that one connection may send at once are over before anybody else is turned away. The page
+/// waits 120 seconds, and the upload is part of that.
+/// ponytail: one line for everybody, a place in it for each connection if several of them ever block it together.
+const LONGEST_WAIT: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 45 });
 
 /// The form as it was sent.
 #[derive(Default)]
@@ -176,6 +179,13 @@ async fn checked(app: &App, form: Form) -> Result<Proof, Problem> {
     let method = check(&mut wrong, "method", method);
     let reference = input::reference_number(&form.reference_number);
     let reference = check(&mut wrong, "reference_number", reference);
+    // Opening the picture costs the most, and players wait in line for it. So a proof that is refused anyway never gets
+    // there.
+    let is_picture = pictures::look(&form.picture);
+    check(&mut wrong, "picture", is_picture);
+    if !wrong.is_empty() {
+        return Err(Problem::fields(wrong));
+    }
     let picture = made_anew(app, form.picture, pictures::take).await?;
     let picture = check(&mut wrong, "picture", picture);
     match (method, reference, picture) {

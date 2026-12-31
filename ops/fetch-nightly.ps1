@@ -1,7 +1,7 @@
 # Brings the nightly copy and the tax archives to this computer in the Philippines (NFR-10).
 # The files stay encrypted. The key that opens them must not be on this computer.
 #
-#   .\fetch-nightly.ps1 -Install     once: runs this every day at 6 AM, or as soon as the computer is on
+#   .\fetch-nightly.ps1 -Install     once, as administrator: runs this every day at 6 AM, or as soon as the computer is on
 #   .\fetch-nightly.ps1              now
 #   .\fetch-nightly.ps1 -CheckAll    now, and looks at every tax archive again (yearly check)
 #
@@ -16,8 +16,10 @@ if ($Install) {
     $run = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`""
     $when = New-ScheduledTaskTrigger -Daily -At '6:00'
     $how = New-ScheduledTaskSettingsSet -StartWhenAvailable -WakeToRun -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 10)
-    Register-ScheduledTask -TaskName 'Pickleball nightly copy' -Action $run -Trigger $when -Settings $how -Force | Out-Null
-    'Done. It runs every day at 6 AM.'
+    # Without this it would run only while this person is signed in. No password is stored.
+    $who = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U
+    Register-ScheduledTask -TaskName 'Pickleball nightly copy' -Action $run -Trigger $when -Settings $how -Principal $who -Force | Out-Null
+    'Done. It runs every day at 6 AM, also when nobody is signed in.'
     exit 0
 }
 
@@ -58,8 +60,10 @@ try {
         $firstYear = [int]$lastNight.Substring(0, 4) - 10
         Get-ChildItem -Directory $archives | Where-Object { [int]$_.Name.Substring(0, 4) -lt $firstYear } | Remove-Item -Recurse
     }
-    # Only now, with a good new copy here, may an old one go.
-    Get-ChildItem -Directory $nights | Sort-Object Name -Descending | Select-Object -Skip $nightsKept | Remove-Item -Recurse
+    # Only now, with a good new copy here, may an old one go. By its date: after missed nights the newest 14 folders reach
+    # back further than 14 nights, and hold data of people who have been deleted since.
+    $firstNight = ([DateTime]$lastNight).AddDays(1 - $nightsKept).ToString('yyyy-MM-dd')
+    Get-ChildItem -Directory $nights | Where-Object { $_.Name -match '^\d{4}-\d\d-\d\d$' -and $_.Name -lt $firstNight } | Remove-Item -Recurse
     $address = $my.watcher
     $result = "The copy of $lastNight is here and complete."
 } catch {

@@ -1,11 +1,13 @@
 //! Copies outside Railway (NFR-8 to NFR-10) and the download of everything (FR-62).
 //!
-//! Every hour: all tables except payment pictures and invoice files. Every night: the same with the invoice files of
-//! months that have no archive yet. After the end of a month, once: its tax archive. All are encrypted with the owner's
+//! Every 55 minutes: all tables except payment pictures and invoice files. Every night: the same with the invoice files
+//! of months that have no archive yet. After the end of a month, once: its tax archive. All are encrypted with the owner's
 //! public key; the key that opens them is never here. How to open one: ops/restore.sh and docs/RUNBOOK.md.
 
 pub mod archive;
 pub mod check;
+mod pass;
+pub mod restored;
 pub mod seal;
 mod store;
 #[cfg(test)]
@@ -15,20 +17,24 @@ use std::io::Write;
 
 use axum::http::Method;
 use futures_util::TryStreamExt;
-use jiff::ToSpan;
 use jiff::civil::DateTime;
+use jiff::{SignedDuration, ToSpan};
+use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
 
 use crate::observe::watcher;
 use crate::routes::{Routes, Who};
 use crate::{App, Problem};
 use seal::Sealing;
-use store::{Store, Table, Tables};
+use store::{LogEnd, Store, Table, Tables};
 
 pub const HOURLY: &str = "hourly";
 pub const NIGHTLY: &str = "nightly";
 pub const TAX_ARCHIVE: &str = "tax_archive";
 
+/// At most an hour of work may be missing (NFR-8). The rest of the hour is for the pause between two rounds, and for the
+/// time that making a copy takes.
+const HOURLY_AFTER: SignedDuration = SignedDuration::from_mins(55);
 /// After the clean-up of 3 AM, so that what was deleted is not in the copy.
 const NIGHT_ENDS: i8 = 4;
 const KEPT_HOURS: i64 = 48;
@@ -41,12 +47,20 @@ const FILES: &str = "from document_file f join sales_document d on d.id = f.docu
       where c.kind = 'tax_archive' and c.period = to_char(d.issued_on, 'YYYY-MM'))";
 
 pub fn routes(routes: Routes) -> Routes {
-    routes.on(
-        Who::Owner,
-        Method::GET,
-        "/api/staff/downloads/everything.zip",
-        archive::everything,
-    )
+    routes
+        .on(
+            Who::OwnerWithCode,
+            Method::POST,
+            "/api/staff/downloads/everything",
+            pass::give,
+        )
+        // Besides, it asks for the pass that the address above gives.
+        .on(
+            Who::Owner,
+            Method::GET,
+            "/api/staff/downloads/everything.zip",
+            archive::everything,
+        )
 }
 
 /// Every minute: makes what is due, one after the other.
@@ -65,12 +79,12 @@ pub async fn make(app: &App) -> Result<(), Problem> {
 
 async fn due(app: &App) -> Result<(), Problem> {
     let now = jiff::tz::offset(8).to_datetime(app.clock.now());
-    let hour = |at: DateTime| at.strftime("%Y-%m-%dT%H").to_string();
+    let minute = |at: DateTime| at.strftime("%Y-%m-%dT%H%M").to_string();
     let store = Store::open(app)?;
-    if !made(app, HOURLY, &hour(now)).await? {
-        tables(app, &store, HOURLY, &hour(now)).await?;
+    if !made_lately(app).await? {
+        tables(app, &store, HOURLY, &minute(now)).await?;
         store
-            .forget(app, HOURLY, &hour(now - KEPT_HOURS.hours()))
+            .forget(app, HOURLY, &minute(now - KEPT_HOURS.hours()))
             .await?;
         watcher::tell(app, &app.settings.watch_hourly_copy_url, true).await;
     }
@@ -89,6 +103,18 @@ async fn due(app: &App) -> Result<(), Problem> {
         store.forget(app, TAX_ARCHIVE, &first_kept).await?;
     }
     check::nightly(app, today).await
+}
+
+/// Is there an hourly copy that is young enough? One from the future does not count: then the clock was set back. During
+/// an update the clocks of two copies of the app may be a little apart.
+async fn made_lately(app: &App) -> Result<bool, Problem> {
+    let now = app.clock.now();
+    let there = sqlx::query_scalar!(
+        r#"select exists (select from copy_made where kind = 'hourly' and made_at > $1 and made_at < $2) as "there!""#,
+        (now - HOURLY_AFTER).to_sqlx(),
+        (now + SignedDuration::from_mins(1)).to_sqlx()
+    );
+    Ok(there.fetch_one(&app.db).await?)
 }
 
 async fn made(app: &App, kind: &str, period: &str) -> Result<bool, Problem> {
@@ -111,6 +137,12 @@ async fn tables(app: &App, store: &Store, kind: &str, period: &str) -> Result<()
         .await?;
     let mut counts = summary(&mut tx).await?;
     counts.remove("document_file");
+    let log = sqlx::query_as!(
+        LogEnd,
+        r#"select id, encode(chain, 'hex') as "chain!" from activity_log order by id desc limit 1"#
+    )
+    .fetch_optional(&mut *tx)
+    .await?;
     let empty = ["screenshot", "document_file"];
     let dump = seal::dump(app, &snapshot, &empty, Sealing::start(app)?).await?;
     let mut files = vec![("tables.dump", dump.finish()?)];
@@ -121,7 +153,7 @@ async fn tables(app: &App, store: &Store, kind: &str, period: &str) -> Result<()
         copy_out(&mut tx, &rows, &mut sealing).await?;
         files.push(("document_file.copy", sealing.finish()?));
     }
-    store.keep(app, (kind, period), counts, files).await
+    store.keep(app, (kind, period), (counts, log), files).await
 }
 
 async fn summary(db: &mut PgConnection) -> Result<Tables, Problem> {

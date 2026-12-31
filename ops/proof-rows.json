@@ -41,16 +41,53 @@
   "watch-2": "the test copy at Railway, which only the owner can start",
   "watch-3": "the computer in the Philippines and the test copy",
   "watch-4": "the test copy at Railway, which only the owner can start",
-  "watch-5": "the test copy at Railway, which only the owner can start",
-  "data-copy-philippines": "the computer in the Philippines",
-  "SC-9": "the drill on the test copy",
-  "rollback-keeps-data": "the test copy at Railway, which only the owner can start"
+  "watch-5": "the message of the watching service, on the test copy at Railway",
+  "data-copy-philippines": "the message by 9 AM, and the real computer in the Philippines",
+  "data-restore-drill": "Railway's own restore to a chosen minute, with at most 300 seconds missing",
+  "SC-9": "the drill on the test copy: the restore to a chosen minute, and the messages of the watching service",
+  "threat-database-attack": "a connection from the internet can only be tried on the test copy at Railway",
+  "rollback-keeps-data": "undo at Railway itself within 15 minutes, on the test copy"
  },
  "claims": {
+  "logs-without-personal-data": ["_after_sc_1$", "_after_sc_2$", "_after_sc_3$", "_after_sc_4$", "_after_sc_5$", "_after_sc_6$"],
+  "NFR-27": ["_after_sc_1$", "_after_sc_2$", "_after_sc_3$", "_after_sc_4$", "_after_sc_5$", "_after_sc_6$", "_every_log_line_has_"],
+  "NFR-26": ["_alive_answers_and_ready_says_no$"],
+  "NFR-29": ["_unless_every_job_passed$", "_a_red_step_cannot_be_forgiven$", "_takes_only_a_version_that_passed_"],
+  "scan-every-change": ["_every_change_and_every_week$", "_rust_parts$", "_page_parts$", "_licence_in_a_rust_part_", "_licence_in_a_page_part_"],
+  "data-erasure-complete": ["_after_a_request_to_be_forgotten$", "_in_every_copy_30_days_later$", "_after_missed_nights_"],
+  "data-restore-drill": ["_gives_the_same_books$", "_starts_from_the_hourly_copy$"],
+  "data-copy-philippines": ["_can_be_restored$", "_without_a_copy_is_reported$", "_windows_fetches_the_night_"],
+  "rollback-keeps-data": ["_the_version_before_does_sc_1_on_newer_data$"],
+  "watch-5": ["_a_changed_log_entry$", "_a_damaged_copy_and_a_missing_email$"],
+  "SC-9": [
+   "_bookings_go_on_without_emails_",
+   "_waiting_emails_go_out_once_",
+   "_undo_brings_the_version_before_back$",
+   "_the_version_before_runs_again$",
+   "_a_lost_database_comes_back_",
+   "_the_night_arrives_and_can_be_restored$",
+   "_a_night_without_a_copy_is_reported$",
+   "_all_staff_have_the_list_of_the_day_",
+   "any:\\[FR-30\\] the network is cut",
+   "any:\\[FR-39, GV-43\\]"
+  ],
+  "SC-1": [
+   "until the BIR permit is there",
+   "with the BIR invoice",
+   "two browsers press",
+   "a double tap",
+   "the connection drops during the upload"
+  ],
+  "SC-13": ["no other ID counts", "the discount sales with names, ID numbers, full prices"],
+  "GV-30": ["gv_30_a_block_over_existing_bookings", "its page says the venue closed the court"],
+  "GV-41": ["gv_41_before_the_permit", "payment receipts with the required words"],
+  "GV-43": ["gv_43_a_paper_sale_gets_an_invoice_that_cites_it", "belongs to somebody else is refused"],
+  "GV-47": ["gv_47_not_valid", "the code is refused at the door"],
+  "GV-50": ["gv_50_a_new_time", "gv_50_settled_by_a_refund", "gv_50_no_money_had_arrived", "a week later Leo's entry is still there"],
   "NFR-1": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
   "NFR-2": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
-  "data-workload-pinned": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
-  "data-slo-open-load": ["_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
+  "data-workload-pinned": ["_verdict_on_the_record$", "_run_1$", "_run_2$", "_run_3$", "_run_4$", "_run_5$"],
+  "data-slo-open-load": ["_verdict_run_1$", "_verdict_run_2$", "_verdict_run_3$", "_verdict_run_4$", "_verdict_run_5$"],
   "NFR-3": [
    "_search_within_a_second$",
    "_same_questions_day_view$",
@@ -76,10 +113,61 @@
    "_document_day_in_",
    "_to_settle_open_in_",
    "_email_due_in_",
+   "_email_address_in_",
    "_log_booking_in_",
-   "_log_day_in_"
+   "_log_day_in_",
+   "_jobs$",
+   "_every_index_of_the_record_is_asked$",
+   "_verdict$",
+   "_same_questions_day_view$",
+   "_same_questions_queue$",
+   "_same_questions_search$",
+   "_same_questions_to_settle$",
+   "_same_questions_sales_list$"
   ],
-  "data-no-lost-update": ["_one_of_64_gets_the_hour_", "_no_hold_is_lost$", "_no_hour_has_two_bookings$"],
+  "data-no-lost-update": [
+   "_one_of_64_gets_the_hour_in_100_rounds$",
+   "_no_hold_is_lost$",
+   "_no_hour_has_two_bookings$",
+   "_two_decisions_at_once$",
+   "_two_refunds_at_once$",
+   "_two_scans_at_once$"
+  ],
+  "data-derived-reconciles": [
+   "_verdict_on_emails$",
+   "_verdict_on_document_files$",
+   "_verdict_on_hourly_copy$",
+   "_verdict_on_nightly_copy$",
+   "_verdict_on_tax_archive$",
+   "_verdict_on_the_books_in_the_hourly_copy$",
+   "_verdict_on_the_books_in_the_nightly_copy$",
+   "_emails_and_files_within_60_seconds$",
+   "_the_hourly_copy_is_never_older_than_an_hour$",
+   "_the_night_and_the_month_are_at_most_a_round_late$",
+   "_the_limits_of_the_alarm$",
+   "_a_copy_agrees_and_a_damaged_one_is_found$",
+   "_a_damaged_invoice_file_and_a_missing_email_are_found$",
+   "_a_changed_tax_archive_is_found$"
+  ],
+  "data-derived-single-writer": ["_emails$", "_for_invoice_files$", "_for_copies$"],
+  "licences-and-credits": ["_verdict$", "_every_asset_has_source_creator_and_licence$"],
+  "data-idempotent-retry": [
+   "any:fr_5_a_double_tap_makes_one_hold$",
+   "any:fr_10_exactly_one_proof_is_stored$",
+   "_retry_of_every_decision$",
+   "_retry_of_a_walk_in$",
+   "_retry_of_a_block$",
+   "_retry_of_sending_an_email_again$",
+   "_retry_email_after_a_crash_",
+   "_app_killed_during_an_approval$"
+  ],
+  "data-retention-purge": [
+   "_purge_takes_what_is_past_and_nothing_else$",
+   "any:gv_57_an_invoice_stays_to_the_end_of_the_tenth_year$",
+   "any:a_booking_with_money_goes_ten_years_after_the_last_thing$",
+   "any:nfr_9_one_copy_an_hour_and_old_ones_go$",
+   "_purge_of_a_tax_archive_after_ten_years$"
+  ],
   "FR-6": [
    "two browsers press",
    "fr_6_the_database_refuses_double_bookings"
@@ -87,6 +175,10 @@
   "FR-14": [
    "the TIN field says it is needed",
    "the invoice shows"
+  ],
+  "FR-52": [
+   "is called directly",
+   "fr_52_a_clerk_is_refused_every_action_of_the_owner"
   ],
   "FR-59": [
    "after the program has restarted",
@@ -200,16 +292,34 @@
    "\\] book(-|$)",
    "\\] booking(-|$)"
   ],
+  "SC-11": ["\\[SC-11\\]"],
+  "NFR-17": ["nfr_17_strong_sign_in$", "_cannot_be_guessed_with_a_stolen_session$", "_stored_as_argon2id$", "any:access::tests::gv_52_", "any:threat_stolen_session$", "any:threat_reset_link$"],
+  "NFR-19": ["any:holds::gv_13_", "any:holds::gv_18_last_moment_online$", "any:walk_in::gv_18_at_the_counter_", "any:holds::gv_19_", "any:holds::gv_20_", "any:holds::gv_21_", "any:holds::gv_22_", "any:^gv_23_urgent_mark$", "any:desk::fr_15_the_desk_in_one_look$", "any:alerts::tests::gv_24_", "any:check_in::gv_46_", "any:check_in::gv_47_", "any:nfr_18_a_50_mb_file_", "any:nfr_18_a_tiny_file_", "any:proofs::nfr_18_only_pictures_", "any:access::tests::gv_51_", "any:access::tests::gv_52_", "any:threat_reset_link$", "_lasts_three_days_and_works_once$", "_each_limit_passed_by_one$", "_the_one_the_host_reports$", "_never_changes_who_is_counted$", "_hides_no_unpaid_hold$"],
+  "NFR-20": ["a cookie that no script", "nfr_20_headers_on_every_answer$"],
+  "threat-listen-or-frame": ["no page inside another site", "threat_listen_or_frame$"],
+  "threat-text-as-code": ["on the desk, on the player's page, in the record and in the log", "_in_emails$", "_in_the_tax_archive$", "any:^text_of_players_is_never_read_as_markup$", "any:fr_50_a_name_that_looks_like_a_formula$"],
+  "threat-guess-password": ["_six_tries_", "_common_ones_and_names_are_refused$", "_a_common_one_is_refused_by_the_server$"],
+  "threat-leak-in-logs": ["_errors_repeat_nothing_"],
+  "threat-own-price": ["_or_state_is_ignored$", "_in_a_proof_is_ignored$"],
+  "threat-race-for-court": ["threat_race_for_court$"],
+  "screen-sign-in": ["any:threat_guess_password_six_tries_and_nothing_to_learn$"],
   "venue-photo": [
    "the photo comes before",
+   "only the visiting card lies on the photo",
+   "with at most 100 KB",
    "no photo"
   ],
+  "screen-settings": ["leaving with unsaved changes asks first", "asks for the code in place", "changes opening hours and a price", "a new photo of the courts"],
+  "screen-details": ["labels stay, phones show the right keyboard", "the fields of a card and of a company"],
+  "screen-court-hours": ["without a tap", "a day with two prices"],
   "configuration": [
+   "no_secret_in_the_built_app",
    "secret_in_the_code",
    "without_a_required_setting",
    "no_secret_reaches_the_browser"
   ],
   "data-migrations-safe": [
+   "_verdict$",
    "nothing_unsafe",
    "old_version_on_the_new_database",
    "new_version_reads_old_data"

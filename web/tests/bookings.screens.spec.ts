@@ -6,7 +6,7 @@ import { never, noConnection, refuse, type Api } from './harness'
 import { screens } from './look'
 import { after, ANAS, anas, INVOICE, leos, LEOS, MIAS, page as pageOf, paid, RAMONS, signedIn } from './record.fixtures'
 
-const LIST = 'GET /api/staff/bookings'
+const LIST = 'POST /api/staff/bookings/find'
 const ONE = 'GET /api/staff/bookings/KT7-42Q'
 const DESK = 'GET /api/staff/desk'
 const SETTLE = 'GET /api/staff/to-settle'
@@ -30,21 +30,28 @@ const cut = async (page: Page, first: string) => {
 }
 const record = (api: Api, answer = anas()) => signedIn(api).on(ONE, answer)
 const story = anas() // what happened before the approval is in the later part of its lists
+const search = (words: string) => async (page: Page) => {
+  await page.getByLabel('Find a booking').fill(words)
+  await page.clock.runFor(300)
+}
 const press = (name: string) => (page: Page) => page.getByRole('button', { name, exact: true }).click()
 
 screens([
   { name: 'bookings', path: '/staff/bookings', prepare: (api) => signedIn(api).on(LIST, pageOf(found)), says: 'The bookings around today, the nearest first.' },
-  { name: 'bookings-found', path: '/staff/bookings?q=ana', prepare: (api) => signedIn(api).on(LIST, pageOf(found)), says: '3 bookings.' },
-  { name: 'bookings-many', path: `/staff/bookings?q=a&day=${TODAY}`, prepare: (api) => signedIn(api).on(LIST, pageOf(fifty, '50')), says: 'Show 50 more' },
-  { name: 'bookings-nothing-found', path: `/staff/bookings?q=ana+crz&day=${TODAY}`, prepare: (api) => signedIn(api).on(LIST, pageOf([])), says: 'Nothing found for ana crz' },
+  { name: 'bookings-found', path: '/staff/bookings', prepare: (api) => signedIn(api).on(LIST, pageOf(found)), open: search('ana'), says: '3 bookings.' },
+  { name: 'bookings-many', path: `/staff/bookings?day=${TODAY}`, prepare: (api) => signedIn(api).on(LIST, pageOf(fifty, '50')), open: search('a'), says: 'Show 50 more' },
+  { name: 'bookings-nothing-found', path: `/staff/bookings?day=${TODAY}`, prepare: (api) => signedIn(api).on(LIST, pageOf([])), open: search('ana crz'), says: 'Nothing found for ana crz' },
   { name: 'bookings-empty-day', path: '/staff/bookings?day=2027-03-25', prepare: (api) => signedIn(api).on(LIST, pageOf([])), says: 'Nobody has booked Thu 25 Mar.' },
   { name: 'bookings-loading', path: '/staff/bookings', prepare: (api) => signedIn(api).on(LIST, never), says: 'Find a booking' },
   { name: 'bookings-not-loaded', path: '/staff/bookings', prepare: (api) => signedIn(api).on(LIST, noConnection), says: 'We could not load this' },
   {
     name: 'bookings-no-connection',
-    path: '/staff/bookings?q=ana',
+    path: '/staff/bookings',
     prepare: (api) => signedIn(api).on(LIST, pageOf(found)),
-    open: (page) => cut(page, 'Joana Lim'),
+    open: async (page) => {
+      await search('ana')(page)
+      await cut(page, '3 bookings.')
+    },
     says: /^No connection\. Last updated 5:15 PM\./,
   },
 
@@ -110,7 +117,7 @@ screens([
     prepare: (api) =>
       record(
         api,
-        after('Refund recorded: amount ₱400.00, credit memo 7, method GCash, reference number 9001223344, refunded on 3 March 2027', {
+        after('Refund recorded: amount ₱400.00, credit memo 7, method GCash, reference number 9001223344, refunded on Wed 3 Mar 2027', {
           booking: bookingLine({ state: 'refunded' }),
           payments: [paid({ refunded_total: '400.00' })],
           documents: [INVOICE, { id: 'd2', kind: 'credit_memo', number: 7, issued_at: '2027-03-03T09:14:00Z', total: '400.00', corrects: 118 }],

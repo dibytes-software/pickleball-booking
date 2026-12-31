@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { BookingRecord, DocumentLine } from '@/lib/api'
 import { DISCOUNTS, METHODS, peso } from '@/lib/format'
-import { Card, Ledger } from '@/ui/pieces'
+import { Call, Card, Ledger } from '@/ui/pieces'
 import { EMAILS, momentIn, PAPERS, REJECT, SENT } from '../desk/words'
 
 type Props = { record: BookingRecord; now: number }
@@ -55,7 +55,7 @@ export function Player({ record: { booking, email, mobile, company, emails }, no
       <p className="grid gap-1 [overflow-wrap:anywhere]">
         <span>{booking.name}</span>
         <span>{email ?? 'No email address'}</span>
-        <span>{mobile ?? 'No mobile number'}</span>
+        <span>{mobile ? <Call number={mobile} /> : 'No mobile number'}</span>
         {company && (
           <span>
             Invoice for {company.name}, {company.address}, TIN {company.tin}
@@ -87,8 +87,7 @@ export function Papers({ record: { documents, paper_number, paper_date, paper_ne
           {documents.map((paper) => (
             <li key={paper.id} className="line-up flex-wrap">
               <a href={`/api/staff/documents/${paper.id}`} target="_blank" rel="noreferrer" className="bz-link">
-                {nameOf(paper)}
-                <span className="sr-only">, opens as a PDF in a new tab</span>
+                {nameOf(paper)}, PDF<span className="sr-only"> in a new tab</span>
               </a>
               <span className="small">
                 {paper.corrects !== null && `corrects invoice ${paper.corrects}, `}

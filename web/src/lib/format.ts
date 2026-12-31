@@ -28,6 +28,12 @@ export const shortPeso = (money: Money) => peso(money).replace(/\.00$/, '')
 const manila = (moment: Moment | number) => new Date((typeof moment === 'number' ? moment : Date.parse(moment)) + 8 * HOUR)
 const onDay = (day: Day) => new Date(`${day}T00:00:00Z`)
 
+/** A day as an address or a file writes it, not "2027-03-1x" and not 31 February. */
+export const isDay = (text: string): boolean => {
+  const at = Date.parse(text)
+  return !Number.isNaN(at) && new Date(at).toISOString().slice(0, 10) === text
+}
+
 export const dayOf = (moment: Moment | number): Day => manila(moment).toISOString().slice(0, 10)
 export const addDays = (day: Day, count: number): Day => new Date(onDay(day).getTime() + count * DAY).toISOString().slice(0, 10)
 /** 1 is Monday, 7 is Sunday, as in OpeningDay. */
@@ -61,6 +67,8 @@ export const hoursLabel = (starts: Moment, ends: Moment) => {
 }
 /** "Court 2" and "7 to 8 PM" in a sentence: the last word never stands alone on the next line. */
 export const tied = (words: string) => words.replace(/ (?=\S+$)/, '\u00a0')
+/** A phone or account number, never cut in the middle. */
+export const whole = (number: string) => number.replaceAll(' ', '\u00a0')
 /** "Sat 6 Mar, 7 to 8 PM" */
 export const when = (starts: Moment, ends: Moment) => `${shortDay(dayOf(starts))}, ${hoursLabel(starts, ends)}`
 /** "Tonight", "Today", "Tomorrow" or "Sat 6 Mar", seen from `now`. */
@@ -78,6 +86,9 @@ export const minutesLeft = (milliseconds: number) => {
 }
 
 // ---- words
+
+/** "0917 123 4567" and "+63 917 123 4567", as people read them out. A number from elsewhere stays as it is. */
+export const grouped = (phone: string) => phone.replace(/^(\+63)?(\d{3,4})(\d{3})(\d{4})$/, '$1 $2 $3 $4').trim()
 
 export const METHODS: Record<Method, string> = { cash: 'Cash', gcash: 'GCash', maya: 'Maya', bank: 'Bank' }
 export const accountName = (account: PaymentAccount) => account.bank_name ?? METHODS[account.method]

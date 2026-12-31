@@ -1,4 +1,5 @@
 // NFR-3: every question of DATA.md uses its index, and a list of 100 rows takes as many questions as a list of 1.
+// NFR-9: the emails and invoice files of the payments that are approved here are ready within a minute.
 // The app itself is asked, and PostgreSQL writes down the plan of every question the app sends (auto_explain).
 // usage, after start.sh: node ops/load/plans.mjs <container of PostgreSQL>
 import { execFileSync } from 'node:child_process';
@@ -46,7 +47,7 @@ const [code, mobile, reference, payment] = one.split('|');
 const often = sql('select name from booking group by name having count(*) > 200 order by name limit 1');
 const rare = 'Leo Zyxwvu'; // a name that nobody else has
 sql(`update booking set name = '${rare}' where code = '${code}'`);
-const find = (q) => ask(`/api/staff/bookings?q=${encodeURIComponent(q)}`);
+const find = (q) => ask('/api/staff/bookings/find', { q });
 const needles = { code, mobile, reference, often, rare, 'part of a name': often.slice(-4), 'two letters': 'mi', 'one letter': 'A', 'last digits': mobile.slice(-4), nothing: 'Zzyzx' };
 async function timed(what, request) {
   const times = [];
@@ -60,7 +61,17 @@ async function timed(what, request) {
 }
 let slowest = 0;
 for (const [what, q] of Object.entries(needles)) slowest = Math.max(slowest, await timed(`search by ${what}`, () => find(q)));
-await timed('one payment, its picture compared with all of the same amount', () => ask(`/api/staff/payments/${payment}`));
+// The picture is compared with every one of the same method and amount, so the most common amount takes longest.
+const [common, pictures] = sql(`select max(id::text) || '|' || count(*) - 1 from payment where picture_print is not null
+  group by method, amount_due order by count(*) desc limit 1`).split('|');
+await timed(`one payment, its picture compared with ${pictures} others`, () => ask(`/api/staff/payments/${common}`));
+const queue = sql(`select p.id || '|' || p.amount_due from booking b join payment p on p.booking_id = b.id where b.state = 'to_check'
+  and p.purpose = 'booking' order by b.proof_at limit ${TIMES + 5}`).split('\n').map((line) => line.split('|'));
+const approve = () => {
+  const [id, due] = queue.pop();
+  return ask(`/api/staff/payments/${id}/approve`, { amount_arrived: due });
+};
+await timed('approving a payment', approve);
 const regular = sql(`select email from booking where code = '${code}'`);
 await timed(`everything about a player with ${sql(`select count(*) from booking where mobile = '${mobile}'`)} bookings`, () => ask('/api/staff/privacy/find', { email: regular, mobile }));
 lines.push(`searched ${sql('select count(*) from booking')} bookings, slowest answer ${Math.round(slowest)} ms`);
@@ -68,13 +79,27 @@ test(slowest <= 1000, 'nfr_3_search_within_a_second');
 
 // ---- from here on the plan of every question of the app goes to the log of PostgreSQL
 
+const before = sql(`select max(issued_at) + interval '1 second' from sales_document`); // the restart below may hold up what belongs to these
+
 sql(`load 'auto_explain'`);
 for (const [name, value] of Object.entries({ 'session_preload_libraries': 'auto_explain', 'auto_explain.log_min_duration': '0', 'auto_explain.log_analyze': 'on',
   // Without the last one a new invoice file stands in the log as text, and Docker cuts an entry above 64 KB into pieces.
   'auto_explain.log_timing': 'off', 'auto_explain.log_format': 'json', 'auto_explain.log_parameter_max_length': '100' }))
   sql(`load 'auto_explain'; alter role booking_app set ${name} = '${value}'`);
-sql(`select pg_terminate_backend(pid) from pg_stat_activity where usename = 'booking_app'`);
-await wait(1000);
+// The collector keeps the messages of several connections apart. Without it PostgreSQL writes one above 64 KB, such as
+// the question that saves a PDF, in two pieces, and the message of another connection can land in between.
+sql('alter system set logging_collector = on');
+sql(`alter system set log_destination = 'jsonlog'`);
+execFileSync('docker', ['restart', container]);
+for (let tries = 1; ; tries++) {
+  await wait(500);
+  try {
+    sql('select 1');
+    break;
+  } catch (e) {
+    if (tries === 60) throw e;
+  }
+}
 
 async function section(name, request) {
   for (let n = 0; n < TIMES; n++) {
@@ -95,12 +120,10 @@ await section('find_many', () => find(often));
 await section('find_code', () => find(code));
 await section('find_mobile', () => find(mobile));
 await section('find_reference', () => find(reference));
-await section('find_day', () => ask(`/api/staff/bookings?day=${today}`));
+await section('find_day', () => ask('/api/staff/bookings/find', { day: today }));
 await section('record', () => ask(`/api/staff/bookings/${code}`));
 await section('payment', () => ask(`/api/staff/payments/${payment}`));
-const queue = sql(`select p.id || '|' || p.amount_due from booking b join payment p on p.booking_id = b.id where b.state = 'to_check'
-  and p.purpose = 'booking' order by b.proof_at desc limit ${TIMES}`).split('\n').map((line) => line.split('|'));
-await section('approve', (n) => ask(`/api/staff/payments/${queue[n][0]}/approve`, { amount_arrived: queue[n][1] }));
+await section('approve', approve);
 await section('desk_many', () => ask(`/api/staff/desk?day=${today}`));
 await section('to_settle_many', () => ask('/api/staff/to-settle'));
 await section('money', () => ask(`/api/staff/money/${dayAfter(today, -1)}`));
@@ -114,13 +137,10 @@ sql(`insert into sales_document select (jsonb_populate_record(d, jsonb_build_obj
 await section('sales_one', () => ask(`/api/staff/downloads/sales.csv?from=${dayOfOne}&to=${dayOfOne}`));
 await section('sales_many', () => ask(`/api/staff/downloads/sales.csv?from=${dayOfMany}&to=${dayOfMany}`));
 await section('log', () => ask(`/api/staff/log?from=${dayAfter(today, -900)}&to=${dayAfter(today, -900)}`));
-// Somebody with a handful of bookings: PostgreSQL writes every id into the plan, and one above 64 KB comes out in pieces.
-const [email, their] = sql(`select email || '|' || mobile from booking where email is not null and mobile is not null
-  group by email, mobile having count(*) between 5 and 20 order by email limit 1`).split('|');
-await section('person', () => ask('/api/staff/privacy/find', { email, mobile: their }));
+await section('person', () => ask('/api/staff/privacy/find', { email: regular, mobile }));
 
 // The same lists with a single row left. Which rows go does not matter to the plans.
-const rows = { many: { queue: sql(`select count(*) from booking where state = 'to_check'`), to_settle: sql('select count(*) from to_settle where closed_at is null') } };
+const long = { queue: sql(`select count(*) from booking where state = 'to_check'`), to_settle: sql('select count(*) from to_settle where closed_at is null') };
 sql(`update to_settle set closed_at = created_at, closed_by = 1, closed_how = 'other', note = 'settled by hand' where closed_at is null
   and id <> (select id from to_settle where closed_at is null order by created_at limit 1)`);
 sql(`update booking set state = 'confirmed' where state = 'to_check' and id <> (select id from booking where state = 'to_check' order by proof_at limit 1)`);
@@ -128,15 +148,26 @@ await section('desk_one', () => ask(`/api/staff/desk?day=${today}`));
 await section('to_settle_one', () => ask('/api/staff/to-settle'));
 await wait(1000);
 
+// How far the emails and files of the approvals above were behind. One that is still missing is behind for ever.
+const [made, behind] = sql(`select count(*) || '|' || extract(epoch from max(behind)) from (
+    select coalesce(sent_at, 'infinity') - created_at as behind from email where created_at > '${before}'
+    union all select coalesce(f.made_at, 'infinity') - d.issued_at from sales_document d
+      left join document_file f on f.document_id = d.id where d.issued_at > '${before}') made`).split('|');
+lines.push(`${made} emails and invoice files, the slowest was there after ${behind} s`);
+test(Number(made) >= 2 * TIMES && Number(behind) <= 60, 'data_derived_reconciles_emails_and_files_within_60_seconds');
+
 // ---- what PostgreSQL wrote down
 
-const log = execFileSync('sh', ['-c', 'docker logs "$1" 2>&1', 'sh', container], { encoding: 'utf8', maxBuffer: 2 ** 30 });
+// One message a line, as JSON. A line that cannot be read stops everything here, so no plan is missing without a word.
+const log = execFileSync('docker', ['exec', container, 'sh', '-c', 'cat "$PGDATA"/log/*.json'], { encoding: 'utf8', maxBuffer: 2 ** 30 });
 const asked = []; // { section, n, query, plan }
 let now = { section: 'before', n: '0' };
-for (const [, name, n, plan] of log.matchAll(/LOG: {2}SECTION (\w+) (\d+)|LOG: {2}duration: [\d.]+ ms {2}plan:\n((?:\t.*\n)+)/g)) {
+for (const line of log.trim().split('\n')) {
+  const { message = '' } = JSON.parse(line);
+  const [, name, n] = /^SECTION (\w+) (\d+)$/.exec(message) ?? [];
   if (name) now = { section: name, n };
-  else {
-    const { 'Query Text': query, Plan } = JSON.parse(plan);
+  else if (message.startsWith('duration:')) {
+    const { 'Query Text': query, Plan } = JSON.parse(message.slice(message.indexOf('\n')));
     asked.push({ ...now, query, plan: Plan });
   }
 }
@@ -199,19 +230,24 @@ const oneNumber = refused.includes('"document_number"') && of('approve').length 
 test(oneNumber, 'data_hot_paths_indexed_document_number_in_approve', 'nfr_3_index_document_number_in_approve');
 
 const inDataMd = [...readFileSync('DATA.md', 'utf8').matchAll(/^ {4}(\w+): \{ columns: /gm)].map((m) => m[1]);
-lines.push(`without a question so far: ${inDataMd.filter((i) => i !== 'document_number' && !PROOF[i] && !PROOF[`${i}_key`]).join(', ') || 'none'}`);
+const unasked = inDataMd.filter((i) => i !== 'document_number' && !PROOF[i] && !PROOF[`${i}_key`]);
+lines.push(`${inDataMd.length} indexes in DATA.md, without a question here: ${unasked.join(', ') || 'none'}`);
+test(inDataMd.length > 0 && !unasked.length, 'data_hot_paths_indexed_every_index_of_the_record_is_asked');
 
 // A job of the worker may fall into one of the twelve, so the smallest number counts.
 const count = (name) => Math.min(...Array.from({ length: TIMES }, (_, n) => of(name).filter((a) => a.n === String(n)).length));
-for (const [list, few, many, size] of [
-  ['day_view', 'day_one', 'day_many', `1 and ${sql(`select count(*) from court_hour where starts_at >= '${tomorrow} 00:00+08' and starts_at < '${tomorrow} 24:00+08'`)} hours`],
-  ['queue', 'desk_one', 'desk_many', `1 and ${rows.many.queue} payments`],
-  ['search', 'find_one', 'find_many', `1 and ${sql(`select count(*) from booking where name = '${often}'`)} bookings`],
-  ['to_settle', 'to_settle_one', 'to_settle_many', `1 and ${rows.many.to_settle} entries`],
-  ['sales_list', 'sales_one', 'sales_many', '1 and 100 invoices'],
+// A day has 5 courts and 17 hours, so its view never has 100 rows. Every other list is measured with that many.
+const hours = sql(`select count(*) from court_hour where starts_at >= '${tomorrow} 00:00+08' and starts_at < '${tomorrow} 24:00+08'`);
+for (const [list, few, many, rows, what, least = 100] of [
+  ['day_view', 'day_one', 'day_many', hours, 'hours', 50],
+  ['queue', 'desk_one', 'desk_many', long.queue, 'payments'],
+  ['search', 'find_one', 'find_many', sql(`select count(*) from booking where name = '${often}'`), 'bookings'],
+  ['to_settle', 'to_settle_one', 'to_settle_many', long.to_settle, 'entries'],
+  ['sales_list', 'sales_one', 'sales_many', 100, 'invoices'],
 ]) {
-  lines.push(`${list}: ${count(few)} and ${count(many)} questions for ${size}`);
-  test(count(few) > 0 && count(few) === count(many), `data_hot_paths_indexed_same_questions_${list}`, `nfr_3_same_questions_${list}`);
+  lines.push(`${list}: ${count(few)} and ${count(many)} questions for 1 and ${rows} ${what}`);
+  const same = count(few) > 0 && count(few) === count(many) && Number(rows) >= least;
+  test(same, `data_hot_paths_indexed_same_questions_${list}`, `nfr_3_same_questions_${list}`);
 }
 lines.push(`day view without a free hour: ${count('day_full')} questions, one more for all the days after it`);
 // The jobs that ran in those 6 seconds run all day long. Whatever they read, they read tens of thousands of times a day.

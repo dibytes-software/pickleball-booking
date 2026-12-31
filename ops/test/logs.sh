@@ -22,19 +22,10 @@ every_line_has_its_parts() {
     console.log(`${lines.length} lines`)' "$log"
 }
 nothing_about_people() {
-  # Names count as a whole: "Ben" alone is part of too many words.
-  psql "$DATABASE_OWNER_URL" -X -At -v ON_ERROR_STOP=1 > "$marks" <<'SQL'
-with said (mark) as (
-  select unnest(array[name, email, mobile, mobile_key, company_name, company_tin, discount_id_number, code,
-    encode(link_secret, 'hex'), translate(encode(link_secret, 'base64'), '+/=', '-_')]) from booking
-  union select unnest(array[reference_number, reference_key, note]) from payment
-  union select unnest(array[email, password_hash]) from staff
-  union select unnest(array[to_address, data ->> 'link']) from email
-  union select unnest(array[buyer_name, buyer_tin, discount_id_number]) from sales_document
-)
-select mark from said where length(mark) >= 5
-SQL
-  echo "$(wc -l < "$marks") marks"
+  psql "$DATABASE_OWNER_URL" -X -At -v ON_ERROR_STOP=1 -f ops/test/marks.sql > "$tmp/now"
+  # Those that the tests saved while they were there. An empty line would be found in every line of the log.
+  cat results/marks "$tmp/now" | grep -E '.{5}' | sort -u > "$marks"
+  echo "$(wc -l < "$marks") marks, $(sort -u "$tmp/now" | comm -13 - "$marks" | wc -l) of them no longer in the database"
   secrets >> "$marks"
   ! grep -nFf "$marks" "$log" > "$found" || { cut -c1-300 "$found" | head; return 1; }
 }
@@ -54,8 +45,15 @@ no_secret_in_what_a_browser_loads() {
   ! grep -rlFf "$tmp/secrets" "$tmp/loaded"
 }
 
+# The rows "logs-without-personal-data" and NFR-27 speak of six scenarios. Each part of the job runs some of them, so there
+# is a name for each one that ran here, and ops/proof-rows.json asks for all six.
+scenarios() {
+  grep -oE ' name="\[[^]]*\]' results/live.xml 2> /dev/null | grep -oE 'SC-[1-6]\b' | sort -u |
+    sed -E 's/SC-(.)/logs_without_personal_data_after_sc_\1 nfr_27_after_sc_\1/' | tr '\n' ' '
+}
+
 check configuration_no_secret_reaches_the_browser no_secret_in_what_a_browser_loads
 check threat_leak_in_logs_errors_repeat_nothing_that_was_typed node ops/test/errors.mjs "$PUBLIC_URL" "$log"
 check nfr_27_every_log_line_has_time_level_and_request_number every_line_has_its_parts
-check nfr_27_nothing_about_people_or_keys_in_the_logs nothing_about_people
+check "nfr_27_nothing_about_people_or_keys_in_the_logs $(scenarios)" nothing_about_people
 exit $failed

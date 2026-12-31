@@ -330,23 +330,11 @@
     {
       "where": "payment QR pictures",
       "reason": "The owner uploads them in the settings. They are data, not part of the product."
+    },
+    {
+      "where": "motion: the press of a button",
+      "reason": "It is real: 1 pixel in 80 ms while the button is held, nothing with reduced motion. The scanner cannot hold a button, so it cannot see it. web/tests/home.spec.ts and keyboard.spec.ts prove it instead (design-motion). With an empty list the scanner checks no motion at all."
     }
   ],
-  "motion": [
-    {
-      "id": "press",
-      "route": "/",
-      "selector": "[data-court=any]",
-      "trigger": {
-        "type": "click",
-        "selector": "[data-court=any]"
-      },
-      "properties": [
-        "transform"
-      ],
-      "maxDurationMs": 80,
-      "essential": false,
-      "reduced": "none"
-    }
-  ]
+  "motion": []
 }

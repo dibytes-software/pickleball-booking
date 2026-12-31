@@ -8,6 +8,7 @@ import { Page, TestCopy } from '@/ui/Page'
 import { Problem } from '@/ui/states'
 import '@/styles/desk.css'
 import { Waiting } from '../Layout'
+import { SURE } from './LeaveGuard'
 import { forget, restoreLast } from './offline'
 
 /** Every page behind the sign-in. Whoever is not signed in goes to the sign-in page, which finds the way back in
@@ -19,8 +20,10 @@ export default function StaffLayout() {
   const out = me.error?.status === 401
   const lost = me.error?.status === 0 && !me.data
   useLayoutEffect(() => {
-    if (out) forget()
     if (lost) restoreLast(client)
+    // Only when this page has gone. Earlier it would forget that nobody is signed in, ask again and lead away again,
+    // perhaps after the person has gone on.
+    return out ? () => forget(client) : undefined
   }, [out, lost, client])
   if (out) return <Navigate to="/staff/sign-in" replace state={{ from: here.pathname + here.search }} />
   if (me.isPending) return <Waiting />
@@ -43,25 +46,33 @@ export default function StaffLayout() {
 
 export const useMe = () => useOutletContext<Me>()
 
-/** A page of the staff: <StaffPage title="Money">. `beside` stands at the right end of the bar, such as the scan field. */
-export function StaffPage({ title, beside, children }: { title: string; beside?: ReactNode; children: ReactNode }) {
+/** A page of the staff: <StaffPage title="Money">. `beside` stands at the right end of the bar, such as the scan field.
+ *  `inSettings` marks "Settings" in the bar, also on a page that is only reached from there. */
+export function StaffPage({ title, beside, inSettings, children }: { title: string; beside?: ReactNode; inSettings?: true; children: ReactNode }) {
   const me = useMe()
+  const { pathname } = useLocation()
   const venue = useQuery(venueQuery)
   const bar = (
     <nav className="top" aria-label="Main">
       {venue.data?.trade_name && (
-        <Link to="/staff" className="wordmark bz-foil">
+        <NavLink to="/staff" end className="wordmark bz-foil">
           {venue.data.trade_name}
-        </Link>
+        </NavLink>
       )}
-      <NavLink to="/staff" end>
-        Desk
-      </NavLink>
-      <NavLink to="/staff/check-in">Check-in</NavLink>
-      <NavLink to="/staff/bookings">Bookings</NavLink>
-      <NavLink to="/staff/to-settle">To settle</NavLink>
-      <NavLink to="/staff/money">Money</NavLink>
-      {me.role === 'owner' && <NavLink to="/staff/settings">Settings</NavLink>}
+      <div className="links">
+        <NavLink to="/staff" end>
+          Desk
+        </NavLink>
+        <NavLink to="/staff/check-in">Check-in</NavLink>
+        <NavLink to="/staff/bookings">Bookings</NavLink>
+        <NavLink to="/staff/to-settle">To settle</NavLink>
+        <NavLink to="/staff/money">Money</NavLink>
+        {me.role === 'owner' && (
+          <Link to="/staff/settings" aria-current={pathname === '/staff/settings' ? 'page' : inSettings}>
+            Settings
+          </Link>
+        )}
+      </div>
       <span className="flex items-center gap-frame">
         {beside}
         {me.name}
@@ -81,9 +92,8 @@ function SignOut() {
   const client = useQueryClient()
   const send = useSend<void>({
     onSuccess: async () => {
-      await navigate('/staff/sign-in', { replace: true })
-      client.clear() // nothing that this person has seen stays
-      forget()
+      await navigate('/staff/sign-in', { replace: true, state: SURE })
+      forget(client)
     },
   })
   return (

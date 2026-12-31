@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use super::*;
 use crate::Problem;
-use crate::testkit::{As, Kit, manila};
+use crate::testkit::{As, Kit, manila, written_in};
 use crate::{bookings, venue};
 
 /// A booking with proof, as a player sends it.
@@ -408,7 +408,7 @@ async fn fr_34_an_invoice_with_every_item_of_the_table(db: PgPool) {
         );
     }
     for (path, who, status) in [
-        (path.as_str(), &As::Player, StatusCode::UNAUTHORIZED),
+        (path.as_str(), &As::Player, StatusCode::NOT_FOUND),
         ("/api/staff/documents/x", &ben, StatusCode::NOT_FOUND),
         (
             "/api/staff/documents/00000000-0000-7000-8000-000000000009",
@@ -549,6 +549,28 @@ async fn fr_36_nobody_changes_or_deletes_an_issued_invoice(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn fr_36_the_saved_file_of_an_invoice_stays_as_it_is(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    let (_, invoice) = ana().sold(&kit).await;
+    make_files(&kit.app).await.expect("files");
+    let before = pdf(&kit.app, invoice.id, false).await.expect("file");
+    for sql in [
+        "update document_file set pdf = 'another paper'",
+        "update document_file set sha256 = sha256('another paper')",
+        "delete from document_file",
+        "truncate document_file",
+    ] {
+        let refused = sqlx::query(sql).execute(&kit.app.db).await;
+        let refused = refused.expect_err(sql).to_string();
+        assert!(refused.contains("permission denied"), "{sql}: {refused}");
+    }
+    let after = pdf(&kit.app, invoice.id, false).await.expect("file");
+    assert_eq!(after, before);
+    assert_eq!(kit.count("select count(*) from document_file").await, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn fr_37_before_the_permit_a_payment_receipt(db: PgPool) {
     let kit = Kit::venue(db).await;
     let (booking, receipt) = ana().sold(&kit).await;
@@ -574,6 +596,18 @@ async fn fr_37_before_the_permit_a_payment_receipt(db: PgPool) {
             .expect("nothing")
             .is_none()
     );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_clock_that_is_set_back_leaves_no_paper_without_its_file(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-20 17:00:00");
+    make_files(&kit.app).await.expect("nothing to draw");
+    kit.at("2027-03-02 17:00:00");
+    ana().sold(&kit).await;
+    make_files(&kit.app).await.expect("files");
+    let files = "select count(*) from document_file";
+    assert_eq!(kit.count(files).await, 1);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -612,26 +646,9 @@ async fn data_derived_single_writer_for_invoice_files(db: PgPool) {
             .starts_with(b"%PDF")
     );
 
-    // And no other part of the program writes one.
-    let mut writers = Vec::new();
-    let mut folders = vec![std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
-    while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(folder).expect("folder") {
-            let path = entry.expect("entry").path();
-            if path.is_dir() {
-                folders.push(path);
-            } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("tests.rs") {
-                let code = std::fs::read_to_string(&path).expect("code");
-                let code = code
-                    .split("#[cfg(test)]\nmod tests")
-                    .next()
-                    .unwrap_or_default();
-                if code.contains("into document_file") || code.contains("update document_file") {
-                    writers.push(path);
-                }
-            }
-        }
-    }
-    assert_eq!(writers.len(), 1, "{writers:?}");
-    assert!(writers[0].ends_with("sales/files.rs"), "{writers:?}");
+    // And no other part of the program writes one, or has one written.
+    assert_eq!(written_in("into document_file"), ["sales/files.rs"]);
+    assert_eq!(written_in("update document_file"), Vec::<String>::new());
+    let making = ["sales/files.rs", "sales/mod.rs", "worker.rs"];
+    assert_eq!(written_in("make_files"), making);
 }

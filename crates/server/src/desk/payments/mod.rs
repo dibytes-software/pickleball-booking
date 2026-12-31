@@ -24,6 +24,7 @@ mod record;
 mod refund;
 mod reverse;
 pub mod settle;
+pub(super) use record::used_before;
 #[cfg(test)]
 mod tests;
 
@@ -49,7 +50,7 @@ pub fn routes(routes: Routes) -> Routes {
             record::open,
         )
         .on(
-            Who::Staff,
+            Who::StaffFile,
             Method::GET,
             "/api/staff/payments/{id}/picture",
             record::picture,

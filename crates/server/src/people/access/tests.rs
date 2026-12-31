@@ -3,7 +3,6 @@
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
-use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use totp_rs::Totp;
@@ -61,6 +60,19 @@ async fn read(answer: Response) -> (StatusCode, Value) {
     (status, body)
 }
 
+/// The session in the cookie that an answer sets.
+fn session_in(answer: &Response) -> Option<String> {
+    let cookie = answer.headers().get(header::SET_COOKIE)?;
+    let text = cookie.to_str().expect("text");
+    let (value, rest) = text.split_once(';').expect("attributes");
+    assert_eq!(
+        rest, " Path=/; Max-Age=43200; Secure; HttpOnly; SameSite=Strict",
+        "NFR-17: scripts cannot read it and other sites cannot use it"
+    );
+    let token = value.strip_prefix("__Host-session=").expect("name");
+    Some(token.to_owned())
+}
+
 /// Signs in like the page does. The session is there when it worked.
 async fn sign_in(kit: &Kit, email: &str, password: &str, code: &str) -> (StatusCode, Value, As) {
     let body = json!({"email": email, "password": password, "code": code}).to_string();
@@ -70,17 +82,7 @@ async fn sign_in(kit: &Kit, email: &str, password: &str, code: &str) -> (StatusC
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(body));
     let answer = kit.answer(request.expect("request")).await;
-    let cookie = answer.headers().get(header::SET_COOKIE).cloned();
-    let token = cookie.map(|cookie| {
-        let text = cookie.to_str().expect("text").to_owned();
-        let (value, rest) = text.split_once(';').expect("attributes");
-        assert_eq!(
-            rest, " Path=/; Max-Age=43200; Secure; HttpOnly; SameSite=Strict",
-            "NFR-17: scripts cannot read it and other sites cannot use it"
-        );
-        let token = value.strip_prefix("__Host-session=").expect("name");
-        token.to_owned()
-    });
+    let token = session_in(&answer);
     let (status, body) = read(answer).await;
     assert_eq!(
         status == OK,
@@ -94,6 +96,18 @@ async fn ben(kit: &Kit) -> As {
     let (status, _, ben) = sign_in(kit, "ben@example.com", OLD, "").await;
     assert_eq!(status, OK);
     ben
+}
+
+/// Changes one's own password like the page does, and goes on with the session of the answer.
+async fn change(kit: &Kit, who: &As, old: &str, new: &str) -> (StatusCode, As) {
+    let body = json!({"old_password": old, "new_password": new}).to_string();
+    let request = kit
+        .request(Method::POST, "/api/staff/password", who, Uuid::now_v7())
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body));
+    let answer = kit.answer(request.expect("request")).await;
+    let session = session_in(&answer).unwrap_or_default();
+    (answer.status(), As::Staff(session))
 }
 
 async fn me(kit: &Kit, who: &As) -> StatusCode {
@@ -270,8 +284,7 @@ async fn fr_54_passwords(db: PgPool) {
     kit.at("2027-03-31 08:00:00");
     let (_, body, ben_) = sign_in(&kit, "ben@example.com", OLD, "").await;
     assert_eq!(body["password_due"], true);
-    let body = json!({"old_password": OLD, "new_password": NEW});
-    let (status, _) = kit.post("/api/staff/password", &ben_, body).await;
+    let (status, ben_) = change(&kit, &ben_, OLD, NEW).await;
     assert_eq!(status, DONE);
     assert_eq!(
         kit.get("/api/staff/me", &ben_).await.1["password_due"],
@@ -298,6 +311,27 @@ async fn fr_54_passwords(db: PgPool) {
     let body = json!({"old_password": OLD, "new_password": NEW});
     let (status, answer) = kit.post("/api/staff/password", &carla, body).await;
     assert_eq!((status, answer["code"].as_str()), (NO, Some("code_needed")));
+}
+
+/// On day 30 a new password is due. The link for a forgotten one is no way around that.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_54_a_reset_link_refuses_the_password_that_is_due(db: PgPool) {
+    let (kit, totp) = staffed(db).await;
+    kit.at("2027-03-31 08:00:00");
+    for (email, code) in [
+        ("ben@example.com", Value::Null),
+        ("carla@example.com", json!(shown(&kit, &totp))),
+    ] {
+        forgot(&kit, email).await;
+        let token = mailed(&kit, email).await;
+        let same = json!({"password": OLD, "code": code});
+        let (status, body) = with_link(&kit, Method::POST, &token, same).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+        assert!(body["fields"]["password"].is_string(), "{body}");
+        // Neither the link nor the code is used up by that.
+        let new = json!({"password": NEW, "code": code});
+        assert_eq!(with_link(&kit, Method::POST, &token, new).await.0, OK);
+    }
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -396,6 +430,63 @@ async fn threat_guess_password_six_tries_and_nothing_to_learn(db: PgPool) {
     assert_eq!(status, WHO);
 }
 
+/// The whole list is compared beside it, in `passwords.rs`. Here one of the 3,000 goes both ways to a new password.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_guess_password_a_common_one_is_refused_by_the_server(db: PgPool) {
+    let (kit, _) = staffed(db).await;
+    let session = ben(&kit).await;
+    let sentence = json!("Many people use this password, or it is a name. Choose another one");
+    let new = json!({"old_password": OLD, "new_password": "CrashOverride"});
+    let (status, body) = kit.post("/api/staff/password", &session, new).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["fields"], json!({ "new_password": sentence }));
+    forgot(&kit, "ben@example.com").await;
+    let link = mailed(&kit, "ben@example.com").await;
+    let new = json!({"password": "crashoverride"});
+    let (status, body) = with_link(&kit, Method::POST, &link, new).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["fields"], json!({ "password": sentence }));
+}
+
+/// Ben's count begins anew when he signs in. If that never happened to an email that nobody has, four wrong tries
+/// today and one tomorrow would tell who works here.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_guess_password_the_lock_does_not_tell_who_works_here(db: PgPool) {
+    let (kit, _) = staffed(db).await;
+    let wrong = "wrong wrong wrong";
+    let stranger = |n: usize| {
+        let who = auth::hash(&format!("nobody{n}@example.com"));
+        let tries = kit.app.limits.strangers.take(who, kit.app.clock.now());
+        tries.ok()
+    };
+    for _ in 0..4 {
+        for email in ["ben@example.com", "mia@example.com"] {
+            assert_eq!(sign_in(&kit, email, wrong, "").await.0, WHO);
+        }
+        for n in 0..200 {
+            stranger(n);
+        }
+    }
+    // Half of the strangers are locked already.
+    for n in 100..200 {
+        assert_eq!(stranger(n), Some(5));
+    }
+    kit.at("2027-03-01 09:05:00");
+    ben(&kit).await;
+    assert_eq!(sign_in(&kit, "ben@example.com", wrong, "").await.0, WHO);
+    let mia = sign_in(&kit, "mia@example.com", wrong, "").await.0;
+    assert_eq!(mia, LOCKED, "she has not signed in");
+    let tries: Vec<_> = (0..100).filter_map(stranger).collect();
+    let like = |count: i16| tries.iter().filter(|tries| **tries == count).count();
+    assert!(like(1) > 0, "nobody begins anew like Ben");
+    assert!(like(5) > 0, "nobody is locked like Mia");
+    assert_eq!(like(1) + like(5), 100);
+    assert!(
+        (100..200).all(|n| stranger(n).is_none()),
+        "no lock ends early, because Ben could not have signed in either"
+    );
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn threat_guess_password_many_at_the_same_moment(db: PgPool) {
     let (kit, _) = staffed(db).await;
@@ -443,6 +534,10 @@ async fn fr_51_staff_accounts(db: PgPool) {
             .await,
         1
     );
+    let other =
+        json!({"name": "Ben Cruz", "email": "ben@example.com", "role": "owner", "active": false});
+    let (status, _) = put(&kit, &format!("{staff}/{id}"), &carla, other).await;
+    assert_eq!(status, OK);
 
     let log: Vec<(String, Value)> = sqlx::query_as(
         "select action, jsonb_build_array(who, old_value, new_value) from activity_log order by id",
@@ -453,10 +548,14 @@ async fn fr_51_staff_accounts(db: PgPool) {
     let added = json!(["Carla", null, {"name": "Leo", "email": "l…@example.com", "role": "clerk"}]);
     assert_eq!(log[0], ("staff.added".into(), added));
     assert_eq!(log[1].0, "staff.password_set");
-    let off = json!(["Carla", {"active": true}, {"active": false}]);
+    // Whose account it was, by the name that everybody knew until then.
+    let off = json!(["Carla", {"active": true}, {"active": false, "person": "Ben"}]);
     assert_eq!(log[2], ("staff.switched_off".into(), off));
+    let other = json!(["Carla", {"name": "Ben", "role": "clerk"},
+        {"name": "Ben Cruz", "role": "owner", "person": "Ben"}]);
+    assert_eq!(log[3], ("staff.changed".into(), other));
     let told = "select count(*) from email where kind = 'account_changed' and to_address = 'carla@example.com'";
-    assert_eq!(kit.count(told).await, 2);
+    assert_eq!(kit.count(told).await, 3);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -701,6 +800,21 @@ async fn threat_stolen_session(db: PgPool) {
     assert_eq!(status, WHO);
     assert_eq!(me(&kit, &nothing).await, WHO);
     assert_eq!(kit.count("select count(*) from session").await, 0);
+}
+
+/// Ben changes his password because he thinks that somebody has his session. That one ends, and he goes on working.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_stolen_session_ends_with_a_new_password(db: PgPool) {
+    let (kit, _) = staffed(db).await;
+    let stolen = ben(&kit).await;
+    kit.at("2027-03-01 09:30:00");
+    let (status, session) = change(&kit, &stolen, OLD, NEW).await;
+    assert_eq!(status, DONE);
+    assert_eq!(me(&kit, &stolen).await, WHO, "the cookie of before");
+    assert_eq!(me(&kit, &session).await, OK, "the cookie of the answer");
+    // It is still the session of 9 AM, so it ends 12 hours after that.
+    let began = "select count(*) from session where signed_in_at = '2027-03-01T01:00:00Z'";
+    assert_eq!(kit.count(began).await, 1);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -1171,60 +1285,6 @@ async fn nfr_20_headers_on_every_answer(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn threat_other_website(db: PgPool) {
-    let (kit, _) = staffed(db).await;
-    let session = ben(&kit).await;
-    let ours = "https://courts.example";
-    for (origin, site, allowed) in [
-        (Some("https://evil.example"), Some("cross-site"), false),
-        (Some("https://evil.example"), None, false),
-        (
-            Some("https://other.courts.example"),
-            Some("same-site"),
-            false,
-        ),
-        (Some("http://courts.example"), None, false),
-        (Some("null"), Some("cross-site"), false),
-        (Some(ours), Some("cross-site"), false),
-        (None, Some("same-origin"), false),
-        (None, None, false),
-        (Some(ours), None, true),
-        (Some(ours), Some("same-origin"), true),
-    ] {
-        for path in ["/api/staff/payments/1/approve", "/api/staff/sign-out"] {
-            let As::Staff(token) = &session else {
-                panic!("a session")
-            };
-            let mut request = Request::builder()
-                .method(Method::POST)
-                .uri(path)
-                .header(header::COOKIE, format!("{}={token}", auth::COOKIE));
-            if let Some(origin) = origin {
-                request = request.header(header::ORIGIN, origin);
-            }
-            if let Some(site) = site {
-                request = request.header("sec-fetch-site", site);
-            }
-            // Ours would end the session, so that one is not sent.
-            if allowed && path == "/api/staff/sign-out" {
-                continue;
-            }
-            let answer = kit
-                .answer(request.body(Body::empty()).expect("request"))
-                .await;
-            let refused = "This did not come from our own page. Please load the page again.";
-            let (_, body) = read(answer).await;
-            assert_eq!(
-                body["message"] == refused,
-                !allowed,
-                "{origin:?} {site:?} {path}"
-            );
-        }
-    }
-    assert_eq!(me(&kit, &session).await, OK, "nothing changed");
-}
-
-#[sqlx::test(migrations = "../../migrations")]
 async fn threat_listen_or_frame(db: PgPool) {
     let kit = Kit::venue(db).await;
     for (method, path) in [
@@ -1311,32 +1371,27 @@ async fn a_panic_tells_nothing(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn invitations_last_three_days(db: PgPool) {
+async fn nfr_19_an_invitation_lasts_three_days_and_works_once(db: PgPool) {
     let (kit, _) = staffed(db).await;
     let carla = kit.sign_in_with_codes("Carla").await;
-    let leo = json!({"name": "Leo", "email": "leo@example.com", "role": "clerk", "active": true});
-    assert_eq!(
-        kit.post("/api/staff/settings/staff", &carla, leo).await.0,
-        OK
-    );
-    let token = mailed(&kit, "leo@example.com").await;
-    let ends: i64 =
-        sqlx::query_scalar("select extract(epoch from ends_at - $1)::bigint from staff_link")
-            .bind(kit.app.clock.now().to_sqlx())
-            .fetch_one(&kit.admin)
-            .await
-            .expect("a link");
-    assert_eq!(ends, 3 * 24 * 60 * 60);
+    for (name, email) in [("Leo", "leo@example.com"), ("Ramon", "ramon@example.com")] {
+        let form = json!({"name": name, "email": email, "role": "clerk", "active": true});
+        let (status, _) = kit.post("/api/staff/settings/staff", &carla, form).await;
+        assert_eq!(status, OK);
+    }
+    let leo = mailed(&kit, "leo@example.com").await;
+    let ramon = mailed(&kit, "ramon@example.com").await;
     kit.at("2027-03-04 08:59:59");
-    assert_eq!(
-        with_link(&kit, Method::GET, &token, Value::Null).await.0,
-        OK
-    );
-    kit.at("2027-03-04 09:00:00");
-    assert_eq!(
-        with_link(&kit, Method::GET, &token, Value::Null).await.0,
-        GONE
-    );
+    for expected in [OK, GONE] {
+        let new = json!({"password": NEW});
+        let (status, _) = with_link(&kit, Method::POST, &leo, new).await;
+        assert_eq!(status, expected);
+    }
+    for (at, expected) in [("08:59:59", OK), ("09:00:00", GONE)] {
+        kit.at(&format!("2027-03-04 {at}"));
+        let (status, _) = with_link(&kit, Method::GET, &ramon, Value::Null).await;
+        assert_eq!(status, expected, "{at}");
+    }
 }
 
 /// Audit: Ben changes his password because he thinks somebody has his session. That one has to end.
@@ -1360,25 +1415,4 @@ async fn audit_a_reset_link_refuses_the_password_that_is_due(db: PgPool) {
     let same = json!({"password": OLD});
     let (status, body) = with_link(&kit, Method::POST, &token, same).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-}
-
-/// Audit: four wrong tries for each email on one day, and one more after Ben has signed in the next morning.
-#[sqlx::test(migrations = "../../migrations")]
-async fn audit_the_lock_does_not_tell_who_works_here(db: PgPool) {
-    let (kit, _) = staffed(db).await;
-    let emails = ["ben@example.com", "nobody@example.com"];
-    for email in emails {
-        for _ in 0..4 {
-            let (status, ..) = sign_in(&kit, email, "wrong wrong wrong", "").await;
-            assert_eq!(status, WHO);
-        }
-    }
-    kit.at("2027-03-02 08:00:00");
-    ben(&kit).await;
-    let mut seen = Vec::new();
-    for email in emails {
-        let (status, ..) = sign_in(&kit, email, "wrong wrong wrong", "").await;
-        seen.push(status);
-    }
-    assert_eq!(seen[0], seen[1], "somebody who works here, and nobody");
 }

@@ -28,6 +28,8 @@ test('the day changes at midnight in Manila, not in London', () => {
   expect(f.momentOf('2027-03-03', 6)).toBe('2027-03-02T22:00:00Z')
   expect(f.addDays('2027-03-01', 30)).toBe('2027-03-31')
   expect(f.weekday('2027-03-07')).toBe(7)
+  for (const typed of ['2027-03-1x', '2027-02-31', '2027-3-1', '1', '']) expect(f.isDay(typed)).toBe(false)
+  expect(f.isDay('2028-02-29')).toBe(true)
 })
 
 test('a day is called by the word people use', () => {
@@ -36,6 +38,12 @@ test('a day is called by the word people use', () => {
   expect(f.dayWord('2027-03-03T06:00:00Z', now)).toBe('Today')
   expect(f.dayWord('2027-03-04T11:00:00Z', now)).toBe('Tomorrow')
   expect(f.dayWord('2027-03-06T01:00:00Z', now)).toBe('Sat 6 Mar')
+})
+
+test('a mobile number stands in groups, and one that we do not know stays as it is', () => {
+  expect(f.grouped('09171234567')).toBe('0917 123 4567')
+  expect(f.grouped('+639171234567')).toBe('+63 917 123 4567')
+  for (const other of ['0917 000 0000', '+6591234567', '+14155550123', '(02) 8123 4567']) expect(f.grouped(other)).toBe(other)
 })
 
 test('the last word of a court or of the hours never stands alone on the next line', () => {

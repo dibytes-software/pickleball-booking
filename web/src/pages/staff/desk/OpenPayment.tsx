@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { z } from 'zod'
 import type { CorrectReferenceRequest, Id, PaymentLine, PaymentRecord } from '@/lib/api'
 import * as fields from '@/lib/fields'
-import { accountName, DISCOUNTS, METHODS, peso, time } from '@/lib/format'
+import { accountName, DISCOUNTS, METHODS, peso, time, whole } from '@/lib/format'
 import { useSend } from '@/lib/send'
 import { Button, CopyButton } from '@/ui/Button'
 import { Dialog } from '@/ui/Dialog'
@@ -54,7 +54,7 @@ export function OpenPayment({ id, line, now, off, focus, onDecided, onNext }: Pr
         </div>
         {!record && payment.isError && <Warning>{payment.error.message}</Warning>}
         {record && <Facts record={record} off={off} />}
-        {record && (record.booking.state === 'to_check' ? <Decide record={record} now={now} off={off} onDecided={onDecided} /> : <Over record={record} onNext={onNext} />)}
+        {record && (record.booking.state === 'to_check' ? <Decide record={record} off={off} onDecided={onDecided} /> : <Over record={record} onNext={onNext} />)}
       </div>
     </>
   )
@@ -75,7 +75,7 @@ function Name({ name, focus }: { name: string; focus: boolean }) {
 function Facts({ record, off }: { record: PaymentRecord; off: boolean }) {
   const [correcting, setCorrecting] = useState(false)
   const { account, discount, company, reference_number: number } = record
-  const where = account ? `${accountName(account)}, ${account.account_number}` : METHODS[record.method]
+  const where = account ? `${accountName(account)}, ${whole(account.account_number)}` : METHODS[record.method]
   return (
     <>
       <Ledger

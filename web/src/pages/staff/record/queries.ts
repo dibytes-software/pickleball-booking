@@ -10,13 +10,16 @@ export const recordQuery = (code: string) =>
     refetchInterval: 20_000,
   })
 
-/** A list that the server gives in pages of 50. What is not asked for stays out of the address. */
-export const listQuery = <Row>(key: string, path: string, asked: Record<string, string> = {}) =>
+/** A list that the server gives in pages of 50. What is asked goes in the body, because the host may keep addresses in
+ *  its log, and names and mobile numbers are asked for. */
+export const listQuery = <Row>(key: string, path: string, asked?: Record<string, string>) =>
   infiniteQueryOptions({
     queryKey: [key, asked],
     queryFn: ({ pageParam }) => {
       const words = Object.entries({ ...asked, after: pageParam }).filter(([, value]) => value)
-      return api<Page<Row>>(`${path}?${new URLSearchParams(words)}`)
+      return asked
+        ? api<Page<Row>>(path, { method: 'POST', body: Object.fromEntries(words) })
+        : api<Page<Row>>(`${path}?${new URLSearchParams(words)}`)
     },
     initialPageParam: '',
     getNextPageParam: ({ next }) => next,

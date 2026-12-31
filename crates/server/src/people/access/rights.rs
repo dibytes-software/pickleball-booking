@@ -59,14 +59,21 @@ const RIGHTS: &[(Who, &[&str])] = &[
         Who::StaffPasswordDue,
         &["GET /api/staff/me", "POST /api/staff/password"],
     ),
-    // Every booking, screenshots, decisions, walk-ins, blocks, check-in, moves, refunds, contact details, closing
-    // totals, missing invoice numbers.
+    // Screenshots and invoices. To a stranger they do not exist.
+    (
+        Who::StaffFile,
+        &[
+            "GET /api/staff/payments/{}/picture",
+            "GET /api/staff/documents/{}",
+        ],
+    ),
+    // Every booking, decisions, walk-ins, blocks, check-in, moves, refunds, contact details, closing totals, missing
+    // invoice numbers.
     (
         Who::Staff,
         &[
             "GET /api/staff/desk",
             "GET /api/staff/payments/{}",
-            "GET /api/staff/payments/{}/picture",
             "POST /api/staff/payments/{}/reference",
             "POST /api/staff/payments/{}/approve",
             "POST /api/staff/payments/{}/reject",
@@ -79,7 +86,7 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "PUT /api/staff/blocks/{}",
             "DELETE /api/staff/blocks/{}",
             "POST /api/staff/check-in",
-            "GET /api/staff/bookings",
+            "POST /api/staff/bookings/find",
             "GET /api/staff/bookings/{}",
             "POST /api/staff/bookings/{}/no-card",
             "POST /api/staff/bookings/{}/undo-check-in",
@@ -90,7 +97,6 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "POST /api/staff/bookings/{}/move",
             "POST /api/staff/bookings/{}/refund",
             "POST /api/staff/bookings/{}/paper-number",
-            "GET /api/staff/documents/{}",
             "GET /api/staff/to-settle",
             "POST /api/staff/to-settle/{}/close",
             "GET /api/staff/money/{}",
@@ -119,7 +125,7 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "POST /api/staff/privacy/find",
         ],
     ),
-    // Payment accounts, staff, tax details, and deleting a person.
+    // Payment accounts, staff, tax details, deleting a person, and the data of everybody in one file.
     (
         Who::OwnerWithCode,
         &[
@@ -131,6 +137,7 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "POST /api/staff/settings/staff/{}/invite",
             "PUT /api/staff/bir",
             "POST /api/staff/privacy/delete",
+            "POST /api/staff/downloads/everything",
         ],
     ),
 ];
@@ -191,12 +198,12 @@ fn refusal(who: Who, visitor: Visitor) -> Option<StatusCode> {
         Who::Everyone | Who::Checked => true,
         // Someone with the link of another booking gets in, and there finds only that other booking.
         Who::BookingLink => visitor == OtherLink,
-        Who::Staff | Who::StaffPasswordDue => staff,
+        Who::Staff | Who::StaffFile | Who::StaffPasswordDue => staff,
         Who::Owner => matches!(visitor, OwnerWithoutCode | OwnerWithCode),
         Who::OwnerWithCode => visitor == OwnerWithCode,
     };
     let status = match who {
-        Who::BookingLink => StatusCode::NOT_FOUND,
+        Who::BookingLink | Who::StaffFile => StatusCode::NOT_FOUND,
         _ if staff => StatusCode::FORBIDDEN,
         _ => StatusCode::UNAUTHORIZED,
     };
@@ -346,7 +353,10 @@ async fn nfr_16_a_new_password_is_due_before_anything_else(db: PgPool) {
     let hers = booked(&kit, "Ana Cruz", 2).await;
     for (method, path, _) in routes::all(&kit.app).list {
         let who = right(&method, path);
-        if !matches!(who, Some(Who::Staff | Who::StaffPasswordDue)) {
+        if !matches!(
+            who,
+            Some(Who::Staff | Who::StaffFile | Who::StaffPasswordDue)
+        ) {
             continue;
         }
         let request = kit

@@ -1,36 +1,49 @@
-use std::io::{Cursor, Read};
+use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::process::Command;
+use std::sync::{Arc, Mutex};
 
-use axum::http::{Method, StatusCode};
-use serde_json::Value;
+use axum::body::Body;
+use axum::http::{Method, StatusCode, header};
+use jiff::SignedDuration;
+use papers::{Buyer, Line, Money, Paper, PaperKind, Seller};
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use tempfile::TempDir;
 use uuid::Uuid;
 
-use super::check::{What, compare};
-use super::make;
+use super::check::{self, What, compare};
+use super::restored::{Seen, after_restore};
+use super::{HOURLY, NIGHTLY, TAX_ARCHIVE, make};
+use crate::activity::{self, By, Entry};
 use crate::mail::{self, Letter};
-use crate::observe::tests::watcher_for;
-use crate::testkit::{As, Kit, manila};
+use crate::observe::tests::{heard, watcher_for};
+use crate::testkit::{As, Kit, manila, written_in};
 
 /// The test venue with a folder of its own as the storage outside, and the owner's key.
 struct Outside {
     kit: Kit,
     folder: TempDir,
     key: age::pq::Identity,
+    /// What the watcher has heard.
+    told: Arc<Mutex<Vec<String>>>,
 }
 
 impl Outside {
     async fn new(db: PgPool) -> Self {
         let mut kit = Kit::venue(db).await;
-        watcher_for(&mut kit).await; // one that answers, or each copy tries again for 6 seconds
+        let told = watcher_for(&mut kit).await; // one that answers, or each copy tries again for 6 seconds
         let folder = tempfile::tempdir().expect("folder");
         let key = age::pq::Identity::generate();
         let settings = Arc::make_mut(&mut kit.app.settings);
         settings.copy_endpoint = format!("file://{}", folder.path().display());
         settings.copy_public_key = key.to_public();
-        Self { kit, folder, key }
+        Self {
+            kit,
+            folder,
+            key,
+            told,
+        }
     }
 
     async fn make_at(&self, time: &str) {
@@ -75,6 +88,54 @@ impl Outside {
         age::decrypt(&self.key, &std::fs::read(path).expect("file"))
             .expect("the owner's key opens it")
     }
+
+    /// All that the copies still say, opened with the owner's key and unpacked.
+    fn readable(&self) -> String {
+        let mut said = Vec::new();
+        for path in files(self.folder.path()) {
+            if path.extension().is_none_or(|e| e != "age") {
+                said.extend(std::fs::read(&path).expect("file"));
+                continue;
+            }
+            let bytes = self.open(&path);
+            if bytes.starts_with(b"PGDMP") {
+                said.extend(as_sql(&bytes));
+            } else if bytes.starts_with(b"PK") {
+                let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip");
+                for i in 0..zip.len() {
+                    let mut file = zip.by_index(i).expect("file");
+                    file.read_to_end(&mut said).expect("read");
+                }
+            } else {
+                said.extend(bytes);
+            }
+        }
+        String::from_utf8_lossy(&said).into_owned()
+    }
+}
+
+fn files(folder: &Path) -> Vec<PathBuf> {
+    let entries = std::fs::read_dir(folder).expect("folder");
+    entries
+        .map(|entry| entry.expect("entry").path())
+        .flat_map(|path| match path.is_dir() {
+            true => files(&path),
+            false => vec![path],
+        })
+        .collect()
+}
+
+/// A copy of the database as the commands that would fill an empty one. In the file itself the rows are packed.
+fn as_sql(dump: &[u8]) -> Vec<u8> {
+    let mut file = tempfile::NamedTempFile::new().expect("file");
+    file.write_all(dump).expect("written");
+    let made = Command::new("pg_restore")
+        .arg("--file=-")
+        .arg(file.path())
+        .output()
+        .expect("pg_restore");
+    assert!(made.status.success());
+    made.stdout
 }
 
 /// Ana's booking for 7 PM, approved, with invoice 1 and its PDF.
@@ -125,7 +186,7 @@ async fn data_derived_reconciles_a_copy_agrees_and_a_damaged_one_is_found(db: Pg
     sale(&outside.kit, "2027-03-03").await;
     outside.make_at("2027-03-03 19:30").await;
 
-    let about = outside.about("hourly/2027-03-03T19");
+    let about = outside.about("hourly/2027-03-03T1930");
     assert_eq!(about["tables"]["booking"]["rows"], 1);
     assert_eq!(about["tables"]["staff"]["rows"], 3);
     for left_out in ["screenshot", "document_file"] {
@@ -135,7 +196,7 @@ async fn data_derived_reconciles_a_copy_agrees_and_a_damaged_one_is_found(db: Pg
     assert_eq!(nightly["tables"]["document_file"]["rows"], 1);
     assert_eq!(nightly["tables"]["screenshot"], Value::Null);
 
-    let dump = outside.file("hourly/2027-03-03T19", "tables.dump.age");
+    let dump = outside.file("hourly/2027-03-03T1930", "tables.dump.age");
     assert!(outside.open(&dump).starts_with(b"PGDMP"));
     let app = &outside.kit.app;
     for what in super::check::ALL {
@@ -175,15 +236,179 @@ async fn data_derived_reconciles_a_damaged_invoice_file_and_a_missing_email_are_
     assert_eq!(email.wrong(), ["00000000-0000-7000-8000-0000000000b1"]);
 }
 
+/// Runs the job as the worker does, a round of one second and then a pause of 60, from the first to the second moment of
+/// each pair. Gives the greatest age in seconds that the newest copy of this kind reached.
+async fn greatest_age(outside: &Outside, kind: &str, times: &[(&str, &str)]) -> i64 {
+    let app = &outside.kit.app;
+    let mut greatest = 0;
+    for (from, to) in times {
+        let (mut now, end) = (manila(from), manila(to));
+        while now <= end {
+            app.clock.freeze(now);
+            // Right before a round the copy is as old as it gets.
+            let age = "select extract(epoch from $1 - max(made_at))::bigint from copy_made where kind = $2";
+            let age: Option<i64> = sqlx::query_scalar(age)
+                .bind(jiff_sqlx::ToSqlx::to_sqlx(now))
+                .bind(kind)
+                .fetch_one(&outside.kit.admin)
+                .await
+                .expect("age");
+            greatest = greatest.max(age.unwrap_or(0));
+            make(app).await.expect("copies");
+            now += SignedDuration::from_secs(61);
+        }
+    }
+    greatest
+}
+
+/// If all of Railway is down, at most an hour of work is missing (NFR-8).
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_derived_reconciles_the_hourly_copy_is_never_older_than_an_hour(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let evening = [("2027-03-03 18:00", "2027-03-03 22:00")];
+    let age = greatest_age(&outside, HOURLY, &evening).await;
+    assert!((3000..=3600).contains(&age), "{age} seconds");
+}
+
+/// These are made in the first round after 4 AM. So the newest is a day old, or a month of 31 days, and one round more.
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_derived_reconciles_the_night_and_the_month_are_at_most_a_round_late(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2026-12-31").await;
+    let nights = [
+        ("2027-01-01 03:58:59", "2027-01-01 04:00:00"),
+        ("2027-01-02 03:59:59", "2027-01-02 04:01:00"),
+    ];
+    let night = greatest_age(&outside, NIGHTLY, &nights).await;
+    assert_eq!(night, 86_400 + 60);
+    let next_month = [("2027-02-01 03:59:59", "2027-02-01 04:01:00")];
+    let month = greatest_age(&outside, TAX_ARCHIVE, &next_month).await;
+    assert_eq!(month, 2_678_400 + 60);
+    assert_eq!(outside.periods("tax_archive"), ["2026-12", "2027-01"]);
+}
+
+/// When the nightly check calls somebody: at the first moment it is still right, one second later it is late. The
+/// watcher outside has the same 90 minutes for the hourly copy.
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_derived_reconciles_the_limits_of_the_alarm(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
+    sale(kit, "2027-02-28").await;
+    outside.make_at("2027-03-01 04:00").await;
+    let waiting = Letter {
+        kind: "trouble",
+        to: "carla@example.com",
+        ..Default::default()
+    };
+    let mut db = kit.app.db.acquire().await.expect("db");
+    mail::queue(&mut db, manila("2027-03-01 19:00"), waiting)
+        .await
+        .expect("queued");
+    // The invoice is from 9:10 AM.
+    let gone =
+        "begin; set local session_replication_role = replica; delete from document_file; commit";
+    let limits = [
+        (What::HourlyCopy, "2027-03-01 05:30:00", "05:30:01"),
+        (What::NightlyCopy, "2027-03-02 06:00:00", "06:00:01"),
+        (What::Emails, "2027-03-01 19:01:00", "19:01:01"),
+        (What::DocumentFiles, "2027-02-28 09:11:00", "09:11:01"),
+    ];
+    for (what, right, late) in limits {
+        if what == What::DocumentFiles {
+            sqlx::raw_sql(gone).execute(&kit.admin).await.expect("gone");
+        }
+        for (time, is_right) in [(right, true), (&*format!("{} {late}", &right[..10]), false)] {
+            kit.at(time);
+            let compared = compare(&kit.app, what).await.expect("compared");
+            assert_eq!(
+                compared.is_right(),
+                is_right,
+                "{what:?} at {time}: {compared:?}"
+            );
+        }
+    }
+    // A month waits for its last PDF, so its archive has until the end of the second day.
+    for (time, late) in [
+        ("2027-04-02 23:59:59", false),
+        ("2027-04-03 00:00:00", true),
+    ] {
+        kit.at(time);
+        let compared = compare(&kit.app, What::TaxArchive).await.expect("compared");
+        assert_eq!(compared.late, late, "{time}");
+    }
+}
+
+/// People ask for all kinds of things, and no copy is made. The job makes them, and nothing else can.
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_derived_single_writer_for_copies(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
+    kit.at("2027-03-03 18:00");
+    walk_in(kit, 1).await;
+    crate::sales::make_files(&kit.app).await.expect("files");
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let pass = pass(kit, &carla).await;
+    assert_eq!(everything(kit, &carla, &pass).await.0, StatusCode::OK);
+    let there = || {
+        std::fs::read_dir(outside.folder.path())
+            .expect("folder")
+            .count()
+    };
+    let noted = "select count(*) from copy_made";
+    assert_eq!((there(), kit.count(noted).await), (0, 0));
+    make(&kit.app).await.expect("copies");
+    assert_eq!(
+        (there(), kit.count(noted).await),
+        (2, 2),
+        "hourly and nightly"
+    );
+
+    assert_eq!(written_in("into copy_made"), ["copies/store.rs"]);
+    assert_eq!(written_in(".keep("), ["copies/archive.rs", "copies/mod.rs"]);
+    assert_eq!(written_in("copies::make"), ["worker.rs"]);
+}
+
+/// One night all is well, before the next one byte of a copy changes, and before the last one Ana's email with the QR code
+/// is gone. The clock stands still, so that no copy is late.
+#[sqlx::test(migrations = "../../migrations")]
+async fn watch_5_the_nightly_check_reports_a_damaged_copy_and_a_missing_email(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2027-03-03").await;
+    outside.make_at("2027-03-03 19:30").await;
+    heard(&outside.told);
+    let night = async |day: i8| {
+        let day = jiff::civil::date(2027, 3, day);
+        let checked = check::nightly(&outside.kit.app, day).await;
+        checked.expect("checked");
+        heard(&outside.told)
+    };
+    assert_eq!(night(4).await, ["/nightly-check"]);
+
+    let copy = outside.file("nightly/2027-03-03", "tables.dump.age");
+    let good = std::fs::read(&copy).expect("file");
+    let mut bad = good.clone();
+    bad[good.len() / 2] ^= 1;
+    std::fs::write(&copy, bad).expect("damaged");
+    assert_eq!(night(5).await, ["/nightly-check/fail"]);
+
+    std::fs::write(&copy, good).expect("repaired");
+    assert_eq!(night(6).await, ["/nightly-check"]);
+    sqlx::raw_sql("delete from email")
+        .execute(&outside.kit.admin)
+        .await
+        .expect("no email");
+    assert_eq!(night(7).await, ["/nightly-check/fail"]);
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn nfr_9_one_copy_an_hour_and_old_ones_go(db: PgPool) {
     let outside = Outside::new(db).await;
     outside.make_at("2027-03-03 02:10").await;
-    outside.make_at("2027-03-03 02:50").await;
-    outside.make_at("2027-03-03 03:00").await;
+    outside.make_at("2027-03-03 03:04").await;
+    outside.make_at("2027-03-03 03:05").await;
     assert_eq!(
         outside.periods("hourly"),
-        ["2027-03-03T02", "2027-03-03T03"]
+        ["2027-03-03T0210", "2027-03-03T0305"]
     );
     assert!(
         !outside.folder.path().join("nightly").exists(),
@@ -191,10 +416,10 @@ async fn nfr_9_one_copy_an_hour_and_old_ones_go(db: PgPool) {
     );
 
     outside.make_at("2027-03-03 04:00").await;
-    outside.make_at("2027-03-05 03:59").await;
+    outside.make_at("2027-03-05 03:05").await;
     assert_eq!(
         outside.periods("hourly"),
-        ["2027-03-03T03", "2027-03-03T04", "2027-03-05T03"],
+        ["2027-03-03T0305", "2027-03-03T0400", "2027-03-05T0305"],
         "48 hours"
     );
     outside.make_at("2027-03-16 04:00").await;
@@ -204,6 +429,242 @@ async fn nfr_9_one_copy_an_hour_and_old_ones_go(db: PgPool) {
         outside.periods("nightly"),
         ["2027-03-16", "2027-03-17"],
         "14 nights"
+    );
+}
+
+/// Ana asks to be forgotten on the evening of her game. The copies from before still name her, the last one for 14 nights.
+/// The same for the computer in the Philippines is in ops/test/manila.ps1.
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_erasure_complete_in_every_copy_30_days_later(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2027-03-03").await;
+    outside.make_at("2027-03-03 19:30").await;
+    let carla = outside.kit.sign_in_with_codes("Carla").await;
+    let ana = json!({"email": "ana@example.com"});
+    let path = "/api/staff/privacy/delete";
+    let (status, deleted) = outside.kit.post(path, &carla, ana).await;
+    assert_eq!(status, StatusCode::OK, "{deleted}");
+
+    // The last one is her screenshot, in the way PostgreSQL writes bytes.
+    let marks = [
+        "ana@example.com",
+        "0917 123 4567",
+        "639171234567",
+        "70696374757265",
+    ];
+    for (night, still_there) in [
+        ("2027-03-04", [true, true, true, false]),
+        ("2027-03-16", [true, true, true, false]),
+        ("2027-03-17", [false; 4]),
+        ("2027-04-02", [false; 4]),
+    ] {
+        outside.make_at(&format!("{night} 04:00")).await;
+        let said = outside.readable();
+        assert_eq!(
+            marks.map(|mark| said.contains(mark)),
+            still_there,
+            "{night}"
+        );
+        assert!(said.contains("=1+1"), "the sale itself stays");
+    }
+    assert_eq!(outside.periods("tax_archive"), ["2027-03"]);
+}
+
+/// Entries with nothing special in them.
+async fn entries(kit: &Kit, how_many: usize) {
+    let mut db = kit.app.db.begin().await.expect("begin");
+    for _ in 0..how_many {
+        let entry = Entry {
+            by: By::System,
+            action: "clean_up.done",
+            booking: None,
+            old: None,
+            new: None,
+            reason: None,
+        };
+        let written = activity::write(&mut db, kit.app.clock.now(), entry).await;
+        written.expect("entry");
+    }
+    db.commit().await.expect("commit");
+}
+
+/// What the check of the last night says about the log, and what the entries alone say.
+async fn log_check(kit: &Kit) -> (i64, i64) {
+    let night = "select (result->'activity_log'->>'wrong')::bigint from job_run where name = 'nightly_check'
+        order by period desc limit 1";
+    let neighbours = "select count(*) from activity_log_broken";
+    (kit.count(night).await, kit.count(neighbours).await)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_55_a_log_that_was_cut_short_is_found(db: PgPool) {
+    let outside = Outside::new(db).await;
+    entries(&outside.kit, 8).await;
+    outside.make_at("2027-03-03 04:00").await;
+    assert_eq!(log_check(&outside.kit).await, (0, 0));
+    let cut = "begin; set local booking.purge = 'on';
+        delete from activity_log where id > (select max(id) - 5 from activity_log); commit";
+    sqlx::raw_sql(cut)
+        .execute(&outside.kit.admin)
+        .await
+        .expect("cut");
+    // Others follow, with the numbers that are free again.
+    entries(&outside.kit, 9).await;
+    outside.make_at("2027-03-04 04:00").await;
+    let (night, neighbours) = log_check(&outside.kit).await;
+    assert_eq!(neighbours, 0, "every entry fits the one before it");
+    assert_eq!(
+        night, 2,
+        "neither the hourly nor the nightly copy fits any more"
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_55_a_log_that_was_calculated_anew_is_found(db: PgPool) {
+    let outside = Outside::new(db).await;
+    entries(&outside.kit, 8).await;
+    outside.make_at("2027-03-03 04:00").await;
+    let anew = "begin; set local booking.purge = 'on';
+        update activity_log set who = 'Mia' where id = 3;
+        do $$ declare e activity_log; before bytea := ''; begin
+          for e in select * from activity_log order by id loop
+            before := log_entry_chain(before, e);
+            update activity_log set chain = before where id = e.id;
+          end loop;
+        end $$; commit";
+    sqlx::raw_sql(anew)
+        .execute(&outside.kit.admin)
+        .await
+        .expect("anew");
+    outside.make_at("2027-03-04 04:00").await;
+    assert_eq!(log_check(&outside.kit).await, (2, 0));
+}
+
+/// Going back to an older copy looks like a log that was cut short. The command that the owner runs then explains it.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_55_after_a_restore_the_check_knows_why_the_log_is_shorter(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
+    entries(kit, 8).await;
+    outside.make_at("2027-03-03 04:00").await;
+    entries(kit, 1).await;
+    outside.make_at("2027-03-03 05:00").await;
+    let back = "begin; set local booking.purge = 'on';
+        delete from activity_log where id = (select max(id) from activity_log);
+        delete from copy_made where period = '2027-03-03T0500'; commit";
+    let run = async || {
+        sqlx::raw_sql(back).execute(&kit.admin).await.expect("back");
+        entries(kit, 3).await;
+    };
+    run().await;
+    let says = after_restore(&kit.app, &seen(0, 0)).await.expect("noted");
+    let copies = "gone here: 1. The oldest is hourly/2027-03-03T0500.";
+    assert!(says.ends_with(copies), "{says}");
+    outside.make_at("2027-03-04 04:00").await;
+    assert_eq!(log_check(kit).await, (0, 0));
+
+    // Later somebody cuts the log for real.
+    run().await;
+    outside.make_at("2027-03-05 04:00").await;
+    assert_eq!(log_check(kit).await, (2, 0));
+}
+
+/// Leo buys an hour at the counter. Gives the paper of the sale.
+async fn walk_in(kit: &Kit, court: i32) -> Value {
+    let ben = kit.sign_in("Ben").await;
+    let form = json!({
+        "court_id": court, "hours": [manila("2027-03-03 19:00")], "name": "Leo", "method": "cash",
+    });
+    let (status, answer) = kit.post("/api/staff/walk-ins", &ben, form).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    answer["booking"]["documents"][0].clone()
+}
+
+fn seen(last_invoice: i32, last_credit_memo: i32) -> Seen {
+    Seen {
+        last_invoice,
+        last_credit_memo,
+        back_to_paper: false,
+    }
+}
+
+/// The restored database ends with invoice 118. Resend knows 120, and Leo has seen 121 on the counter's screen.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_35_after_a_restore_no_number_is_given_twice(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
+    kit.at("2027-03-03 18:00");
+    kit.permit(118).await;
+    let says = after_restore(&kit.app, &seen(121, 2)).await.expect("noted");
+    assert!(
+        says.starts_with("Used up to: invoice 121, credit memo 2."),
+        "{says}"
+    );
+    assert_eq!(walk_in(kit, 1).await["number"], 122);
+    // Lower than the last one here: nothing changes, and nothing is written down.
+    after_restore(&kit.app, &seen(119, 0)).await.expect("noted");
+    assert_eq!(walk_in(kit, 2).await["number"], 123);
+    let noted = "select count(*) from activity_log where action = 'invoices.after_restore'";
+    assert_eq!(kit.count(noted).await, 1);
+
+    // A slip of the finger, and a number that the BIR has not given.
+    sqlx::raw_sql("update number_series set range_to = 5000")
+        .execute(&kit.admin)
+        .await
+        .expect("range");
+    for (typed, says) in [
+        (1240, "more than 1000 numbers"),
+        (5001, "ends with invoice 5000"),
+    ] {
+        let refused = after_restore(&kit.app, &seen(typed, 0)).await;
+        let message = refused.expect_err("refused").message;
+        assert!(message.contains(says), "{message}");
+    }
+    assert_eq!(walk_in(kit, 3).await["number"], 124);
+}
+
+/// Another hosting company needs a new permit (R-39), so sales go back to paper until the owner starts again.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_38_back_to_paper_invoices_after_a_move_to_another_host(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
+    kit.at("2027-03-03 18:00");
+    kit.permit(118).await;
+    assert_eq!(walk_in(kit, 1).await["kind"], "invoice");
+    let paper = Seen {
+        back_to_paper: true,
+        ..seen(119, 0)
+    };
+    let says = after_restore(&kit.app, &paper).await.expect("noted");
+    assert!(says.ends_with("an invoice on paper."), "{says}");
+    let receipt = walk_in(kit, 2).await;
+    assert_eq!(
+        (&receipt["kind"], &receipt["number"]),
+        (&json!("payment_receipt"), &Value::Null)
+    );
+    let waits = "select count(*) from booking where paper_needed and paper_number is null";
+    assert_eq!(kit.count(waits).await, 1);
+
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let answered = json!({
+        "certificate_number": "AC_000_032027_000009", "certificate_date": "2027-03-03",
+        "permit_number": "PERMIT-2027-0009", "permit_date": "2027-03-03",
+        "range_from": 1, "range_to": 999_999, "confirm": true,
+    });
+    let (status, bir) = kit
+        .send(
+            Method::PUT,
+            "/api/staff/bir",
+            &carla,
+            Uuid::now_v7(),
+            answered,
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{bir}");
+    let invoice = walk_in(kit, 3).await;
+    assert_eq!(
+        (&invoice["kind"], &invoice["number"]),
+        (&json!("invoice"), &json!(120))
     );
 }
 
@@ -244,22 +705,111 @@ async fn nfr_10_the_archive_of_a_month_is_written_once(db: PgPool) {
     assert!(compared.expect("compared").is_right());
 }
 
+/// Two nights as the worker does them: the clean-up at 3 AM, the copies at 4. The years are over already, because the
+/// database deletes no tax record before its day has come.
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_retention_purge_of_a_tax_archive_after_ten_years(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2015-03-03").await;
+    outside.make_at("2015-04-01 04:00").await;
+    // The venue is still in business, so there is an archive to make when the year ends.
+    outside.kit.at("2025-12-05 10:00");
+    entries(&outside.kit, 1).await;
+    for (day, there) in [
+        ("2025-12-31", &["2015-03", "2015-04"][..]),
+        ("2026-01-01", &["2025-12"]),
+    ] {
+        outside.kit.at(&format!("{day} 03:00"));
+        let night = crate::people::settings::clean_up(&outside.kit.app).await;
+        night.expect("clean-up");
+        outside.make_at(&format!("{day} 04:00")).await;
+        assert_eq!(outside.periods("tax_archive"), there, "{day}");
+    }
+}
+
+/// The list of a month is opened in a spreadsheet too. The player's name is =1+1.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_text_as_code_in_the_tax_archive(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2027-02-28").await;
+    outside.make_at("2027-03-01 04:00").await;
+    let path = outside.file("tax_archive/2027-02", "archive.zip.age");
+    let mut zip = zip::ZipArchive::new(Cursor::new(outside.open(&path))).expect("zip");
+    let mut list = String::new();
+    zip.by_name("sales_document.csv")
+        .expect("list")
+        .read_to_string(&mut list)
+        .expect("read");
+    assert!(!list.contains(",=1+1"), "a formula runs: {list}");
+    assert!(list.contains(",'=1+1,"), "the name is there: {list}");
+}
+
+const EVERYTHING: &str = "/api/staff/downloads/everything.zip";
+const ASK: &str = "/api/staff/downloads/everything";
+
+/// The cookie that an owner gets for a fresh code.
+async fn pass(kit: &Kit, owner: &As) -> String {
+    let request = kit.request(Method::POST, ASK, owner, Uuid::now_v7());
+    let answer = kit
+        .answer(request.body(Body::empty()).expect("request"))
+        .await;
+    assert_eq!(answer.status(), StatusCode::NO_CONTENT);
+    let cookie = answer.headers()[header::SET_COOKIE].to_str().expect("text");
+    cookie.split(';').next().expect("cookie").to_owned()
+}
+
+async fn everything(kit: &Kit, who: &As, pass: &str) -> (StatusCode, Vec<u8>) {
+    let request = kit.request(Method::GET, EVERYTHING, who, Uuid::now_v7());
+    let request = request.header(header::COOKIE, pass).body(Body::empty());
+    kit.raw(request.expect("request")).await
+}
+
+/// Carla's computer stands open, or somebody has copied her cookie.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_stolen_session_does_not_open_the_data_of_everybody(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:00");
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let As::Codes(token, _) = &carla else {
+        panic!("a session with codes")
+    };
+    let stolen = As::Staff(token.clone());
+    for (method, address) in [(Method::GET, EVERYTHING), (Method::POST, ASK)] {
+        let answer = kit.send(method, address, &stolen, Uuid::now_v7(), Value::Null);
+        let (status, body) = answer.await;
+        assert_eq!(
+            (status, &body["code"]),
+            (StatusCode::FORBIDDEN, &json!("code_needed"))
+        );
+    }
+
+    let real = pass(&kit, &carla).await;
+    let (name, value) = real.split_once('=').expect("cookie");
+    let (ends, sign) = value.split_once('.').expect("two parts");
+    let later = ends.parse::<i64>().expect("seconds") + 3600;
+    let refused = StatusCode::FORBIDDEN;
+    for made_up in [format!("{name}={later}.{sign}"), format!("{name}={ends}.")] {
+        assert_eq!(everything(&kit, &stolen, &made_up).await.0, refused);
+    }
+    assert_eq!(everything(&kit, &stolen, &real).await.0, StatusCode::OK);
+    kit.at("2027-03-03 18:01");
+    assert_eq!(everything(&kit, &stolen, &real).await.0, refused);
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_62_the_owner_downloads_everything(db: PgPool) {
     let kit = Kit::venue(db).await;
     sale(&kit, "2027-03-01").await;
-    let address = "/api/staff/downloads/everything.zip";
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let pass = pass(&kit, &carla).await;
     let ben = kit.sign_in("Ben").await;
-    assert_eq!(kit.get(address, &ben).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(everything(&kit, &ben, &pass).await.0, StatusCode::FORBIDDEN);
     assert_eq!(
-        kit.get(address, &As::Player).await.0,
+        everything(&kit, &As::Player, &pass).await.0,
         StatusCode::UNAUTHORIZED
     );
 
-    let carla = kit.sign_in("Carla").await;
-    let request = kit.request(Method::GET, address, &carla, Uuid::now_v7());
-    let request = request.body(axum::body::Body::empty()).expect("request");
-    let (status, bytes) = kit.raw(request).await;
+    let (status, bytes) = everything(&kit, &carla, &pass).await;
     assert_eq!(status, StatusCode::OK);
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip");
     let mut read = |name: &str| {
@@ -286,59 +836,103 @@ async fn fr_62_the_owner_downloads_everything(db: PgPool) {
     assert_eq!(kit.count(log).await, 1);
 }
 
-/// Audit: deleting one person asks for a code; taking the data of all of them with a stolen session does not.
-#[sqlx::test(migrations = "../../migrations")]
-async fn audit_everything_asks_for_a_fresh_code(db: PgPool) {
-    let kit = Kit::venue(db).await;
-    let carla = kit.sign_in("Carla").await;
-    let address = "/api/staff/downloads/everything.zip";
-    let (status, answer) = kit.get(address, &carla).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(answer["code"], "code_needed");
+/// A paper of which only the content is read.
+fn drawable(kit: &Kit) -> Paper {
+    let nothing = Money::new(0, 2);
+    Paper {
+        kind: PaperKind::PaymentReceipt,
+        number: None,
+        date: "1 March 2027".into(),
+        made_at: kit.app.clock.now(),
+        seller: Seller {
+            registered_name: "Sample Courts Inc.".into(),
+            trade_name: "Sample Courts".into(),
+            tin: "000-000-000-00000".into(),
+            address: "1 Sample Street, Makati City".into(),
+        },
+        buyer: Buyer {
+            name: "Ana".into(),
+            company: None,
+        },
+        lines: vec![Line {
+            text: "Court 2".into(),
+            hours: 1,
+            price: nothing,
+            amount: nothing,
+        }],
+        before_vat: nothing,
+        discount: None,
+        vat: nothing,
+        total: nothing,
+        payments: vec![],
+        approvals: None,
+        paper_invoice: None,
+        corrects: None,
+        sample: true,
+        reprint: false,
+    }
 }
 
-/// Audit: "What a stolen download must not open: sessions and links that still work."
+/// In the seconds after an approval or a restore a paper has no PDF yet, and one that is broken never gets one.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_62_no_paper_is_left_out_without_a_word(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    sale(&kit, "2027-03-01").await;
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let before = pass(&kit, &carla).await;
+    let mut admin = kit.admin.acquire().await.expect("admin");
+    let free = "set session_replication_role = replica; delete from document_file";
+    sqlx::raw_sql(free)
+        .execute(&mut *admin)
+        .await
+        .expect("gone");
+
+    // It cannot be drawn: the page says so, and a download that is already allowed breaks off.
+    let answer = kit.send(Method::POST, ASK, &carla, Uuid::now_v7(), Value::Null);
+    let (status, body) = answer.await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    let message = body["message"].as_str().expect("message");
+    assert!(message.starts_with("PDFs still missing: 1."), "{message}");
+    let (status, _) = everything(&kit, &carla, &before).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+
+    // It is only late: the download draws it, and once the worker has saved it, the owner may ask again.
+    sqlx::query("update sales_document set content = $1")
+        .bind(serde_json::to_value(drawable(&kit)).expect("content"))
+        .execute(&mut *admin)
+        .await
+        .expect("drawable");
+    let (status, bytes) = everything(&kit, &carla, &before).await;
+    assert_eq!(status, StatusCode::OK);
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip");
+    let mut file = Vec::new();
+    zip.by_name("files/invoice-000001.pdf")
+        .expect("the invoice")
+        .read_to_end(&mut file)
+        .expect("read");
+    assert!(file.starts_with(b"%PDF"));
+    let saved = "select count(*) from document_file";
+    assert_eq!(kit.count(saved).await, 0);
+    crate::sales::make_files(&kit.app).await.expect("files");
+    assert_eq!(kit.count(saved).await, 1);
+    pass(&kit, &carla).await;
+}
+
+/// Audit: whoever finds this file later opens the pages of all players with it.
 #[sqlx::test(migrations = "../../migrations")]
 async fn audit_everything_holds_no_link_that_still_works(db: PgPool) {
     let kit = Kit::venue(db).await;
     sale(&kit, "2027-03-01").await;
     let carla = kit.sign_in_with_codes("Carla").await;
-    let address = "/api/staff/downloads/everything.zip";
-    let request = kit.request(Method::GET, address, &carla, Uuid::now_v7());
-    let request = request.body(axum::body::Body::empty()).expect("request");
-    let (_, bytes) = kit.raw(request).await;
+    let pass = pass(&kit, &carla).await;
+    let (status, bytes) = everything(&kit, &carla, &pass).await;
+    assert_eq!(status, StatusCode::OK);
     let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip");
     let mut dump = Vec::new();
-    zip.by_name("database.dump")
-        .expect("dump")
-        .read_to_end(&mut dump)
-        .expect("read");
-    let folder = tempfile::tempdir().expect("folder");
-    let path = folder.path().join("database.dump");
-    std::fs::write(&path, dump).expect("written");
-    let read = std::process::Command::new("pg_restore")
-        .args(["--data-only", "--table=booking", "--file=-"])
-        .arg(&path)
-        .output()
-        .expect("pg_restore");
-    let rows = String::from_utf8_lossy(&read.stdout);
-    assert!(rows.contains("KT7-42Q"), "the booking is there");
+    let mut file = zip.by_name("database.dump").expect("dump");
+    file.read_to_end(&mut dump).expect("read");
+    let said = String::from_utf8_lossy(&as_sql(&dump)).into_owned();
+    assert!(said.contains("KT7-42Q"), "the booking is there");
     let link = "000102030405060708090a0b0c0d0e0f";
-    assert!(!rows.contains(link), "what opens the private page");
-}
-
-/// Audit: the player's name is =1+1. FR-50 covers the single downloads, but not the lists of the tax archive.
-#[sqlx::test(migrations = "../../migrations")]
-async fn audit_the_tax_archive_holds_no_formula(db: PgPool) {
-    let outside = Outside::new(db).await;
-    sale(&outside.kit, "2027-02-28").await;
-    outside.make_at("2027-03-01 04:00").await;
-    let path = outside.file("tax_archive/2027-02", "archive.zip.age");
-    let mut zip = zip::ZipArchive::new(Cursor::new(outside.open(&path))).expect("zip");
-    let mut csv = String::new();
-    zip.by_name("sales_document.csv")
-        .expect("list")
-        .read_to_string(&mut csv)
-        .expect("read");
-    assert!(!csv.contains(",=1+1"), "a formula runs: {csv}");
+    assert!(!said.contains(link), "what opens the private page");
 }
