@@ -213,6 +213,18 @@ test.describe('with the worker of the counter', () => {
     await expect(page.getByRole('button', { name: 'Add a walk-in' })).toBeDisabled()
   })
 
+  test('[screen-offline-desk] the textures are kept although the browser reports none of them and other files twice', async ({ page, api }) => {
+    await page.addInitScript(() => {
+      const all = PerformanceObserverEntryList.prototype.getEntries
+      PerformanceObserverEntryList.prototype.getEntries = function () {
+        const reported = all.call(this).filter(({ name }) => !name.endsWith('.webp'))
+        return [...reported, ...reported]
+      }
+    })
+    await ready(page, api)
+    expect((await kept(page)).files).toEqual(expect.arrayContaining(['green', 'navy', 'gold', 'cream'].map((name) => `/media/${name}.webp`)))
+  })
+
   test('after signing out nothing of the desk is left on the device, and no answer was ever among the files', async ({ page, api }) => {
     await ready(page, api)
     const { last, files } = await kept(page)
