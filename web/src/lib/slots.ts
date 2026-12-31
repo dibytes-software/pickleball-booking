@@ -55,7 +55,7 @@ export const priceRanges = (prices: (Money | null)[]) =>
   }, [])
 
 export const opensOn =(venue: Venue, day: Day) => venue.opening_hours.find((open) => open.weekday === weekday(day))
-export const pricesOn = (venue: Venue, day: Day) =>
+const pricesOn = (venue: Venue, day: Day) =>
   weekday(day) > 5 || venue.marked_dates.includes(day) ? venue.prices.weekend : venue.prices.weekday
 
 /** The day as far as the venue's own page knows it, to lay blank pieces of the right size while the answer is on its way. */

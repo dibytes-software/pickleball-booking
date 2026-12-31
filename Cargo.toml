@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.0.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.99"
 license = "UNLICENSED"
@@ -32,7 +32,6 @@ chacha20poly1305 = "0.11"
 clap = { version = "4", features = ["derive", "env"] }
 csv = "1"
 futures-util = "0.3"
-garde = { version = "0.23", features = ["derive"] }
 governor = "0.10"
 hayro = "0.7"
 hmac = "0.13"
@@ -62,9 +61,9 @@ thiserror = "2"
 tokio = { version = "1", features = ["full"] }
 totp-rs = { version = "6", features = ["otpauth"] }
 tower = { version = "0.5", features = ["util"] }
-tower-http = { version = "0.7", features = ["trace", "compression-br", "compression-gzip", "set-header", "timeout", "limit", "request-id", "catch-panic"] }
+tower-http = { version = "0.7", features = ["compression-br", "compression-gzip", "catch-panic"] }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["json", "env-filter"] }
+tracing-subscriber = { version = "0.3", features = ["json"] }
 typst = "0.15"
 typst-as-lib = "0.18"
 typst-pdf = "0.15"

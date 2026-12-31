@@ -13,16 +13,20 @@ pub struct CourtName {
     pub name: String,
 }
 
-/// Nothing can be booked until the owner has finished the setup.
-pub async fn must_be_open(db: &mut PgConnection) -> Result<(), Problem> {
+/// Has the owner finished the setup?
+pub async fn is_open(db: &mut PgConnection) -> sqlx::Result<bool> {
     let opened = sqlx::query_scalar!("select opened_at from venue")
         .fetch_optional(db)
-        .await?
-        .flatten();
-    match opened {
-        Some(_) => Ok(()),
-        None => Err(Problem::conflict("not_open", "Booking is not open yet.")),
+        .await?;
+    Ok(opened.flatten().is_some())
+}
+
+/// Nothing can be booked until then.
+pub async fn must_be_open(db: &mut PgConnection) -> Result<(), Problem> {
+    if is_open(db).await? {
+        return Ok(());
     }
+    Err(Problem::conflict("not_open", "Booking is not open yet."))
 }
 
 /// `PaymentAccount` in web/src/lib/api.ts.

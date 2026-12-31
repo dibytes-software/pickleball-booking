@@ -3,8 +3,6 @@
 //! Every change is one transaction in this order: the saved answer, if the same request was here before; the lock on
 //! the booking; a look at how things stand now; the change with its paper and its email; the log; the answer.
 
-use std::collections::BTreeMap;
-
 use axum::http::Method;
 use jiff::Timestamp;
 use rules::Money;
@@ -13,7 +11,6 @@ use serde_json::Value;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use crate::error::check;
 use crate::mail::{self, Letter};
 use crate::routes::{Routes, Who};
 use crate::{App, Problem};
@@ -187,15 +184,4 @@ async fn tell(
 /// The cleaned value of the only field of a form.
 fn needed<T>(field: &'static str, cleaned: Checked<T>) -> Result<T, Problem> {
     cleaned.map_err(|fix| Problem::fields([(field, fix.to_owned())].into()))
-}
-
-/// The cleaned value of a field that may stay empty.
-fn optional<T>(
-    wrong: &mut BTreeMap<&'static str, String>,
-    field: &'static str,
-    typed: Option<&str>,
-    clean: fn(&str) -> Checked<T>,
-) -> Option<T> {
-    let typed = typed.filter(|text| !text.trim().is_empty())?;
-    check(wrong, field, clean(typed))
 }

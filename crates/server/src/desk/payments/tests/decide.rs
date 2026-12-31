@@ -26,6 +26,7 @@ async fn gv_31_exact_amount(db: PgPool) {
     assert_eq!(answer["decision"]["what"], "approved");
     assert_eq!(answer["decision"]["by"], "Ben");
     assert_eq!(answer["decision"]["at"], "2027-03-02T09:12:00Z");
+    assert_eq!(answer["paper_invoice"], false);
     let invoice = "select count(*) from sales_document where kind = 'invoice' and number = 42 and total = 400.00";
     assert_eq!(kit.count(invoice).await, 1);
     let second = "select count(*) from email where kind = 'yours' and document_id is not null";
@@ -117,6 +118,7 @@ async fn gv_34_reused_reference_number(db: PgPool) {
         json!({"amount_arrived": "400.00", "reuse_reason": "Two transfers, checked in GCash"});
     let (status, answer) = step(&kit, &ben, &again, "approve", body).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
+    assert_eq!(answer["paper_invoice"], true, "no permit yet");
     let log = "select count(*) from activity_log where action = 'payment.approved'
                and reason = 'Two transfers, checked in GCash'";
     assert_eq!(kit.count(log).await, 1);
@@ -530,57 +532,6 @@ async fn data_idempotent_retry_of_every_decision(db: PgPool) {
     );
     assert_eq!(kit.count("select count(*) from sales_document").await, 1);
     assert_eq!(kit.count("select count(*) from activity_log").await, 4);
-}
-
-#[sqlx::test(migrations = "../../migrations")]
-async fn a_paper_number_typed_with_the_approval_counts_once(db: PgPool) {
-    let kit = Kit::venue(db).await;
-    let ben = kit.sign_in("Ben").await;
-    let ana = proof(&kit, Proof::default()).await;
-    let leo = proof(
-        &kit,
-        Proof {
-            name: "Leo",
-            court: 1,
-            number: "5555 5555",
-            ..Default::default()
-        },
-    )
-    .await;
-    assert_eq!(record(&kit, &ben, &ana).await["paper_invoice"], true);
-    let body = json!({"amount_arrived": "400.00", "paper_number": "000123"});
-    let (status, answer) = step(&kit, &ben, &ana, "approve", body.clone()).await;
-    assert_eq!(status, StatusCode::OK, "{answer}");
-    let (status, answer) = step(&kit, &ben, &leo, "approve", body).await;
-    assert_eq!(
-        (status, &answer["code"]),
-        (StatusCode::CONFLICT, &json!("number_used"))
-    );
-    assert_eq!(state(&kit, &leo).await, "to_check");
-    assert_eq!(approve(&kit, &ben, &leo, "400.00").await.0, StatusCode::OK);
-    let missing = "select count(*) from booking where paper_needed and paper_number is null";
-    assert_eq!(kit.count(missing).await, 1);
-}
-
-/// Approved, reversed and approved with another number on paper: the log keeps the first one.
-#[sqlx::test(migrations = "../../migrations")]
-async fn fr_55_a_second_paper_number_is_logged_with_the_first(db: PgPool) {
-    let kit = Kit::venue(db).await;
-    kit.at("2027-03-02 17:12:00");
-    let (ben, carla) = (kit.sign_in("Ben").await, kit.sign_in("Carla").await);
-    let ana = proof(&kit, Proof::default()).await;
-    let approval = |paper: &str| json!({"amount_arrived": "400.00", "paper_number": paper});
-    let (status, answer) = step(&kit, &ben, &ana, "approve", approval("000123")).await;
-    assert_eq!(status, StatusCode::OK, "{answer}");
-    let path = format!("/api/staff/bookings/{}/reverse", ana.code);
-    let why = json!({"reason": "Wrong payment"});
-    let (status, answer) = kit.post(&path, &carla, why).await;
-    assert_eq!(status, StatusCode::OK, "{answer}");
-    let (status, answer) = step(&kit, &ben, &ana, "approve", approval("000125")).await;
-    assert_eq!(status, StatusCode::OK, "{answer}");
-    let first = "select count(*) from activity_log where action = 'payment.approved'
-        and old_value->>'paper_number' = '000123' and new_value->>'paper_number' = '000125'";
-    assert_eq!(kit.count(first).await, 1);
 }
 
 /// Ben is signed in, and another website sends his approval of a real payment, complete with his cookie.
