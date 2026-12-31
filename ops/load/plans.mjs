@@ -60,7 +60,10 @@ async function timed(what, request) {
 }
 let slowest = 0;
 for (const [what, q] of Object.entries(needles)) slowest = Math.max(slowest, await timed(`search by ${what}`, () => find(q)));
-await timed('one payment, its picture compared with all of the same amount', () => ask(`/api/staff/payments/${payment}`));
+// The picture is compared with every one of the same method and amount, so the most common amount takes longest.
+const [common, pictures] = sql(`select max(id::text) || '|' || count(*) - 1 from payment where picture_print is not null
+  group by method, amount_due order by count(*) desc limit 1`).split('|');
+await timed(`one payment, its picture compared with ${pictures} others`, () => ask(`/api/staff/payments/${common}`));
 const queue = sql(`select p.id || '|' || p.amount_due from booking b join payment p on p.booking_id = b.id where b.state = 'to_check'
   and p.purpose = 'booking' order by b.proof_at limit ${TIMES + 5}`).split('\n').map((line) => line.split('|'));
 const approve = () => {
