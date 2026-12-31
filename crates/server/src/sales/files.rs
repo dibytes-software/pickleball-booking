@@ -1,4 +1,4 @@
-//! The PDF of every document. Only the worker saves one; everyone else reads it, or gets a fresh drawing.
+//! The PDF of every document. Only `make_files` saves one; everyone else reads it, or gets a fresh drawing.
 
 use std::sync::PoisonError;
 

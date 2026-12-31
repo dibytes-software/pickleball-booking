@@ -353,6 +353,8 @@ The only owner, without phone and codes:
 
 1. Block all courts from the last day on, and settle every open booking under **To settle**.
 2. **Settings**, **Personal data**, **Download everything**. It asks for the code from your authenticator app. It is one file with the whole database, spreadsheets and every invoice. The download begins after some minutes. Open it, and look at the last invoice. `READ-ME.txt` in it says how to load the database into an empty PostgreSQL 18. It also holds links and passwords, so keep it like `copies-key.txt`.
+   - **The download breaks off.** After five years the file has about 6.5 GB, and Railway ends every download after 15 minutes, so it needs a connection of about 70 Mbit/s then. Use a faster one. The newest nightly copy and the folder `tax_archive` on the computer in the Philippines hold the same, except the pictures of payments.
+   - **The page says "PDFs still missing".** Wait a few minutes. If it goes on saying so, the program cannot draw an invoice. The log of service `app` names it in the line "this paper has no file", and that is for the person who changes the code.
 3. Copy the folder `tax_archive` and `copies-key.txt` to two disks. Keep them **10 years after the year of the last sale**, in the Philippines.
 4. Tell your accountant. The BIR certificate, permit and unused invoice numbers have to be cancelled.
 5. Tell players on the start page and by the venue's own channels whom they can write to.

@@ -313,6 +313,26 @@ async fn nfr_18_only_pictures_are_taken_and_each_is_made_anew(db: PgPool) {
     assert!(!holds(b"Exif") && !holds(b"GPS") && !holds(b"14.5547"));
 }
 
+/// Opening a picture costs the most. A proof with a wrong field, or with a file that is no picture, takes no turn.
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_proof_that_is_refused_anyway_does_not_take_a_turn(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let ana = link(&held(&kit, 1, 2, NINE).await);
+    let place = kit.app.players.pictures.clone().try_acquire_owned();
+    let _place = place.expect("the only place");
+    let picture = screenshot(ImageFormat::Png);
+    for (body, wrong) in [
+        (form("gcash", "12", &picture), "reference_number"),
+        (form("cash", REFERENCE, &picture), "method"),
+        (form("gcash", REFERENCE, b"a letter"), "picture"),
+    ] {
+        let answer = send(&kit, &ana, Uuid::now_v7(), body).await;
+        assert_eq!(refusal(&answer), (400, "check_fields"), "{wrong}");
+        let fields = answer.1["fields"].as_object().expect("fields");
+        assert_eq!(fields.keys().collect::<Vec<_>>(), [wrong]);
+    }
+}
+
 /// The three steps of the scenario. What stands behind each of them has tests of its own.
 #[sqlx::test(migrations = "../../migrations")]
 async fn sc_11_someone_pokes_around(db: PgPool) {

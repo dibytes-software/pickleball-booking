@@ -16,7 +16,7 @@ test('[design-floor] the look rules find what does not belong on a page', async 
     odd.style.cssText = 'color: #ff0000; background: #123456; border-radius: 7px; padding-top: 9px'
     wide.style.width = '2000px'
     type.style.cssText = 'font-family: Arial; font-size: 13px'
-    ;(bad.querySelector('button') as HTMLElement).style.height = '20px'
+    ;(bad.querySelector('button') as HTMLElement).style.cssText = 'height: 20px; transition: box-shadow 1s'
     const line = document.querySelector<HTMLElement>('.bz-card .line-up')!
     line.style.width = `${line.offsetWidth + 8}px`
   })
@@ -24,6 +24,6 @@ test('[design-floor] the look rules find what does not belong on a page', async 
   for (const fault of [
     'the page is', '2 h1 on the page', 'more than one main button', '"token" is not a word', 'sign that we do not use', 'a raw value',
     'words in gold', 'words in rgb(255, 0, 0)', 'background rgb(18, 52, 86)', 'corner of 7px', 'paddingTop of 9px', 'typeface Arial',
-    'letters of 13px', '20px high to press', '8px wider than its card',
+    'letters of 13px', '20px high to press', 'box-shadow moves', '8px wider than its card',
   ]) expect.soft(found).toContain(fault)
 })

@@ -88,7 +88,7 @@ test('a person is found, deleted after a yes, and never stands in the address', 
   await expect(page).toHaveURL('/staff/privacy')
 })
 
-// The download itself is in web/live/owner-everything.spec.ts: the stand-in for the server does not see it.
+// The download itself is in web/live/privacy-leaving.spec.ts: the stand-in for the server does not see it.
 test('everything in one file asks for a code first', async ({ page, api }) => {
   const ask = 'POST /api/staff/downloads/everything'
   owner(api).on(ask, refuse(403, problem('code_needed', 'Please type the code from your authenticator app.')))
