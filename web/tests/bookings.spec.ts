@@ -86,7 +86,9 @@ test('a session that ended leaves no names in memory: the way back starts empty'
   await expect(page.getByRole('heading', { name: '4 to check' })).toBeVisible()
   api.on('GET /api/staff/me', ended).on(DESK, ended)
   await page.clock.runFor(6000)
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible()
   await expect(page).toHaveURL('/staff/sign-in')
+  expect(api.called('GET /api/staff/me')).toHaveLength(2) // once at the start, once after the desk was refused
   signedIn(api).on(LIST, never)
   await page.goBack()
   await expect(page.locator('.blank')).toBeVisible()

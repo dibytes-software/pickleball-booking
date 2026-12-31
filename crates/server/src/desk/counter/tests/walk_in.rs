@@ -321,3 +321,70 @@ async fn fr_34_an_invoice_that_never_went_out(db: PgPool) {
         where e.kind = 'yours' and d.number in (42, 43) and e.data->'reprint' is null";
     assert_eq!(kit.count(first_copies).await, 2);
 }
+
+/// The same transfer is shown for a second walk-in. The words and the field are those of the desk (GV-34).
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_17_a_used_number_at_the_counter_needs_a_reason(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:00:00");
+    let ben = kit.sign_in("Ben").await;
+    let gcash = |court: i32, number: &str, why: Value| {
+        let mut form = cash(court, "2027-03-03 19:00", "Leo");
+        form["method"] = json!("gcash");
+        form["reference_number"] = json!(number);
+        form["reuse_reason"] = why;
+        form
+    };
+    // A reason that nobody asked for is not kept.
+    let (status, first) = enter(&kit, &ben, &gcash(1, "1234 567 890123", json!("Not asked"))).await;
+    assert_eq!(status, StatusCode::OK, "{first}");
+    let used = json!([{
+        "what": "number", "code": first["booking"]["booking"]["code"], "day": "2027-03-03",
+    }]);
+
+    let (status, answer) = enter(&kit, &ben, &gcash(2, "1234567890123", Value::Null)).await;
+    assert_eq!(
+        (status, &answer["code"], &answer["data"]),
+        (StatusCode::BAD_REQUEST, &json!("reason_needed"), &used)
+    );
+    assert_eq!(
+        answer["message"],
+        "This proof was used before. Write why you approve it"
+    );
+    let (status, answer) = enter(&kit, &ben, &gcash(2, "1234567890123", json!("ok"))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(answer["fields"]["reuse_reason"].is_string(), "{answer}");
+    assert_eq!(kit.count("select count(*) from booking").await, 1);
+    assert_eq!(kit.count("select count(*) from court_hour").await, 1);
+
+    let why = json!("One transfer for both courts, checked in GCash");
+    let (status, answer) = enter(&kit, &ben, &gcash(2, "1234567890123", why)).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    for kept in [
+        "select count(*) from payment where reuse_reason is not null",
+        "select count(*) from payment where reuse_reason = 'One transfer for both courts, checked in GCash'",
+        "select count(*) from activity_log where action = 'walk_in.entered'
+           and reason = 'One transfer for both courts, checked in GCash'",
+    ] {
+        assert_eq!(kit.count(kept).await, 1, "{kept}");
+    }
+}
+
+/// Two clerks are shown the same transfer in the same moment.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_17_one_number_at_two_counters_at_once(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 18:00:00");
+    let (ben, mia) = (kit.sign_in("Ben").await, kit.sign_in("Mia").await);
+    let gcash = |court: i32| {
+        let mut form = cash(court, "2027-03-03 19:00", "Leo");
+        form["method"] = json!("gcash");
+        form["reference_number"] = json!("1234 567 890123");
+        form
+    };
+    let (one, two) = (gcash(1), gcash(2));
+    let (one, two) = tokio::join!(enter(&kit, &ben, &one), enter(&kit, &mia, &two));
+    let mut answers = [one.0, two.0];
+    answers.sort_unstable();
+    assert_eq!(answers, [StatusCode::OK, StatusCode::BAD_REQUEST]);
+}

@@ -1,0 +1,24 @@
+item	kind	score	max	note
+H1	heuristic	3	4	Key issue: BIR, log and personal data mark no place in the bar. Otherwise strong: countdown, age of the list, offline with the reason beside the buttons.
+H2	heuristic	2	4	Key issue: the log and the history speak like a database (used before no, has court yes). The rest is plain.
+H3	heuristic	2	4	Key issue: leaving a page loses what was typed (book form, reason, walk-in), and Cancel does not cancel. Good: a rejection can be taken back.
+H4	heuristic	3	4	Key issue: the chosen piece stands out on felt and disappears on cream.
+H5	heuristic	3	4	Key issue: two QR codes with nearly the same words. Good: used reference numbers are caught, and a block shows whom it hits first.
+H6	heuristic	3	4	Key issue: with forced colours the choice can only be read from the line and the button below.
+H7	heuristic	3	4	Key issue: what comes back every month is typed by hand, two dates for last month's lists. Good: the next payment opens by itself after a decision, Enter goes to the next paper number.
+H8	heuristic	3	4	Key issue: the optional paper invoice takes the best place of the open payment.
+H9	heuristic	2	4	Key issue: errors stay after they are mended, and whoever lost the tab after paying has only the phone.
+H10	heuristic	2	4	Key issue: no hint where the reference number is found before the error.
+C1	cognitive	1	1	Single focus: one main button to a view, everywhere.
+C2	cognitive	1	1	Chunks: hours stand by price, facts in ledgers of 3 to 5 lines.
+C3	cognitive	1	1	Grouping: cards hold one matter each.
+C4	cognitive	0	1	Hierarchy: on cream the chosen piece is the weakest, and on the open payment an optional field is the largest.
+C5	cognitive	1	1	One thing at a time: the player has one decision a screen.
+C6	cognitive	1	1	At most four main options for a decision.
+C7	cognitive	0	1	Memory: after losing the tab or going back, people have to know again what they typed.
+C8	cognitive	0	1	Gradual: the walk-in panel shows its rarest case first.
+First-time player on a cheap phone	persona	6	0	source=archetype; main button below the first view, form emptied by the privacy link, Cancel, two QR codes, errors that stay, dead end in a new tab (D-01 D-02 D-05 D-06 D-07 D-08)
+Ben, clerk	persona	6	0	source=stakeholder-reported; courts out of view with a warning, optional field in the way, typed words lost, rare case first, contradiction at the door, numbers hard to read out (D-10 D-11 D-12 D-13 D-14 D-19)
+Carla, owner	persona	3	0	source=stakeholder-reported; words of the log, no way back to the settings, last month typed by hand (D-15 D-16 D-26)
+Screen reader and keyboard only	persona	1	0	source=archetype; walked with the accessibility tree and Tab, not with a real screen reader: every stop is named and shows its ring, headings and states are said; the walk-in starts at the rare box (D-13)
+Low vision, 400% zoom, forced colours	persona	3	0	source=archetype; the choice is not marked, the current page is not marked, Held is cut with wider spacing (D-03, D-04 repaired since); at 400% nothing runs out sideways

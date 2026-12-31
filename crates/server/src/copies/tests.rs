@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
+use papers::{Buyer, Line, Money, Paper, PaperKind, Seller};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use tempfile::TempDir;
@@ -463,11 +464,11 @@ async fn threat_text_as_code_in_the_tax_archive(db: PgPool) {
 }
 
 const EVERYTHING: &str = "/api/staff/downloads/everything.zip";
+const ASK: &str = "/api/staff/downloads/everything";
 
 /// The cookie that an owner gets for a fresh code.
 async fn pass(kit: &Kit, owner: &As) -> String {
-    let address = "/api/staff/downloads/everything";
-    let request = kit.request(Method::POST, address, owner, Uuid::now_v7());
+    let request = kit.request(Method::POST, ASK, owner, Uuid::now_v7());
     let answer = kit
         .answer(request.body(Body::empty()).expect("request"))
         .await;
@@ -492,10 +493,7 @@ async fn threat_stolen_session_does_not_open_the_data_of_everybody(db: PgPool) {
         panic!("a session with codes")
     };
     let stolen = As::Staff(token.clone());
-    for (method, address) in [
-        (Method::GET, EVERYTHING),
-        (Method::POST, "/api/staff/downloads/everything"),
-    ] {
+    for (method, address) in [(Method::GET, EVERYTHING), (Method::POST, ASK)] {
         let answer = kit.send(method, address, &stolen, Uuid::now_v7(), Value::Null);
         let (status, body) = answer.await;
         assert_eq!(
@@ -555,4 +553,85 @@ async fn fr_62_the_owner_downloads_everything(db: PgPool) {
     assert!(!read("spreadsheets/log.csv").is_empty());
     let log = "select count(*) from activity_log where action = 'everything.downloaded'";
     assert_eq!(kit.count(log).await, 1);
+}
+
+/// A paper of which only the content is read.
+fn drawable(kit: &Kit) -> Paper {
+    let nothing = Money::new(0, 2);
+    Paper {
+        kind: PaperKind::PaymentReceipt,
+        number: None,
+        date: "1 March 2027".into(),
+        made_at: kit.app.clock.now(),
+        seller: Seller {
+            registered_name: "Sample Courts Inc.".into(),
+            trade_name: "Sample Courts".into(),
+            tin: "000-000-000-00000".into(),
+            address: "1 Sample Street, Makati City".into(),
+        },
+        buyer: Buyer {
+            name: "Ana".into(),
+            company: None,
+        },
+        lines: vec![Line {
+            text: "Court 2".into(),
+            hours: 1,
+            price: nothing,
+            amount: nothing,
+        }],
+        before_vat: nothing,
+        discount: None,
+        vat: nothing,
+        total: nothing,
+        payments: vec![],
+        approvals: None,
+        paper_invoice: None,
+        corrects: None,
+        sample: true,
+        reprint: false,
+    }
+}
+
+/// In the seconds after an approval or a restore a paper has no PDF yet, and one that is broken never gets one.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_62_no_paper_is_left_out_without_a_word(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    sale(&kit, "2027-03-01").await;
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let before = pass(&kit, &carla).await;
+    let mut admin = kit.admin.acquire().await.expect("admin");
+    let free = "set session_replication_role = replica; delete from document_file";
+    sqlx::raw_sql(free)
+        .execute(&mut *admin)
+        .await
+        .expect("gone");
+
+    // It cannot be drawn: the page says so, and a download that is already allowed breaks off.
+    let answer = kit.send(Method::POST, ASK, &carla, Uuid::now_v7(), Value::Null);
+    let (status, body) = answer.await;
+    assert_eq!(status, StatusCode::CONFLICT);
+    let message = body["message"].as_str().expect("message");
+    assert!(message.starts_with("PDFs still missing: 1."), "{message}");
+    let (status, _) = everything(&kit, &carla, &before).await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+
+    // It is only late: the download draws it, and asking for the download saves it.
+    sqlx::query("update sales_document set content = $1")
+        .bind(serde_json::to_value(drawable(&kit)).expect("content"))
+        .execute(&mut *admin)
+        .await
+        .expect("drawable");
+    let (status, bytes) = everything(&kit, &carla, &before).await;
+    assert_eq!(status, StatusCode::OK);
+    let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).expect("zip");
+    let mut file = Vec::new();
+    zip.by_name("files/invoice-000001.pdf")
+        .expect("the invoice")
+        .read_to_end(&mut file)
+        .expect("read");
+    assert!(file.starts_with(b"%PDF"));
+    let saved = "select count(*) from document_file";
+    assert_eq!(kit.count(saved).await, 0);
+    pass(&kit, &carla).await;
+    assert_eq!(kit.count(saved).await, 1);
 }

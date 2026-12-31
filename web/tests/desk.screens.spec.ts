@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import type { PaymentLine } from '../src/lib/api'
 import { momentOf } from '../src/lib/format'
-import { ANA, block, counter, decided, desk, deskDay, hits, LEO, line, MIA, payment, RAMON, reused, walkedIn } from './desk.fixtures'
+import { ANA, block, counter, decided, desk, deskDay, hits, LEO, line, MIA, payment, RAMON, REASON_NEEDED, reused, walkedIn } from './desk.fixtures'
 import { me, NOW, problem, slot, TODAY, venue } from './fixtures'
 import { never, noConnection, refuse, type Api } from './harness'
 import { screens } from './look'
@@ -294,6 +294,18 @@ screens([
       await book(page)
     },
     says: 'This time is taken. Free then: Court 3.',
+  },
+  {
+    name: 'desk-walk-in-used-before',
+    path: WALK_IN,
+    prepare: (api) => counter(api).on('POST /api/staff/walk-ins', () => refuse(400, REASON_NEEDED)),
+    open: async (page) => {
+      await page.getByLabel('Name', { exact: true }).fill('Ramon')
+      await page.getByRole('button', { name: 'GCash' }).click()
+      await page.getByRole('textbox', { name: 'Reference number' }).fill('5021 334 771 209')
+      await book(page)
+    },
+    says: 'This reference number was used on 3 Dec.',
   },
   {
     name: 'desk-walk-in-done',
