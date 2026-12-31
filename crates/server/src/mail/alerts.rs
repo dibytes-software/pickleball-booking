@@ -79,10 +79,7 @@ pub async fn waited_long(app: &App) -> Result<(), Problem> {
 pub async fn todays_bookings(app: &App) -> Result<(), Problem> {
     let now = app.clock.now();
     let mut tx = app.db.begin().await?;
-    let open = sqlx::query_scalar!(r#"select opened_at is not null as "open!" from venue"#)
-        .fetch_optional(&mut *tx)
-        .await?;
-    if open != Some(true) {
+    if !venue::is_open(&mut tx).await? {
         return Ok(());
     }
     let opening = venue::opening(&mut tx).await?;

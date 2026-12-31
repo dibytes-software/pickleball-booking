@@ -14,11 +14,11 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::settle::{self, Open};
-use super::{Standing, input, not_possible, optional, standing_of, tell};
+use super::{Standing, input, not_possible, standing_of, tell};
 use crate::activity::{By, Entry};
 use crate::auth::Me;
 use crate::desk::counter::Change;
-use crate::error::{At, Sent, check};
+use crate::error::{At, Sent, check, optional};
 use crate::once::Once;
 use crate::{App, Problem, sales};
 

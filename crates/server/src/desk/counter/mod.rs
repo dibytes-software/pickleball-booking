@@ -31,6 +31,7 @@ pub use day::{DeskDay, DeskHour, HourPrice, day};
 pub use record::{
     BookingRecord, Closed, EmailLine, PaymentOfBooking, SettleLine, record, settle_lines,
 };
+pub use walk_in::{Paper, cite};
 
 pub fn routes(routes: Routes) -> Routes {
     use Who::Staff;
