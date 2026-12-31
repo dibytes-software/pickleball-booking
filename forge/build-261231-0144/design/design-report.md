@@ -10,7 +10,7 @@ and the open rows of the mechanical scan. All three high findings have a small r
 |---|---|---|
 | Open findings, critical or high | 0 critical, 3 high | fails |
 | Mechanical scan | SLOP 208, SLOP_GATE FAIL | fails |
-| Motion | the press of a button is not seen by the scanner | fails |
+| Motion | not checked by the scan any more, see its limit below | two tests |
 | DESIGN.md | valid | passes |
 | Expert score | 26 of 40, Acceptable | passes |
 | Pictures and fonts of the app | valid | passes |
@@ -93,8 +93,12 @@ The only exception in use is `--ignore gradient-text`, as the row `design-floor`
 in the scanner's browser only, because it refuses the scanner's own style. Every row with its pages is in `scan.txt`.
 Until the scan is clean the test `design_scan` is skipped and proves no row.
 
-The press is real: `web/tests/home.spec.ts` holds the button down and sees 80 ms and one pixel, and nothing with reduced
-motion. The scanner knows the triggers click, hover, focus and load, and none that holds.
+**A limit of the scan: it checks no motion.** The one motion of the app is the press of a button. It is real: the test
+`[design-motion]` in `web/tests/home.spec.ts` (line 103) holds the button down and sees one pixel in 80 ms, and nothing with
+reduced motion. `web/tests/keyboard.spec.ts` books with the keyboard under reduced motion. The scanner knows the triggers
+click, hover, focus and load, and none that holds, so it reported the press as missing (the 4 above). For that reason the
+entry was taken out of `web/assets/manifest.json` after this scan. With an empty list the scanner and the verdict say
+nothing about motion. The row `design-motion` names the scanner too; for that part only the two tests stand as proof.
 
 ## What is open
 
