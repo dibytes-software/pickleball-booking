@@ -101,7 +101,7 @@ test('a list for the bookkeeper is asked for with its days and named after them'
 test('the sales list on paper has the rows of the file and their total, on A4 in landscape, and nothing else of the page', async ({ page, api }) => {
   const names = 'Date,Document,Number,Corrects invoice,Paper invoice number,Paper invoice date,Customer,TIN,Address,Description,Price before VAT,Discount,Net sales,Sales with VAT,Sales free of VAT,VAT,Total,Booking code'
   const sale = '2027-02-01,Invoice,000001,,,,"Reyes, Ana ""Annie""",123-456-789-00000,"1 Sample Street\nMakati",Court 2,357.14,0.00,357.14,357.14,0.00,42.86,400.00,KT7-42Q'
-  const back = (number: number) => `2027-02-02,Credit memo,${String(number).padStart(6, '0')},000001,,,'=1+1,,,Rain,-133.93,0.00,-133.93,-133.93,0.00,-16.07,-150.00,KT7-42Q`
+  const back = (number: number) => `2027-02-02,Credit memo,${String(number).padStart(6, '0')},000001,,,'=1+1,,,Rain,-133.93,0.00,-133.93,-133.93,0.00,-16.07,-150.00,WMW-MWM`
   clerk(api)
     .on('GET /api/staff/me', carla())
     .on('GET /api/staff/success', { from: '2027-03-01', to: '2027-03-03', numbers: [] })
@@ -136,6 +136,16 @@ test('the sales list on paper has the rows of the file and their total, on A4 in
   expect(rows[2].slice(6, 10)).toEqual(['Reyes, Ana "Annie"', '123-456-789-00000', '1 Sample Street\nMakati', 'Court 2'])
   expect(rows[3]).toEqual(back(1).split(','))
   expect(rows[525]).toEqual(['Total', '', '', '', '', '', '', '', '', '', '-69286.46', '0.00', '-69286.46', '-69286.46', '0.00', '-8313.54', '-77600.00', ''])
+  // on the 281 mm of the paper a booking code has one line; the widest of all breaks, because the edge would cut it off
+  await page.setViewportSize({ width: 1062, height: 700 })
+  const codes = list.locator('td:nth-child(18)').evaluateAll((all) =>
+    all.slice(0, 2).map((cell) => {
+      const text = document.createRange()
+      text.selectNodeContents(cell)
+      return { lines: text.getClientRects().length, cut: cell.scrollWidth > cell.clientWidth }
+    }),
+  )
+  expect(await codes).toEqual([{ lines: 1, cut: false }, { lines: 2, cut: false }])
   // the page itself says A4 in landscape
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
   const sizes = [...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)/g)].map(([, width, height]) => [Number(width), Number(height)])

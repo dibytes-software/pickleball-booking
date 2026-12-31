@@ -4,7 +4,7 @@ import type { Day, VenueDetails } from '@/lib/api'
 import { add, dayWithYear } from '@/lib/format'
 
 /** How much of the page each column of sales.csv gets, in percent. */
-const WIDTHS = [5.4, 4.9, 4, 4, 4.4, 5.4, 6.5, 8, 6.2, 10.3, 5.4, 4.7, 5.4, 5.4, 4.7, 5, 5.4, 4.9]
+const WIDTHS = [5.4, 4.9, 4, 4, 4.4, 5.4, 6.5, 8, 6.2, 9.4, 5.4, 4.7, 5.4, 5.4, 4.7, 5, 5.4, 5.8]
 /** "Price before VAT" to "Total". owner.css puts the same columns on the right. */
 const isAmount = (column: number) => column >= 10 && column <= 16
 

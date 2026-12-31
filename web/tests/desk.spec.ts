@@ -484,6 +484,33 @@ test('[screen-desk] a walk-in with a number that was used before asks why, until
   expect(sent()).toEqual([undefined, undefined, 'Paid twice, both arrived', 'Paid twice, both arrived'])
 })
 
+for (const [width, height] of [[1280, 800], [1280, 600], [390, 844], [360, 640]]) {
+  test(`[screen-desk] at ${width} by ${height} the foot of a walk-in stays in view and never covers what has the focus, also with a message in it`, async ({ page, api }) => {
+    const message = 'This time is taken. Free then: Court 2, Court 3, Court 4, Court 5.'
+    counter(api).on('POST /api/staff/walk-ins', () => refuse(409, problem('taken', message, { data: deskDay() })))
+    await page.setViewportSize({ width, height })
+    await page.goto('/staff?panel=walk-in')
+    const panel = page.getByRole('dialog')
+    const name = panel.getByLabel('Name', { exact: true })
+    await name.fill('Ramon')
+    await expect(panel.getByRole('button', { name: /is paid, book/ })).toBeInViewport({ ratio: 1 })
+    await name.press('Enter')
+    await expect(panel.getByText(message)).toBeInViewport({ ratio: 1 })
+    const covered = () => page.evaluate(() => {
+      const [on, foot] = [document.activeElement!, document.querySelector('.panel .foot')!]
+      if (!on.closest('.panel') || foot.contains(on) || foot.compareDocumentPosition(on) & Node.DOCUMENT_POSITION_FOLLOWING) return ''
+      return on.getBoundingClientRect().bottom > foot.getBoundingClientRect().top ? on.outerHTML.slice(0, 120) : ''
+    })
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await name.focus()
+      for (let i = 0; i < 30; i++) {
+        await page.keyboard.press(key)
+        expect(await covered(), `${key} ${i}`).toBe('')
+      }
+    }
+  })
+}
+
 test('[screen-desk] a sale on paper from an earlier day carries its number and its date', async ({ page, api }) => {
   counter(api)
     .on('POST /api/staff/walk-ins', walkedIn())
