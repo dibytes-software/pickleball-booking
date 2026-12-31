@@ -35,6 +35,8 @@ test('[FR-12] a link that cannot be guessed opens one booking; within 10 seconds
   const code = await bookingCode(ana)
   await expect(ana.getByRole('main')).toContainText('Tonight, 7 to 8 PM')
   await expect(ana.getByRole('img', { name: `QR code for the door, booking code ${code}` })).toBeVisible()
+  // Until the paper is made, within seconds, her page says that it is being printed. The email leaves with it.
+  await expect.poll(() => subjects(person.email)).toHaveLength(2)
   const receipt = await download(ana, 'Save payment receipt')
   expect(receipt.name).toBe('payment-receipt.pdf')
   expect(receipt.bytes.subarray(0, 5).toString()).toBe('%PDF-')
