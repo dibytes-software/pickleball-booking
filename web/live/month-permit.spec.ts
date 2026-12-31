@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { buysOnline, card, moneyBack, papers, sells } from './desk'
 import { expect, test } from './players'
 import { newSystem, rowsOf, setClock, sql, textOf } from './program'
-import { approveButton, asOwner, atDesk, CERTIFICATE, download, openPayment, payment, paysOnline, PERMIT, pressWithCode, startInvoices, type Owner } from './staff'
+import { approveButton, asOwner, atDesk, CERTIFICATE, download, openPayment, payment, paysOnline, PERMIT, pressWithCode, startInvoices, typesPaperNumber, type Owner } from './staff'
 
 // From July 2027 on, each test on new systems with the test venue. SC-14 ends in October, so the file after this one
 // has to begin on a new system too.
@@ -126,9 +126,9 @@ test('[SC-14] getting the BIR approvals: Carla prints the samples and the log, t
   const { person: ana } = await paysOnline(visit, 'Ana Reyes', '2027-07-08 19:00', { court: 2 })
   let ben = await atDesk(visit)
   await openPayment(ben, 'Ana Reyes')
-  await ben.getByLabel('Paper invoice, now or later').fill('000123')
   await approveButton(ben).click()
   await expect(payment(ben)).toContainText('Approved: Ana Reyes')
+  await typesPaperNumber(ben, '000123')
   await expect.poll(() => filesOf(ana.email)).toEqual(['payment-receipt.pdf'])
 
   // Thursday 5 August: 20 working days later the papers have come back. Sales go on with paper invoices.

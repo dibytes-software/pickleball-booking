@@ -4,10 +4,11 @@ import { bookAddress, expect, h1, hold, someone, subjects, test } from './player
 import { answers, cleanUp, newSystem, rowsOf, sql, textOf } from './program'
 import { approve, asOwner, chooseReason, download, paysOnline, pressWithCode, rejectButton, startInvoices } from './staff'
 
-// A PostgreSQL 18 of its own with nothing in it, as Carla gets one at another company.
+// A PostgreSQL 18 of its own with nothing in it, as Carla gets one at another company. On the computer's own network: a
+// network card of its own would change the network 2 seconds later, and the browser would drop what it is loading.
 const EMPTY = 'postgres://postgres:ci-only@localhost:5434/postgres'
 test.beforeAll(() => {
-  execFileSync('docker', ['run', '-d', '--rm', '--name', 'elsewhere', '-e', 'POSTGRES_PASSWORD=ci-only', '-p', '5434:5432', 'postgres:18'])
+  execFileSync('docker', ['run', '-d', '--rm', '--name', 'elsewhere', '--network', 'host', '-e', 'PGPORT=5434', '-e', 'POSTGRES_PASSWORD=ci-only', 'postgres:18'])
 })
 test.afterAll(() => {
   execFileSync('docker', ['rm', '-f', 'elsewhere'])
