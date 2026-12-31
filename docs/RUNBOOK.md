@@ -114,13 +114,18 @@ At UptimeRobot, add an HTTP(s) monitor named `site` for `https://<your address>/
    npm install --no-save railway@3.26.0
    railway login
    railway init --name pickleball-booking
-   railway config plan
+   railway environment new test-copy
    ```
 
-   The plan must show a service `app` and a database `postgres`, both in Singapore. Then run `railway config apply`.
-2. In the project at railway.com, under **Settings**, **Environments**, the two environments must be named exactly `test-copy` and `live`. If one is missing, add it. Choose it with `railway environment test-copy`, then plan and apply. The plan must say which environment it is for.
+2. Railway names the first environment `production`. In the project at railway.com, under **Settings**, **Environments**, rename it to `live`. The two names must be exactly `test-copy` and `live`. Railway must also be allowed to read the code. Two things are needed: the GitHub account that your Railway account is linked to can read the repository `dibytes-software/pickleball-booking`, and Railway's app (https://github.com/apps/railway-app) is installed in `dibytes-software` for this repository. Then run:
+
+   ```powershell
+   railway config plan --environment test-copy
+   ```
+
+   The plan must name the right environment and show a service `app` and a database `postgres`, both new. Then run `railway config apply --environment test-copy`. If it says that changes failed, plan again: it shows what is still missing. If that is only the source of `app`, Railway may not read the code yet. Until it can, a version goes up by hand, from a fresh copy of the branch `test-copy`: `railway up --environment test-copy --service app`.
 3. Workspace, **Usage**, **Usage limits**: set the email alert to 16 dollars. That is 80% of the 20 dollars included. Leave the hard limit empty, because it would switch the site off.
-4. Service `postgres`, **Backups**: choose **Enable PITR**, which lets you go back to any minute of the last 4 weeks. Keep daily and weekly backups on. Do not turn on monthly ones: they are kept for 89 days, and people must be forgotten within 30.
+4. Service `postgres`, **Backups**: choose **Enable PITR**, which lets you go back to any minute of the last 4 weeks. After that, look at the schedule. Railway turns on daily, weekly and monthly backups by itself, and again when you enable PITR. Keep daily and weekly, and turn monthly off: those are kept for 89 days, and people must be forgotten within 30. In PowerShell: `railway postgres pitr schedule set --daily --weekly --service postgres`. PITR keeps its data in a bucket named `Postgres-PITR`. The name of the environment must be in the list `history` in `.railway/railway.ts`. Never apply a plan that says "Delete bucket Postgres-PITR".
 5. Service `postgres`, **Settings**, **Networking**: there must be no public access. The database can then not be reached from the internet.
 
 ### G. The settings

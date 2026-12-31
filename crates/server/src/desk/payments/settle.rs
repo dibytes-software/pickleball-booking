@@ -103,10 +103,7 @@ pub(super) async fn finish(db: &mut PgConnection, booking: Uuid) -> sqlx::Result
 
 /// What the newest invoice of a booking still stands for after its credit memos. `None`: nothing was invoiced, or
 /// all of it was cancelled.
-pub(super) async fn sale_left(
-    db: &mut PgConnection,
-    booking: Uuid,
-) -> sqlx::Result<Option<Amounts>> {
+pub async fn sale_left(db: &mut PgConnection, booking: Uuid) -> sqlx::Result<Option<Amounts>> {
     let sale = sqlx::query!(
         r#"select d.listed - coalesce(sum(m.listed), 0) as "listed!",
              d.before_vat - coalesce(sum(m.before_vat), 0) as "before_vat!",
