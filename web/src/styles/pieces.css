@@ -9,6 +9,7 @@ html:has(dialog:modal) { overflow: hidden }
 .bz-btn { text-align: center; transition-property: transform } /* only the press moves, no shadow when an answer arrives (DESIGN.md, Motion) */
 @media (prefers-reduced-motion: reduce) { .bz-btn:not(:disabled):active { transform: none } }
 .bz-btn[aria-disabled="true"] { cursor: progress }
+.bz-cream .bz-btn.bz-cream:enabled { border: 2px solid var(--green) } /* paper on paper: the chosen piece needs an edge */
 .bz-btn.wide { width: 100%; min-height: 54px }
 .hairline { border-top: 1px solid color-mix(in srgb, var(--edge) 45%, #0000) }
 
@@ -23,16 +24,18 @@ main { grid-template-columns: minmax(0, 1fr) } /* nothing inside makes the page 
 .test-copy { background: var(--shade); color: var(--foil); font: 500 14px/1.45 var(--font-sans); text-align: center; padding: var(--space-1) var(--space-frame); max-width: none }
 
 /* ---- the venue shows itself: its print and its visiting card lie on the felt ---- */
-.who { position: relative; height: 196px }
-.print { position: absolute; right: 4px; top: 46px; width: 216px; height: 144px; object-fit: cover; border: var(--space-2) solid var(--cream-lit); border-radius: var(--radius-stock); box-shadow: var(--shadow-stock); transform: rotate(2.5deg) }
-.name { position: absolute; left: 0; top: var(--space-frame); width: 204px; min-height: 129px; padding: var(--space-frame); align-content: center; text-align: center; transform: rotate(-3.5deg) }
+.who { position: relative; min-height: 152px; padding: var(--space-2) 0; display: grid; place-items: start }
+.print { position: absolute; right: 4px; top: 44px; width: 216px; height: 104px; object-fit: cover; border: var(--space-2) solid var(--cream-lit); border-radius: var(--radius-stock); box-shadow: var(--shadow-stock); transform: rotate(2.5deg) }
+.name { position: relative; width: 204px; min-height: 112px; padding: var(--space-frame); align-content: center; text-align: center; transform: rotate(-3.5deg) }
 .name .wordmark { font-size: 30px; overflow-wrap: anywhere }
 .name .wordmark.long { font-size: 24px }
 .mine { position: absolute; right: 0; top: 0; z-index: 1 }
 @media (min-width: 1024px) {
   .home { max-width: 1160px; grid-template-columns: minmax(0, 1fr) 480px; column-gap: var(--space-5); padding-top: var(--space-4); align-items: start }
-  .home > .foot { grid-column: 1 / -1 }
-  .home .who { height: 460px }
+  .home > main { grid-area: 1 / 2 / span 2; padding-top: var(--space-5) } /* "My booking" lies above it */
+  .home { grid-template-rows: auto 1fr }
+  .home .who { min-height: 460px }
+  .home .mine { right: calc(-480px - var(--space-5)) }
   .home .print { width: 540px; height: 360px; right: 0; top: 72px }
   .home .name { width: 320px; min-height: 202px }
   .home .name .wordmark { font-size: 44px }
@@ -42,7 +45,11 @@ main { grid-template-columns: minmax(0, 1fr) } /* nothing inside makes the page 
 /* ---- pieces to choose from ---- */
 .choice { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap }
 .choice > .bz-btn { flex: 1 1 auto; padding: 0 var(--space-2); white-space: nowrap }
+.choice > [data-day] { padding: 0 var(--space-1) } /* all three in one row at 360 pixels */
 .choice.even { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)) }
+/* two buttons side by side, one under the other where it is narrow */
+.pair { display: flex; flex-wrap: wrap; gap: var(--space-2) }
+.pair > .bz-btn { flex: 1 1 auto; white-space: nowrap }
 .hours { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2) }
 .bz-btn.hour { flex-direction: column; gap: var(--space-1); min-height: 66px; padding: 0 }
 .hour b { font: 500 24px/1 var(--font-serif) }
@@ -65,6 +72,7 @@ main { grid-template-columns: minmax(0, 1fr) } /* nothing inside makes the page 
 .file > [type="file"]:focus-visible + label { outline: 2px solid var(--green); outline-offset: 3px }
 .file > [aria-invalid="true"] + label { border-width: 3px }
 .file > div:empty { display: none }
+.file canvas { max-width: 100%; max-height: 120px; border: 1px solid var(--edge); border-radius: var(--radius-stock) }
 
 /* off: only a dashed outline, like a button that is off */
 .bz-check:has(:disabled) { cursor: default }

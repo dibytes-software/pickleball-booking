@@ -11,6 +11,7 @@ import { Button } from '@/ui/Button'
 import { Piece } from '@/ui/Choice'
 import { Panel } from '@/ui/Dialog'
 import { Field, useForm } from '@/ui/Field'
+import { useTyped } from '../LeaveGuard'
 import { Ledger } from '@/ui/pieces'
 import { Loading, Off, Problem, Warning } from '@/ui/states'
 import { useDayInput } from './PickSlot'
@@ -130,6 +131,7 @@ const BLOCK = z.object({ court_ids: z.string().min(1, 'Choose at least one court
 function Make({ day, view, off, onClose, onDone }: Props & { view: DeskDay; onDone: (sentence: string) => void }) {
   const client = useQueryClient()
   const form = useForm(BLOCK)
+  const typing = useTyped()
   const [area, setArea] = useState<Area>(() => {
     const now = serverNow()
     const opens = view.opens ?? 6
@@ -166,9 +168,9 @@ function Make({ day, view, off, onClose, onDone }: Props & { view: DeskDay; onDo
   const error = make.error ?? look.error
   const count = hits?.hits.length ?? 0
   return (
-    <Panel title="Block courts" form={form.ref} onClose={onClose} onSubmit={submit}>
+    <Panel title="Block courts" form={form.ref} onClose={onClose} onSubmit={submit} {...typing}>
       <AreaFields view={view} area={area} onChange={change} errors={form.errors} />
-      <Field label="Reason" name="reason" autoComplete="off" error={form.errors.reason} hint="Players read it: your court is closed because of net repair." />
+      <Field label="Reason" name="reason" autoComplete="off" error={form.errors.reason} hint="Players read it. For example: Net repair." />
       {error && Object.keys(error.fields).length === 0 && <Warning>{error.message}</Warning>}
       {hits && <Hits hits={hits} />}
       {off && <Off />}
@@ -227,6 +229,7 @@ function Change({ view, block, off, onClose, onDone }: Props & { view: DeskDay; 
     to: { day: last === 24 ? addDays(dayOf(block.ends_at), -1) : dayOf(block.ends_at), hour: last },
   }
   const [area, setArea] = useState(before)
+  const typing = useTyped()
   const done = (sentence: string) => () => {
     void client.invalidateQueries({ queryKey: ['desk'] })
     void client.invalidateQueries({ queryKey: ['blocks'] })
@@ -240,6 +243,7 @@ function Change({ view, block, off, onClose, onDone }: Props & { view: DeskDay; 
   const changed = JSON.stringify(request(area)) !== JSON.stringify(request(before))
   return (
     <Panel
+      {...typing}
       title={`Closed: ${block.reason}`}
       onClose={onClose}
       onSubmit={() => {

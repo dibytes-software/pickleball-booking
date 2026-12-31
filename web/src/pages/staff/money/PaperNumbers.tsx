@@ -100,6 +100,9 @@ function Line({ booking, date, onSaved }: { booking: BookingLine; date: Day; onS
         </p>
         <span className="amount">{peso(booking.total)}</span>
         <span className="bz-field">
+          <span className="label" aria-hidden="true">
+            Paper number
+          </span>
           <input
             name="number"
             autoComplete="off"

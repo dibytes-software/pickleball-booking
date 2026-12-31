@@ -39,7 +39,8 @@ emails_stop() {
   node ops/test/people.mjs sale 3 made-up-for-ben > "$tmp/sale"
   [ "$(ask "select state from booking where code = '$(cut -d' ' -f1 "$tmp/sale")'")" = confirmed ]
   if heard emails false; then echo "too early"; return 1; fi
-  clock "$(in_manila '+32 minutes')"
+  # The program looks at this every 2 minutes, and when it starts. So it starts again half an hour later.
+  TEST_CLOCK=$(in_manila '+32 minutes')+08:00 change_to "$program"
   wait_for heard emails false
 }
 emails_go_out() {

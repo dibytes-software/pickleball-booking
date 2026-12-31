@@ -100,6 +100,14 @@ click, hover, focus and load, and none that holds, so it reported the press as m
 entry was taken out of `web/assets/manifest.json` after this scan. With an empty list the scanner and the verdict say
 nothing about motion. The row `design-motion` names the scanner too; for that part only the two tests stand as proof.
 
+**Two more limits, each met with a small change after this scan. Neither change repairs a defect.**
+
+- `nav-no-current` compares only the path of a link and drops what follows the "?". On Settings and Setup every part has the
+  same path, so the parts that are not open looked like the open page without a mark. They now carry `aria-current="false"`,
+  which is what a screen reader took for granted before. Styles and tests ask for the value, never for the attribute alone.
+- `clipped-text` takes words that only a screen reader reads for words that are cut off. `.sr-only` in
+  `web/src/styles/index.css` now has an ellipsis, which nobody sees. A visible text that is cut off is still reported.
+
 ## What is open
 
 - The repairs of the 26 open findings, then a second look with new pictures only and a new verdict.

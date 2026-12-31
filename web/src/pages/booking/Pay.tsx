@@ -5,7 +5,7 @@ import { z } from 'zod'
 import type { PaymentAccount, PlayerBooking } from '@/lib/api'
 import { useNow } from '@/lib/clock'
 import * as fields from '@/lib/fields'
-import { accountName, dayWord, hoursLabel, minutesLeft, peso, tied } from '@/lib/format'
+import { accountName, dayWord, hoursLabel, minutesLeft, peso, tied, whole } from '@/lib/format'
 import { bookingQuery } from '@/lib/queries'
 import { useSend } from '@/lib/send'
 import { Button, CopyButton } from '@/ui/Button'
@@ -44,7 +44,7 @@ export function Pay({ booking, secret }: { booking: PlayerBooking; secret: strin
           {choice}
           <Figure
             label={`${accountName(account)} number`}
-            figure={account.account_number}
+            figure={whole(account.account_number)}
             copy={account.account_number.replace(/[\s-]/g, '')}
             what={`${accountName(account)} number`}
             note={`in the name of ${account.account_name}`}
@@ -149,8 +149,15 @@ function Proof({ account, secret, late }: { account: PaymentAccount; secret: str
       }}
     >
       {late}
-      <FileField label="Add your screenshot" name="picture" error={form.errors.picture} />
-      <Field label="Reference number" name="reference_number" autoComplete="off" autoCapitalize="characters" error={form.errors.reference_number} />
+      <FileField preview label="Add your screenshot" name="picture" error={form.errors.picture} />
+      <Field
+        label="Reference number"
+        name="reference_number"
+        autoComplete="off"
+        autoCapitalize="characters"
+        error={form.errors.reference_number}
+        hint="It stands on your screenshot, for example 5021 334 771209."
+      />
       {send.error && !send.isPending && Object.keys(send.error.fields).length === 0 && <Warning>{send.error.message}</Warning>}
       <Button type="submit" look={late ? 'quiet' : 'main-on-paper'} wide busy={send.isPending && 'Sending your proof'}>
         Send proof

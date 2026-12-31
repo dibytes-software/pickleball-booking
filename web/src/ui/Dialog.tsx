@@ -9,6 +9,8 @@ type DialogProps = {
   onSubmit?: (event: SubmitEvent<HTMLFormElement>) => void
   /** `ref` of useForm. */
   form?: Ref<HTMLFormElement>
+  /** Something in the form of a Panel was changed. */
+  onChange?: () => void
 }
 
 // The browser's own <dialog> keeps the focus inside and gives it back. Radix's dialog, select and menu add a <style>
@@ -49,7 +51,7 @@ export function Dialog({ title, children, onClose, onSubmit, form }: DialogProps
 }
 
 /** Cream at the right edge, for a longer form while the page stays in view and in use. */
-export function Panel({ title, children, onClose, onSubmit, form }: DialogProps) {
+export function Panel({ title, children, onClose, onSubmit, form, onChange }: DialogProps) {
   const ref = useDialog(false)
   const id = useId()
   const close = useEffectEvent(onClose)
@@ -62,7 +64,7 @@ export function Panel({ title, children, onClose, onSubmit, form }: DialogProps)
   }, [ref])
   return (
     <dialog ref={ref} className="panel bz-card bz-cream" aria-labelledby={id}>
-      <Paper className="letter-paper" onSubmit={onSubmit} form={form}>
+      <Paper className="letter-paper" onSubmit={onSubmit} form={form} onChange={onChange}>
         <h2 className="heading" id={id}>
           {title}
         </h2>
@@ -72,11 +74,12 @@ export function Panel({ title, children, onClose, onSubmit, form }: DialogProps)
   )
 }
 
-const Paper = ({ onSubmit, form, className, children }: Pick<DialogProps, 'onSubmit' | 'form' | 'children'> & { className: string }) => (
+const Paper = ({ onSubmit, onChange, form, className, children }: Pick<DialogProps, 'onSubmit' | 'onChange' | 'form' | 'children'> & { className: string }) => (
   <form
     ref={form}
     noValidate
     className={className}
+    onChange={onChange}
     onSubmit={(event) => {
       event.preventDefault()
       onSubmit?.(event)

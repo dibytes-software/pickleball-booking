@@ -12,7 +12,9 @@ test('[FR-47] one tap from the first page: name, address, phone, email, prices, 
   await expect(page.getByText('12 Sample Street, Quezon City')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Call the venue, 0917 000 0000' })).toHaveAttribute('href', 'tel:09170000000')
   await expect(page.getByRole('link', { name: 'hello@venue.example' }).first()).toHaveAttribute('href', 'mailto:hello@venue.example')
-  const prices = page.getByRole('table')
+  await expect(page.getByText('One court, one hour, VAT included.')).toBeVisible()
+  await expect(page.locator('.bz-ledger > div')).toHaveText(['Mon to Sun6 AM to 11 PM'])
+  const prices = page.getByRole('table', { name: 'Prices' })
   await expect(prices.getByRole('row')).toHaveText([
     'WhenOne hour',
     'Monday to Friday6 AM to 4 PM₱300.00',
@@ -24,6 +26,15 @@ test('[FR-47] one tap from the first page: name, address, phone, email, prices, 
   await expect(page.getByText('Tell the counter, call us or write to us. We answer within 7 days.')).toBeAttached()
   await expect(page.getByRole('heading', { name: 'How we use your details' })).toBeAttached()
   await expect(page.getByText('If we corrected your name, the old and the new one stand in it')).toBeAttached()
+})
+
+test('days in a row with the same hours are one line, and "See free courts" leads to the first page', async ({ page, api }) => {
+  const opening_hours = [2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, opens: weekday === 7 ? 8 : 6, closes: 23 }))
+  api.on('GET /api/venue', venue({ opening_hours })).on(`GET /api/days/${TODAY}`, tonight())
+  await page.goto('/about')
+  await expect(page.locator('.bz-ledger > div')).toHaveText(['MonClosed', 'Tue to Sat6 AM to 11 PM', 'Sun8 AM to 11 PM'])
+  await page.getByRole('link', { name: 'See free courts' }).click()
+  await expect(page).toHaveURL('/')
 })
 
 test('[FR-4] "How we use your details" leads right to that part', async ({ page, api }) => {

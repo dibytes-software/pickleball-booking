@@ -8,7 +8,7 @@ import { Check, Field } from '@/ui/Field'
 import { COMPANY, CompanyFields, companyOf } from '../../extras'
 import { Act, type ActProps } from './Act'
 
-const CONTACT = z.object({ name: fields.personName, email: fields.maybe(fields.email), mobile: fields.maybe(fields.mobile) })
+const CONTACT = z.object({ name: fields.theirName, email: fields.maybe(fields.email), mobile: fields.maybe(fields.mobile) })
 
 export function Contact({ record, ...rest }: ActProps) {
   const { code, name } = record.booking
@@ -89,7 +89,7 @@ export function Reverse({ record, ...rest }: ActProps) {
   )
 }
 
-const INVOICE = z.object({ name: fields.personName, reason: fields.reason, ...COMPANY })
+const INVOICE = z.object({ name: fields.theirName, reason: fields.reason, ...COMPANY })
 
 export function CorrectInvoice({ record, ...rest }: ActProps) {
   const [company, setCompany] = useState(record.company !== null)
