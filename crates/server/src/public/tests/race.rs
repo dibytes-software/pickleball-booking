@@ -1,10 +1,11 @@
-//! Many players at the same moment: 64 requests for one court hour, 100 rounds, in four parts that run side by side.
+//! Many people at the same moment: 64 requests for one court hour, 100 rounds, in four parts that run side by side.
 
 use std::ops::Range;
 
 use axum::http::StatusCode;
 use futures_util::FutureExt;
 use futures_util::future::join_all;
+use jiff::SignedDuration;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
@@ -12,27 +13,54 @@ use super::proofs::prove;
 use super::{held, hold_from, link, player, refusal, with};
 use crate::testkit::{Kit, manila};
 
-/// Each round is about another hour, and nobody plays in two rounds, so only the race decides.
+/// Each round is about another hour, and nobody plays in two rounds, so only the race decides. Among the 64 are a block
+/// and 15 or 16 walk-ins; the others are players.
 async fn rounds(db: PgPool, rounds: Range<usize>) {
     let kit = Kit::venue(db).await;
+    let ben = kit.sign_in("Ben").await;
     let count = rounds.len() as i64;
+    let mut blocks = 0;
     for round in rounds {
         let hour = format!("2027-03-{:02} {:02}:00", 2 + round / 17, 6 + round % 17);
+        let start = manila(&hour);
+        let end = start + SignedDuration::from_hours(1);
+        let area = json!({"court_ids": [2], "starts_at": start, "ends_at": end});
+        let look = kit.post("/api/staff/blocks/look", &ben, area.clone());
+        let block = with(
+            area,
+            json!({"reason": "rain", "seen": look.await.1["seen"]}),
+        );
+        let sale = json!({"court_id": 2, "hours": [start], "name": "Leo", "method": "cash"});
+        // The block stands at another place in each round, so that it is among the first now and then.
+        let place = round % 64;
         let all = join_all((0..64).map(|n| {
-            let kit = &kit;
+            let (kit, ben, block, sale) = (&kit, &ben, block.clone(), sale.clone());
             let form = player(kit, round * 64 + n, 2, &[&hour]);
-            async move { hold_from(kit, &format!("10.{round}.{n}.1"), &form).await }
+            async move {
+                if n == place {
+                    kit.post("/api/staff/blocks", ben, block).await
+                } else if n % 4 == 0 {
+                    kit.post("/api/staff/walk-ins", ben, sale).await
+                } else {
+                    hold_from(kit, &format!("10.{round}.{n}.1"), &form).await
+                }
+            }
         }))
         .await;
         let worked = all.iter().filter(|(s, _)| *s == StatusCode::OK).count();
         assert_eq!(worked, 1, "round {round}");
-        for answer in all.iter().filter(|(s, _)| *s != StatusCode::OK) {
-            assert_eq!(refusal(answer), (409, "taken"), "round {round}");
+        blocks += i64::from(all[place].0 == StatusCode::OK);
+        for (n, answer) in all.iter().enumerate() {
+            let why = if n == place { "hits_changed" } else { "taken" };
+            let right = answer.0 == StatusCode::OK || refusal(answer) == (409, why);
+            assert!(right, "round {round}, number {n}: {answer:?}");
         }
     }
     // Nothing is left of those who were slower.
-    assert_eq!(kit.count("select count(*) from booking").await, count);
-    assert_eq!(kit.count("select count(*) from booking_line").await, count);
+    let sold = count - blocks;
+    assert_eq!(kit.count("select count(*) from block").await, blocks);
+    assert_eq!(kit.count("select count(*) from booking").await, sold);
+    assert_eq!(kit.count("select count(*) from booking_line").await, sold);
     assert_eq!(kit.count("select count(*) from court_hour").await, count);
     assert_eq!(kit.count("select count(*) from request").await, count);
 }
