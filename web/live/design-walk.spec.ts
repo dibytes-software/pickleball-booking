@@ -24,19 +24,20 @@ const step = async (name: string, act: () => Promise<unknown>) => {
 }
 const PHONE = { viewport: { width: 360, height: 640 }, isMobile: true, hasTouch: true }
 
+// a full-page picture changes the size of the window and loses the forced colours, so the window is as tall as the page
+const forced = async (page: Page, name: string, width: number) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' })
+  await page.waitForTimeout(700)
+  await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) })
+  await page.emulateMedia({ forcedColors: null })
+  await page.emulateMedia({ forcedColors: 'active' })
+  await see(page, `f-${name}`)
+}
+
 test('walk', async ({ visit }) => {
   test.setTimeout(12 * 60_000)
   const { ben, booked, checking, paying, reused, record } = await evening(visit)
 
-  // a full-page picture changes the size of the window and loses the forced colours, so the window is as tall as the page
-  const forced = async (page: Page, name: string, width: number) => {
-    await page.emulateMedia({ forcedColors: 'active', colorScheme: 'dark' })
-    await page.waitForTimeout(700)
-    await page.setViewportSize({ width, height: await page.evaluate(() => document.documentElement.scrollHeight) })
-    await page.emulateMedia({ forcedColors: null })
-    await page.emulateMedia({ forcedColors: 'active' })
-    await see(page, `f-${name}`)
-  }
   await step('forced', async () => {
     for (const [name, address] of [['home', '/'], ['pay', paying], ['checking', checking], ['yours', booked], ['book', bookAddress('2027-03-05 22:00', 2)]]) {
       await forced(await visit(address, { viewport: { width: 390, height: 844 } }), name, 390)
