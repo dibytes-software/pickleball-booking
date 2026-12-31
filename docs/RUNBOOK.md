@@ -245,6 +245,8 @@ You need `copies-key.txt` from the safe, and Git Bash, which came with Git.
    ```
 
    Or leave out steps 2 and 3 and take the newest folder in `nightly` from the computer in the Philippines. Nightly copies also hold the invoice files of this month.
+
+   **If a stranger may have had the keys of the storage,** take the copy from the computer in the Philippines, from a night before that. Step 5 sees whether a copy is complete, not who made it.
 4. Get an empty database. At Railway: **Create**, **Database**, **PostgreSQL**. Then **Settings**, **Networking**, **Public access**, for this hour only. Its address is in `DATABASE_PUBLIC_URL`. For practice, the PostgreSQL on your own computer is enough: `createdb -U postgres practice`.
 5. Run:
 

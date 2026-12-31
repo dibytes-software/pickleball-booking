@@ -71,7 +71,7 @@ Reading a package's source is free: `~/.cargo/registry/src/*/<name>-<version>/`.
 - Locks are taken in this order, always: booking and its payment, `court_hour`, `number_series`, `activity_log`.
 - Tests stand in `#[cfg(test)] mod tests` inside the server crate, not in `tests/`, so that there is one program to link.
 - A request that a page repeats by itself carries `Background: 1` and does not keep anyone signed in.
-- A change to a table is a new file in `migrations/`, numbered on. Files that are on `main` stay as they are. Creating an index on a filled table needs `concurrently` and `-- no-transaction` as the first line.
+- A change to a table is a new file in `migrations/`, numbered on. Files that are on `main` stay as they are. Creating an index on a filled table needs `concurrently` and `-- no-transaction` as the first line. The app may change and delete the rows of every new table (`0005_rights.sql`); one with records for the tax office has to take that away itself: `revoke update, delete, truncate on … from booking_app`.
 
 ## Tests
 
