@@ -47,9 +47,9 @@ export function Answer({ said, code, onDone, onSeen, onClose }: {
     )
   }
   return (
-    <Card on="navy">
+    <Card on="cream">
       <div className="warn grid gap-2">
-        <h2 className="title">Not checked in</h2>
+        <h2 className="title">{answer === 'already_in' ? 'Already checked in' : 'Not checked in'}</h2>
         <p className="heading">{sentence}</p>
         {NEXT[answer] && <p>{NEXT[answer]}</p>}
         <p>

@@ -1,3 +1,4 @@
+import type { Request } from '@playwright/test'
 import type { CloseSettleRequest, ContactRequest, MoveRequest, RefundRequest } from '../src/lib/api'
 import { momentOf } from '../src/lib/format'
 import { bookingLine, counter, desk } from './desk.fixtures'
@@ -5,7 +6,8 @@ import { problem, slot, TODAY } from './fixtures'
 import { expect, never, noConnection, nothing, refuse, test } from './harness'
 import { after, ANAS, anas, leos, LEOS, page as pageOf, RAMONS, signedIn } from './record.fixtures'
 
-const LIST = 'GET /api/staff/bookings'
+const LIST = 'POST /api/staff/bookings/find'
+const asked = (request: Request) => request.postDataJSON() as { q?: string; day?: string; after?: string }
 const ONE = 'GET /api/staff/bookings/KT7-42Q'
 const DESK = 'GET /api/staff/desk'
 const SETTLE = 'GET /api/staff/to-settle'
@@ -14,7 +16,7 @@ const many = (from: number) => Array.from({ length: 50 }, (_, count) => bookingL
 
 test('[screen-find] typing searches by itself, the way back from a booking keeps the search, and no address holds it', async ({ page, api }) => {
   signedIn(api)
-    .on(LIST, (request) => pageOf(new URL(request.url()).searchParams.get('q') === 'ana cruz' ? [CRUZ] : [CRUZ, bookingLine()]))
+    .on(LIST, (request) => pageOf(asked(request).q === 'ana cruz' ? [CRUZ] : [CRUZ, bookingLine()]))
     .on('GET /api/staff/bookings/AN2-6CR', anas({ booking: CRUZ }))
   await page.goto('/staff/bookings')
   await expect(page.getByRole('list', { name: 'Bookings' }).getByRole('link')).toHaveCount(2)
@@ -28,10 +30,28 @@ test('[screen-find] typing searches by itself, the way back from a booking keeps
   await expect(page.getByLabel('Find a booking')).toHaveValue('ana cruz')
   await expect(page.getByRole('list', { name: 'Bookings' }).getByRole('link')).toHaveCount(1)
   await expect(page).toHaveURL('/staff/bookings')
+  expect(api.calls.map(({ request }) => request.url()).filter((url) => /cruz/i.test(url))).toEqual([]) // the host may keep addresses
+})
+
+test('[screen-find] a search that is still on its way finds nothing yet, and says so when the connection goes meanwhile', async ({ page, api }) => {
+  let answer: (said: object) => void = () => {}
+  const waits = new Promise<object>((resolve) => (answer = resolve))
+  signedIn(api).on(LIST, (request) => (asked(request).q ? waits : pageOf([])))
+  await page.goto('/staff/bookings')
+  await expect(page.getByText('No bookings here')).toBeVisible()
+  await page.getByLabel('Find a booking').fill('cruz')
+  await page.clock.runFor(300)
+  await expect(page.getByText('Looking.')).toBeVisible()
+  await expect(page.getByText('Nothing found')).toHaveCount(0)
+  answer(noConnection())
+  await expect(page.getByRole('alert')).toHaveText('No connection. Check it and try again.')
+  api.on(LIST, pageOf([CRUZ]))
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByText('1 booking.')).toBeVisible()
 })
 
 test('[screen-find] a list comes in pages of 50, and the next page is added below', async ({ page, api }) => {
-  signedIn(api).on(LIST, (request) => (new URL(request.url()).searchParams.get('after') === '50' ? pageOf(many(51).slice(0, 7)) : pageOf(many(1), '50')))
+  signedIn(api).on(LIST, (request) => (asked(request).after === '50' ? pageOf(many(51).slice(0, 7)) : pageOf(many(1), '50')))
   await page.goto('/staff/bookings')
   await page.getByLabel('Find a booking').fill('player')
   await page.clock.runFor(300)
@@ -45,7 +65,7 @@ test('[screen-find] a list comes in pages of 50, and the next page is added belo
 })
 
 test('[screen-find] nothing found: the page says what to try, and one press looks on every day', async ({ page, api }) => {
-  signedIn(api).on(LIST, (request) => pageOf(request.url().includes('day=') ? [] : [CRUZ]))
+  signedIn(api).on(LIST, (request) => pageOf(asked(request).day ? [] : [CRUZ]))
   await page.goto(`/staff/bookings?day=${TODAY}`)
   await page.getByLabel('Find a booking').fill('cruz')
   await page.clock.runFor(300)
@@ -89,6 +109,7 @@ test('a booking moves by one hour into its own time, and the focus goes to what 
   await page.getByRole('button', { name: 'Move', exact: true }).click()
   const panel = page.getByRole('dialog', { name: 'A new time for Ana Reyes' })
   await expect(panel).toContainText('Choose 2 hours in a row')
+  await expect(panel.getByRole('button', { name: 'Move to Court 1, 6 to 8 PM' })).toBeVisible() // it is 5:15 PM, and 5 PM is free too
   await panel.getByRole('button', { name: /^7 ?PM/ }).click()
   await panel.getByRole('button', { name: 'Court 2', exact: true }).click()
   await expect(panel).toContainText('The booking has this court and time already.')
@@ -163,6 +184,16 @@ test('a panel that is closed gives the focus back to its button, also on a phone
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Record a refund' })).toBeFocused()
+})
+
+test('Ben reads the mobile number out in groups and calls it with a press, and sees that a paper is a PDF', async ({ page, api }) => {
+  signedIn(api).on(ONE, anas()).on(SETTLE, pageOf(ANAS))
+  await page.goto('/staff/bookings/KT7-42Q')
+  await expect(page.getByRole('link', { name: '0917 000 0001' })).toHaveAttribute('href', 'tel:09170000001')
+  await expect(page.getByRole('link', { name: 'Invoice 118, PDF in a new tab' })).toBeVisible()
+  await page.goto('/staff/to-settle')
+  await expect(page.getByRole('link', { name: '0917 000 0004' }).first()).toHaveAttribute('href', 'tel:09170000004')
+  await expect(page.getByText('0917 000 0004, leo@example.com').first()).toBeVisible()
 })
 
 test('what the server does not allow has no button, and no address opens it', async ({ page, api }) => {

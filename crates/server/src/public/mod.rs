@@ -18,7 +18,7 @@ mod proof;
 pub use proof::made_anew;
 
 #[cfg(test)]
-mod tests;
+pub mod tests;
 
 /// Pictures that are opened and made anew at the same moment. The largest one needs 320 MB or more while it is open.
 const PICTURES_AT_ONCE: usize = 1;

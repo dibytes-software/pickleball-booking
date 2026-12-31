@@ -78,7 +78,7 @@ export const stateOf = ({ state, checked_in_at, missed_at }: BookingLine) => {
 }
 
 export const WHY: Record<SettleLine['why'], string> = {
-  slot_gone: 'The proof came late, and the hours were gone.',
+  slot_gone: 'Paid, slot gone.',
   closed_court: 'The venue closed the court.',
   wrong_amount: 'A wrong amount arrived.',
   extra_amount: 'More arrived than was due.',

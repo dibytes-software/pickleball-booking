@@ -10,7 +10,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::bookings::{self, BookingLine, PAGE, Page};
-use crate::error::Asked;
+use crate::error::Sent;
 use crate::{App, Problem};
 
 /// Without a question the list shows the days around today.
@@ -24,10 +24,11 @@ pub struct Question {
     after: Option<String>,
 }
 
-/// GET /api/staff/bookings?q=&day=&after= — what is nearest to now comes first, and on a chosen day the earliest.
+/// POST /api/staff/bookings/find. Changes nothing. What is nearest to now comes first, and on a chosen day the earliest.
+/// The question is in the body, because the host may keep addresses in its log.
 pub async fn find(
     State(app): State<App>,
-    Asked(asked): Asked<Question>,
+    Sent(asked): Sent<Question>,
 ) -> Result<Json<Page<BookingLine>>, Problem> {
     let now = app.clock.now();
     let start = Place {

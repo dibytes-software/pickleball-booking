@@ -5,10 +5,8 @@ use std::time::{Duration, Instant};
 use super::*;
 
 /// The codes of one page, and where the next begins.
-async fn find(kit: &Kit, who: &As, question: &str) -> (Vec<String>, Option<String>) {
-    let (status, page) = kit
-        .get(&format!("/api/staff/bookings?{question}"), who)
-        .await;
+async fn find(kit: &Kit, who: &As, question: Value) -> (Vec<String>, Option<String>) {
+    let (status, page) = kit.post("/api/staff/bookings/find", who, question).await;
     assert_eq!(status, StatusCode::OK, "{page}");
     let rows = page["rows"].as_array().expect("rows").iter();
     let code = |row: &Value| row["code"].as_str().expect("code").to_owned();
@@ -55,25 +53,37 @@ async fn fr_27_one_among_five_thousand(db: PgPool) {
     let small = ana.to_lowercase().replace('-', "");
     let reference = format!("gc{small}");
     for part in [
-        "Ana%20Cruz",
-        "a%20cru",
+        "Ana Cruz",
+        "a cru",
         "cr",
-        "0917%20123%204567",
-        "%2B639171234567",
+        "0917 123 4567",
+        "+639171234567",
         "123-4567",
         &ana,
         &small,
         &reference,
     ] {
         let begun = Instant::now();
-        let (found, next) = find(&kit, &ben, &format!("q={part}")).await;
+        let (found, next) = find(&kit, &ben, json!({"q": part})).await;
         assert!(begun.elapsed() < Duration::from_secs(1), "{part}");
         assert_eq!((found, next), (vec![ana.clone()], None), "{part}");
     }
-    for nobody in ["q=%25", "q=_", "q=Anna", "q=%5C", "q=ana&day=2027-03-04"] {
-        assert_eq!(find(&kit, &ben, nobody).await.0, [""; 0], "{nobody}");
+    for (nobody, day) in [
+        ("%", None),
+        ("_", None),
+        ("Anna", None),
+        ("\\", None),
+        ("ana", Some("2027-03-04")),
+    ] {
+        let question = json!({"q": nobody, "day": day});
+        assert_eq!(find(&kit, &ben, question).await.0, [""; 0], "{nobody}");
     }
-    assert_eq!(find(&kit, &ben, "q=ana&day=2027-03-03").await.0, [ana]);
+    assert_eq!(
+        find(&kit, &ben, json!({"q": "ana", "day": "2027-03-03"}))
+            .await
+            .0,
+        [ana]
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -89,21 +99,26 @@ async fn long_lists_come_in_pages(db: PgPool) {
         .expect("ran out");
     let ben = kit.sign_in("Ben").await;
     // Without a question: what is nearest to now.
-    let (first, next) = find(&kit, &ben, "").await;
+    let (first, next) = find(&kit, &ben, json!({})).await;
     assert_eq!((first.len(), &first[0]), (50, &ana));
     let next = next.expect("a second page");
-    let (second, _) = find(&kit, &ben, &format!("after={next}")).await;
+    let (second, _) = find(&kit, &ben, json!({"after": next})).await;
     assert!(second.iter().all(|code| !first.contains(code)));
     // The last of 100 pages is the end.
-    let (rows, next) = find(&kit, &ben, "q=player&after=1804000000.4950").await;
+    let (rows, next) = find(
+        &kit,
+        &ben,
+        json!({"q": "player", "after": "1804000000.4950"}),
+    )
+    .await;
     assert_eq!((rows.len(), next), (50, None));
     // A day from its first hour on, and nobody is shown whose hold ran out.
-    let (day, next) = find(&kit, &ben, "day=2027-03-03").await;
+    let (day, next) = find(&kit, &ben, json!({"day": "2027-03-03"})).await;
     assert_eq!((day.len(), next.is_some()), (50, true));
     let (rest, next) = find(
         &kit,
         &ben,
-        &format!("day=2027-03-03&after={}", next.expect("next")),
+        json!({"day": "2027-03-03", "after": next.expect("next")}),
     )
     .await;
     assert_eq!((rest, next), (vec![ana], None));
@@ -134,7 +149,7 @@ async fn fr_28_a_mistyped_address_and_the_email_again(db: PgPool) {
         "Contact corrected: corrected email, mobile, email from a…@example.com to A…@courts.example, mobile from …567 to …568"
     );
     // The keys went along.
-    let (found, _) = find(&kit, &ben, "q=09171234568").await;
+    let (found, _) = find(&kit, &ben, json!({"q": "09171234568"})).await;
     assert_eq!((found.len(), &found[0]), (1, &code));
 
     let (status, r) = act(&kit, &ben, &code, "send-again", Value::Null).await;

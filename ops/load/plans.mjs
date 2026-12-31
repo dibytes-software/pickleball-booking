@@ -46,7 +46,7 @@ const [code, mobile, reference, payment] = one.split('|');
 const often = sql('select name from booking group by name having count(*) > 200 order by name limit 1');
 const rare = 'Leo Zyxwvu'; // a name that nobody else has
 sql(`update booking set name = '${rare}' where code = '${code}'`);
-const find = (q) => ask(`/api/staff/bookings?q=${encodeURIComponent(q)}`);
+const find = (q) => ask('/api/staff/bookings/find', { q });
 const needles = { code, mobile, reference, often, rare, 'part of a name': often.slice(-4), 'two letters': 'mi', 'one letter': 'A', 'last digits': mobile.slice(-4), nothing: 'Zzyzx' };
 async function timed(what, request) {
   const times = [];
@@ -117,7 +117,7 @@ await section('find_many', () => find(often));
 await section('find_code', () => find(code));
 await section('find_mobile', () => find(mobile));
 await section('find_reference', () => find(reference));
-await section('find_day', () => ask(`/api/staff/bookings?day=${today}`));
+await section('find_day', () => ask('/api/staff/bookings/find', { day: today }));
 await section('record', () => ask(`/api/staff/bookings/${code}`));
 await section('payment', () => ask(`/api/staff/payments/${payment}`));
 await section('approve', approve);

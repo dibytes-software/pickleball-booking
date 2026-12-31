@@ -56,7 +56,7 @@ export const settle = (id: string, booking: Partial<BookingLine>, changes: Parti
   method: 'gcash',
   purpose: 'booking',
   created_at: '2027-02-28T04:00:00Z',
-  mobile: '0917 000 0004',
+  mobile: '09170000004',
   email: 'leo@example.com',
   closed: null,
   ...changes,
