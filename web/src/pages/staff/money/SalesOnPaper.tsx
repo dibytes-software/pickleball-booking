@@ -31,8 +31,8 @@ export const SalesOnPaper = memo(function SalesOnPaper({ paper }: { paper: Paper
   return createPortal(
     <table className="on-paper">
       <colgroup>
-        {WIDTHS.map((width, column) => (
-          <col key={column} style={{ width: `${width}%` }} />
+        {names.map((name, column) => (
+          <col key={name} style={{ width: `${WIDTHS[column]}%` }} />
         ))}
       </colgroup>
       <thead>
@@ -56,10 +56,11 @@ export const SalesOnPaper = memo(function SalesOnPaper({ paper }: { paper: Paper
         </tr>
       </thead>
       <tbody>
-        {rows.map((row, line) => (
-          <tr key={line}>
+        {rows.map((row) => (
+          // the kind and the numbers of the document
+          <tr key={row.slice(1, 5).join()}>
             {row.map((cell, column) => (
-              <td key={column}>{cell}</td>
+              <td key={names[column]}>{cell}</td>
             ))}
           </tr>
         ))}

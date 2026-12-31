@@ -83,12 +83,12 @@ test('a list for the bookkeeper is asked for with its days and named after them'
 test('the sales list on paper has the rows of the file and their total, on A4 in landscape, and nothing else of the page', async ({ page, api }) => {
   const names = 'Date,Document,Number,Corrects invoice,Paper invoice number,Paper invoice date,Customer,TIN,Address,Description,Price before VAT,Discount,Net sales,Sales with VAT,Sales free of VAT,VAT,Total,Booking code'
   const sale = '2027-02-01,Invoice,000001,,,,"Reyes, Ana ""Annie""",123-456-789-00000,"1 Sample Street\nMakati",Court 2,357.14,0.00,357.14,357.14,0.00,42.86,400.00,KT7-42Q'
-  const back = "2027-02-02,Credit memo,000001,000001,,,'=1+1,,,Rain,-133.93,0.00,-133.93,-133.93,0.00,-16.07,-150.00,KT7-42Q"
+  const back = (number: number) => `2027-02-02,Credit memo,${String(number).padStart(6, '0')},000001,,,'=1+1,,,Rain,-133.93,0.00,-133.93,-133.93,0.00,-16.07,-150.00,KT7-42Q`
   clerk(api)
     .on('GET /api/staff/me', carla())
     .on('GET /api/staff/success', { from: '2027-03-01', to: '2027-03-03', numbers: [] })
     .on('GET /api/staff/settings', settings())
-    .on('GET /api/staff/downloads/sales.csv', () => `\uFEFF${[names, sale, ...Array<string>(60).fill(back)].join('\n')}\n`)
+    .on('GET /api/staff/downloads/sales.csv', () => `\uFEFF${[names, sale, ...Array.from({ length: 60 }, (_, i) => back(i + 1))].join('\n')}\n`)
   await page.goto('/staff/money')
   await page.getByLabel('From', { exact: true }).fill('2027-02-01')
   await page.getByLabel('To', { exact: true }).fill('2027-02-28')
@@ -103,12 +103,12 @@ test('the sales list on paper has the rows of the file and their total, on A4 in
   await page.emulateMedia({ media: 'print' })
   await expect(list).toBeVisible()
   await expect(page.locator('#root')).toBeHidden()
-  const rows = await list.locator('tr').evaluateAll((lines) => lines.map((line) => [...line.children].map((cell) => cell.textContent)))
+  const rows = await list.locator('tr').evaluateAll((all) => all.map((row) => [...row.children].map((cell) => cell.textContent)))
   expect(rows).toHaveLength(64)
   expect(rows[0]).toEqual(['Sample Venue, Sample Sports Ventures Inc.TIN 000-000-000-00000Sales list, Mon 1 Feb 2027 to Sun 28 Feb 2027'])
   expect(rows[1]).toEqual(names.split(','))
   expect(rows[2].slice(6, 10)).toEqual(['Reyes, Ana "Annie"', '123-456-789-00000', '1 Sample Street\nMakati', 'Court 2'])
-  expect(rows[3]).toEqual(back.split(','))
+  expect(rows[3]).toEqual(back(1).split(','))
   expect(rows[63]).toEqual(['Total', '', '', '', '', '', '', '', '', '', '-7678.66', '0.00', '-7678.66', '-7678.66', '0.00', '-921.34', '-8600.00', ''])
   // The page itself says A4 in landscape. More than one, so that the total above comes from more than the first.
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
