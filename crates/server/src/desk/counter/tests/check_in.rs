@@ -1,5 +1,6 @@
 //! At the door: scans, typed codes, and a legal discount without its card.
 
+use super::blocks::{area, block};
 use super::*;
 
 const SEVEN: &[&str] = &["2027-03-03 19:00"];
@@ -310,23 +311,205 @@ async fn send_again_takes_the_invoice_that_counts_now(db: PgPool) {
     assert_eq!(kit.count(sent).await, 43);
 }
 
-/// What the player has to pay now is for the owner to say, so nothing happens yet.
+/// Ben sends money back that stands on no list, or that settles the entry over this amount.
+async fn send_back(kit: &Kit, ben: &As, code: &str, amount: &str) -> Value {
+    let back = json!({
+        "to_settle_id": null, "amount": amount, "method": "cash", "reference_number": null,
+        "refunded_on": "2027-03-03", "reason": "The lights were off for a while",
+    });
+    let (status, r) = act(kit, ben, code, "refund", back).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    r
+}
+
+/// No card at the door: what the player pays then, and what is on the credit memo and on the new invoice.
+async fn pays_the_discount_back(
+    kit: &Kit,
+    ben: &As,
+    code: &str,
+    pays: &str,
+    cancelled: &str,
+    [before_vat, vat, total]: [&str; 3],
+) {
+    let card = scan(kit, ben, code).await["card"].clone();
+    assert_eq!(card["to_pay_without"], pays, "{code}");
+    let (status, r) = act(kit, ben, code, "no-card", json!({"method": "cash"})).await;
+    assert_eq!(status, StatusCode::OK, "{r}");
+    assert_eq!(r["payments"][1]["amount_arrived"], pays);
+    assert_eq!(r["booking"]["checked_in_at"], "2027-03-03T10:52:00Z");
+    let papers = r["documents"].as_array().expect("documents");
+    let [first, .., memo, invoice] = papers.as_slice() else {
+        panic!("{papers:?}")
+    };
+    assert_eq!(
+        (&memo["kind"], &memo["total"], &memo["corrects"]),
+        (&json!("credit_memo"), &json!(cancelled), &first["number"])
+    );
+    assert_eq!(invoice["kind"], "invoice");
+
+    // The last amount is what its payments add up to.
+    let printed = "select unnest(array[before_vat, discount, vat, total,
+        (select sum((p ->> 'amount')::numeric) from jsonb_array_elements(content -> 'payments') p)])::text
+        from sales_document where id = $1";
+    let id: Uuid = invoice["id"].as_str().expect("id").parse().expect("id");
+    let printed: Vec<String> = sqlx::query_scalar(printed)
+        .bind(id)
+        .fetch_all(&kit.admin)
+        .await
+        .expect("amounts");
+    assert_eq!(printed, [before_vat, "0.00", vat, total, total]);
+    // Total, discount and sales free of VAT in the lists: only the new invoice is left.
+    let left = "select unnest(array[sum(s * d.total), sum(s * d.discount), sum(s * d.vat_exempt_sales)])::text
+        from booking b join sales_document d on d.booking_id = b.id,
+          lateral (select case d.kind when 'credit_memo' then -1 else 1 end as s) x
+        where b.code = $1";
+    let left: Vec<String> = sqlx::query_scalar(left)
+        .bind(code)
+        .fetch_all(&kit.admin)
+        .await
+        .expect("sums");
+    assert_eq!(left, [total, "0.00", "0.00"]);
+}
+
+/// The player pays the discount back and keeps the goodwill. The first one is the example of issue #38.
 #[sqlx::test(migrations = "../../migrations")]
-async fn no_card_waits_for_the_owner_when_money_went_back(db: PgPool) {
+async fn fr_26_no_card_after_goodwill(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    kit.at("2027-03-03 18:52:00");
+    let ben = kit.sign_in("Ben").await;
+    let (senior, athlete) = (DiscountKind::Senior, DiscountKind::Athlete);
+    let two_hours = &["2027-03-03 19:00", "2027-03-03 20:00"][..];
+    let of_50 = &["50.00"][..];
+    let of_350 = ["312.50", "37.50", "350.00"];
+    for (name, court, hours, kind, goodwill, pays, cancelled, invoice) in [
+        ("Ramon", 1, SEVEN, senior, of_50, "114.29", "235.71", of_350),
+        ("Mia", 2, SEVEN, athlete, of_50, "80.00", "270.00", of_350),
+        (
+            "Leo",
+            3,
+            SEVEN,
+            senior,
+            &["50.00", "30.00"][..],
+            "114.29",
+            "205.71",
+            ["285.71", "34.29", "320.00"],
+        ),
+        // More than half: less is left of the first invoice than the discount was.
+        (
+            "Ana",
+            4,
+            SEVEN,
+            senior,
+            &["200.00"][..],
+            "114.29",
+            "85.71",
+            ["178.57", "21.43", "200.00"],
+        ),
+        (
+            "Carla",
+            5,
+            two_hours,
+            senior,
+            of_50,
+            "228.57",
+            "521.43",
+            ["669.64", "80.36", "750.00"],
+        ),
+    ] {
+        let code = booked(&kit, "confirmed", name, court, hours, Some(kind)).await;
+        for amount in goodwill {
+            send_back(&kit, &ben, &code, amount).await;
+        }
+        pays_the_discount_back(&kit, &ben, &code, pays, cancelled, invoice).await;
+    }
+    let line = "select content #>> '{lines,0,text}' from sales_document where number = 43 and kind = 'invoice'";
+    let line: String = sqlx::query_scalar(line)
+        .fetch_one(&kit.admin)
+        .await
+        .expect("a line");
+    assert_eq!(
+        line,
+        "Part of the price of Court 1, Wed 3 March 2027, 7 to 8 PM"
+    );
+}
+
+/// The money for the closed hour went back as well. What is left is one hour with goodwill.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_26_no_card_after_goodwill_and_a_closed_hour(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    kit.at("2027-03-03 18:52:00");
+    let ben = kit.sign_in("Ben").await;
+    let hours = ["2027-03-03 19:00", "2027-03-03 20:00"];
+    let senior = Some(DiscountKind::Senior);
+    let code = booked(&kit, "confirmed", "Ramon", 3, &hours, senior).await;
+    let rain = area(&[3], "2027-03-03 20:00", "2027-03-03 21:00");
+    block(&kit, &ben, &rain).await;
+    for amount in ["285.72", "50.00"] {
+        send_back(&kit, &ben, &code, amount).await;
+    }
+    let of_350 = ["312.50", "37.50", "350.00"];
+    pays_the_discount_back(&kit, &ben, &code, "114.29", "235.71", of_350).await;
+}
+
+/// A paper invoice gets no credit memo. The new paper, emailed or not, is over the same amount.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_26_no_card_after_goodwill_on_a_paper_invoice(db: PgPool) {
     let kit = Kit::venue(db).await;
     kit.at("2027-03-03 18:52:00");
-    let senior = Some(DiscountKind::Senior);
-    let on_paper = booked(&kit, "confirmed", "Mia", 4, SEVEN, senior).await;
-    kit.permit(41).await;
-    let invoiced = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
     let ben = kit.sign_in("Ben").await;
-    for code in [&on_paper, &invoiced] {
-        let back = json!({
-            "to_settle_id": null, "amount": "50.00", "method": "cash", "reference_number": null,
-            "refunded_on": "2027-03-03", "reason": "The lights were off for a while",
-        });
-        let (status, r) = act(&kit, &ben, code, "refund", back).await;
+    let senior = Some(DiscountKind::Senior);
+    let mia = booked(&kit, "confirmed", "Mia", 4, SEVEN, senior).await;
+    let ramon = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
+    for (code, new, waits) in [
+        (&mia, "payment_receipt", true),
+        (&ramon, "invoice", false), // the permit comes in between
+    ] {
+        send_back(&kit, &ben, code, "50.00").await;
+        let (status, r) = act(&kit, &ben, code, "no-card", json!({"method": "cash"})).await;
         assert_eq!(status, StatusCode::OK, "{r}");
+        assert_eq!(r["payments"][1]["amount_arrived"], "114.29");
+        let papers = r["documents"].as_array().expect("documents");
+        let papers: Vec<_> = papers.iter().map(|d| (&d["kind"], &d["total"])).collect();
+        let expected = [
+            (&json!("payment_receipt"), &json!("285.71")),
+            (&json!(new), &json!("350.00")),
+        ];
+        assert_eq!(papers, expected);
+        assert_eq!(r["paper_needed"], waits);
+        kit.permit(41).await;
+    }
+}
+
+/// Nobody has decided what these players pay, so nothing happens: Mia has all her money back, Ramon's closed hour was
+/// settled with a note and then money went back, and Leo had paid more than his hours cost.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_26_no_card_waits_for_the_owner(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    kit.at("2027-03-03 18:52:00");
+    let ben = kit.sign_in("Ben").await;
+    let senior = Some(DiscountKind::Senior);
+    let hours = ["2027-03-03 19:00", "2027-03-03 20:00"];
+    let mia = booked(&kit, "confirmed", "Mia", 4, SEVEN, senior).await;
+    let ramon = booked(&kit, "confirmed", "Ramon", 3, &hours, senior).await;
+    let leo = booked(&kit, "confirmed", "Leo", 2, &hours, senior).await;
+    let more = "update payment set amount_arrived = 600 where booking_id = (select id from booking where code = $1)";
+    let more = sqlx::query(more).bind(&leo).execute(&kit.admin).await;
+    more.expect("more money");
+    let rain = area(&[2, 3], "2027-03-03 20:00", "2027-03-03 21:00");
+    block(&kit, &ben, &rain).await;
+
+    let r = look(&kit, &ben, &ramon).await;
+    let entry = r["to_settle"][0]["id"].as_str().expect("entry");
+    let path = format!("/api/staff/to-settle/{entry}/close");
+    let note = json!({"how": "other", "note": "He plays on another day"});
+    let (status, answer) = kit.post(&path, &ben, note).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{answer}");
+
+    for (code, amount) in [(&mia, "285.71"), (&ramon, "50.00"), (&leo, "285.72")] {
+        send_back(&kit, &ben, code, amount).await;
         let everything = "select (select count(*) from sales_document) + (select sum(last_number) from number_series)::bigint
             + (select count(*) from payment) + (select count(*) from email) + (select count(*) from activity_log)";
         let before = (look(&kit, &ben, code).await, kit.count(everything).await);
@@ -337,7 +520,7 @@ async fn no_card_waits_for_the_owner_when_money_went_back(db: PgPool) {
         );
         assert_eq!(
             answer["message"],
-            "Part of this payment was sent back already. Ask the owner what the player has to pay now."
+            "Money for this booking was sent back already. Ask the owner what the player has to pay now."
         );
         let after = (look(&kit, &ben, code).await, kit.count(everything).await);
         assert_eq!(before, after, "no memo, no number, no payment, no check-in");
