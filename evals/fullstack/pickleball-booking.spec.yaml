@@ -101,7 +101,7 @@ acceptance:
       traces: "GV-10,FR-45"
       gate: true
     - id: GV-11
-      assert: "No card at the door: A senior paid ₱285.71 → pays ₱114.29 more; credit memo ₱285.71; new invoice ₱400.00 (₱357.14 + ₱42.86). An athlete paid ₱320.00 → pays ₱80.00 more; credit memo ₱320.00; new invoice ₱400.00."
+      assert: "No card at the door: A senior paid ₱285.71 → pays ₱114.29 more; credit memo ₱285.71; new invoice ₱400.00 (₱357.14 + ₱42.86). An athlete paid ₱320.00 → pays ₱80.00 more; credit memo ₱320.00; new invoice ₱400.00. A senior who got ₱50.00 of goodwill back pays ₱114.29 more and keeps the ₱50.00; credit memo ₱235.71; new invoice ₱350.00 (₱312.50 + ₱37.50)."
       weight: 2
       traces: "GV-11,FR-26"
       gate: true
@@ -365,7 +365,7 @@ acceptance:
       weight: 2
       traces: "FR-7,SC-2"
     - id: FR-8
-      assert: "With 2 unpaid holds open, a third on `/book` with the same email or mobile number is refused with a sentence that says why. After Ana sends proof for one of them it works."
+      assert: "With 2 unpaid holds open, a third on `/book` with the same email or mobile number is refused with a sentence that says why. After Ana sends proof for one of them it works. With 8 court hours that wait for a clerk, one more is refused, and the page says to wait or to ask at the desk."
       weight: 2
       traces: "FR-8,SC-11"
     - id: FR-9
@@ -437,7 +437,7 @@ acceptance:
       weight: 2
       traces: "FR-25,SC-5"
     - id: FR-26
-      assert: "Ben scans a senior's booking: before anything else the screen asks for the senior citizen card and says that no other ID counts. \"No card\" shows ₱114.29 to pay; after the payment the booking has a credit memo over ₱285.71 and a new invoice over ₱400.00."
+      assert: "Ben scans a senior's booking: before anything else the screen asks for the senior citizen card and says that no other ID counts. \"No card\" shows ₱114.29 to pay; after the payment the booking has a credit memo over ₱285.71 and a new invoice over ₱400.00. After ₱50.00 of goodwill it is a credit memo over ₱235.71 and a new invoice over ₱350.00."
       weight: 2
       traces: "FR-26,SC-5,SC-13"
     - id: FR-27
@@ -445,7 +445,7 @@ acceptance:
       weight: 2
       traces: "FR-27,SC-5"
     - id: FR-28
-      assert: "Given Ana's email had a typing mistake, when Ben corrects it and presses \"Send again\", then the email goes to the new address and the history shows the change."
+      assert: "Given Ana's email had a typing mistake, when Ben corrects it and presses \"Send again\", then the email goes to the new address, the history shows the change, and the old link says that it was replaced."
       weight: 2
       traces: "FR-28,SC-3"
     - id: FR-29
@@ -497,7 +497,7 @@ acceptance:
       weight: 2
       traces: "FR-40,SC-8"
     - id: FR-41
-      assert: "Given one month of sales, when the file is added up, then its total equals all invoices minus all credit memos to the centavo."
+      assert: "Given one month of sales, when the file is added up, then its total equals all invoices minus all credit memos to the centavo. Without a fresh code the list of discount sales is refused."
       weight: 2
       traces: "FR-41,SC-8"
     - id: FR-42
@@ -533,7 +533,7 @@ acceptance:
       weight: 1
       traces: "FR-49,SC-8"
     - id: FR-50
-      assert: "Given a player named `=1+1`, when the file is opened in a spreadsheet, then the cell shows that text and no formula runs."
+      assert: "Given a player named `=1+1`, when the file is opened in a spreadsheet, then the cell shows that text with an apostrophe in front, and no formula runs."
       weight: 1
       traces: "FR-50,SC-8"
     - id: FR-51

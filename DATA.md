@@ -44,7 +44,7 @@ model:
 integrity:
   isolation: read-committed
   transactions:
-    hold: { invariant: "one owner per court and hour; at most 2 unpaid holds per email or mobile number", technique: "one transaction; primary key (starts_at, court_id) picks the winner; hours inserted in order; lock per email and mobile number; run-out holds freed in the same step" }
+    hold: { invariant: "one owner per court and hour; at most 2 unpaid holds, and 8 unpaid or unchecked hours, per email or mobile number", technique: "one transaction; primary key (starts_at, court_id) picks the winner; hours inserted in order; lock per email and mobile number; run-out holds freed in the same step" }
     proof: { invariant: "a hold becomes a payment to check once; hours stay with it, or are claimed again, or the money goes to To settle", technique: "SELECT FOR UPDATE on the booking, then the server clock, then the primary key" }
     decide: { invariant: "one decision per payment; one document per approval; no gap in the numbers; one email", technique: "SELECT FOR UPDATE on the payment, state compared before the change, number row updated in the same transaction" }
     walk_in: { invariant: "same key as online holds; confirmed and invoiced together or not at all", technique: "one transaction; primary key" }
@@ -72,8 +72,8 @@ derived:
   emails: { source: "booking, payment, sales_document", mechanism: outbox, rerun: idempotent, freshness_s: 60, reconcile: "pickleball-booking check emails" }
   document_files: { source: "sales_document", mechanism: outbox, rerun: idempotent, freshness_s: 60, reconcile: "pickleball-booking check document-files" }
   outside_copy_hourly: { source: "all tables except screenshot and document_file", mechanism: batch, rerun: idempotent, freshness_s: 3600, reconcile: "pickleball-booking check hourly-copy" }
-  philippine_copy_nightly: { source: "all tables except screenshot; of document_file only months not yet archived", mechanism: batch, rerun: idempotent, freshness_s: 86400, reconcile: "pickleball-booking check nightly-copy" }
-  tax_archive_monthly: { source: "sales_document, document_file, payments that belong to a sale, activity_log, all of one closed month", mechanism: batch, rerun: idempotent, freshness_s: 2678400, reconcile: "pickleball-booking check tax-archive" }
+  philippine_copy_nightly: { source: "all tables except screenshot; of document_file only months not yet archived", mechanism: batch, rerun: idempotent, freshness_s: 86460, reconcile: "pickleball-booking check nightly-copy" }
+  tax_archive_monthly: { source: "sales_document, document_file, payments that belong to a sale, activity_log, all of one closed month", mechanism: batch, rerun: idempotent, freshness_s: 2678460, reconcile: "pickleball-booking check tax-archive" }
 retention:
   personal_data:
     player_name: { purpose: "booking, door, invoice", retention: "10 years after the year of the sale; 6 months after a rejection; 30 days for an unpaid hold" }
