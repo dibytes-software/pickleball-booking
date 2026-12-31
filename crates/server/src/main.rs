@@ -181,11 +181,24 @@ async fn migrate(owner_url: &str, app_url: &str) -> Result<(), Box<dyn Error>> {
         .filter(|p| p.len() >= 16 && p.chars().all(|c| c.is_ascii_alphanumeric()));
     let password =
         password.ok_or("DATABASE_URL needs a password of at least 16 letters and digits")?;
-    // Safe to put into the statement: only letters and digits got here.
-    let statement = format!("alter role booking_app login password '{password}'");
-    sqlx::raw_sql(sqlx::AssertSqlSafe(statement))
+    sqlx::raw_sql(sqlx::AssertSqlSafe(set_password(password)))
         .execute(&mut db)
         .await?;
     println!("The tables are up to date.");
     Ok(())
+}
+
+fn set_password(password: &str) -> String {
+    format!("alter role booking_app login password '{password}'")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn threat_leak_in_logs_the_database_server_gets_no_password_in_clear_text() {
+        let password = "madeupmadeupmadeup";
+        assert!(!set_password(password).contains(password));
+    }
 }
