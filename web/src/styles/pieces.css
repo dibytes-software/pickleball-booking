@@ -12,6 +12,10 @@ html:has(dialog:modal) { overflow: hidden }
 .bz-cream .bz-btn.bz-cream:enabled { border: 2px solid var(--green) } /* paper on paper: the chosen piece needs an edge */
 .bz-btn.wide { width: 100%; min-height: 54px }
 .hairline { border-top: 1px solid color-mix(in srgb, var(--edge) 45%, #0000) }
+/* in index.html, until the program is there: a phone that loses the net while it loads must not stay on an empty page */
+.slow { padding: var(--space-4); animation: not-yet 5s }
+@keyframes not-yet { from, to { visibility: hidden } }
+@media (scripting: none) { .slow { display: none } }
 
 /* ---- pages ---- */
 .player { width: 100%; max-width: 480px; margin: 0 auto; padding: var(--space-frame) var(--space-frame) var(--space-4); display: grid; gap: var(--space-frame) }
