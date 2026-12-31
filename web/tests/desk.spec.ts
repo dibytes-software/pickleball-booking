@@ -46,6 +46,7 @@ test('[screen-desk] oldest first, and an urgent payment is marked where it stand
   await page.goto('/staff')
   await expect(lines(page)).toHaveText(['Leo Santos', 'Ramon Lim', 'Mia Cruz', 'Ana Reyes'])
   await expect(page.locator('.queue li').nth(2)).toContainText('Urgent, 11 min')
+  await expect(page.locator('.queue .mark').filter({ hasText: 'Urgent, 11 min' })).toHaveCSS('border-top-width', '2px')
   await expect(page.locator('.queue li').nth(1)).not.toContainText('Urgent')
   // a screen reader reads a line in one go: who, how much, how, where and when, and how long it waits
   await expect(page.locator('.queue li a').first()).toHaveAccessibleName('Leo Santos ₱400.00 GCash, Court 4, 6 to 7 PM Urgent, 14 min')
@@ -99,7 +100,8 @@ test('[screen-desk] approving sends what arrived once, and the next oldest opens
 test('[screen-desk] a number that was used before names the booking and its date, and approving asks why', async ({ page, api }) => {
   counter(api).on('GET /api/staff/payments/p1', reused()).on(APPROVE, decided(LEO, 'approved'))
   await page.goto('/staff')
-  await expect(card(page)).toContainText('This reference number was used on 3 Dec. Booking M4P-9RD.')
+  await expect(card(page).locator('.warn')).toContainText('This reference number was used on 3 Dec. Booking M4P-9RD.')
+  await expect(card(page).locator('.warn')).toHaveCSS('border-top-width', '3px')
   await expect(card(page).getByRole('link', { name: 'M4P-9RD' })).toHaveAttribute('href', '/staff/bookings/M4P-9RD')
   await approve(page).click()
   const why = page.getByLabel('To approve anyway, write why')
@@ -112,7 +114,7 @@ test('[screen-desk] a number that was used before names the booking and its date
   ])
 })
 
-test('[screen-desk] before the permit the paper number is asked after the approval, and says when it belongs to another booking', async ({ page, api }) => {
+test('[screen-desk, screen-offline-desk] before the permit the paper number is asked after the approval, waits for the connection, and says when it belongs to another booking', async ({ page, api }) => {
   const NUMBER = 'POST /api/staff/bookings/LE9-4QT/paper-number'
   counter(api)
     .on(APPROVE, { ...decided(LEO, 'approved'), paper_invoice: true })
@@ -123,6 +125,12 @@ test('[screen-desk] before the permit the paper number is asked after the approv
   await expect(number).toBeVisible()
   await expect(card(page).getByRole('heading', { name: 'Mia Cruz' })).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollHeight), 'the courts stay in view').toBeLessThanOrEqual(800)
+  api.on(DESK, noConnection)
+  await page.clock.runFor(6000)
+  await expect(page.getByRole('button', { name: 'Save number' })).toBeDisabled()
+  api.on(DESK, desk([MIA, ANA, RAMON]))
+  await page.clock.runFor(5500)
+  await expect(page.getByRole('button', { name: 'Save number' })).toBeEnabled()
   await number.fill('000124')
   await page.keyboard.press('Enter')
   await expect(number).toHaveAccessibleDescription('Paper invoice 000124 already belongs to another booking.')
@@ -311,21 +319,49 @@ for (const width of [360, 1280]) {
 }
 
 test('[screen-offline-desk] without a connection the courts stay, the time is told, and nothing can be changed until it is back', async ({ page, api }) => {
-  counter(api)
+  const three = desk([MIA, ANA, RAMON])
+  counter(api).on('POST /api/staff/payments/p1/reject', () => {
+    api.on(DESK, three)
+    return decided(LEO, 'rejected')
+  })
   await page.goto('/staff')
+  await page.getByRole('button', { name: 'Reject with a reason' }).click()
+  await page.getByLabel('Why it is rejected').selectOption('Used before')
+  await page.getByRole('button', { name: 'Reject and tell the player' }).click()
+  await expect(card(page).getByRole('heading', { name: 'Mia Cruz' })).toBeFocused()
   await expect(approve(page)).toBeEnabled()
   api.on(DESK, noConnection)
   await page.clock.runFor(6000)
   await expect(page.getByText(/^No connection\. Last updated 5:15 PM\.$/)).toBeVisible()
   await expect(page.getByRole('list', { name: 'Court 4' })).toContainText('Tina Yu')
-  await expect(approve(page)).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Reject with a reason' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Correct' })).toBeDisabled()
+  for (const name of ['Take it back', 'Correct', 'Money arrived, approve', 'Reject with a reason', 'Block courts', 'Add a walk-in']) {
+    await expect(page.getByRole('button', { name, exact: true }), name).toBeDisabled()
+  }
+  // what stays on changes no booking and no money
+  await expect(page.getByRole('button', { disabled: false })).toHaveCount(3)
+  for (const name of ['Sign out', 'Copy the reference number', 'Enlarge the screenshot from Mia Cruz']) await expect(page.getByRole('button', { name })).toBeEnabled()
   await expect(card(page)).toContainText('These buttons are off until the connection is back.')
-  api.on(DESK, desk())
+  api.on(DESK, three)
   await page.clock.runFor(5500)
   await expect(approve(page)).toBeEnabled()
   await expect(page.getByText(/^No connection/)).toHaveCount(0)
+  // the panels lie open when the connection goes
+  for (const [opens, button, why] of [
+    ['Add a walk-in', '₱400.00 is paid, book Court 3, 5 to 6 PM', 'No connection. Write the sale on paper and add it here later.'],
+    ['Block courts', 'Show what it hits', 'These buttons are off until the connection is back.'],
+  ]) {
+    await page.getByRole('button', { name: opens }).click()
+    const panel = page.getByRole('dialog', { name: opens })
+    await expect(panel.getByRole('button', { name: button })).toBeEnabled()
+    api.on(DESK, noConnection)
+    await page.clock.runFor(6000)
+    await expect(panel.getByRole('button', { name: button })).toBeDisabled()
+    await expect(panel).toContainText(why)
+    api.on(DESK, three)
+    await page.clock.runFor(5500)
+    await expect(panel.getByRole('button', { name: button })).toBeEnabled()
+    await panel.getByRole('button', { name: 'Cancel' }).click()
+  }
 })
 
 test('[screen-desk] a walk-in: the queue stays in view, the price comes from the server, and the link stands there as a QR code', async ({ page, api }) => {

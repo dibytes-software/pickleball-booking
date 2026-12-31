@@ -42,7 +42,7 @@ test('[FR-23, SC-4] Court 1, 3 to 4 PM, paid in cash is confirmed at once, and n
   await expect(panel.getByRole('alert')).toHaveText('This time is taken. Free then: Court 3, Court 4, Court 5.')
 })
 
-test("[FR-30] the network is cut at 5:12 PM: the desk says so and still shows tonight's courts, also after a reload, and its buttons are off until the connection is back", async ({ visit }) => {
+test("[FR-30, screen-offline-desk] the network is cut at 5:12 PM: the desk says so and still shows tonight's courts, also after a reload, and its buttons are off until the connection is back", async ({ visit }) => {
   await setClock('2027-05-11 17:11')
   const ben = await atDesk(visit)
   await buysOnline(visit, ben, 'Ana Vier', '2027-05-11 19:00', { court: 2 })
