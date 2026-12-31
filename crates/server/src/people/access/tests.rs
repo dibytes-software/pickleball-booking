@@ -13,6 +13,8 @@ use crate::auth;
 use crate::config::Settings;
 use crate::testkit::{As, Kit};
 
+mod recheck;
+
 const OLD: &str = "seven wet paddles";
 const NEW: &str = "nine dry lemons fall";
 

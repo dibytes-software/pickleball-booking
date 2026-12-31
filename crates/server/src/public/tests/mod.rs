@@ -13,6 +13,7 @@ mod holds;
 mod private;
 pub mod proofs;
 mod race;
+mod recheck;
 
 /// The same form with some fields changed.
 fn with(mut form: Value, changes: Value) -> Value {

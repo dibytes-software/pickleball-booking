@@ -5,3 +5,8 @@ failure-output = "final"
 # The proof list is built from the names in here.
 [profile.ci.junit]
 path = "junit.xml"
+
+# Only on this branch: the re-check prints numbers also when it is green.
+[[profile.ci.overrides]]
+filter = "test(recheck_)"
+success-output = "final"

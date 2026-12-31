@@ -15,6 +15,7 @@ mod check_in;
 mod door;
 mod find;
 mod moves;
+mod recheck;
 mod walk_in;
 
 /// A booking as the player's side leaves it: "held", "to_check", or "confirmed" after Ben approved the payment.

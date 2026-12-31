@@ -61,6 +61,20 @@ pub async fn prove(kit: &Kit, who: &As) -> (StatusCode, Value) {
     send(kit, who, Uuid::now_v7(), body).await
 }
 
+/// The same good proof, from this internet address.
+pub async fn prove_from(kit: &Kit, who: &As, address: &str) -> (StatusCode, Value) {
+    let body = form("gcash", REFERENCE, &screenshot(ImageFormat::Png));
+    let mut request = kit
+        .request(Method::POST, "/api/booking/proof", who, Uuid::now_v7())
+        .header(header::CONTENT_TYPE, "multipart/form-data; boundary=edge")
+        .body(Body::from(body))
+        .expect("request");
+    let address = address.parse().expect("an address");
+    request.headers_mut().insert("x-real-ip", address);
+    let (status, answer) = kit.raw(request).await;
+    (status, serde_json::from_slice(&answer).expect("JSON"))
+}
+
 async fn proven(kit: &Kit, who: &As) -> Value {
     let (status, booking) = prove(kit, who).await;
     assert_eq!(status, StatusCode::OK, "{booking}");
