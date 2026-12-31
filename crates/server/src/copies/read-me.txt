@@ -3,12 +3,16 @@ Everything the booking app has stored.
 spreadsheets/   Lists that open in any spreadsheet program: sales, legal discounts, bookings, payments with refunds, and
                 the log. They are the same files as under "Money". Times are those of Manila.
 files/          Every invoice, credit memo and payment receipt as PDF.
-database.dump   A standard copy of the whole PostgreSQL 18 database, payment pictures included. Only the sign-ins,
-                password links and backup codes of staff are left out.
+database.dump   A standard copy of the whole PostgreSQL 18 database, payment pictures included. Left out are the
+                sign-ins, password links and backup codes of staff, and the PDFs, which lie in files/. When the app
+                runs on this copy, it makes them again.
 
 To load the copy into an empty PostgreSQL 18 database, with its own tools:
 
   pg_restore --no-owner --no-privileges --exit-on-error --dbname <address of the database> database.dump
 
-This download holds names, phone numbers and emails of your players. Keep it where only you can open it, and delete it
-when you no longer need it.
+KEEP IT LIKE THE KEY OF THE COPIES
+This download holds names, phone numbers and emails of your players. It also holds links that open bookings without a
+password, and the passwords of staff in a form that somebody with much time can guess. Whoever has this file can use
+them. Keep it on a disk that only you can open, never in an email or a shared folder, and delete it when you no longer
+need it.

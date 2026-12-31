@@ -121,20 +121,21 @@ insert into door_code (token, booking_id, made_at)
   order by i;
 
 -- ---- money. A fingerprint has the size and the form of a real one: 128 x 277 cells as runs of 35, put together from pieces.
+-- The first three quarters are alike, as on receipts of one wallet, so comparing two of them takes as long as it really does.
 
 insert into payment (id, booking_id, method, reference_number, reference_key, amount_due, amount_arrived, arrived_on, sent_at, file_hash, picture_print,
     decision, decided_by, decided_at, reject_reason, refunded_total)
   select payment, booking, method, case when method <> 'cash' then reference end, case when method <> 'cash' then reference end, total,
     case state when 'to_check' then null when 'rejected' then 0 else total end, sent_at::date, sent_at,
     case when channel = 'online' then sha256(payment::text::bytea) end,
-    case when channel = 'online' then '\x000002d00000061680'::bytea || piece[1 + get_byte(h, 0) % 64] || piece[65 + get_byte(h, 1) % 64]
+    case when channel = 'online' then '\x000002d00000061680'::bytea || piece[257] || piece[1 + get_byte(h, 0) % 64] || piece[65 + get_byte(h, 1) % 64]
       || piece[129 + get_byte(h, 2) % 64] || piece[193 + get_byte(h, 3) % 64] end,
     case state when 'to_check' then null when 'rejected' then 'rejected' else 'approved' end, case when state <> 'to_check' then 1 + i % 2 end,
     case when state <> 'to_check' then decided_at end, case when state = 'rejected' then 'no_money' end, case when state = 'refunded' then total else 0 end
   from sold, lateral (select sha256(i::text::bytea) as h, (9000000000000 + i * 7919)::text as reference) x,
     (select array_agg(bytes order by n) as piece from (
       select n, string_agg(set_byte('\x0013', 0, 15 + 16 * (random() * 15)::int), '') as bytes
-      from generate_series(1, 256) n, generate_series(1, case when n > 192 then 254 else 253 end) run group by n) p) pieces
+      from generate_series(1, 257) n, generate_series(1, case when n = 257 then 760 when n > 192 then 64 else 63 end) run group by n) p) pieces
   where state not in ('held', 'ran_out');
 insert into screenshot (payment_id, mime, bytes)
   select payment, 'image/webp', 'a payment picture' from sold where channel = 'online' and state not in ('held', 'ran_out') and reachable;

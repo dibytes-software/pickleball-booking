@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, readdirSync } from 'node:fs'
 import { expect, test } from './players'
 import { rowsOf, setClock, sql } from './program'
-import { approve, asOwner, atDesk, payment, paysOnline } from './staff'
+import { approve, asOwner, atDesk, payment, paysOnline, pressWithCode } from './staff'
 
 const BOOKS = `
   select 'bookings', count(*), sum(total) from booking
@@ -16,9 +16,14 @@ test('[FR-62] the owner downloads everything, and it loads into an empty Postgre
   const ben = await atDesk(visit)
   await approve(ben, 'Ana Dela Torre')
   await expect(payment(ben)).toContainText('Approved: Ana Dela Torre')
+  // the PDF is made up to 2 seconds later
+  await expect.poll(() => sql('select count(*) from document_file')).not.toBe('0')
 
-  const { page } = await asOwner(visit, '/staff/privacy')
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download everything' }).click()])
+  const withoutFile = 'select count(*) from sales_document d where not exists (select from document_file f where f.document_id = d.id)'
+  await expect.poll(() => sql(withoutFile), 'the program makes the PDF of each paper').toBe('0')
+
+  const carla = await asOwner(visit, '/staff/privacy')
+  const [file] = await Promise.all([carla.page.waitForEvent('download'), pressWithCode(carla, 'Download everything')])
   expect(file.suggestedFilename()).toBe('everything-2027-06-07.zip')
   const folder = info.outputPath('everything')
   await file.saveAs(`${folder}.zip`)
@@ -38,5 +43,8 @@ test('[FR-62] the owner downloads everything, and it loads into an empty Postgre
 
   const bookings = rowsOf(readFileSync(`${folder}/spreadsheets/bookings.csv`))
   expect(bookings.map((row) => row.Name)).toContain('Ana Dela Torre')
-  expect(readdirSync(`${folder}/files`).some((name) => name.endsWith('.pdf'))).toBe(true)
+  // Every paper is there as a file, so the copy of the database goes without them.
+  const papers = readdirSync(`${folder}/files`).filter((name) => name.endsWith('.pdf'))
+  expect(String(papers.length)).toBe(sql('select count(*) from sales_document'))
+  expect(execFileSync('psql', [empty, '-qAt', '-c', 'select count(*) from document_file'], { encoding: 'utf8' }).trim()).toBe('0')
 })
