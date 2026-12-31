@@ -6,9 +6,11 @@ import { asOwner, atDesk } from './staff'
 
 // Monday 19 to Wednesday 21 July 2027, on a new system with the test venue.
 
+/** What the nightly check told the watcher so far: true when everything was right. */
+const checks = async () => (await signals()).filter(({ name }) => name === 'nightly-check').map(({ ok }) => ok)
+
 /** Night falls, and the program does what it does after 4 AM. It looks once a minute and when it starts, so it starts. */
 async function night(day: string) {
-  const checks = async () => (await signals()).filter(({ name }) => name === 'nightly-check').map(({ ok }) => ok)
   const before = (await checks()).length
   await moveClock(momentIn(`${day} 04:05`))
   await restart()
@@ -17,6 +19,7 @@ async function night(day: string) {
 }
 
 const entries = (page: Page) => page.locator('.log li')
+const log = () => sql('select count(*), md5(string_agg(l::text, chr(10) order by l.id)) from activity_log l')
 
 test("[FR-55] neither the owner's session nor the app's own database login can change or delete an entry of the log; an entry changed behind the app's back is reported by the nightly check", async ({ visit }) => {
   await newSystem('2027-07-19 17:00')
@@ -26,7 +29,6 @@ test("[FR-55] neither the owner's session nor the app's own database login can c
   const approval = entries(page).filter({ hasText: 'Payment approved' })
   await expect(approval).toContainText('Mon 19 July 2027, 5:')
   for (const part of ['Ben', '₱400.00', code]) await expect(approval).toContainText(part)
-  const log = () => sql('select count(*), md5(string_agg(l::text, chr(10) order by l.id)) from activity_log l')
   const before = log()
   const id = sql("select id from activity_log where action = 'payment.approved'")
 

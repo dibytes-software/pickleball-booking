@@ -41,6 +41,11 @@ const salesOf = async ({ page }: Owner) => {
   return sales.map((sale) => [sale.Document, sale.Number, sale['Corrects invoice'], sale.Customer, sale.Total])
 }
 
+/** The invoice as it stands in the database, and its PDF. */
+const invoice42 = () =>
+  sql(`select md5(d::text), f.sha256, sha256(f.pdf) from sales_document d join document_file f on f.document_id = d.id
+    where d.kind = 'invoice' and d.number = 42`)
+
 test("[FR-36] invoice 42 has a wrong company name: a credit memo cancels it and invoice 43 has the right one; nobody can change or delete invoice 42, neither the owner in the app nor the app's own database login", async ({ visit }) => {
   const { carla, ben } = await begin(visit, { firstNumber: 42 })
   const { page } = carla
@@ -55,7 +60,6 @@ test("[FR-36] invoice 42 has a wrong company name: a credit memo cancels it and 
   await approve(ben, person.name)
   await expect.poll(async () => (await papers(person.email)).map(({ name }) => name)).toEqual(['invoice-000042.pdf'])
   expect((await papers(person.email))[0].words).toContain('Ase Trading')
-  const invoice42 = () => sql("select md5(d::text), f.sha256, sha256(f.pdf) from sales_document d join document_file f on f.document_id = d.id where d.kind = 'invoice' and d.number = 42")
   const before = invoice42()
   expect(before).not.toBe('')
 
