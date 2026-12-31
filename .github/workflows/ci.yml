@@ -324,6 +324,14 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with: { context: ., load: true, tags: booking, cache-from: type=gha }
       - run: bash ops/test/image.sh booking
+      # A release writes only its number, and for that no package of others may be compiled again: that takes 20 minutes,
+      # and the test copy has to have a change after 15. In image.sh the cache of GitHub would be out of reach.
+      - run: |
+          jq -r '.plugins[][1].prepareCmd? // empty' .releaserc.json | sed 's/${nextRelease.version}/9.9.9/g' | bash
+          [ "$(cat Cargo.toml Cargo.lock | grep -cF 'version = "9.9.9"')" = 5 ]
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        timeout-minutes: 2
+        with: { context: ., target: packages, cache-from: type=gha }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: tests-image, path: results/, retention-days: 30 }
