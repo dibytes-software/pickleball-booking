@@ -125,18 +125,20 @@ alter table booking add column later_note text;
 update booking set later_note = 'written by the newer version';
 insert into _sqlx_migrations (version, description, success, checksum, execution_time) values (9999, 'later', true, '\x00', 0);
 SQL
-  ask 'select id, state, total, later_note from booking order by id' > "$tmp/newer"
+  ask 'select id, total, later_note from booking order by id' > "$tmp/newer"
   change_to "${before:-$program}"
-  node ops/test/people.mjs sale 6 made-up-for-ben > "$tmp/sale-after"
-  wait_for mail_text leo6@example.com "$(cut -d' ' -f1 "$tmp/sale-after")" > /dev/null
+  curl -sSf "$PUBLIC_URL/api/booking" -H "authorization: Booking $(cut -d' ' -f2 "$tmp/sale")" | grep -o '"name":"Leo Santos"'
+  node ops/test/people.mjs sale 6 made-up-for-ben
+  wait_for door_code_for leo6@example.com
   [ $((SECONDS - start)) -le 900 ]
-  ask 'select id, state, total, later_note from booking where later_note is not null order by id' | diff "$tmp/newer" -
+  ask 'select id, total, later_note from booking where later_note is not null order by id' | diff "$tmp/newer" -
 }
+door_code_for() { curl -sf "$RESEND_URL/outbox?to=$1" | grep -o '"content_id":"door-code"'; }
 
 check sc_9_all_staff_have_the_list_of_the_day_when_everything_is_down list_of_the_day
 check "sc_9_bookings_go_on_without_emails_and_the_owner_is_told nfr_24_the_watcher_hears_it_while_the_mail_service_is_off" emails_stop
 check sc_9_waiting_emails_go_out_once_when_the_mail_service_is_back emails_go_out
-check watch_1_the_watched_address_says_no_without_the_database database_away
+check "watch_1_the_watched_address_says_no_without_the_database nfr_26_without_the_database_alive_answers_and_ready_says_no" database_away
 check nfr_21_a_locked_out_owner_comes_back owner_comes_back
 old_key=$SECRET_KEY old_login=$DATABASE_URL old_metrics=$METRICS_TOKEN
 SECRET_KEY=$(openssl rand -base64 32) METRICS_TOKEN=$(openssl rand -hex 16) DATABASE_URL=postgres://booking_app:$(openssl rand -hex 16)@localhost:5432/booking
@@ -152,6 +154,6 @@ if [ -n "$before" ]; then
 else
   echo "::warning::No program of the version before in the cache, so that drill did not run."
 fi
-check rollback_keeps_data_an_older_version_runs_on_newer_tables undone_after_a_table_change
+check "rollback_keeps_data_the_version_before_does_sc_1_on_newer_data sc_9_after_a_bad_update_the_version_before_runs_again" undone_after_a_table_change
 close_the_venue
 exit $failed

@@ -1,7 +1,7 @@
 use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
@@ -11,12 +11,12 @@ use sqlx::PgPool;
 use tempfile::TempDir;
 use uuid::Uuid;
 
-use super::check::{What, compare};
+use super::check::{self, What, compare};
 use super::make;
 use super::restored::{Seen, after_restore};
 use crate::activity::{self, By, Entry};
 use crate::mail::{self, Letter};
-use crate::observe::tests::watcher_for;
+use crate::observe::tests::{heard, watcher_for};
 use crate::testkit::{As, Kit, manila};
 
 /// The test venue with a folder of its own as the storage outside, and the owner's key.
@@ -24,18 +24,25 @@ struct Outside {
     kit: Kit,
     folder: TempDir,
     key: age::pq::Identity,
+    /// What the watcher has heard.
+    told: Arc<Mutex<Vec<String>>>,
 }
 
 impl Outside {
     async fn new(db: PgPool) -> Self {
         let mut kit = Kit::venue(db).await;
-        watcher_for(&mut kit).await; // one that answers, or each copy tries again for 6 seconds
+        let told = watcher_for(&mut kit).await; // one that answers, or each copy tries again for 6 seconds
         let folder = tempfile::tempdir().expect("folder");
         let key = age::pq::Identity::generate();
         let settings = Arc::make_mut(&mut kit.app.settings);
         settings.copy_endpoint = format!("file://{}", folder.path().display());
         settings.copy_public_key = key.to_public();
-        Self { kit, folder, key }
+        Self {
+            kit,
+            folder,
+            key,
+            told,
+        }
     }
 
     async fn make_at(&self, time: &str) {
@@ -226,6 +233,38 @@ async fn data_derived_reconciles_a_damaged_invoice_file_and_a_missing_email_are_
     assert_eq!(paper.wrong(), ["00000000-0000-7000-8000-0000000000d1"]);
     let email = compare(&kit.app, What::Emails).await.expect("compared");
     assert_eq!(email.wrong(), ["00000000-0000-7000-8000-0000000000b1"]);
+}
+
+/// One night all is well, before the next one byte of a copy changes, and before the last one Ana's email with the QR code
+/// is gone. The clock stands still, so that no copy is late.
+#[sqlx::test(migrations = "../../migrations")]
+async fn watch_5_the_nightly_check_reports_a_damaged_copy_and_a_missing_email(db: PgPool) {
+    let outside = Outside::new(db).await;
+    sale(&outside.kit, "2027-03-03").await;
+    outside.make_at("2027-03-03 19:30").await;
+    heard(&outside.told);
+    let night = async |day: i8| {
+        let day = jiff::civil::date(2027, 3, day);
+        let checked = check::nightly(&outside.kit.app, day).await;
+        checked.expect("checked");
+        heard(&outside.told)
+    };
+    assert_eq!(night(4).await, ["/nightly-check"]);
+
+    let copy = outside.file("nightly/2027-03-03", "tables.dump.age");
+    let good = std::fs::read(&copy).expect("file");
+    let mut bad = good.clone();
+    bad[good.len() / 2] ^= 1;
+    std::fs::write(&copy, bad).expect("damaged");
+    assert_eq!(night(5).await, ["/nightly-check/fail"]);
+
+    std::fs::write(&copy, good).expect("repaired");
+    assert_eq!(night(6).await, ["/nightly-check"]);
+    sqlx::raw_sql("delete from email")
+        .execute(&outside.kit.admin)
+        .await
+        .expect("no email");
+    assert_eq!(night(7).await, ["/nightly-check/fail"]);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

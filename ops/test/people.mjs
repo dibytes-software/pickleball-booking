@@ -46,7 +46,8 @@ const DO = {
     const cookie = `__Host-session=${session}`
     const { to_check } = await ask('/api/staff/desk', { cookie })
     const line = to_check.find((payment) => payment.code === booking.code)
-    await ask(`/api/staff/payments/${line.id}/approve`, { cookie, body: { amount_arrived: line.amount_due } })
+    const body = { amount_arrived: line.amount_due, reuse_reason: 'Every sale of a drill sends the same picture' }
+    await ask(`/api/staff/payments/${line.id}/approve`, { cookie, body })
     return `${booking.code} ${secret}`
   },
   async 'set-up'(link) {

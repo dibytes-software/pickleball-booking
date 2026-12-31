@@ -41,14 +41,36 @@
   "watch-2": "the test copy at Railway, which only the owner can start",
   "watch-3": "the computer in the Philippines and the test copy",
   "watch-4": "the test copy at Railway, which only the owner can start",
-  "watch-5": "the test copy at Railway, which only the owner can start",
-  "data-copy-philippines": "the computer in the Philippines",
-  "SC-9": "the drill on the test copy",
+  "watch-5": "the message of the watching service, on the test copy at Railway",
+  "data-copy-philippines": "the message by 9 AM, and the real computer in the Philippines",
+  "data-restore-drill": "Railway's own restore to a chosen minute, with at most 300 seconds missing",
+  "SC-9": "the drill on the test copy: the restore to a chosen minute, and the messages of the watching service",
   "threat-database-attack": "a connection from the internet can only be tried on the test copy at Railway",
-  "rollback-keeps-data": "the test copy at Railway, which only the owner can start"
+  "rollback-keeps-data": "undo at Railway itself within 15 minutes, on the test copy"
  },
  "claims": {
   "logs-without-personal-data": ["_after_sc_1$", "_after_sc_2$", "_after_sc_3$", "_after_sc_4$", "_after_sc_5$", "_after_sc_6$"],
+  "NFR-27": ["_after_sc_1$", "_after_sc_2$", "_after_sc_3$", "_after_sc_4$", "_after_sc_5$", "_after_sc_6$", "_every_log_line_has_"],
+  "NFR-26": ["_alive_answers_and_ready_says_no$"],
+  "NFR-29": ["_unless_every_job_passed$", "_a_red_step_cannot_be_forgiven$", "_takes_only_a_version_that_passed_"],
+  "scan-every-change": ["_every_change_and_every_week$", "_rust_parts$", "_page_parts$", "_licence_in_a_rust_part_", "_licence_in_a_page_part_"],
+  "data-erasure-complete": ["_after_a_request_to_be_forgotten$", "_in_every_copy_30_days_later$", "_after_missed_nights_"],
+  "data-restore-drill": ["_gives_the_same_books$", "_starts_from_the_hourly_copy$"],
+  "data-copy-philippines": ["_can_be_restored$", "_without_a_copy_is_reported$", "_windows_fetches_the_night_"],
+  "rollback-keeps-data": ["_the_version_before_does_sc_1_on_newer_data$"],
+  "watch-5": ["_a_changed_log_entry$", "_a_damaged_copy_and_a_missing_email$"],
+  "SC-9": [
+   "_bookings_go_on_without_emails_",
+   "_waiting_emails_go_out_once_",
+   "_undo_brings_the_version_before_back$",
+   "_the_version_before_runs_again$",
+   "_a_lost_database_comes_back_",
+   "_the_night_arrives_and_can_be_restored$",
+   "_a_night_without_a_copy_is_reported$",
+   "_all_staff_have_the_list_of_the_day_",
+   "any:\\[FR-30\\] the network is cut",
+   "any:\\[FR-39, GV-43\\]"
+  ],
   "SC-1": [
    "until the BIR permit is there",
    "with the BIR invoice",
@@ -224,6 +246,7 @@
    "no photo"
   ],
   "configuration": [
+   "no_secret_in_the_built_app",
    "secret_in_the_code",
    "without_a_required_setting",
    "no_secret_reaches_the_browser"
