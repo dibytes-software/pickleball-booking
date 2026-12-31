@@ -6,7 +6,7 @@ import { never, noConnection, nothing, refuse, type Api } from './harness'
 import { screens } from './look'
 import { after, ANAS, anas, INVOICE, leos, LEOS, MIAS, page as pageOf, paid, RAMONS, signedIn } from './record.fixtures'
 
-const LIST = 'GET /api/staff/bookings'
+const LIST = 'POST /api/staff/bookings/find'
 const ONE = 'GET /api/staff/bookings/KT7-42Q'
 const DESK = 'GET /api/staff/desk'
 const SETTLE = 'GET /api/staff/to-settle'

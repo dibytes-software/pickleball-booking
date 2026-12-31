@@ -67,14 +67,16 @@ function belongs(test, id) {
 }
 
 function judge(check, all, plan) {
-  const mine = all.filter((t) => belongs(t, check.id))
+  // A Rust test carries one row's name. "any:<pattern>" borrows such a test for a second row: missing or red, it counts here too.
+  const claims = (plan.claims[check.id] ?? []).map((c) => ({ any: c.startsWith('any:'), pattern: new RegExp(c.replace(/^any:/, '')) }))
+  const mine = all.filter((t) => belongs(t, check.id) || claims.some((c) => c.any && c.pattern.test(t.name)))
   const has = (levels) => mine.some((t) => levels.includes(t.level))
   const wrong = mine.filter((t) => !t.ok)
   const proves = PROVES[check.dimension] ?? PROVES.other
   const missing = [
     ...(has(proves) ? [] : [proves.join(' or ')]),
     // A row that speaks of several pages or things needs a test for each, found by a pattern in its name.
-    ...(plan.claims[check.id] ?? []).filter((c) => !mine.some((t) => t.ok && new RegExp(c).test(t.name))).map((c) => `a test named /${c}/`),
+    ...claims.filter((c) => !mine.some((t) => t.ok && c.pattern.test(t.name))).map((c) => `a test named ${c.pattern}`),
     ...(plan.serverToo.includes(check.id) && !has(['server', 'live']) ? ['server or live'] : []),
   ]
   const waiting = plan.waiting[check.id]
@@ -127,7 +129,7 @@ function row(file) {
 /** node ops/proof.cjs check: the few things that would make this list lie. */
 function check() {
   const assert = require('node:assert')
-  const plan = { serverToo: ['GV-13'], waiting: { 'NFR-28': 'the owner' }, claims: { 'NFR-12': ['\\] home(-|$)', '\\] book(-|$)'] } }
+  const plan = { serverToo: ['GV-13'], waiting: { 'NFR-28': 'the owner' }, claims: { 'NFR-17': ['any:threat_reset_link_'], 'NFR-12': ['\\] home(-|$)', '\\] book(-|$)'] } }
   const t = (level, name, ok = true) => ({ level, name, ok })
   const status = (id, dimension, ...all) => judge({ id, dimension }, all, plan).status
   assert.equal(status('GV-1', 'logic', t('pure', 'gv_10_other')), 'fail', 'GV-1 is not GV-10')
@@ -140,6 +142,10 @@ function check() {
   assert.equal(status('NFR-13', 'ux', t('screens', '[NFR-12, NFR-13] fits')), 'pass')
   assert.equal(status('NFR-12', 'ux', t('screens', '[NFR-12] home'), t('screens', '[NFR-12] booking-late')), 'fail', 'one page is not every page')
   assert.equal(status('NFR-12', 'ux', t('screens', '[NFR-12] home-late'), t('screens', '[NFR-12] book')), 'pass')
+  const link = t('server', 'nfr_17_forged_codes')
+  assert.equal(status('NFR-17', 'hardening', link), 'fail', 'the borrowed test is missing')
+  assert.equal(status('NFR-17', 'hardening', link, t('server', 'a::threat_reset_link_once')), 'pass')
+  assert.equal(status('NFR-17', 'hardening', link, t('server', 'a::threat_reset_link_once', false)), 'fail', 'a red borrowed test is red here too')
   assert.equal(status('NFR-21', 'hardening', t('unit', '[NFR-21] x')), 'fail')
   assert.equal(status('NFR-28', 'devops', t('script', 'nfr_28_x')), 'blocked', 'waiting is never passed')
   assert.equal(levelOf('tests-live-1/results.xml', ''), 'live')

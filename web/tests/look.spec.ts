@@ -11,9 +11,11 @@ test('[design-floor] the look rules find what does not belong on a page', async 
   await page.evaluate(() => {
     const bad = document.createElement('section')
     bad.innerHTML = '<h1>Two</h1><button data-primary>Submit token</button><p>Wow! undefined</p><p>gold</p><p>odd</p><p>wide</p><p>type</p>' +
-      '<p>Your reservations: ₱1200.00, ₱400.5, 300.00</p><p>On 6 March, on 5 Mar, at 19:00 or 7 pm</p><p>still</p><div style="position: relative"><p>one<br>two</p><i style="position: absolute; inset: 50% 0 0; background: #1f3633">over it</i></div>'
+      '<p>Your reservations: ₱1200.00, ₱400.5, 300.00</p><p>On 6 March, on 5 Mar, at 19:00 or 7 pm</p><p>still</p><div><p>one<br>two</p><i>over it</i></div>'
     document.querySelector('main')!.append(bad)
     const [gold, odd, wide, type, , , still] = [...bad.querySelectorAll('p')].slice(1)
+    bad.querySelector('div')!.style.position = 'relative'
+    bad.querySelector('i')!.style.cssText = 'position: absolute; inset: 50% 0 0; background: #1f3633'
     still.style.cssText = 'transition: opacity 0.08s; animation: turn 1ms 1'
     gold.style.color = '#c59940'
     odd.style.cssText = 'color: #ff0000; background: #123456; border-radius: 7px; padding-top: 9px'

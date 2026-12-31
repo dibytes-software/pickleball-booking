@@ -50,8 +50,10 @@ test('[design-conformance] [design-floor] [design-motion] design_scan', async ({
   const password = await passwordLink(visit)
   const { page: carla } = await asOwner(visit)
   const evenings = await Promise.all([false, true].flatMap((moving) => [
-    scan('player', ['/', bookAddress('2027-03-05 20:00', 2), paying, checking, booked, '/about', '/staff/sign-in', password], undefined, moving),
-    scan('clerk', ['/staff', reused, '/staff/check-in', '/staff/bookings', record, '/staff/to-settle', '/staff/money'], ben, moving),
+    scan('player', ['/', bookAddress('2027-03-05 20:00', 2), paying, checking], undefined, moving),
+    scan('player-later', [booked, '/about', '/staff/sign-in', password], undefined, moving),
+    scan('clerk', ['/staff', reused, '/staff/check-in', '/staff/bookings'], ben, moving),
+    scan('clerk-later', [record, '/staff/to-settle', '/staff/money'], ben, moving),
     scan('owner', ['/staff/settings', '/staff/bir', '/staff/log', '/staff/privacy'], carla, moving),
   ]))
   const scans = [invited, ...firstDay, ...evenings]

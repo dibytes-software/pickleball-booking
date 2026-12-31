@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { buysOnline, card, moneyBack, reverse, sells } from './desk'
 import { expect, test } from './players'
 import { newSystem, rowsOf, setClock, sql } from './program'
-import { approve, approveButton, asOwner, atDesk, download, openPayment, payment, paysOnline, startInvoices } from './staff'
+import { approve, approveButton, asOwner, atDesk, download, openPayment, payment, paysOnline, startInvoices, typesPaperNumber } from './staff'
 
 // June to August 2027, each test on a new system with the test venue.
 
@@ -26,7 +26,7 @@ async function typeNumbers(ben: Page, numbers: Record<string, string>) {
 /** Adds up to the centavo. */
 const sum = (rows: Record<string, string>[]) => (rows.reduce((all, { Total }) => all + Math.round(Number(Total) * 100), 0) / 100).toFixed(2)
 
-test('[SC-8] closing the day and the month: Ben compares the totals for cash, GCash, Maya and bank, and types the missing paper numbers; at month end Carla sees her four numbers and downloads the invoice list, and the discount sales with names and ID numbers', async ({ visit }) => {
+test('[SC-8, SC-13] closing the day and the month: Ben compares the totals for cash, GCash, Maya and bank, and types the missing paper numbers; at month end Carla sees her four numbers and downloads the invoice list, and the discount sales with names, ID numbers, full prices and invoice numbers', async ({ visit }) => {
   test.setTimeout(120_000)
   // Friday 30 July: ₱800.00 in the drawer, ₱400.00 and ₱285.71 by GCash, ₱320.00 by Maya, ₱400.00 at the bank.
   await newSystem('2027-07-30 17:00')
@@ -73,9 +73,9 @@ test('[SC-8] closing the day and the month: Ben compares the totals for cash, GC
   expect(sum(sales)).toBe('2205.71') // as Ben counted it
   const discounts = await download(carla, 'Download Discount sales')
   expect(discounts.name).toBe('discounts-2027-07-01-to-2027-07-31.csv')
-  expect(rowsOf(discounts.bytes).map((sale) => [sale.Name, sale['Legal discount'], sale['ID number'], sale.Discount, sale.Total, sale.Number])).toEqual([
-    ['Ramon Reyes', 'Senior citizen', 'QC-0012345', '71.43', '285.71', '000202'],
-    ['Mia Reyes', 'National athlete or coach', 'NA-0042', '71.43', '320.00', '000203'],
+  expect(rowsOf(discounts.bytes).map((sale) => [sale.Name, sale['Legal discount'], sale['ID number'], sale['Price with VAT'], sale.Discount, sale.Total, sale.Number])).toEqual([
+    ['Ramon Reyes', 'Senior citizen', 'QC-0012345', '400.00', '71.43', '285.71', '000202'],
+    ['Mia Reyes', 'National athlete or coach', 'NA-0042', '400.00', '71.43', '320.00', '000203'],
   ])
 })
 
@@ -147,9 +147,9 @@ test('[FR-49] Carla switches between this month and the last 90 days: the four n
   const ben = await atDesk(visit)
   await openPayment(ben, 'Leo Reyes')
   await ben.getByLabel('What arrived').fill('400')
-  await ben.getByLabel('Paper invoice, now or later').fill('000201')
   await approveButton(ben).click()
   await expect(payment(ben)).toContainText('Approved: Leo Reyes')
+  await typesPaperNumber(ben, '000201')
   await sells(ben, { name: 'Ramon Reyes', hours: ['8 PM'], court: 3 })
   await ben.goto('/staff/money')
   await ben.getByLabel('Paper number for Ramon Reyes').fill('000202')

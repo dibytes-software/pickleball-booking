@@ -125,22 +125,15 @@ function Piece({ piece, court, now, payment }: { piece: Laid; court: string; now
   const { at } = useAddress()
   const [title, state] = says(piece, now)
   const ends = momentOf(dayOf(piece.starts_at), hourOf(piece.starts_at) + piece.count)
-  const words = (
-    <>
-      <span>{title}</span>
-      {state && <small>{state}</small>}
-      <span className="sr-only">
-        {court}, {hoursLabel(piece.starts_at, ends)}
-      </span>
-    </>
-  )
   return (
     <Link
       className={cn('bz-btn', LOOKS[piece.what])}
       to={piece.block_id ? at({ panel: 'block', block: piece.block_id }) : payment ? at({ ...SHUT, payment: payment.id }) : `/staff/bookings/${piece.code}`}
       preventScrollReset={payment !== undefined || piece.block_id !== null}
+      aria-label={[title, state, court, hoursLabel(piece.starts_at, ends)].filter(Boolean).join(', ')}
     >
-      {words}
+      <span>{title}</span>
+      {state && <small> {state}</small>}
     </Link>
   )
 }
