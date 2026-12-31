@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { look } from './desk'
 import { bookAddress, hold, someone } from './players'
 import { outbox, setClock } from './program'
 import { approve, atDesk, inQueue, payment, paysOnline } from './staff'
@@ -66,7 +67,7 @@ export async function evening(visit: Visit) {
 
   await ben.goto('/staff')
   const reused = (await inQueue(ben, 'Ramon Siete').getByRole('link').getAttribute('href'))!
-  await ben.goto('/staff/bookings?q=Ana Uno')
+  await look(ben, 'Ana Uno')
   const record = (await ben.getByRole('link', { name: 'Ana Uno' }).first().getAttribute('href'))!
   return { ben, booked: booked.url(), checking: checking.url(), paying: paying.url(), reused, record }
 }
