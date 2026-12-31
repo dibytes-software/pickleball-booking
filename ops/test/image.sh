@@ -85,6 +85,14 @@ knows_itself_alive() {
   docker inspect booking-under-test --format '{{json .State.Health}}'
   return 1
 }
+# Compiling the packages of others takes 20 minutes, and the test copy has to have a change after 15. A release changes
+# only the number in both files, so nothing may be compiled for it.
+a_new_version_compiles_no_packages() {
+  sed -i 's/^version = ".*"$/version = "9.9.9"/' Cargo.toml
+  sed -i -E '/^name = "(papers|pictures|rules|server)"$/{n;s/.*/version = "9.9.9"/}' Cargo.lock
+  timeout 120 docker buildx build --target packages .
+  git checkout Cargo.toml Cargo.lock
+}
 # In the program for tests the same request moves the clock. Here nobody knows the address.
 no_clock_for_tests() {
   [ "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/healthz)" = 200 ]
@@ -102,4 +110,5 @@ check image_starts_answers_and_stops starts_answers_and_stops
 away
 check image_knows_itself_alive knows_itself_alive
 check image_has_no_clock_for_tests no_clock_for_tests
+check nfr_29_a_new_version_compiles_no_packages a_new_version_compiles_no_packages
 exit $failed
