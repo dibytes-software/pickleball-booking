@@ -136,4 +136,12 @@ test('walk: the first page right after the setup', async ({ visit }) => {
   await expect(hour(page, '7 PM')).toContainText('2 free')
   await see(page, 'first-page-after-reload-360x640')
   note('after a reload 360x640', await foot())
+  // the other way from the staff pages to the first page
+  await page.goto('/staff')
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page).toHaveURL(/sign-in/)
+  await page.getByRole('link', { name: 'Baseline Courts' }).click()
+  await expect(hour(page, '7 PM')).toContainText('2 free')
+  await see(page, 'first-page-after-sign-out-360x640')
+  note('after signing out 360x640', await foot())
 })

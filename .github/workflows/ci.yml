@@ -159,7 +159,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services: *db
-    strategy: { fail-fast: false, matrix: { part: [wmore] } }
+    strategy: { fail-fast: false, matrix: { part: [design, wplayer, wstaff, wfirst, wlast] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
