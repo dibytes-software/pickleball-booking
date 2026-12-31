@@ -258,6 +258,17 @@
    "\\] book(-|$)",
    "\\] booking(-|$)"
   ],
+  "SC-11": ["\\[SC-11\\]"],
+  "NFR-17": ["nfr_17_strong_sign_in$", "_cannot_be_guessed_with_a_stolen_session$", "_stored_as_argon2id$", "any:access::tests::gv_52_", "any:threat_stolen_session$", "any:threat_reset_link$"],
+  "NFR-19": ["any:holds::gv_13_", "any:holds::gv_18_last_moment_online$", "any:walk_in::gv_18_at_the_counter_", "any:holds::gv_19_", "any:holds::gv_20_", "any:holds::gv_21_", "any:holds::gv_22_", "any:^gv_23_urgent_mark$", "any:desk::fr_15_the_desk_in_one_look$", "any:alerts::tests::gv_24_", "any:check_in::gv_46_", "any:check_in::gv_47_", "any:nfr_18_a_50_mb_file_", "any:nfr_18_a_tiny_file_", "any:proofs::nfr_18_only_pictures_", "any:access::tests::gv_51_", "any:access::tests::gv_52_", "any:threat_reset_link$", "_lasts_three_days_and_works_once$", "_each_limit_passed_by_one$", "_the_one_the_host_reports$", "_never_changes_who_is_counted$", "_hides_no_unpaid_hold$"],
+  "NFR-20": ["a cookie that no script", "nfr_20_headers_on_every_answer$"],
+  "threat-listen-or-frame": ["no page inside another site", "threat_listen_or_frame$"],
+  "threat-text-as-code": ["on the desk, on the player's page, in the record and in the log", "_in_emails$", "_in_the_tax_archive$", "any:^text_of_players_is_never_read_as_markup$", "any:fr_50_a_name_that_looks_like_a_formula$"],
+  "threat-guess-password": ["_six_tries_", "_common_ones_and_names_are_refused$", "_a_common_one_is_refused_by_the_server$"],
+  "threat-leak-in-logs": ["_errors_repeat_nothing_"],
+  "threat-own-price": ["_or_state_is_ignored$", "_in_a_proof_is_ignored$"],
+  "threat-race-for-court": ["threat_race_for_court$"],
+  "screen-sign-in": ["any:threat_guess_password_six_tries_and_nothing_to_learn$"],
   "venue-photo": [
    "the photo comes before",
    "only the visiting card lies on the photo",

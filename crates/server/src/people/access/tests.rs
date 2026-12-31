@@ -3,7 +3,6 @@
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::response::Response;
-use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 use totp_rs::Totp;
@@ -429,6 +428,24 @@ async fn threat_guess_password_six_tries_and_nothing_to_learn(db: PgPool) {
     kit.at("2027-03-01 09:15:00");
     let (status, ..) = sign_in(&kit, "nobody@example.com", OLD, "").await;
     assert_eq!(status, WHO);
+}
+
+/// The whole list is compared beside it, in `passwords.rs`. Here one of the 3,000 goes both ways to a new password.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_guess_password_a_common_one_is_refused_by_the_server(db: PgPool) {
+    let (kit, _) = staffed(db).await;
+    let session = ben(&kit).await;
+    let sentence = json!("Many people use this password, or it is a name. Choose another one");
+    let new = json!({"old_password": OLD, "new_password": "CrashOverride"});
+    let (status, body) = kit.post("/api/staff/password", &session, new).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["fields"], json!({ "new_password": sentence }));
+    forgot(&kit, "ben@example.com").await;
+    let link = mailed(&kit, "ben@example.com").await;
+    let new = json!({"password": "crashoverride"});
+    let (status, body) = with_link(&kit, Method::POST, &link, new).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["fields"], json!({ "password": sentence }));
 }
 
 /// Ben's count begins anew when he signs in. If that never happened to an email that nobody has, four wrong tries
@@ -1354,30 +1371,25 @@ async fn a_panic_tells_nothing(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn invitations_last_three_days(db: PgPool) {
+async fn nfr_19_an_invitation_lasts_three_days_and_works_once(db: PgPool) {
     let (kit, _) = staffed(db).await;
     let carla = kit.sign_in_with_codes("Carla").await;
-    let leo = json!({"name": "Leo", "email": "leo@example.com", "role": "clerk", "active": true});
-    assert_eq!(
-        kit.post("/api/staff/settings/staff", &carla, leo).await.0,
-        OK
-    );
-    let token = mailed(&kit, "leo@example.com").await;
-    let ends: i64 =
-        sqlx::query_scalar("select extract(epoch from ends_at - $1)::bigint from staff_link")
-            .bind(kit.app.clock.now().to_sqlx())
-            .fetch_one(&kit.admin)
-            .await
-            .expect("a link");
-    assert_eq!(ends, 3 * 24 * 60 * 60);
+    for (name, email) in [("Leo", "leo@example.com"), ("Ramon", "ramon@example.com")] {
+        let form = json!({"name": name, "email": email, "role": "clerk", "active": true});
+        let (status, _) = kit.post("/api/staff/settings/staff", &carla, form).await;
+        assert_eq!(status, OK);
+    }
+    let leo = mailed(&kit, "leo@example.com").await;
+    let ramon = mailed(&kit, "ramon@example.com").await;
     kit.at("2027-03-04 08:59:59");
-    assert_eq!(
-        with_link(&kit, Method::GET, &token, Value::Null).await.0,
-        OK
-    );
-    kit.at("2027-03-04 09:00:00");
-    assert_eq!(
-        with_link(&kit, Method::GET, &token, Value::Null).await.0,
-        GONE
-    );
+    for expected in [OK, GONE] {
+        let new = json!({"password": NEW});
+        let (status, _) = with_link(&kit, Method::POST, &leo, new).await;
+        assert_eq!(status, expected);
+    }
+    for (at, expected) in [("08:59:59", OK), ("09:00:00", GONE)] {
+        kit.at(&format!("2027-03-04 {at}"));
+        let (status, _) = with_link(&kit, Method::GET, &ramon, Value::Null).await;
+        assert_eq!(status, expected, "{at}");
+    }
 }

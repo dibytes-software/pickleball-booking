@@ -6,7 +6,7 @@ import { expect, type Page } from '@playwright/test'
 
 const app = process.env.PUBLIC_URL ?? 'http://localhost:8080'
 // ops/test/stand-ins.mjs, in place of Resend and the watcher
-const standIns = process.env.RESEND_URL ?? 'http://localhost:8025'
+export const standIns = process.env.RESEND_URL ?? 'http://localhost:8025'
 
 export type Mail = {
   id: string
