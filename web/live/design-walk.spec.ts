@@ -1,8 +1,10 @@
+import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { expect, type Locator, type Page } from '@playwright/test'
+import { evening } from './evening'
 import { test } from './players'
-import { newSystem, setClock } from './program'
-import { approveButton, atDesk, paysOnline } from './staff'
+import { newSystem } from './program'
+import { approve, asOwner, payment, startInvoices } from './staff'
 
 // The walk of the second look of the design review: each finding of the first look on the running page, with new pictures
 // and measures. Not a test, and never merged.
@@ -35,71 +37,64 @@ const box = async (what: Locator) => {
   const at = await what.first().boundingBox({ timeout: 1000 }).catch(() => null) // null: it is not there
   return at && { top: Math.round(at.y), bottom: Math.round(at.y + at.height), left: Math.round(at.x), right: Math.round(at.x + at.width) }
 }
-const focused = (page: Page) =>
-  page.evaluate(() => {
-    const el = document.activeElement as HTMLInputElement | null
-    return `${el?.tagName} ${el?.getAttribute('aria-label') ?? el?.labels?.[0]?.textContent ?? el?.textContent ?? ''}`.slice(0, 90)
-  })
 test.use({ actionTimeout: 10_000 })
 
-test('walk: a second press', async ({ visit }) => {
+test('walk: the sales list on paper', async ({ visit }) => {
   test.setTimeout(10 * 60_000)
-  await newSystem('2027-03-05 18:00')
-  await setClock('2027-03-05 18:02')
-  const people = ['Ana Uno', 'Leo Dos', 'Ramon Tres', 'Mia Cuatro', 'Ana Cinco', 'Leo Seis', 'Ramon Siete', 'Mia Ocho', 'Ana Nueve', 'Leo Diez', 'Ramon Once', 'Mia Doce']
-  for (const [at, name] of people.entries()) await paysOnline(visit, name, `2027-03-06 ${String(8 + Math.floor(at / 4)).padStart(2, '0')}:00`, { court: 1 + (at % 4) })
-  const ben = await atDesk(visit)
-  await expect(ben.locator('.queue li')).toHaveCount(12)
-  // about the way to a server in Singapore and back
-  await ben.route('**/approve', async (route) => {
-    await ben.waitForTimeout(100)
-    await route.continue()
+  await newSystem('2027-03-05 17:40')
+  const { ben } = await evening(visit)
+  const carla = await asOwner(visit, '/staff/money')
+  await startInvoices(carla)
+  await approve(ben, 'Leo Seis')
+  await expect(payment(ben)).toContainText('Approved: Leo Seis')
+  await approve(ben, 'Maria Ana')
+  await expect(payment(ben)).toContainText('Approved: Maria Ana')
+  const { page } = carla
+  const paper = async (name: string) => {
+    const asked = page.evaluate(() => new Promise<void>((done) => (window.print = () => done())))
+    await page.getByRole('button', { name: 'Print Sales list on paper' }).click()
+    await asked
+    await see(page, `${name}-after-print`)
+    writeFileSync(`${OUT}/${name}.pdf`, await page.pdf({ preferCSSPageSize: true }))
+    execFileSync('pdftoppm', ['-r', '110', '-png', `${OUT}/${name}.pdf`, `${OUT}/${name}`])
+  }
+  await step('money', async () => {
+    await page.goto('/staff/money')
+    await see(page, 'money-new', true)
+    await page.getByLabel('From', { exact: true }).fill('2027-01-20')
+    await page.getByRole('button', { name: 'Print Sales list on paper' }).scrollIntoViewIfNeeded()
+    await see(page, 'money-too-many-days')
+    note('lists', { first: await box(page.getByRole('heading', { name: 'Lists for the bookkeeper' })), print: await page.getByRole('button', { name: 'Print Sales list on paper' }).isDisabled() })
   })
-  let sent = 0
-  ben.on('request', (request) => {
-    if (request.url().endsWith('/approve')) sent++
+  await step('paper', async () => {
+    await page.goto('/staff/money')
+    await paper('paper')
   })
-  const waiting = () => ben.locator('.queue li').count()
-  const twice = (name: string, gap: number) =>
-    step(name, async () => {
-      const before = await waiting()
-      sent = 0
-      const first = await box(approveButton(ben))
-      if (!first) throw new Error('no button to approve')
-      const [x, y] = [(first.left + first.right) / 2, (first.top + first.bottom) / 2]
-      await ben.mouse.click(x, y)
-      await ben.waitForTimeout(gap)
-      await ben.mouse.click(x, y)
-      await ben.waitForTimeout(2000)
-      await see(ben, name.replace(/\W+/g, '-'))
-      note(name, { before, after: await waiting(), sent, button: first, next: await box(approveButton(ben)), said: await ben.locator('.said').innerText(), focus: await focused(ben) })
+  await step('a full month', async () => {
+    // the rows of this evening, again and again under new numbers, with one long name and address
+    await page.route('**/downloads/sales.csv*', async (route) => {
+      const answer = await route.fetch()
+      const [names, ...rows] = (await answer.text()).trimEnd().split('\n')
+      const many = Array.from({ length: 90 }, (_, at) => {
+        const cells = rows[at % rows.length].split(',')
+        cells[2] = String(at + 1).padStart(6, '0')
+        if (at % 9 === 4) [cells[6], cells[7], cells[8]] = ['Maria Ana Josefina Cinco de la Segunda Sports and Recreation Inc.', '123-456-789-00000', '"Unit 12, 1 Sample Street, Barangay Sample, Makati City"']
+        return cells.join(',')
+      })
+      await route.fulfill({ response: answer, body: `${[names, ...many].join('\n')}\n` })
     })
-  for (const gap of [150, 300, 600, 1000]) await twice(`second press after ${gap} ms`, gap)
-  await step('Enter twice', async () => {
-    const before = await waiting()
-    sent = 0
-    await approveButton(ben).focus()
-    await ben.keyboard.press('Enter')
-    await ben.waitForTimeout(400)
-    await ben.keyboard.press('Enter')
-    await ben.waitForTimeout(1500)
-    note('Enter twice', { before, after: await waiting(), sent, focus: await focused(ben) })
-  })
-  await step('the icon of the day', async () => {
-    const day = ben.getByLabel('Day')
-    await day.focus()
-    for (let stop = 1; stop <= 4; stop++) {
-      const at = (await day.boundingBox())!
-      await ben.waitForTimeout(300)
-      await ben.screenshot({ path: `${OUT}/day-stop-${stop}.png`, clip: { x: at.x - 12, y: at.y - 12, width: at.width + 24, height: at.height + 24 } })
-      await ben.keyboard.press('Tab')
-    }
+    await page.goto('/staff/money')
+    await paper('paper-month')
   })
   await step('phone', async () => {
-    await ben.setViewportSize({ width: 390, height: 844 })
-    await ben.goto('/staff')
-    await ben.locator('.queue li').first().getByRole('link').click()
-    await approveButton(ben).scrollIntoViewIfNeeded()
-    await twice('second press on a phone', 400)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/staff/money')
+    await page.getByRole('heading', { name: 'Lists for the bookkeeper' }).scrollIntoViewIfNeeded()
+    await see(page, 'money-lists-390', true)
+    await page.goto('/staff/bir')
+    await see(page, 'bir-390', true)
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/staff/bir')
+    await see(page, 'bir-new', true)
   })
 })
