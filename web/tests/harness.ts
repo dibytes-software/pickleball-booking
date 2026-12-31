@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { test as base, type Page, type Request, type Route } from '@playwright/test'
 import type { ApiProblem } from '../src/lib/api'
 import { NOW } from './fixtures'
@@ -15,6 +15,9 @@ export const nothing = () => ({ [STATUS]: 204, body: undefined })
 export const noConnection = () => ({ [STATUS]: 0, body: null })
 export const never = () => new Promise<never>(() => {})
 const STATUS = Symbol('status')
+
+/** A folder for which of our lines the browser ran, for coverage.ts. Only .github/workflows/coverage.yml names one. */
+const { COVERAGE } = process.env
 
 export class Api {
   /** Every request the page made: "POST /api/bookings". */
@@ -64,14 +67,19 @@ export const test = base.extend<{ api: Api; calm: void }>({
     if (api.unanswered.length > 0) throw new Error(`No answer for: ${[...new Set(api.unanswered)].join(', ')}`)
   },
   calm: [
-    async ({ page }, use) => {
+    async ({ page }, use, { testId }) => {
       const errors: string[] = []
       page.on('pageerror', (error) => errors.push(String(error)))
       page.on('console', (line) => {
         // the browser itself reports every answer that is not 2xx; those are part of the tests
         if (line.type() === 'error' && !line.text().startsWith('Failed to load resource')) errors.push(line.text())
       })
+      if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false })
       await use()
+      if (COVERAGE && !page.isClosed()) {
+        const ran = (await page.coverage.stopJSCoverage()).map(({ url, functions }) => ({ url: new URL(url).pathname, functions }))
+        writeFileSync(`${COVERAGE}/${testId}.json`, JSON.stringify(ran))
+      }
       if (errors.length > 0) throw new Error(`The page logged errors:\n${errors.join('\n')}`)
     },
     { auto: true },
