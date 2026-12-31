@@ -13,14 +13,20 @@ test('[NFR-20] headers on every answer, nothing from other companies, a cookie t
 
   // A route turns the browser's cache off. It keeps answers without Strict-Transport-Security, and ours are asked for here.
   await ben.route('**', (route) => route.continue())
+  // The first page may still be storing its files for a lost connection, out of that cache. It is left before we look.
+  await ben.goto('about:blank')
+  // The program numbers its answers by time. A file that the browser had kept would show a number from before this one.
+  const before = (await fetch(`${site}/staff`)).headers.get('x-request-id')!
   const seen: Response[] = []
   ben.on('response', (answer) => seen.push(answer))
-  await ben.reload()
+  await ben.goto('/staff')
   await expect(inQueue(ben, 'Ana Cinco')).toBeVisible()
-  expect(seen.length).toBeGreaterThan(5)
+  const answered = new Set<string>()
   for (const answer of seen) {
     expect(new URL(answer.url()).origin).toBe(site)
-    expect(await answer.allHeaders(), answer.url()).toMatchObject({
+    const headers = await answer.allHeaders()
+    if (headers['x-request-id'] > before) answered.add(answer.request().resourceType())
+    expect(headers, answer.url()).toMatchObject({
       'content-security-policy': expect.stringMatching(/^default-src 'none'; script-src 'self'; style-src 'self'; .*frame-ancestors 'none'$/),
       'strict-transport-security': 'max-age=31536000; includeSubDomains',
       'x-content-type-options': 'nosniff',
@@ -28,6 +34,7 @@ test('[NFR-20] headers on every answer, nothing from other companies, a cookie t
       'referrer-policy': 'no-referrer',
     })
   }
+  expect([...answered]).toEqual(expect.arrayContaining(['document', 'script', 'stylesheet', 'fetch']))
   const plain = await fetch(`${site}/staff`, { headers: { 'x-forwarded-proto': 'http' }, redirect: 'manual' })
   expect(plain.status).toBe(308)
 
