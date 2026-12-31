@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { buysOnline, card, moneyBack, reverse, sells } from './desk'
 import { expect, test } from './players'
 import { newSystem, rowsOf, setClock, sql } from './program'
-import { approve, approveButton, asOwner, atDesk, download, openPayment, payment, paysOnline, startInvoices } from './staff'
+import { approve, approveButton, asOwner, atDesk, download, openPayment, payment, paysOnline, startInvoices, typesPaperNumber } from './staff'
 
 // June to August 2027, each test on a new system with the test venue.
 
@@ -147,9 +147,9 @@ test('[FR-49] Carla switches between this month and the last 90 days: the four n
   const ben = await atDesk(visit)
   await openPayment(ben, 'Leo Reyes')
   await ben.getByLabel('What arrived').fill('400')
-  await ben.getByLabel('Paper invoice, now or later').fill('000201')
   await approveButton(ben).click()
   await expect(payment(ben)).toContainText('Approved: Leo Reyes')
+  await typesPaperNumber(ben, '000201')
   await sells(ben, { name: 'Ramon Reyes', hours: ['8 PM'], court: 3 })
   await ben.goto('/staff/money')
   await ben.getByLabel('Paper number for Ramon Reyes').fill('000202')

@@ -1,6 +1,6 @@
 import { expect, test, type Person } from './players'
 import { newSystem, outbox, rowsOf, textOf } from './program'
-import { approve, approveButton, asOwner, atDesk, CERTIFICATE, download, openPayment, payment, paysOnline, PERMIT, pressWithCode, startInvoices } from './staff'
+import { approve, approveButton, asOwner, atDesk, CERTIFICATE, download, openPayment, payment, paysOnline, PERMIT, pressWithCode, startInvoices, typesPaperNumber } from './staff'
 
 // Monday 5 July 2027, on a new system with the test venue.
 
@@ -22,9 +22,7 @@ test('[FR-38] with certificate and permit typed and confirmed, the next approval
   await openPayment(ben, 'Ana Una')
   await approveButton(ben).click()
   await expect(payment(ben)).toContainText('Approved: Ana Una')
-  await ben.getByLabel('Number on the paper invoice, now or later').fill('4711')
-  await ben.getByRole('button', { name: 'Save number' }).click()
-  await expect(payment(ben)).toContainText('Paper invoice 4711 belongs to this booking now.')
+  await typesPaperNumber(ben, '4711')
   expect((await paperOf(ana)).name).toBe('payment-receipt.pdf')
 
   const carla = await asOwner(visit, '/staff/bir')
