@@ -119,3 +119,4 @@
 .on-paper thead th { font-weight: 600 }
 .on-paper th[colspan] { font-size: 9.5pt }
 .on-paper :is(th, td):nth-child(n + 11):nth-child(-n + 17) { text-align: right }
+.on-paper :is(th, td):nth-child(18) { padding-left: 3mm }
