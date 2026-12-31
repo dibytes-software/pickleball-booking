@@ -114,7 +114,7 @@ test('[screen-desk] a number that was used before names the booking and its date
   ])
 })
 
-test('[screen-desk] before the permit the paper number is asked after the approval, and says when it belongs to another booking', async ({ page, api }) => {
+test('[screen-desk, screen-offline-desk] before the permit the paper number is asked after the approval, waits for the connection, and says when it belongs to another booking', async ({ page, api }) => {
   const NUMBER = 'POST /api/staff/bookings/LE9-4QT/paper-number'
   counter(api)
     .on(APPROVE, { ...decided(LEO, 'approved'), paper_invoice: true })
@@ -125,6 +125,12 @@ test('[screen-desk] before the permit the paper number is asked after the approv
   await expect(number).toBeVisible()
   await expect(card(page).getByRole('heading', { name: 'Mia Cruz' })).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollHeight), 'the courts stay in view').toBeLessThanOrEqual(800)
+  api.on(DESK, noConnection)
+  await page.clock.runFor(6000)
+  await expect(page.getByRole('button', { name: 'Save number' })).toBeDisabled()
+  api.on(DESK, desk([MIA, ANA, RAMON]))
+  await page.clock.runFor(5500)
+  await expect(page.getByRole('button', { name: 'Save number' })).toBeEnabled()
   await number.fill('000124')
   await page.keyboard.press('Enter')
   await expect(number).toHaveAccessibleDescription('Paper invoice 000124 already belongs to another booking.')
@@ -339,6 +345,23 @@ test('[screen-offline-desk] without a connection the courts stay, the time is to
   await page.clock.runFor(5500)
   await expect(approve(page)).toBeEnabled()
   await expect(page.getByText(/^No connection/)).toHaveCount(0)
+  // the panels lie open when the connection goes
+  for (const [opens, button, why] of [
+    ['Add a walk-in', '₱400.00 is paid, book Court 3, 5 to 6 PM', 'No connection. Write the sale on paper and add it here later.'],
+    ['Block courts', 'Show what it hits', 'These buttons are off until the connection is back.'],
+  ]) {
+    await page.getByRole('button', { name: opens }).click()
+    const panel = page.getByRole('dialog', { name: opens })
+    await expect(panel.getByRole('button', { name: button })).toBeEnabled()
+    api.on(DESK, noConnection)
+    await page.clock.runFor(6000)
+    await expect(panel.getByRole('button', { name: button })).toBeDisabled()
+    await expect(panel).toContainText(why)
+    api.on(DESK, three)
+    await page.clock.runFor(5500)
+    await expect(panel.getByRole('button', { name: button })).toBeEnabled()
+    await panel.getByRole('button', { name: 'Cancel' }).click()
+  }
 })
 
 test('[screen-desk] a walk-in: the queue stays in view, the price comes from the server, and the link stands there as a QR code', async ({ page, api }) => {
