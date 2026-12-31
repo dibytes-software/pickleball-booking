@@ -249,6 +249,7 @@ fn words_read_the_same_everywhere() {
     assert_eq!(words::time(at("2027-03-06T17:12:59")), "5:12 PM");
     assert_eq!(words::time(at("2027-03-06T00:05:00")), "12:05 AM");
     assert_eq!(words::long_date(day), "6 March 2027");
+    assert_eq!(words::day_with_year(day), "Sat 6 Mar 2027");
     assert_eq!(words::tin("12345678900000"), "123-456-789-00000");
     let pesos = |centavos| words::pesos(Money::new(centavos, 2));
     assert_eq!(pesos(40_000), "₱400.00");
