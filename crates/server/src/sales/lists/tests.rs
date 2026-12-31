@@ -2,12 +2,17 @@ use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
 use rules::Amounts;
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::*;
-use crate::sales::tests::{Sale as Sold, ana, approve, code_of, get_file, money, refund, words_of};
-use crate::sales::{credit_memo, paper_for_sale};
+use crate::mail::testing::Fake;
+use crate::public::tests::{link, proofs::prove};
+use crate::sales::credit_memo;
+use crate::sales::tests::{
+    Sale as Sold, ana, approve, code_of, get_file, money, paper, refund, words_of,
+};
 use crate::testkit::{As, Kit};
 
 /// A row of a file, each cell under the name of its column.
@@ -55,36 +60,33 @@ async fn note_paper_number(kit: &Kit, booking: Uuid, number: &str) {
     noted.execute(&kit.admin).await.expect("number");
 }
 
-/// Ramon has no card at the door: he pays the difference, and the invoice is replaced.
+/// Ramon has no card at the door and pays the difference in cash.
 async fn no_card(kit: &Kit, booking: Uuid) {
-    let mut tx = kit.app.db.begin().await.expect("begin");
-    let now = kit.app.clock.now();
-    let back = rules::amounts(money("400"), "senior".parse().ok());
-    let memo = credit_memo(&mut tx, now, booking, &back, "No card at the door").await;
-    memo.expect("credit memo").expect("an invoice");
-    sqlx::query(
-        "update booking set discount_kind = null, discount_id_number = null, before_vat = 357.14, discount = 0,
-           vat = 42.86, total = 400 where id = $1",
-    )
-    .bind(booking)
-    .execute(&mut *tx)
-    .await
-    .expect("full price");
-    sqlx::query(
-        "insert into payment (id, booking_id, purpose, method, amount_due, amount_arrived, arrived_on, sent_at,
-           decision, decided_at)
-         values (gen_random_uuid(), $1, 'difference', 'cash', 114.29, 114.29, $2, $3, 'approved', $3)",
-    )
-    .bind(booking)
-    .bind(rules::day_of(now).to_sqlx())
-    .bind(now.to_sqlx())
-    .execute(&mut *tx)
-    .await
-    .expect("difference");
-    paper_for_sale(&mut tx, now, booking)
-        .await
-        .expect("invoice");
-    tx.commit().await.expect("commit");
+    let ben = kit.sign_in("Ben").await;
+    let path = format!(
+        "/api/staff/bookings/{}/no-card",
+        code_of(kit, booking).await
+    );
+    good(kit.post(&path, &ben, json!({"method": "cash"})).await);
+}
+
+/// The answer to a request that has to work.
+fn good((status, answer): (StatusCode, Value)) -> Value {
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    answer
+}
+
+/// What the closing totals of 2 March say came in by GCash.
+async fn gcash(kit: &Kit, who: &As) -> Value {
+    let day = good(kit.get("/api/staff/money/2027-03-02", who).await);
+    assert_eq!(day["methods"][1]["method"], "gcash");
+    day["methods"][1]["came_in"].clone()
+}
+
+/// The jobs that make the PDFs and send what is due.
+async fn send_emails(kit: &Kit) {
+    crate::sales::make_files(&kit.app).await.expect("files");
+    crate::mail::send_due(&kit.app).await.expect("emails");
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -220,15 +222,64 @@ async fn fr_41_a_month_adds_up_to_the_centavo(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn gv_55_the_sales_list_shows_the_same_amounts(db: PgPool) {
-    let kit = Kit::venue(db).await;
-    kit.at("2027-03-02 17:06:00");
+async fn gv_55_ana_from_phone_to_court(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let mail = Fake::start(&mut kit).await;
+    kit.at("2027-03-02 17:00:00");
     kit.permit(41).await;
-    let booking = ana().to_check(&kit).await;
+    let hold = kit.ana(&["2027-03-03 19:00"]);
+    let ana = link(&good(kit.post("/api/bookings", &As::Player, hold).await));
+    kit.at("2027-03-02 17:06:00");
+    let proven = good(prove(&kit, &ana).await);
+    let code = proven["code"].as_str().expect("a code");
+    send_emails(&kit).await;
+
     kit.at("2027-03-02 17:12:00");
-    let invoice = approve(&kit, booking).await;
-    assert_eq!(invoice.number, Some(42));
-    let sales = rows_of(&kit, "sales", "2027-03-02", "2027-03-02").await;
+    let ben = kit.sign_in("Ben").await;
+    assert_eq!(gcash(&kit, &ben).await, "0.00");
+    let desk = good(kit.get("/api/staff/desk", &ben).await);
+    let line = &desk["to_check"][0];
+    // The page counts the 6 minutes from these two.
+    assert_eq!(line["sent_at"], "2027-03-02T09:06:00Z");
+    assert_eq!(desk["now"], "2027-03-02T09:12:00Z");
+    let payment = line["id"].as_str().expect("a payment");
+    let approve = format!("/api/staff/payments/{payment}/approve");
+    good(
+        kit.post(&approve, &ben, json!({"amount_arrived": "400.00"}))
+            .await,
+    );
+    send_emails(&kit).await;
+
+    kit.at("2027-03-03 18:52:00");
+    let ben = kit.sign_in("Ben").await;
+    let door = good(
+        kit.post("/api/staff/check-in", &ben, json!({"code": code}))
+            .await,
+    );
+    assert_eq!(door["answer"], "in");
+    assert_eq!(door["booking"]["checked_in_at"], "2027-03-03T10:52:00Z");
+    send_emails(&kit).await;
+
+    let sent = mail.sent();
+    let subjects: Vec<_> = sent.iter().map(|m| &m.body["subject"]).collect();
+    assert_eq!(
+        subjects,
+        ["We are checking your payment", "Court 2 is yours"]
+    );
+    assert_eq!(kit.count("select count(*) from email").await, 2);
+
+    let record = good(kit.get(&format!("/api/staff/bookings/{code}"), &ben).await);
+    assert_eq!(record["documents"].as_array().map(Vec::len), Some(1));
+    let invoice = record["documents"][0]["id"].as_str().expect("an invoice");
+    let invoice = paper(&kit, invoice.parse().expect("an id")).await;
+    assert_eq!(invoice.number.as_deref(), Some("000042"));
+    assert_eq!(invoice.date, "2 March 2027");
+    let amounts = [invoice.before_vat, invoice.vat, invoice.total];
+    assert_eq!(amounts, ["357.14", "42.86", "400.00"].map(money));
+    assert_eq!(gcash(&kit, &ben).await, "400.00");
+
+    let sales = rows_of(&kit, "sales", "2027-03-02", "2027-03-03").await;
+    assert_eq!(sales.len(), 1);
     let columns = [
         "Date",
         "Number",
@@ -237,13 +288,16 @@ async fn gv_55_the_sales_list_shows_the_same_amounts(db: PgPool) {
         "Total",
         "Booking code",
     ];
-    let code = code_of(&kit, booking).await;
-    let expected = ["2027-03-02", "000042", "357.14", "42.86", "400.00", &code];
-    assert_eq!(sales.len(), 1);
+    let expected = ["2027-03-02", "000042", "357.14", "42.86", "400.00", code];
     assert_eq!(cells(&sales[0], &columns), expected);
-    let ben = kit.sign_in("Ben").await;
-    let (_, day) = kit.get("/api/staff/money/2027-03-02", &ben).await;
-    assert_eq!(day["methods"][1]["came_in"], "400.00");
+    let mut log = rows_of(&kit, "log", "2027-03-02", "2027-03-03").await;
+    log.retain(|entry| entry["What happened"].starts_with("Payment approved"));
+    assert_eq!(log.len(), 1);
+    let columns = ["Who", "At", "Booking code"];
+    assert_eq!(
+        cells(&log[0], &columns),
+        ["Ben", "2027-03-02 17:12:00", code]
+    );
 }
 
 /// What the tax archive of March says was paid, less what was sent back, is what its invoices say, less its credit
@@ -316,6 +370,9 @@ async fn gv_56_both_lists_after_the_door(db: PgPool) {
     assert_eq!(sum(&sales, "Total"), "400.00");
     let discounts = rows_of(&kit, "discounts", "2027-03-02", "2027-03-03").await;
     assert_eq!(discounts.len(), 2);
+    let columns = ["Name", "ID number", "Discount", "Number"];
+    let expected = ["Ramon", "OSCA-12345", "71.43", "000043"];
+    assert_eq!(cells(&discounts[0], &columns), expected);
     for column in ["Discount", "Total", "Price with VAT"] {
         assert_eq!(sum(&discounts, column), "0.00", "{column}");
     }

@@ -88,7 +88,7 @@ test("[FR-36] invoice 42 has a wrong company name: a credit memo cancels it and 
   expect(invoice42()).toBe(before)
 })
 
-test("[FR-31] Carla reverses an approval with a reason: the payment is back in the queue, the court stays taken, the code is refused at the door, a credit memo exists and Ana gets an email; Ben has no such button, and his session is refused", async ({ visit }) => {
+test("[FR-31, GV-47] Carla reverses an approval with a reason: the payment is back in the queue, the court stays taken, the code is refused at the door, a credit memo exists and Ana gets an email; Ben has no such button, and his session is refused", async ({ visit }) => {
   const { carla, ben } = await begin(visit)
   const { page: ana, person, code } = await buysOnline(visit, ben, 'Ana Reyes', '2027-07-19 19:00', { court: 2 })
   const scanned = await emailedCode(ana, person.email)

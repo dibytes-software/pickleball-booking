@@ -98,21 +98,29 @@ test('[FR-58] opening is at 6 AM: at 5 AM everybody who works here gets every bo
   }
 })
 
-test("[FR-24, FR-22] rain from 6 PM on Courts 1 to 4: every booking it hits is listed before anything is saved, then the players hear about it, the money stands on To settle and the hours are gone; without the block they are free again; a week later Leo's entry is still there", async ({ visit }) => {
+test("[FR-24, FR-22, GV-30, GV-50] rain from 6 PM on Courts 1 to 4: every booking it hits is listed before anything is saved, then the players hear about it, the money stands on To settle and the hours are gone; an unpaid hold ends, and its page says the venue closed the court; without the block they are free again; a week later Leo's entry is still there", async ({ visit }) => {
   await setClock('2027-05-14 12:00')
   const ben = await atDesk(visit)
   const ana = await buysOnline(visit, ben, 'Ana Regen', '2027-05-14 19:00', { court: 1 })
   const leo = await buysOnline(visit, ben, 'Leo Regen', '2027-05-14 18:00', { court: 4 })
   await buysOnline(visit, ben, 'Mia Regen', '2027-05-14 19:00', { court: 5 })
+  const unpaid = await visit(bookAddress('2027-05-14 19:00', 2))
+  await hold(unpaid, { ...someone('Ramon'), name: 'Ramon Regen' })
 
   const block = await rain(ben)
-  await expect(block.locator('.hit')).toHaveText(['Leo RegenCourt 4, 6 to 7 PM₱400.00', 'Ana RegenCourt 1, 7 to 8 PM₱400.00'])
+  await expect(block.locator('.hit')).toHaveText([
+    'Leo RegenCourt 4, 6 to 7 PM₱400.00',
+    'Ana RegenCourt 1, 7 to 8 PM₱400.00',
+    'Ramon RegenCourt 2, 7 to 8 PM, not paid yet₱0.00',
+  ])
   // nothing is saved yet
-  await expect(hour(await visit(), '7 PM')).toContainText('3 free')
+  await expect(hour(await visit(), '7 PM')).toContainText('2 free')
   await expect(h1(ana.page)).toHaveText('Court 1 is yours')
+  await expect(unpaid.getByRole('timer')).toBeVisible()
 
-  await block.getByRole('button', { name: 'Close, and take the hours from 2 bookings' }).click()
+  await block.getByRole('button', { name: 'Close, and take the hours from 3 bookings' }).click()
   await expect(ben.getByRole('dialog', { name: 'Done' })).toContainText('₱800.00 now stands on To settle.')
+  await expect(h1(unpaid)).toHaveText('We closed this court')
   for (const { person } of [ana, leo]) await expect.poll(() => subjects(person.email)).toContain('We closed your court')
   const wet = await visit()
   await expect(hour(wet, '6 PM')).toContainText('1 free')
