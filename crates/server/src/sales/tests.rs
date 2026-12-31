@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use super::*;
 use crate::Problem;
-use crate::testkit::{As, Kit, manila};
+use crate::testkit::{As, Kit, manila, written_in};
 use crate::{bookings, venue};
 
 /// A booking with proof, as a player sends it.
@@ -646,26 +646,9 @@ async fn data_derived_single_writer_for_invoice_files(db: PgPool) {
             .starts_with(b"%PDF")
     );
 
-    // And no other part of the program writes one.
-    let mut writers = Vec::new();
-    let mut folders = vec![std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
-    while let Some(folder) = folders.pop() {
-        for entry in std::fs::read_dir(folder).expect("folder") {
-            let path = entry.expect("entry").path();
-            if path.is_dir() {
-                folders.push(path);
-            } else if path.extension().is_some_and(|e| e == "rs") && !path.ends_with("tests.rs") {
-                let code = std::fs::read_to_string(&path).expect("code");
-                let code = code
-                    .split("#[cfg(test)]\nmod tests")
-                    .next()
-                    .unwrap_or_default();
-                if code.contains("into document_file") || code.contains("update document_file") {
-                    writers.push(path);
-                }
-            }
-        }
-    }
-    assert_eq!(writers.len(), 1, "{writers:?}");
-    assert!(writers[0].ends_with("sales/files.rs"), "{writers:?}");
+    // And no other part of the program writes one, or has one written.
+    assert_eq!(written_in("into document_file"), ["sales/files.rs"]);
+    assert_eq!(written_in("update document_file"), Vec::<String>::new());
+    let making = ["sales/files.rs", "sales/mod.rs", "worker.rs"];
+    assert_eq!(written_in("make_files"), making);
 }

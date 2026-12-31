@@ -144,9 +144,9 @@ function Own() {
   }
   if (me.error?.status === 401) return <NoLink title="Open the email once more">You can set a new password with the link in our email, or after signing in.</NoLink>
   if (!me.data) return <Entrance title="Choose a new password">{me.isPending ? <Loading on="cream" /> : <Problem query={me} />}</Entrance>
-  const { password_due: due } = me.data
+  const { password_due: due, role } = me.data
   const back = !due && (
-    <Link to="/staff" className="bz-link">
+    <Link to={role === 'owner' ? '/staff/settings' : '/staff'} className="bz-link">
       Back
     </Link>
   )

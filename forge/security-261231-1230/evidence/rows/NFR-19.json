@@ -1,0 +1,149 @@
+{
+ "commit": "607fc1058b3ac9397d7c89093066833b170cc780",
+ "run": "52900701218",
+ "note": "security audit",
+ "id": "NFR-19",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "pure",
+   "name": "nfr_18_a_tiny_file_that_unpacks_to_a_huge_picture_is_refused",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::check_in::gv_46_counts_once",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::walk_in::gv_18_at_the_counter_the_running_hour_is_for_sale",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::alerts::tests::gv_24_thirty_minute_alert",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::gv_52_age_and_time_limits",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::nfr_19_a_header_of_a_visitor_never_changes_who_is_counted",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::nfr_19_each_limit_passed_by_one",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::threat_reset_link",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::gv_13_hold_ends_at_15_minutes",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::gv_18_last_moment_online",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::gv_20_length",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::gv_22_unpaid_holds",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "nfr_18_a_50_mb_file_is_refused_and_so_is_one_byte_too_many",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "gv_23_urgent_mark",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::check_in::gv_47_not_valid",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::desk::fr_15_the_desk_in_one_look",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::gv_51_lock",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::nfr_19_a_header_of_a_visitor_hides_no_unpaid_hold",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::nfr_19_the_address_is_the_one_the_host_reports",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::nfr_19_an_invitation_lasts_three_days_and_works_once",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::gv_19_how_far_ahead",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::gv_21_closing_time",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::proofs::nfr_18_only_pictures_are_taken_and_each_is_made_anew",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

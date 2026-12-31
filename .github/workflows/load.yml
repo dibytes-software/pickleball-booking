@@ -33,7 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
+          id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --branch "$GITHUB_REF_NAME" --limit 1 --json databaseId --jq '.[0].databaseId')
           gh run download "$id" --name app --dir program || { echo "CI has not built the program of this commit"; exit 1; }
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: bash ops/test/postgres-tools.sh # the app needs them to make a copy
@@ -43,6 +43,16 @@ jobs:
           (sleep 120; psql "$DATABASE_URL" -c "delete from copy_made where kind = 'hourly'") &
           bash ops/load/run.sh http://localhost:8080
         env: { RUN: "${{ matrix.run }}", DATABASE_OWNER_URL: "${{ env.DATABASE_URL }}" }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: # the programs of forge, only for this run: they are not ours to keep here
+          repository: Jss-on/autoforge
+          ref: 114b91361c272d445364c6659382470b1f1db521 # the same as in ci.yml
+          path: scanner
+          sparse-checkout: /scripts/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: bash ops/test/verdicts.sh scanner "results/k6-run-$RUN.json"
+        env: { RUN: "${{ matrix.run }}" }
       - run: psql "$DATABASE_URL" -c "select kind, period, bytes, made_at from copy_made where kind = 'hourly'" | tee results/copy.txt
         if: always()
       - if: always()
@@ -66,7 +76,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 1 --json databaseId --jq '.[0].databaseId')
+          id=$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --branch "$GITHUB_REF_NAME" --limit 1 --json databaseId --jq '.[0].databaseId')
           gh run download "$id" --name app --dir program || { echo "CI has not built the program of this commit"; exit 1; }
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: bash ops/test/postgres-tools.sh

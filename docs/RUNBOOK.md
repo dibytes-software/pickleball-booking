@@ -56,7 +56,7 @@ Allow one day for the test copy. Do everything for the test copy first, then par
 
 ### A. Accounts and programs
 
-1. Make accounts at [GitHub](https://github.com), [Railway](https://railway.com) (plan Pro), [Cloudflare](https://dash.cloudflare.com), [Resend](https://resend.com), [Healthchecks.io](https://healthchecks.io) and [UptimeRobot](https://uptimerobot.com). Turn on the second step in each.
+1. Make accounts at [GitHub](https://github.com), [Railway](https://railway.com) (plan Pro, which keeps the error logs for the 30 days we promise; Hobby keeps them for 7), [Cloudflare](https://dash.cloudflare.com), [Resend](https://resend.com), [Healthchecks.io](https://healthchecks.io) and [UptimeRobot](https://uptimerobot.com). Turn on the second step in each.
 2. Open PowerShell and run:
 
    ```powershell
@@ -241,10 +241,12 @@ You need `copies-key.txt` from the safe, and Git Bash, which came with Git.
 
    ```bash
    rclone lsf copies:pickleball-live/hourly                              # the newest is the last line
-   rclone copy copies:pickleball-live/hourly/2027-03-03T19 ~/copy        # that one
+   rclone copy copies:pickleball-live/hourly/2027-03-03T1905 ~/copy      # that one
    ```
 
    Or leave out steps 2 and 3 and take the newest folder in `nightly` from the computer in the Philippines. Nightly copies also hold the invoice files of this month.
+
+   **If a stranger may have had the keys of the storage,** take the copy from the computer in the Philippines, from a night before that. Step 5 sees whether a copy is complete, not who made it.
 4. Get an empty database. At Railway: **Create**, **Database**, **PostgreSQL**. Then **Settings**, **Networking**, **Public access**, for this hour only. Its address is in `DATABASE_PUBLIC_URL`. For practice, the PostgreSQL on your own computer is enough: `createdb -U postgres practice`.
 5. Run:
 
@@ -278,7 +280,7 @@ You need `copies-key.txt` from the safe, and Git Bash, which came with Git.
    Keep what you found as PDF or photo. Give it to your accountant with a note: which numbers went out before the restore, which were skipped, and why.
 2. **Lost bookings.** Enter each one that is still to come again: **Desk**, **Add a walk-in**, with the email. The player gets a new QR code and a new invoice. Write the old number beside the new one in that note, because the player now has both. Hours that are over can only be entered as a sale on paper: write a paper invoice, and tick **It was sold on paper while the app was down**.
 3. **Payments.** Compare the wallets with the closing totals of the day. After way B the pictures of payments are missing, because no copy holds them. Find those payments in the wallet by their reference number.
-4. **The nightly check.** Copies that were made between that moment and the restore know entries of the activity log that are gone now. The command of step 1 lists them and names the oldest, such as `hourly/2027-03-03T20`. From then on the nightly check leaves them out.
+4. **The nightly check.** Copies that were made between that moment and the restore know entries of the activity log that are gone now. The command of step 1 lists them and names the oldest, such as `hourly/2027-03-03T2010`. From then on the nightly check leaves them out.
    - **The oldest is from after the moment you went back to:** that is the restore, and all is well.
    - **It is from before that moment:** the restore does not explain it. Somebody changed the log. Treat it as [a leak](PRIVACY-STEPS.md#a-leak).
 
@@ -299,7 +301,7 @@ Always in this order: make the new one, enter it at Railway under **Variables**,
 | `RESEND_API_KEY` | Resend, **API keys** | Send one booking's email again | Delete the old key at Resend |
 | `RESEND_WEBHOOK_SECRET` | Resend, **Webhooks**, make a new one for the same address | That email turns to "delivered" in the booking | Delete the old webhook |
 | `METRICS_TOKEN` | Made up | `/metrics` refuses the old one | At once |
-| `COPY_KEY_ID` and `COPY_KEY_SECRET` | Cloudflare, R2, **Manage API tokens** | After the next full hour `hourly-copy` is green | Delete the old token |
+| `COPY_KEY_ID` and `COPY_KEY_SECRET` | Cloudflare, R2, **Manage API tokens** | Within the next hour `hourly-copy` is green | Delete the old token |
 | Key of the computer in the Philippines | The same page, read only. Enter it with `rclone config` | Run `fetch-nightly.ps1` | Delete the old token |
 | `WATCH_…` addresses | Healthchecks.io, make the check again | The check turns green | Delete the old check |
 | `COPY_PUBLIC_KEY` | `age-keygen -pq -o copies-key-2.txt` | Restore the next hourly copy with the new key | Never. **Keep the old key for 10 years**, because it opens the old tax archives |
@@ -372,12 +374,15 @@ These can only be shown on a real test copy. Everything for them is prepared; no
 | rollback-keeps-data | Book once between "put live" and undo | The booking is still there | |
 | NFR-29 | Look at the times on GitHub and Railway for that change | On the test copy within 15 minutes | |
 | NFR-31 | Follow [Undo](#4-undo) and [Restore](#5-restore) without help | Both work | |
-| NFR-8 | During that restore, compare the bookings and the invoice total before and after | Same to the centavo, within 4 hours | |
+| NFR-8, data-restore-drill, SC-9 | Before that restore book once, wait 5 minutes, book again, and start way A at once. Choose the minute before the second booking. Compare the other bookings and the invoice total before and after | Railway offers that minute, so at most 5 minutes can be missing. The first booking is there, the second is not. Same to the centavo, within 4 hours | |
 | NFR-8 | Restore a copy once at a company whose database login is not named `postgres`. CI shows it with a stand-in | `RESTORED`, and `pickleball-booking migrate` works there | |
 | NFR-31 | During the restore of way A: enter both lines of step 3 with the new service's name | `/readyz` says `ready`, and the password is sealed again | |
 | data-copy-philippines | Restart the computer in the Philippines in the evening and let nobody sign in | After 6 AM the new night is in the folder, and `nightly-copy` is green | |
 | NFR-21 | Replace every secret in the table of part 6 | Within 1 hour, the app works, the old ones are refused | |
 | NFR-21, threat-database-attack | `psql` with the address of `postgres` from your own computer | No connection | |
+| NFR-19 | Run the command under this table from your own computer. It tries to sign in 30 times and each time claims to be somebody else | About 20 times `403`, then only `429`. If `429` never comes, Railway believes a made-up address and nobody is ever slowed down: do not open, and have `CLIENT_ADDRESS_HEADER` repaired first | |
+| NFR-20 | Open the address with `http://` in front | The browser ends up at `https://` | |
+| NFR-27 | After a month: service `app`, tab **Logs**, go back 29 days | Lines of that day are there | |
 | NFR-30 | Let the test copy run for 7 days with some bookings each day, then open **Usage** | 20 dollars a month or less | |
 | NFR-24, watch-1 | Service `app`, three dots, **Remove** the deployment | A message within 10 minutes | |
 | watch-2 | Enter a wrong `COPY_KEY_SECRET` | A message within 100 minutes after the last copy | |
@@ -386,3 +391,9 @@ These can only be shown on a real test copy. Everything for them is prepared; no
 | watch-5 | In the tab **Data**: `alter table activity_log disable trigger user; update activity_log set who = 'x' where id = 1;` | A message by 9 AM. Restore the test copy afterwards | |
 | NFR-25 | Wait for the first month | UptimeRobot shows a percentage | |
 | NFR-23 | Walk through [PRIVACY-STEPS.md](PRIVACY-STEPS.md) and [BIR-FILING.md](BIR-FILING.md) with a made-up person | Every step can be done | |
+
+The command for NFR-19, in PowerShell, with the address of the test copy:
+
+```powershell
+1..30 | ForEach-Object { try { Invoke-WebRequest 'https://test.example.ph/api/staff/sign-in' -Method Post -Headers @{ 'X-Real-IP' = "198.51.100.$_" } -UseBasicParsing | Out-Null } catch { [int]$_.Exception.Response.StatusCode } }
+```

@@ -1,0 +1,11 @@
+# commit 607fc1058b3ac9397d7c89093066833b170cc780, GitHub Actions run 52900701218, runner of GitHub, made-up data only
+# tests-image/image.txt
+test configuration_does_not_start_without_a_required_setting ... ok
+test configuration_test_copy_needs_the_owners_address ... ok
+test configuration_example_explains_every_setting ... ok
+test configuration_no_secret_in_the_built_app ... ok
+test image_is_not_root_and_has_no_tools ... ok
+test image_can_make_a_copy ... ok
+test image_starts_answers_and_stops ... ok
+test image_knows_itself_alive ... ok
+test image_has_no_clock_for_tests ... ok

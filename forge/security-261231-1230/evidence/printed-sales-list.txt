@@ -1,0 +1,8 @@
+Not run. The printed sales list (branch part/print-sales) is not on main at 607fc10, so nothing was checked.
+
+To check when it is on main:
+1. Its address has a line in the table of rights, and only the owner gets past the guard (NFR-16).
+2. A name such as <script> or =1+1 is plain text on the page and on paper (threat-text-as-code).
+3. It shows the same rows as sales.csv and nothing more, above all no ID numbers of the discounts.
+4. The answer is not stored by the browser, and no name stands in the address (threat-leak-in-logs, L5).
+5. The content policy stays as it is: no script or style inside the page (NFR-20).

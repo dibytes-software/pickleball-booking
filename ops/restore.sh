@@ -3,7 +3,7 @@
 #
 # usage: ops/restore.sh <folder of the copy> <file with your key> <address of an EMPTY PostgreSQL 18 database>
 #
-#   The folder is one hour or one night as it lies in the storage, such as hourly/2027-03-03T19 with about.json in it.
+#   The folder is one hour or one night as it lies in the storage, such as hourly/2027-03-03T1905 with about.json in it.
 #   The address is the login that owns the database: postgres://postgres:…@host:port/name
 #
 # Needs age 1.3 or newer, and psql and pg_restore 18. On Windows it runs in Git Bash. docs/RUNBOOK.md has every step.
