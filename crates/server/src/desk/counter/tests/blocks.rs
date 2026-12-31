@@ -1,6 +1,7 @@
 //! Rain and repairs: what a block takes, and who gets what for it.
 
-use axum::http::Method;
+use axum::body::Body;
+use axum::http::{Method, header};
 use futures_util::FutureExt;
 use futures_util::future::{join_all, join3};
 
@@ -275,6 +276,21 @@ async fn the_rest_stays_and_every_payment_is_settled(db: PgPool) {
     );
 }
 
+/// Player number `n` asks for this hour as the page does, from a connection of their own.
+async fn online(kit: &Kit, n: i32, court: i32, hour: &str) -> (StatusCode, Value) {
+    let mut form = kit.ana(&[hour]);
+    form["court_id"] = json!(court);
+    form["email"] = json!(format!("p{n}@example.com"));
+    form["mobile"] = json!(format!("0918{n:07}"));
+    let request = kit
+        .request(Method::POST, "/api/bookings", &As::Player, Uuid::now_v7())
+        .header(header::CONTENT_TYPE, "application/json")
+        .header("x-real-ip", format!("198.51.{}.{}", n / 4, n % 4))
+        .body(Body::from(form.to_string()));
+    let (status, answer) = kit.raw(request.expect("request")).await;
+    (status, serde_json::from_slice(&answer).expect("JSON"))
+}
+
 /// A hold, a walk-in and a block want the same hour at the same moment. One of them gets it, and the others are told.
 #[sqlx::test(migrations = "../../migrations")]
 async fn threat_race_for_court(db: PgPool) {
@@ -294,20 +310,21 @@ async fn threat_race_for_court(db: PgPool) {
         });
         let walk_in = || kit.post("/api/staff/walk-ins", &ben, form.clone());
         let (holds, sales, (status, answer)) = join3(
-            join_all((0..4).map(|_| hold(&kit, court, &from))),
+            join_all((0..4).map(|n| online(&kit, round * 4 + n, court, &from))),
             join_all((0..4).map(|_| walk_in())),
             save(&kit, &ben, &area, &seen),
         )
         .await;
-        let got = holds.iter().filter(|got| **got).count();
-        let paid = sales.iter().filter(|(s, _)| *s == StatusCode::OK).count();
+        let worked = |all: &[(StatusCode, Value)]| all.iter().filter(|(s, _)| *s == 200).count();
+        let (got, paid) = (worked(&holds), worked(&sales));
         let blocked = usize::from(status == StatusCode::OK);
         assert_eq!(
             got + paid + blocked,
             1,
             "round {round}: {holds:?} {sales:?} {answer}"
         );
-        for (status, answer) in sales.iter().filter(|(s, _)| *s != StatusCode::OK) {
+        let all = holds.iter().chain(&sales);
+        for (status, answer) in all.filter(|(s, _)| *s != StatusCode::OK) {
             assert_eq!(
                 (status, &answer["code"]),
                 (&StatusCode::CONFLICT, &json!("taken"))
