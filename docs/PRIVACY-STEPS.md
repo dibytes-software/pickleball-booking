@@ -14,12 +14,14 @@ For the owner, who is the named person for privacy at this venue and does every 
 
 | What | How long | Why |
 |---|---|---|
-| Name, court, hours, price | 10 years after the year of the sale | Tax rules |
-| Company details on an invoice; ID number for a legal discount | The same | Tax rules |
+| Name, court, hours, price | 10 years after the year of the sale | Tax records, see below |
+| Company details on an invoice; ID number for a legal discount | The same | Tax records |
 | Email, mobile number, payment screenshot, private link | 6 months after the day of play | Questions and complaints |
 | Holds that were never paid | 30 days | Nothing was sold |
 | Copies outside the app, without screenshots | 2 days for hourly ones, 14 nights for nightly ones | To get the data back |
-| Tax archive, without contact details | 10 years | Tax rules |
+| Tax archive, without contact details | 10 years | Tax records |
+
+The tax rules ask for records to be kept. The 10 years are our own rule: the law says 5, an older form of the BIR says 10, and the accountant has the question (R-33). If the answer is 5, this page, the page "About" and the app change together.
 
 Others that hold data for us: Railway (everything, in Singapore), Cloudflare (encrypted copies only), Resend (emails, 30 days). None of them may use it for anything else.
 
@@ -48,7 +50,7 @@ Answer within 15 working days, and sooner if you can.
 3. Bookings still to come: agree first what happens to them. Without an email address the person gets no message about them.
 4. **Delete personal data**, and type your code. Email, mobile number and screenshots are gone at once.
 5. Resend deletes its emails by itself after 30 days. The copies are gone after at most 14 nights, and Railway's own backups after about 4 weeks. Do **not** restore an older copy in that time without deleting this person again. The list tells you whom.
-6. Write back: what was deleted, that invoice data stays for 10 years because the tax rules ask for it, and that the last copy is gone within 30 days.
+6. Write back: what was deleted, that invoice data stays for 10 years with our tax records, and that the last copy is gone within 30 days.
 7. Note it in the list.
 
 If the person is not satisfied, they can write to the National Privacy Commission: [privacy.gov.ph](https://privacy.gov.ph).

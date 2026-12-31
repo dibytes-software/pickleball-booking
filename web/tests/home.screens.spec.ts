@@ -63,7 +63,7 @@ screens([
   {
     name: 'not-open-yet',
     path: '/',
-    prepare: (api) => api.on('GET /api/venue', { now: NOW, open: false, test_copy: false, trade_name: 'Sample Venue' }).on(today, tonight()),
+    prepare: (api) => api.on('GET /api/venue', { now: NOW, open: false, test_copy: false, trade_name: 'Sample Venue' }),
     says: 'Booking is not open yet',
   },
   {
