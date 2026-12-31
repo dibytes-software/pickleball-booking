@@ -124,7 +124,7 @@ async fn recheck_m1_one_person_many_connections_at_the_same_moment(db: PgPool) {
     // The same person in every spelling that the app knows.
     let ana = |n: usize| {
         let emails = ["ana@example.com", "ANA@Example.com", " ana@example.com "];
-        let mobiles = ["0917 123 4567", "+63 917 123 4567", "639171234567"];
+        let mobiles = ["0917 123 4567", "+63 917 123 4567", "0917-123-4567"];
         json!({"email": emails[n % 3], "mobile": mobiles[n % 3]})
     };
     for round in 0..3 {
@@ -195,6 +195,18 @@ async fn recheck_m1_rejected_and_taken_back(db: PgPool) {
     println!("open after the clerk: {}", kit.count(OPEN).await);
     let more = take(&kit, HOME, 8, 8, json!({})).await;
     assert_eq!(refusal(&more), (429, "open_hours"));
+    // Moving an unchecked booking away, so that a day is free again, is not possible at all.
+    let code: String =
+        sqlx::query_scalar("select code from booking where state = 'to_check' limit 1")
+            .fetch_one(&kit.admin)
+            .await
+            .expect("code");
+    let hours = [crate::testkit::manila("2027-03-09 19:00")];
+    let place = json!({"court_id": 1, "hours": hours});
+    let path = format!("/api/staff/bookings/{code}/move");
+    let (status, answer) = kit.post(&path, &ben, place).await;
+    assert_eq!(status, StatusCode::CONFLICT, "{answer}");
+    println!("moving an unchecked booking: {}", answer["message"]);
 }
 
 /// How many court hours of 2 March go in 6 minutes, with six invented players for each address.

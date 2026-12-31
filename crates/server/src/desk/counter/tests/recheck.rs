@@ -361,7 +361,6 @@ async fn recheck_164_the_papers_and_the_money_agree(db: PgPool) {
     let kit = Kit::venue(db).await;
     kit.permit(41).await;
     kit.at("2027-03-03 06:30:00");
-    let ben = kit.sign_in("Ben").await;
     let kinds = [DiscountKind::Senior, DiscountKind::Athlete];
     let amounts = [
         "0.01", "0.02", "0.07", "1.00", "33.33", "71.42", "71.43", "71.44", "99.99", "114.28",
@@ -374,6 +373,8 @@ async fn recheck_164_the_papers_and_the_money_agree(db: PgPool) {
             let court = n % 5 + 1;
             let hour = format!("2027-03-03 {:02}:00", 7 + n / 5);
             n += 1;
+            // The clock runs through the day, and a session ends after a while without a request.
+            let ben = kit.sign_in("Ben").await;
             let code = booked(&kit, "confirmed", "Ramon", court, &[&hour], Some(kind)).await;
             let back = |amount: &str| {
                 json!({
@@ -389,7 +390,7 @@ async fn recheck_164_the_papers_and_the_money_agree(db: PgPool) {
             let sums = "select
                 (select sum(coalesce(p.amount_arrived, p.amount_due) - p.refunded_total) from payment p
                  where p.booking_id = b.id)::text,
-                (select sum(case d.kind when 'credit_memo' then -d.total else d.total end) from sales_document d
+                (select sum(case d.kind when 'credit_memo' then -d.total when 'invoice' then d.total end) from sales_document d
                  where d.booking_id = b.id)::text,
                 (select min(least(d.listed, d.before_vat, d.discount, d.vat, d.total, d.vatable_sales,
                    d.vat_exempt_sales)) >= 0 and bool_and(d.before_vat - d.discount + d.vat = d.total)
