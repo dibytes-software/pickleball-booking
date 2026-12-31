@@ -1,6 +1,6 @@
 # Court booking for one pickleball venue
 
-**Status:** approved by the owner in review revision 16, on 30 December 2026. Revision 17 of 31 December 2026 changes only the look (NFR-14). The owner chose it. The owner saw the new drawings and started the build on 31 December 2026 without asking for a change.
+**Status:** approved by the owner in review revision 16, on 30 December 2026. Revision 17 of 31 December 2026 changes only the look (NFR-14). The owner chose it. The owner saw the new drawings and started the build on 31 December 2026 without asking for a change. Revision 18 holds six answers to questions from the build. The owner left them to Forge on 31 December 2026 ("Decide it for me") and can change each one.
 
 This document says what the app does, how well it does it and how each point is checked. The plain-language version, with every decision and who made it, is `client-review.md`. Names (Ana, Ben, Carla) and all prices are invented examples.
 
@@ -289,7 +289,7 @@ Each card says what the app does, how it is checked, how important it is, where 
 | FR-5 | **Hold for 15 minutes** Submitting the details holds the hours for 15 minutes, and the page shows the time left. Pressing the button twice makes one hold. *Check:* given a double tap, when both requests arrive, then there is one hold and one countdown (GV-13). | Must | stated | functional, logic | A-9, A-10, SC-1, US-1 |
 | FR-6 | **The database refuses double bookings** A court hour can belong to one hold, payment to check, booking, walk-in or block at a time. The database itself refuses a second claim, whichever screen or program it comes from. The slower person sees other free times. *Check:* 64 requests for the same court hour at the same moment, 100 rounds, exactly one success each time (GV-26 to GV-30). | Must | stated | functional, logic, hardening | A-17, A-23, SC-1, SC-4, US-1, US-4 |
 | FR-7 | **A hold runs out by itself** After 15 minutes without proof the hours are free for everyone at once, and the player's page says so. *Check:* GV-13. | Must | stated | functional, logic | A-9, SC-2, US-1 |
-| FR-8 | **Limit on unpaid holds** The same email or the same mobile number can have 2 unpaid holds at a time. One internet connection can have 6. *Check:* GV-22. | Must | stated | functional, logic, hardening | A-22, A-96, SC-11, US-9 |
+| FR-8 | **Limit on unpaid holds** The same email or the same mobile number can have 2 unpaid holds at a time. One internet connection can have 6. Unpaid and unchecked together, one person can have 8 court hours and one internet connection 24. *Check:* GV-22; given 8 hours of Ana wait for a clerk, then one more hour is refused, and the page says to wait or to ask at the desk. | Must | stated | functional, logic, hardening | A-22, A-96, A-121, SC-11, US-9 |
 | FR-9 | **Pay page** The page shows the exact amount and, for GCash, Maya or bank, the account name and number. Amount and number each have a Copy button. A payment QR code can be saved as a picture, because nobody can scan a code on their own screen. *Check:* given Ana picks GCash, when she presses Copy next to the amount, then `400.00` is on her clipboard. | Must | stated | functional, ux | A-14, A-39, A-75, SC-1, US-1 |
 | FR-10 | **Sending proof stops the clock** The player sends the payment method, the reference number and a screenshot. When it has arrived, the countdown ends and the hours stay taken until a clerk decides. If sending fails, she can try again while the clock runs. *Check:* given the connection drops during the upload, when she presses "Send proof" again, then exactly one proof is stored (GV-14). | Must | stated | functional, logic | A-11, SC-1, US-1 |
 | FR-11 | **Late proof still counts** After the 15 minutes the page still takes proof. If the hours are free and play has not started, they are hers again. If not, she is told so and the payment goes on the "To settle" list. *Check:* GV-15, GV-16, GV-17. | Must | default-confirmed | functional, logic | A-13, A-97, SC-2, US-2 |
@@ -317,9 +317,9 @@ Each card says what the app does, how it is checked, how important it is, where 
 | FR-23 | **Walk-ins** Staff pick a free court and hours, type a name, and choose cash, GCash, Maya or bank. The booking is confirmed at once. The hour that is already running can still be sold. A legal discount is given after staff saw the card. Email is optional: without it the player scans a code on the counter screen to get the booking and the invoice. *Check:* GV-18, GV-27. | Must | stated | functional, logic | A-17, A-95, A-101, A-102, SC-4, US-4 |
 | FR-24 | **Blocking courts** Staff block one or more courts for a time with a reason. The app first lists every booking the block hits. After "confirm", those hours go to the block, the players are emailed and the money goes on the "To settle" list. A block can be shortened or removed. When every court is blocked, the public page says "Closed". *Check:* GV-28, GV-30. | Must | stated | functional, logic | A-20, A-23, A-118, SC-4, SC-15, US-4 |
 | FR-25 | **Check-in by QR code** Staff scan the code with a camera or type the booking code. It counts once, on the day of play, until the booking ends. A clear message says when it is the wrong day, already used, or not approved. A mistaken check-in can be undone. *Check:* GV-46, GV-47. | Must | stated | functional, logic | A-24, A-118, SC-5, US-5 |
-| FR-26 | **Card check for discounts** For a booking with a legal discount, the check-in screen asks staff to look at the card first. For a senior only the senior citizen card counts. Without a card the player pays the difference, the discounted invoice is cancelled by a credit memo, and a full-price invoice is issued. *Check:* GV-11. | Must | derived-domain | functional, logic | A-59, A-101, A-120, SC-5, SC-13, US-10 |
+| FR-26 | **Card check for discounts** For a booking with a legal discount, the check-in screen asks staff to look at the card first. For a senior only the senior citizen card counts. Without a card the player pays the difference, the discounted invoice is cancelled by a credit memo, and a full-price invoice is issued. Goodwill that was sent back stays with the player, and the new invoice is that much lower. *Check:* GV-11. | Must | derived-domain | functional, logic | A-59, A-101, A-120, A-122, SC-5, SC-13, US-10 |
 | FR-27 | **Finding a booking** Staff find a booking by name, mobile number, booking code or reference number. *Check:* given 5,000 bookings, when Ben types part of "Ana Cruz", her mobile number, her code or her reference number, then her booking is listed within 1 second. | Must | default-confirmed | functional, ux | A-89, SC-5, US-5 |
-| FR-28 | **Correcting contact details** Staff correct a mistyped name, email or mobile number and send the last email again. *Check:* given Ana's email had a typing mistake, when Ben corrects it and presses "Send again", then the email goes to the new address and the history shows the change. | Must | default-confirmed | functional | A-87, SC-3, US-2 |
+| FR-28 | **Correcting contact details** Staff correct a mistyped name, email or mobile number and send the last email again. A corrected email address gets a new private link and a new QR code at once, and the old ones stop working. *Check:* given Ana's email had a typing mistake, when Ben corrects it and presses "Send again", then the email goes to the new address, the history shows the change, and the old link says that it was replaced. | Must | default-confirmed | functional | A-87, A-125, SC-3, US-2 |
 | FR-29 | **"Did not come"** After the start, staff can mark that the player did not come, and undo it. The booking and the money stay as they are. *Check:* GV-48. | Should | default-confirmed | functional, logic | A-71, A-118, SC-5, US-5 |
 | FR-30 | **The counter page survives a lost connection** The page keeps its last list and shows the time of that list. Buttons that change something are off until the connection is back. *Check:* given the network is cut at 5:12 PM, then the page says "Last updated 5:12 PM" and still shows tonight's courts. | Should | default-confirmed | functional, ux | A-32, A-83, A-111, SC-9, US-9 |
 
@@ -342,7 +342,7 @@ Each card says what the app does, how it is checked, how important it is, where 
 | FR-38 | **Switching to emailed invoices** The owner types the certificate number, the permit number, their dates and the number range, and confirms. From that moment on, approvals make emailed invoices. Older sales keep their paper invoice. *Check:* GV-42. | Must | derived-domain | functional, logic | A-26, A-62, A-73, SC-14, US-8 |
 | FR-39 | **Sales written on paper during an outage** Staff enter the sale later with its paper invoice number. The app makes an invoice that cites the paper number. A clash with another booking is still refused. *Check:* GV-43. | Must | derived-domain | functional, logic | A-32, A-56, SC-9, US-8 |
 | FR-40 | **List of missing invoice numbers** The app lists every paid booking that has neither an emailed invoice nor a paper number. *Check:* given 3 approvals before the permit and 2 paper numbers typed, when Ben closes the day, then the list shows exactly 1 booking (GV-41). | Must | default-confirmed | functional, logic | A-3, A-68, SC-8, US-8 |
-| FR-41 | **Sales list and discount list** The owner downloads, for any period, the sales list and a separate list of discount sales as spreadsheet files, with the columns the tax rules ask for. *Check:* given one month of sales, when the file is added up, then its total equals all invoices minus all credit memos to the centavo. | Must | derived-domain | functional, logic | A-37, A-50, A-63, A-65, SC-8, US-8 |
+| FR-41 | **Sales list and discount list** The owner downloads, for any period, the sales list and a separate list of discount sales as spreadsheet files, with the columns the tax rules ask for. The list of discount sales asks for the second step again. *Check:* given one month of sales, when the file is added up, then its total equals all invoices minus all credit memos to the centavo; without a fresh code the list of discount sales is refused. | Must | derived-domain | functional, logic | A-37, A-50, A-63, A-65, A-126, SC-8, US-8 |
 | FR-42 | **Papers for the BIR filing** The app prints sample invoices and credit memos marked SAMPLE, the activity log and the sales list. The process chart and the system description are delivered with it. *Check:* given the test copy, when Carla opens "BIR papers", then she can print each item and no sample uses a real number. | Must | derived-domain | functional | A-58, A-62, A-63, SC-14, US-8 |
 
 ### Running the venue
@@ -356,7 +356,7 @@ Each card says what the app does, how it is checked, how important it is, where 
 | FR-47 | **Public details of the business** The public page shows the business name, address, phone, email, prices, the BIR certificate, how to complain, the privacy notice and the venue photo. *Check:* given setup is complete, when a visitor opens the page, then each of these can be reached in at most 2 taps. | Must | derived-domain | functional, ux | A-31, A-55, A-76, SC-7, US-7 |
 | FR-48 | **Closing totals** For any day the app shows the money received and refunded for cash, GCash, Maya and bank. *Check:* GV-54. | Must | default-confirmed | functional, logic | A-37, SC-8, US-8 |
 | FR-49 | **Four success numbers** The owner sees the four numbers of the goals table for this month and for the last 90 days. *Check:* GV-53. | Should | stated | functional, logic | A-3, A-116, SC-8, US-6 |
-| FR-50 | **Downloads for the bookkeeper** The owner downloads bookings, payments and invoices for any period as spreadsheet files. *Check:* given a player named `=1+1`, when the file is opened in a spreadsheet, then the cell shows that text and no formula runs. | Should | default-confirmed | functional, hardening | A-37, SC-8, US-8 |
+| FR-50 | **Downloads for the bookkeeper** The owner downloads bookings, payments and invoices for any period as spreadsheet files. *Check:* given a player named `=1+1`, when the file is opened in a spreadsheet, then the cell shows that text with an apostrophe in front, and no formula runs. | Should | default-confirmed | functional, hardening | A-37, A-123, SC-8, US-8 |
 
 ### Staff, access and the log
 
@@ -406,7 +406,7 @@ How well the app has to work, in numbers. "Area" names the group of build tests 
 | NFR-6 | **Saved means saved** When a screen says something is done, it is still there after the server is cut off a moment later. *Check:* stop the app and the database hard right after 100 answers; all 100 are there after the restart. | Must | stated | data | A-51, SC-9 |
 | NFR-7 | **Changes do not break running things** Every database change works with the version before it and the version after it, so an update can be undone without losing data. *Check:* the change checker finds nothing unsafe; the old version runs against the new database and the new version reads old data. | Must | default-confirmed | data, devops | A-45, A-53, SC-9 |
 | NFR-8 | **Recovery** If the database is lost, at most the last 5 minutes of work are missing and the app is back within 4 hours. The restore is practised before opening and every 6 months. If all of Railway is down, up to 1 hour of work can be missing and it can take longer than 4 hours. *Check:* restore to a chosen minute into a new database; start the app from the hourly copy outside Railway; bookings and invoice totals match to the centavo. | Must | stated | data | A-51, A-83, A-109, A-115, SC-9 |
-| NFR-9 | **Copies agree with the original** Every copy the app makes has a maximum age and a check that compares it with the database: emails, invoice PDFs, the hourly copy, the nightly copy, the monthly tax archive. *Check:* the checks report no missing, extra or different record; a record damaged on purpose is found. | Must | default-confirmed | data | A-77, A-83, SC-9 |
+| NFR-9 | **Copies agree with the original** Every copy the app makes has a maximum age and a check that compares it with the database: emails, invoice PDFs, the hourly copy, the nightly copy, the monthly tax archive. *Check:* the checks report no missing, extra or different record; a record damaged on purpose is found. | Must | default-confirmed | data | A-77, A-83, A-124, SC-9 |
 | NFR-10 | **A copy in the Philippines** Every night an encrypted copy of everything except the payment screenshots reaches a computer in the Philippines that the owner chooses. The last 14 nights are kept. The monthly tax archive is kept for 10 years and never overwritten. *Check:* given a night without a copy, then the owner is told by 9 AM; given a nightly copy, then an empty database can be rebuilt from it. | Must | derived-domain | data | A-35, A-77, A-105, SC-9 |
 | NFR-11 | **Forgetting reaches every copy** Personal data is gone from every copy within 30 days after a request or after its planned end. *Check:* a made-up person is deleted; 30 days of simulated time later, no copy contains the email, mobile number or screenshot. | Must | derived-domain | data | A-49, A-104, A-105, SC-12 |
 
@@ -424,7 +424,7 @@ How well the app has to work, in numbers. "Area" names the group of build tests 
 | ID | Requirement | Priority | Basis | Area | From |
 |---|---|---|---|---|---|
 | NFR-16 | **Private data stays private** The server checks every request against the table of rights. A wrong or guessed link gives "Not found". Private pages are never stored by browsers or in between, and no visitor tracker is used. *Check:* with no login, a wrong link, a clerk and an owner, call every address directly to read, list, change and download; only the allowed ones answer and nothing else changes. | Must | default-confirmed | hardening | A-8, A-46, SC-11, US-9 |
-| NFR-17 | **Strong sign-in** Passwords are stored only as Argon2id hashes. The sign-in cookie cannot be read by scripts. A password reset never skips the owner's second step. Changing payment accounts, staff or tax details asks for the second step again. *Check:* forged, old, reused and expired cookies, codes and links are all refused. | Must | default-confirmed | hardening | A-47, A-64, A-91, A-106, SC-10, SC-11 |
+| NFR-17 | **Strong sign-in** Passwords are stored only as Argon2id hashes. The sign-in cookie cannot be read by scripts. A password reset never skips the owner's second step. Changing payment accounts, staff or tax details, and downloading everything or the list of discount sales, asks for the second step again. *Check:* forged, old, reused and expired cookies, codes and links are all refused. | Must | default-confirmed | hardening | A-47, A-64, A-91, A-106, A-126, SC-10, SC-11 |
 | NFR-18 | **Safe uploads** Only pictures up to 10 MB and 40 million pixels are taken. Each one is opened and saved again as a new picture, and the original file is thrown away. Only signed-in staff can open it. *Check:* a program renamed to .jpg, a 50 MB file, a tiny file that unpacks to a huge picture, and a picture with hidden location data; the first three are refused and the fourth is stored without the location. | Must | default-confirmed | hardening | A-46, SC-11 |
 | NFR-19 | **Protection against abuse** The limits in "Limits and what happens at the edge" are enforced on the server, using the address reported by the host and not one the visitor can set. *Check:* each limit is passed by one; the extra request is refused, normal visitors are not affected. | Must | default-confirmed | hardening | A-22, A-96, SC-11 |
 | NFR-20 | **Safe connections and pages** HTTPS only, with security headers on every page and no scripts from other companies. A page of another website cannot act in the name of a signed-in clerk. *Check:* headers and cookies are read from the running site; a forged request from another site changes nothing. | Must | default-confirmed | hardening | A-46, A-47, SC-11 |
@@ -499,6 +499,7 @@ The R numbers point to the official texts listed in `domain-brief.md`.
 | How far ahead | today plus 30 days | day 30 can be booked, day 31 cannot |
 | Length | 1 to 4 hours in a row, one court, one day, inside opening hours | 4 is accepted, 5 is refused |
 | Unpaid holds | 2 for the same email or mobile number, 6 for one internet connection | the third and the seventh are refused |
+| Unpaid and unchecked court hours together | 8 for the same email or mobile number, 24 for one internet connection | the ninth and the twenty-fifth are refused |
 | Urgent | waited more than 10 minutes, or 60 minutes or less until play | 10:00 waited is not urgent, 60 minutes to go is |
 | Owner alert | 30 minutes of waiting, opening hours only | sent at 30:00, once |
 | Check-in | on the day of play until the booking ends | at the end time it is refused |
@@ -532,6 +533,7 @@ The R numbers point to the official texts listed in `domain-brief.md`.
 | We could not accept your payment | rejected, with the reason | player |
 | We closed your court | a block took the hours; asks for a new time or money back, by phone or by reply | player |
 | Your new time | the booking was moved; holds the new QR code | player |
+| Your booking has a new link | staff corrected the email address of the booking; holds the new private link and, once the booking is confirmed, the new QR code | player, at the new address |
 | We sent your money back | refund recorded; amount, reference number, credit memo | player |
 | Set your password | new staff member, or forgotten password | staff |
 | Today's bookings | one hour before opening | all active staff |
@@ -580,7 +582,7 @@ Each card is one exact input with one exact result. The build has to reproduce a
 | GV-8 | **Weekend** Sat 6 Mar, 7 to 8 PM → **₱450.00** (₱401.79 + ₱48.21). Fri 5 Mar, 7 to 8 PM → **₱400.00**. | FR-45 |
 | GV-9 | **Marked holiday** Thu 25 Mar 2027, 7 to 8 PM. Marked by the owner → **₱450.00**. Not marked → **₱400.00**. | FR-45 |
 | GV-10 | **Price change** Ana holds an hour at ₱400.00, then the owner sets ₱500.00 → Ana still pays **₱400.00**; the next hold costs **₱500.00**. | FR-45 |
-| GV-11 | **No card at the door** A senior paid ₱285.71 → pays **₱114.29** more; credit memo ₱285.71; new invoice ₱400.00 (₱357.14 + ₱42.86). An athlete paid ₱320.00 → pays **₱80.00** more; credit memo ₱320.00; new invoice ₱400.00. | FR-26 |
+| GV-11 | **No card at the door** A senior paid ₱285.71 → pays **₱114.29** more; credit memo ₱285.71; new invoice ₱400.00 (₱357.14 + ₱42.86). An athlete paid ₱320.00 → pays **₱80.00** more; credit memo ₱320.00; new invoice ₱400.00. A senior who got ₱50.00 of goodwill back pays **₱114.29** more and keeps the ₱50.00; credit memo ₱235.71; new invoice ₱350.00 (₱312.50 + ₱37.50). | FR-26 |
 | GV-12 | **Part of a booking is lost** Wed 7 to 9 PM, paid ₱800.00, the second hour is lost → refund **₱400.00**, credit memo ₱357.15 + ₱42.85 VAT. The same for a senior who paid ₱571.43: the kept hour costs ₱285.71 → refund **₱285.72**, no VAT. | FR-33 |
 
 ### Time
@@ -980,7 +982,7 @@ These are planned protections. They count as real only after the build has run e
 | Another website acts in a clerk's name | Same-site cookie and a check of where the request comes from | Send an approval from another address → refused, nothing changes | 3.3.2, 3.5.1, 3.5.3 | NFR-20 |
 | A reset link is misused | One use, 1 hour, never skips the second step, same answer whether or not the address exists | Use it twice; use it after 1 hour; reset the owner without the second step → refused | 6.4.1, 6.4.3, 6.5.1 | FR-54, NFR-17 |
 | A harmful or huge file is uploaded | Size limits, content check, saved again as a new picture, original thrown away, never shown to the public | The four files of NFR-18 → refused or cleaned | 3.2.1, 3.4.4, 5.2.1, 5.2.2, 5.3.1, 5.3.2 | NFR-18 |
-| Text in a name or note runs as code | Database questions with parameters, text shown as text, a strict content policy, safe spreadsheet files | Names like `<script>`, `'; drop table`, `=1+1` → shown as plain text everywhere | 1.2.1, 1.2.4, 1.2.10, 3.2.2, 3.4.3 | FR-50, NFR-20 |
+| Text in a name or note runs as code | Database questions with parameters, text shown as text, a strict content policy, safe spreadsheet files | Names like `<script>`, `'; drop table`, `=1+1` → shown as plain text everywhere, in spreadsheet files with an apostrophe in front | 1.2.1, 1.2.4, 1.2.10, 3.2.2, 3.4.3 | FR-50, NFR-20 |
 | The browser sends its own price or state | The server works out price and state itself and ignores fields it did not ask for | Send amount 1.00, "approved", or a role → ignored or refused | 2.2.2, 2.3.1, 15.3.3 | FR-3, NFR-16 |
 | Two requests race for one court hour | The database key on court and hour | GV-26 to GV-30 | 2.3.3, 2.3.4 | FR-6, NFR-5 |
 | Someone holds every court, or floods the queue | Limits per person and per connection | GV-22 and the limits table → the extra request is refused | 2.3.2, 2.4.1, 4.1.3, 15.3.4 | FR-8, NFR-19 |
@@ -1139,7 +1141,7 @@ One accepted risk: from a senior, staff take only the senior citizen card (A-120
 
 ## Traceability
 
-62 functional and 31 non-functional requirements, 57 exact examples, 10 stories, 15 scenarios, 119 decisions.
+62 functional and 31 non-functional requirements, 57 exact examples, 10 stories, 15 scenarios, 125 decisions.
 
 | Kind | Must | Should | Said by the owner | From rules and similar venues | Proposed and accepted |
 |---|---|---|---|---|---|
@@ -1317,12 +1319,18 @@ A requirement can belong to more than one group of build tests:
 | A-118 | FR-24, FR-25, FR-29 |
 | A-119 | FR-44 |
 | A-120 | FR-26 |
+| A-121 | FR-8 |
+| A-122 | FR-26 |
+| A-123 | FR-50 |
+| A-124 | NFR-9 |
+| A-125 | FR-28 |
+| A-126 | FR-41, NFR-17 |
 
 ## Provenance and checklist
 
-Source: `client-review.md`, revision 17, with 119 decisions: 118 confirmed by the owner, 1 waiting for the accountant on purpose, 0 open.
+Source: `client-review.md`, revision 18, with 125 decisions: 118 confirmed by the owner, 6 left to Forge by the owner, 1 waiting for the accountant on purpose, 0 open.
 
-Final approval: 30 December 2026, by the owner, with the answer to A-120 given in the same dialog. Revision 17 changes only the look, which the owner chose. The owner saw the new drawings and started the build on 31 December 2026 without asking for a change.
+Final approval: 30 December 2026, by the owner, with the answer to A-120 given in the same dialog. Revision 17 changes only the look, which the owner chose. The owner saw the new drawings and started the build on 31 December 2026 without asking for a change. Revision 18 holds six answers to questions from the build. The owner left them to Forge on 31 December 2026 ("Decide it for me") and can change each one.
 
 | Basis | Meaning | Requirements |
 |---|---|---|

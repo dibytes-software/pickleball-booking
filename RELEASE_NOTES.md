@@ -2,6 +2,19 @@
 
 For the owner, in plain words, the newest version on top. Read it before you press "Put live". A version that needs new papers first says **File with the BIR first**; then go to [docs/BIR-FILING.md](docs/BIR-FILING.md#before-a-major-change) and wait with it.
 
+## v1.0.5, not live yet
+
+**File with the BIR first:** nothing beyond the first filing below.
+
+You left six open questions to the builder ("Decide it for me"). These are the answers, together with v1.0.3 and v1.0.4. Each one can be changed: they are A-121 to A-126 in the [client review](forge/requirements-261230-1357/client-review.md).
+
+- **A senior comes without the card after getting goodwill back:** the player pays the discount back and keeps the goodwill. On a ₱400 court with ₱50 goodwill that is ₱114.29 at the door, and the new invoice is over ₱350.
+- **A limit for unchecked bookings:** at most 8 court hours of one person, and 24 of one internet connection, can wait for payment or for your clerk at a time. After that the page asks them to wait, or to ask at the desk.
+- **A corrected email address** gives the booking a new private link and a new QR code at once. The old ones stop working.
+- **The list "Discount sales"** asks for the code from your authenticator app, because it holds ID numbers.
+- **A name that begins with =** keeps its apostrophe in the lists for the bookkeeper, so that the spreadsheet does not run it.
+- **The nightly copy and the monthly tax archive** may be up to 60 seconds late, because the app looks once a minute.
+
 ## v1.0.2, not live yet
 
 **File with the BIR first:** nothing beyond the first filing below. Nothing that you, your staff or the players see has changed. A new version is now built in about 5 minutes instead of 22, so a repair reaches the test copy sooner. There is no v1.0.1 on the test copy: one of its checks was red.
@@ -26,11 +39,8 @@ For the owner, in plain words, the newest version on top. Read it before you pre
 
 **Known limits**
 
-- Somebody with invented names and pictures can take most of a day's hours from one internet connection, until a clerk rejects them. Decide on a limit before you open ([#124](https://github.com/dibytes-software/pickleball-booking/issues/124)).
-- When a wrong email address is corrected, the private link that went to the wrong address still opens the booking ([#37](https://github.com/dibytes-software/pickleball-booking/issues/37)).
-- A senior who got a goodwill refund and then comes without the card: the app refuses to work out the difference until you decide how much that is ([#38](https://github.com/dibytes-software/pickleball-booking/issues/38)).
 - A name in Chinese, Japanese or Korean letters is missing on the PDF of an invoice or receipt. On the pages it is right ([#13](https://github.com/dibytes-software/pickleball-booking/issues/13)).
-- In the lists for the bookkeeper, a name that begins with = has an apostrophe in front, so that the spreadsheet does not run it ([#152](https://github.com/dibytes-software/pickleball-booking/issues/152)).
+- After a corrected email address the booking code (like KT7-42Q) stays the same, and whoever reads the mail at the wrong address knows it. When you see at the door that an address was corrected, ask for the name ([#169](https://github.com/dibytes-software/pickleball-booking/issues/169)).
 - "Looks like a screenshot sent before" is a hint. Now and then it points at two pictures that only look alike. A reference number that was used before is always exact.
 - Staff who have not accepted their invitation yet get no alerts.
 - The sales list prints one month at a time, and the log prints only the 50 entries on the screen. Page numbers on paper need Chrome or Edge 131 or newer. On an iPhone with a system older than iOS 18.2, choose "Landscape" by hand.
