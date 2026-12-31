@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import type { MoneyDay } from '../src/lib/api'
 import { me, problem, venue } from './fixtures'
@@ -140,4 +141,43 @@ test('the sales list on paper has the rows of the file and their total, on A4 in
   const sizes = [...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)/g)].map(([, width, height]) => [Number(width), Number(height)])
   expect(sizes.length).toBeGreaterThan(1)
   expect(sizes.filter(([width, height]) => Math.abs(width - 842) > 2 || Math.abs(height - 595) > 2)).toEqual([])
+})
+
+const NAMES = 'Date,Document,Number,Corrects invoice,Paper invoice number,Paper invoice date,Customer,TIN,Address,Description,Price before VAT,Discount,Net sales,Sales with VAT,Sales free of VAT,VAT,Total,Booking code'
+const onPaper = (number: string, name: string) => `2027-03-01,Paper invoice,${number},,${number},,${name},,,Court 2,357.14,0.00,357.14,357.14,0.00,42.86,400.00,KT7-42Q`
+const prints = async (page: Page) => {
+  const asked = page.evaluate(() => new Promise<void>((done) => (window.print = () => done())))
+  await page.getByRole('button', { name: 'Print Sales list on paper' }).click()
+  await asked
+  return page.locator('.on-paper tbody tr').evaluateAll((all) => all.map((row) => [row.children[2].textContent, row.children[6].textContent, row.children[16].textContent].join('|')))
+}
+
+test('audit: a sales list that is printed again has only the rows of the new file', async ({ page, api }) => {
+  let typed = ''
+  clerk(api)
+    .on('GET /api/staff/me', carla())
+    .on('GET /api/staff/success', { from: '2027-03-01', to: '2027-03-03', numbers: [] })
+    .on('GET /api/staff/settings', settings())
+    .on('GET /api/staff/downloads/sales.csv', () => `\uFEFF${[NAMES, onPaper(typed, 'Ana'), onPaper('', 'Mia'), onPaper('', 'Leo')].join('\n')}\n`)
+  await page.goto('/staff/money')
+  expect(await prints(page)).toEqual(['|Ana|400.00', '|Mia|400.00', '|Leo|400.00', '||1200.00'])
+  typed = '000204' // Ben has typed the first of the three missing numbers meanwhile
+  expect(await prints(page)).toEqual(['000204|Ana|400.00', '|Mia|400.00', '|Leo|400.00', '||1200.00'])
+})
+
+test('audit: names on the printed sales list stay text in their own cell, and the list goes with the page', async ({ page, api }) => {
+  const names = ['<img src=x onerror="document.title=1">', '<script>document.title=2</script>', 'Ana,400.00\n2027-03-01,Invoice,000009', "'=1+1"]
+  clerk(api)
+    .on('POST /api/staff/bookings/find', { rows: [], next: null })
+    .on('GET /api/staff/me', carla())
+    .on('GET /api/staff/success', { from: '2027-03-01', to: '2027-03-03', numbers: [] })
+    .on('GET /api/staff/settings', settings())
+    .on('GET /api/staff/downloads/sales.csv', () => `\uFEFF${[NAMES, ...names.map((name, i) => onPaper(`00020${i}`, `"${name.replaceAll('"', '""')}"`))].join('\n')}\n`)
+  await page.goto('/staff/money')
+  const title = await page.title()
+  expect(await prints(page)).toEqual([...names.map((name, i) => `00020${i}|${name}|400.00`), '||1600.00'])
+  await expect(page.locator('.on-paper :is(img, script, a)')).toHaveCount(0)
+  expect(await page.title()).toBe(title)
+  await page.getByRole('link', { name: 'Bookings', exact: true }).click()
+  await expect(page.locator('.on-paper')).toHaveCount(0)
 })
