@@ -57,7 +57,7 @@ export function Answer({ said, code, onDone, onSeen, onClose }: {
               {booking.name}, {booking.slot.court}. <Open booking={booking} />
             </>
           ) : (
-            <Link to={`/staff/bookings?q=${encodeURIComponent(code.length < 12 ? code : '')}`} className="bz-link">
+            <Link to="/staff/bookings" state={{ q: code.length < 12 ? code : '' }} className="bz-link">
               Look under Bookings
             </Link>
           )}

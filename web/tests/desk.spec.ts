@@ -225,6 +225,23 @@ test.describe('with the worker of the counter', () => {
   })
 })
 
+for (const width of [360, 1280]) {
+  test(`[NFR-12] wider text spacing cuts nothing off in the courts, ${width} wide`, async ({ page, api }) => {
+    await page.setViewportSize({ width, height: 800 })
+    counter(api)
+    await page.goto('/staff')
+    const words = page.locator('.lane a > :not(.sr-only)')
+    await expect(words.filter({ hasText: 'Did not come' })).toHaveCount(1)
+    await page.evaluate(() => {
+      const wider = new CSSStyleSheet()
+      wider.replaceSync('* { line-height: 1.5 !important; letter-spacing: .12em !important; word-spacing: .16em !important }')
+      document.adoptedStyleSheets = [wider]
+    })
+    const cut = await words.evaluateAll((all) => all.filter((one) => one.scrollWidth > one.clientWidth || one.scrollHeight > one.clientHeight).map((one) => one.textContent))
+    expect(cut).toEqual([])
+  })
+}
+
 test('[screen-offline-desk] without a connection the courts stay, the time is told, and nothing can be changed until it is back', async ({ page, api }) => {
   counter(api)
   await page.goto('/staff')

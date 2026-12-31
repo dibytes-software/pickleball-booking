@@ -149,7 +149,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
-    strategy: { fail-fast: false, matrix: { part: [player, clerk, door, papers, owner, design, privacy] } }
+    strategy: { fail-fast: false, matrix: { part: [player, clerk, door, papers, owner, access, design, privacy] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -309,11 +309,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: write }
-    env: { GH_TOKEN: "${{ github.token }}", REFS: "repos/${{ github.repository }}/git/refs" }
+    env: { GH_TOKEN: "${{ github.token }}" }
     steps:
-      - run: |
-          gh api -X PATCH "$REFS/heads/test-copy" -f sha="$GITHUB_SHA" -F force=true --silent ||
-            gh api "$REFS" -f ref=refs/heads/test-copy -f sha="$GITHUB_SHA" --silent
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: bash ops/move-branch.sh test-copy "$GITHUB_SHA"
 
   # GitHub keeps 10 GB of caches and throws out the rest. Of each kind only the newest stays, so that the ones in use fit.
   old-caches:
