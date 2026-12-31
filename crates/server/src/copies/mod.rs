@@ -6,6 +6,7 @@
 
 pub mod archive;
 pub mod check;
+mod pass;
 pub mod restored;
 pub mod seal;
 mod store;
@@ -42,12 +43,20 @@ const FILES: &str = "from document_file f join sales_document d on d.id = f.docu
       where c.kind = 'tax_archive' and c.period = to_char(d.issued_on, 'YYYY-MM'))";
 
 pub fn routes(routes: Routes) -> Routes {
-    routes.on(
-        Who::Owner,
-        Method::GET,
-        "/api/staff/downloads/everything.zip",
-        archive::everything,
-    )
+    routes
+        .on(
+            Who::OwnerWithCode,
+            Method::POST,
+            "/api/staff/downloads/everything",
+            pass::give,
+        )
+        // Besides, it asks for the pass that the address above gives.
+        .on(
+            Who::Owner,
+            Method::GET,
+            "/api/staff/downloads/everything.zip",
+            archive::everything,
+        )
 }
 
 /// Every minute: makes what is due, one after the other.
