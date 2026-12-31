@@ -54,7 +54,7 @@ export function OpenPayment({ id, line, now, off, focus, onDecided, onNext }: Pr
         </div>
         {!record && payment.isError && <Warning>{payment.error.message}</Warning>}
         {record && <Facts record={record} off={off} />}
-        {record && (record.booking.state === 'to_check' ? <Decide record={record} now={now} off={off} onDecided={onDecided} /> : <Over record={record} onNext={onNext} />)}
+        {record && (record.booking.state === 'to_check' ? <Decide record={record} off={off} onDecided={onDecided} /> : <Over record={record} onNext={onNext} />)}
       </div>
     </>
   )

@@ -301,7 +301,8 @@ export type RejectRequest = { reason: RejectReason; note?: string; amount_arrive
  *  running and, with `paper`, for hours in the past. Answers Quote. */
 export type StaffQuoteRequest = QuoteRequest & { paper: boolean }
 
-/** POST /api/staff/walk-ins. 409 "taken", data = DeskDay. Answers WalkInAnswer. */
+/** POST /api/staff/walk-ins. 409 "taken", data = DeskDay. 400 "reason_needed", data = PaymentRecord['used_before']: the
+ *  number was used before, nothing is saved, and it goes through with a reuse_reason. Answers WalkInAnswer. */
 export type WalkInRequest = {
   court_id: number
   hours: Moment[]
@@ -315,6 +316,7 @@ export type WalkInRequest = {
   company: Company | null
   /** Sold on paper during an outage. The hours may lie in the past. */
   paper: { number: string; date: Day } | null
+  reuse_reason?: string
 }
 /** The counter screen shows `link` as a QR code when there is no email. */
 export type WalkInAnswer = { link: string; booking: BookingRecord }
@@ -355,8 +357,9 @@ export type DoorAnswer = {
   card: { kind: DiscountKind; id_number: string; name: string; to_pay_without: Money; paper_number: string | null } | null
 }
 /** POST /api/staff/bookings/:code/no-card — the player pays the difference. Answers BookingRecord. With a paper_number
- *  noted, the number read on the paper has to come along: 400 with fields.paper_number without it. */
-export type NoCardRequest = { method: Method; reference_number: string | null; paper_number?: string }
+ *  noted, the number read on the paper has to come along: 400 with fields.paper_number without it. 400 "reason_needed" as for
+ *  a walk-in. */
+export type NoCardRequest = { method: Method; reference_number: string | null; paper_number?: string; reuse_reason?: string }
 /** POST /api/staff/bookings/:code/undo-check-in, /missed, /undo-missed answer BookingRecord. */
 
 // ---------------------------------------------------------------- bookings
