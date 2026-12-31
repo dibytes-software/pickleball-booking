@@ -5,7 +5,7 @@ import { atDesk } from './staff'
 
 // 2 to 4 March 2027. Both tests count everything there is, so each one begins on a new system.
 
-test('[FR-37, FR-40] three approvals before the permit: the emails hold payment receipts with the required words; a paper number takes a booking off the missing list and counts only once; with two numbers typed exactly one booking is left', async ({ visit }) => {
+test('[FR-37, FR-40, GV-41] three approvals before the permit: the emails hold payment receipts with the required words; a paper number takes a booking off the missing list and counts only once; with two numbers typed exactly one booking is left', async ({ visit }) => {
   await newSystem('2027-03-02 17:00')
   const ben = await atDesk(visit)
   const ana = await buysOnline(visit, ben, 'Ana Zettel', '2027-03-02 19:00', { court: 2 })

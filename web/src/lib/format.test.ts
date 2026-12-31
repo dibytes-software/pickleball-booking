@@ -38,6 +38,12 @@ test('a day is called by the word people use', () => {
   expect(f.dayWord('2027-03-06T01:00:00Z', now)).toBe('Sat 6 Mar')
 })
 
+test('a mobile number stands in groups, and one that we do not know stays as it is', () => {
+  expect(f.grouped('09171234567')).toBe('0917 123 4567')
+  expect(f.grouped('+639171234567')).toBe('+63 917 123 4567')
+  for (const other of ['0917 000 0000', '+6591234567', '+14155550123', '(02) 8123 4567']) expect(f.grouped(other)).toBe(other)
+})
+
 test('the last word of a court or of the hours never stands alone on the next line', () => {
   expect(f.tied('Center Court 2')).toBe('Center Court\u00a02')
   expect(f.tied('7 to 8 PM')).toBe('7 to 8\u00a0PM')

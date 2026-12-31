@@ -165,6 +165,8 @@ async fn gv_17_late_proof_play_has_started(db: PgPool) {
     let booking = proven(&kit, &ana).await;
     assert_eq!(booking["state"], "no_court");
     assert_eq!(booking["to_settle"], "400.00");
+    let gone = "select count(*) from to_settle where why = 'slot_gone' and amount = 400 and closed_at is null";
+    assert_eq!(kit.count(gone).await, 1);
     assert_eq!(kit.count("select count(*) from court_hour").await, 0);
 }
 
