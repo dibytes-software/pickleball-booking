@@ -517,6 +517,10 @@ async fn fr_51_staff_accounts(db: PgPool) {
             .await,
         1
     );
+    let other =
+        json!({"name": "Ben Cruz", "email": "ben@example.com", "role": "owner", "active": false});
+    let (status, _) = put(&kit, &format!("{staff}/{id}"), &carla, other).await;
+    assert_eq!(status, OK);
 
     let log: Vec<(String, Value)> = sqlx::query_as(
         "select action, jsonb_build_array(who, old_value, new_value) from activity_log order by id",
@@ -527,10 +531,14 @@ async fn fr_51_staff_accounts(db: PgPool) {
     let added = json!(["Carla", null, {"name": "Leo", "email": "l…@example.com", "role": "clerk"}]);
     assert_eq!(log[0], ("staff.added".into(), added));
     assert_eq!(log[1].0, "staff.password_set");
-    let off = json!(["Carla", {"active": true}, {"active": false}]);
+    // Whose account it was, by the name that everybody knew until then.
+    let off = json!(["Carla", {"active": true}, {"active": false, "person": "Ben"}]);
     assert_eq!(log[2], ("staff.switched_off".into(), off));
+    let other = json!(["Carla", {"name": "Ben", "role": "clerk"},
+        {"name": "Ben Cruz", "role": "owner", "person": "Ben"}]);
+    assert_eq!(log[3], ("staff.changed".into(), other));
     let told = "select count(*) from email where kind = 'account_changed' and to_address = 'carla@example.com'";
-    assert_eq!(kit.count(told).await, 2);
+    assert_eq!(kit.count(told).await, 3);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

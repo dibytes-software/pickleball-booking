@@ -390,8 +390,8 @@ mod tests {
             (
                 "staff.switched_off",
                 json!({"active": true}),
-                json!({"active": false, "name": "Ben"}),
-                "Staff switched off: name Ben",
+                json!({"active": false, "person": "Ben"}),
+                "Staff switched off: person Ben",
             ),
             (
                 "booking.opened",
