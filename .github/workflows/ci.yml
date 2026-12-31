@@ -172,6 +172,8 @@ jobs:
         working-directory: .
         env: { VENUE_SQL: web/live/venue.sql }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils > /dev/null # pdftotext
+      - if: matrix.part == 'month' # a spreadsheet that opens the lists for the bookkeeper
+        run: sudo apt-get install -y -qq --no-install-recommends libreoffice-calc-nogui > /dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: matrix.part == 'design' # the scanner of forge, only for this run: it is not ours to keep here
         with:
