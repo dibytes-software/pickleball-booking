@@ -26,7 +26,7 @@ async function scan(name: string, addresses: string[], who?: Page): Promise<Scan
     '--require', './live/design-browser.cjs', `${SCANNER}/design-scan.cjs`,
     ...addresses.flatMap((address) => ['--url', new URL(address, test.info().project.use.baseURL).href]),
     ...(who ? ['--storage-state', session] : []),
-    '--mode', 'operate', '--viewports', '1280x800,390x844,320x640', '--design', '../DESIGN.md', '--assets', '.',
+    '--mode', 'operate', '--viewports', '1280x800,390x844,360x740,320x640', '--design', '../DESIGN.md', '--assets', '.',
     '--ignore', 'gradient-text', // DESIGN.md, "For the build": the venue's name in foil
     '--out', `${folder}/scan.json`, '--shots', `${folder}/pictures`, '--sheet', `${folder}/sheet.png`,
   ]).catch((error: { code?: number }) => {
@@ -37,19 +37,22 @@ async function scan(name: string, addresses: string[], who?: Page): Promise<Scan
 
 test('[design-conformance] [design-floor] design_scan', async ({ visit }) => {
   test.setTimeout(6 * 60_000)
-  const { ben, booked, checking, paying, reused, record } = await evening(visit)
+  // The first day: nobody has set up anything yet. It comes first, because what CI does after this file needs an open venue.
+  await newSystem('2027-02-01 09:00', { venue: false })
+  const invited = await scan('invited', [await ownerLink()])
+  const { page: first } = await asOwner(visit)
+  const firstDay = await scan('first-day', ['/staff/setup'], first)
+
+  await newSystem('2027-03-05 17:40')
+  const { ben, booked,checking, paying, reused, record } = await evening(visit)
   const password = await passwordLink(visit)
   const { page: carla } = await asOwner(visit)
-  const scans = await Promise.all([
+  const evenings = await Promise.all([
     scan('player', ['/', bookAddress('2027-03-05 20:00', 2), paying, checking, booked, '/about', '/staff/sign-in', password]),
     scan('clerk', ['/staff', reused, '/staff/check-in', '/staff/bookings', record, '/staff/to-settle', '/staff/money'], ben),
     scan('owner', ['/staff/settings', '/staff/bir', '/staff/log', '/staff/privacy'], carla),
   ])
-  // the first day: nobody has set up anything yet
-  await newSystem('2027-02-01 09:00', { venue: false })
-  scans.push(await scan('invited', [await ownerLink()]))
-  const { page: first } = await asOwner(visit)
-  scans.push(await scan('first-day', ['/staff/setup'], first))
+  const scans = [invited, firstDay, ...evenings]
 
   const together = `${OUT}/scan.json`
   writeFileSync(together, JSON.stringify({ meta: scans[0].meta, pages: scans.flatMap(({ pages }) => pages) }, null, 1))
