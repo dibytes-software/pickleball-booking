@@ -193,3 +193,20 @@ async fn fr_28_the_new_time_and_a_mistyped_address(db: PgPool) {
         where e.to_address = 'ana@courts.example' and d.number = 42 and e.data->'reprint' = 'true'";
     assert_eq!(kit.count(second_copy).await, 1);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn data_idempotent_retry_of_sending_an_email_again(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 17:00:00");
+    let code = booked(&kit, "confirmed", "Ana", 2, &["2027-03-03 19:00"], None).await;
+    let ben = kit.sign_in("Ben").await;
+    let path = format!("/api/staff/bookings/{code}/send-again");
+    let key = Uuid::now_v7();
+    let post = axum::http::Method::POST;
+    let send = || kit.send(post.clone(), &path, &ben, key, Value::Null);
+    let (one, two) = tokio::join!(send(), send());
+    assert_eq!(one.0, StatusCode::OK, "{}", one.1);
+    assert_eq!(one, two);
+    let again = "select count(*) from email where data->'reprint' = 'true'";
+    assert_eq!(kit.count(again).await, 1);
+}

@@ -41,7 +41,7 @@ test('[FR-60] Ana asks to be forgotten and Carla confirms: email, mobile number 
   await pressWithCode(carla, 'Delete personal data')
   await expect(page.getByRole('heading', { name: 'The data is deleted' })).toBeVisible()
   await expect(main).toContainText('Cleared: the contact on 2 bookings, 1 payment screenshot and 2 emails.')
-  await expect(main).toContainText('The name on 1 paid booking, with invoices and receipts, until 31 December 2037. The tax rules ask for it.')
+  await expect(main).toContainText('The name on 1 paid booking, with invoices and receipts, until Thu 31 Dec 2037. The tax rules ask for it.')
 
   // at once, and nowhere in the database any more
   expect(allRows()).not.toContain(person.email)

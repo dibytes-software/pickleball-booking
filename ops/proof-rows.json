@@ -129,6 +129,23 @@
   ],
   "data-derived-single-writer": ["_emails$", "_for_invoice_files$", "_for_copies$"],
   "licences-and-credits": ["_verdict$", "_every_asset_has_source_creator_and_licence$"],
+  "data-idempotent-retry": [
+   "any:fr_5_a_double_tap_makes_one_hold$",
+   "any:fr_10_exactly_one_proof_is_stored$",
+   "_retry_of_every_decision$",
+   "_retry_of_a_walk_in$",
+   "_retry_of_a_block$",
+   "_retry_of_sending_an_email_again$",
+   "_retry_email_after_a_crash_",
+   "_app_killed_during_an_approval$"
+  ],
+  "data-retention-purge": [
+   "_purge_takes_what_is_past_and_nothing_else$",
+   "any:gv_57_an_invoice_stays_to_the_end_of_the_tenth_year$",
+   "any:a_booking_with_money_goes_ten_years_after_the_last_thing$",
+   "any:nfr_9_one_copy_an_hour_and_old_ones_go$",
+   "_purge_of_a_tax_archive_after_ten_years$"
+  ],
   "FR-6": [
    "two browsers press",
    "fr_6_the_database_refuses_double_bookings"
@@ -255,8 +272,13 @@
   ],
   "venue-photo": [
    "the photo comes before",
+   "only the visiting card lies on the photo",
+   "with at most 100 KB",
    "no photo"
   ],
+  "screen-settings": ["leaving with unsaved changes asks first", "asks for the code in place", "changes opening hours and a price", "a new photo of the courts"],
+  "screen-details": ["labels stay, phones show the right keyboard", "the fields of a card and of a company"],
+  "screen-court-hours": ["without a tap", "a day with two prices"],
   "configuration": [
    "secret_in_the_code",
    "without_a_required_setting",
