@@ -161,6 +161,7 @@ test('[SC-6] fixing a mistake: a wrong approval is reversed and the log keeps bo
   expect((await salesOf(carla)).at(-1)).toEqual(['Credit memo', '000002', '000002', 'Ana Reyes', '-150.00'])
 
   // 4.
+  await ben.goto('/staff')
   const walkIn = await sells(ben, { name: 'Leo Reyes', hours: ['9 PM'], court: 3 })
   const free = async (text: string) => expect(hour(await visit(), '9 PM')).toContainText(text)
   await free('4 free')

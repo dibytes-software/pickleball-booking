@@ -27,7 +27,7 @@ test("[FR-55] neither the owner's session nor the app's own database login can c
   const { code } = await buysOnline(visit, ben, 'Ana Reyes', '2027-07-19 19:00', { court: 2 })
   const { page } = await asOwner(visit, '/staff/log')
   const approval = entries(page).filter({ hasText: 'Payment approved' })
-  await expect(approval).toContainText('Mon 19 July 2027, 5:')
+  await expect(approval).toContainText('Mon 19 Jul 2027, 5:')
   for (const part of ['Ben', '₱400.00', code]) await expect(approval).toContainText(part)
   const before = log()
   const id = sql("select id from activity_log where action = 'payment.approved'")
