@@ -56,6 +56,14 @@ unsafe_migration() {
   printf -- '-- contract-step: 1.4.0 no longer reads it\nalter table booking drop column email;\n' > "$tmp/m/0001_x.sql"
   node ops/migration-check.mjs "$tmp/m"
 }
+weaker_workflows() {
+  sed 's/^    steps:/&\n      - continue-on-error: true\n        run: exit 1/' .github/workflows/ci.yml > "$tmp/ci.yml"
+  refuses 'after a job that failed' node ops/test/workflow.mjs "$tmp/ci.yml"
+  sed '/^  schedule:/d' .github/workflows/ci.yml > "$tmp/ci.yml"
+  refuses 'once a week' node ops/test/workflow.mjs "$tmp/ci.yml"
+  sed 's/^  push:/&\n    branches: [main]/' .github/workflows/ci.yml > "$tmp/ci.yml"
+  refuses 'every push' node ops/test/workflow.mjs "$tmp/ci.yml"
+}
 asset_without_a_licence() {
   mkdir -p "$tmp/a/web/public" "$tmp/a/crates/papers"
   cp -r web/assets "$tmp/a/web/"
@@ -82,7 +90,8 @@ check scan_every_change_wrong_licence_in_a_rust_part_stops_the_change licence_in
 check scan_every_change_wrong_licence_in_a_page_part_stops_the_change licence_in_pages
 check configuration_secret_in_the_code_stops_the_change secret_in_code
 check data_migrations_safe_unsafe_change_is_stopped unsafe_migration
-check nfr_29_nothing_reaches_the_test_copy_unless_every_job_passed node ops/test/workflow.mjs
+check "nfr_29_nothing_reaches_the_test_copy_unless_every_job_passed scan_every_change_runs_on_every_change_and_every_week" node ops/test/workflow.mjs
+check "nfr_29_a_red_step_cannot_be_forgiven scan_every_change_cannot_be_switched_off_unseen" weaker_workflows
 check nfr_23_every_button_that_the_steps_name_is_in_the_app node ops/test/words.mjs
 check proof_list_does_not_lie node ops/proof.cjs check
 exit $failed
