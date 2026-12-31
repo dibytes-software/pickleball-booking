@@ -19,7 +19,10 @@ pub enum Who {
     BookingLink,
     /// Clerk or owner. The handler gets `Extension<auth::Me>`, as for all below.
     Staff,
-    /// The same, also while a new password is due.
+    /// The same, for the screenshot and the invoice of a booking. Whoever is not signed in gets "Not found", as with a
+    /// wrong link (SC-11).
+    StaffFile,
+    /// Like `Staff`, also while a new password is due.
     StaffPasswordDue,
     Owner,
     /// The owner with a fresh code from the authenticator app.
@@ -92,9 +95,13 @@ async fn guard(
             let linked = auth::linked_booking(&app, request.headers()).await?;
             request.extensions_mut().insert(linked);
         }
-        Who::Staff | Who::StaffPasswordDue | Who::Owner | Who::OwnerWithCode => {
+        Who::Staff | Who::StaffFile | Who::StaffPasswordDue | Who::Owner | Who::OwnerWithCode => {
             request = whole(request).await?;
-            let me = auth::signed_in(&app, request.headers()).await?;
+            let me = auth::signed_in(&app, request.headers()).await;
+            let me = me.map_err(|refused| match refused.status {
+                StatusCode::UNAUTHORIZED if who == Who::StaffFile => Problem::not_found(),
+                _ => refused,
+            })?;
             if me.password_due && who != Who::StaffPasswordDue {
                 return Err(auth::password_due());
             }
