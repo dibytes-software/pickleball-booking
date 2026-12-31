@@ -157,9 +157,9 @@ jobs:
   live:
     needs: app
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     services: *db
-    strategy: { fail-fast: false, matrix: { part: [design] } }
+    strategy: { fail-fast: false, matrix: { part: [design, wplayer, wstaff, wdesk, wfoot, wmoney] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -195,8 +195,8 @@ jobs:
           persist-credentials: false
       - run: npx playwright test --config live "live/${{ matrix.part }}-"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && matrix.part == 'design'
-        with: { name: design-scan, path: web/design-scan, retention-days: 3 } # findings, pictures, contact sheets
+        if: always()
+        with: { name: "look-${{ matrix.part }}", path: web/design-scan, retention-days: 3 } # findings, pictures, contact sheets
       - run: bash ops/test/logs.sh results/app/app.log
         if: always()
         working-directory: .
