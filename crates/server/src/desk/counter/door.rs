@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use sqlx::PgConnection;
 use uuid::Uuid;
 
-use super::walk_in::{Paper, Received, cite, filled, receive, reference};
+use super::walk_in::{Paper, Received, cite, filled, receive, reference, why_again};
 use super::{Change, not_possible};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
@@ -230,6 +230,7 @@ async fn let_in(
 pub struct NoCardRequest {
     method: PaymentMethod,
     reference_number: Option<String>,
+    reuse_reason: Option<String>,
     /// Read from the paper. Needed when the booking has such a number.
     paper_number: Option<String>,
 }
@@ -245,6 +246,7 @@ pub async fn no_card(
 ) -> Result<Json<Value>, Problem> {
     let mut wrong = BTreeMap::new();
     let number = reference(&mut wrong, form.method, &form.reference_number);
+    let reuse_reason = why_again(&mut wrong, &form.reuse_reason);
     let paper = filled(&form.paper_number).map(input::paper_number);
     let paper = paper.and_then(|paper| check(&mut wrong, "paper_number", paper));
     if !wrong.is_empty() {
@@ -278,11 +280,13 @@ pub async fn no_card(
     }
     let due = rules::to_pay_without_card(&door.paid);
     let money = Received {
+        purpose: "difference",
         method: form.method,
         number,
+        reuse_reason,
         on: rules::day_of(now),
     };
-    receive(&mut change.tx, now, &me, id, "difference", due, &money).await?;
+    let reused = receive(&app, &mut change.tx, now, &me, id, due, &money).await?;
     // While the discount still stands on the booking, because the credit memo names it.
     let reason = "No card at the door";
     let memo = sales::credit_memo(&mut change.tx, now, id, &door.paid, reason).await?;
@@ -302,7 +306,7 @@ pub async fn no_card(
             "credit_memo": memo.and_then(|memo| memo.number), "invoice": invoice.number, "paper_number": null,
             "cancelled_paper": paper.filter(|_| door.paper_number.is_some()),
         })),
-        reason: None,
+        reason: reused,
     };
     change.finish(&me, entry).await
 }

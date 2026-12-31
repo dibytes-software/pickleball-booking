@@ -1,5 +1,5 @@
 import { noCamera } from '../tests/camera'
-import { buysOnline, card, emailedCode, invoicesOn, newTime, scan, sells, typeCode } from './desk'
+import { buysOnline, card, emailedCode, invoicesOn, newTime, scan, sells, typeCode, walkIn } from './desk'
 import { expect, test } from './players'
 import { outbox, setClock } from './program'
 import { atDesk, paysOnline } from './staff'
@@ -98,4 +98,32 @@ test('[SC-5, FR-25, FR-26] at the door: Ana\'s code is good once and can be undo
   await expect(papers).toHaveCount(3)
   await expect(papers.filter({ hasText: /^Credit memo/ })).toContainText('₱285.71')
   await expect(papers.filter({ hasText: /^Invoice.*₱400\.00$/ })).toHaveCount(1)
+})
+
+test('[FR-17] the transfer that paid for Ramon is shown again: a walk-in with its number is refused until Ben writes why, and so is the difference when Ramon has no card', async ({ visit }) => {
+  await setClock('2027-06-02 18:00')
+  const ben = await atDesk(visit)
+  const ramon = await buysOnline(visit, ben, 'Ramon Doble', '2027-06-02 20:00', { court: 4, card: 'QC-0012345', arrived: '285.71' })
+
+  const book = await walkIn(ben, { name: 'Leo Doble', hours: ['8 PM'], court: 5, method: 'GCash', reference: ramon.reference })
+  const warning = ben.getByRole('group', { name: 'This reference number was used on' })
+  const why = ben.getByLabel('To approve anyway, write why')
+  await book.click()
+  await expect(warning.getByRole('link')).toHaveText([ramon.code])
+  await why.fill('One transfer for both courts')
+  await book.click()
+  await expect(ben.getByRole('dialog', { name: 'Leo Doble is booked' })).toBeVisible()
+
+  await noCamera(ben, 'NotFoundError')
+  await ben.goto('/staff/check-in')
+  const answer = await typeCode(ben, ramon.code)
+  await answer.getByRole('button', { name: 'No card, ₱114.29 to pay' }).click()
+  await answer.getByRole('button', { name: 'GCash', exact: true }).click()
+  await answer.getByLabel('Reference number').fill(ramon.reference)
+  const pay = answer.getByRole('button', { name: '₱114.29 is paid, check in' })
+  await pay.click()
+  await expect(warning.getByRole('link')).toHaveCount(2) // his own booking, and Leo's
+  await why.fill('He paid the rest in the same transfer')
+  await pay.click()
+  await expect(answer).toContainText('Court 4, 8 to 9 PM, Ramon Doble, paid')
 })

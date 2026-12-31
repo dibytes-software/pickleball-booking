@@ -24,6 +24,7 @@ mod record;
 mod refund;
 mod reverse;
 pub mod settle;
+pub(super) use record::used_before;
 #[cfg(test)]
 mod tests;
 
