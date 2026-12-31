@@ -142,6 +142,8 @@ function Test-PlantedNight {
     & powershell -NoProfile -ExecutionPolicy Bypass -File $script
     if (Test-Path $ours) { throw 'a night that has not been yet is here already, and the real one will not replace it' }
 
+    # Otherwise Windows starts the 6 AM run that it seems to have missed, and two runs delete the same old night.
+    Disable-ScheduledTask $task | Out-Null
     New-Copy $theirs
     $real = Get-Content -Raw (Join-Path $theirs 'about.json')
     $began = [Diagnostics.Stopwatch]::StartNew()

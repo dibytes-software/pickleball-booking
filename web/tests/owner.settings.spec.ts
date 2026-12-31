@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { PricesRequest, Settings, VenueDetails } from '../src/lib/api'
-import { problem, venue } from './fixtures'
+import { problem, TODAY, tonight, venue } from './fixtures'
 import { type Api, expect, refuse, test } from './harness'
 import { carla, firstDay, settings } from './owner.fixtures'
 
@@ -57,6 +57,11 @@ test('[screen-setup] it goes on at the first step that is missing and ends with 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Booking is open')
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused()
   expect(api.called('POST /api/staff/settings/staff')[0].postDataJSON()).toEqual({ name: 'Ben', email: 'ben@example.com', role: 'clerk', active: true })
+  // the styles of the staff pages are here now, and leave the foot of the first page where it is
+  api.on(`GET /api/days/${TODAY}`, tonight())
+  await page.getByRole('link', { name: 'See what players see' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Play tonight')
+  await expect(page.getByRole('contentinfo')).toHaveCSS('position', 'static')
 })
 
 test('[screen-settings] leaving with unsaved changes asks first, and "Stay here" keeps the entry', async ({ page, api }) => {
