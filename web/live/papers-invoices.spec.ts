@@ -1,4 +1,4 @@
-import { buysOnline, card, invoicesOn, moneyBack, papers, sells, subjects, walkIn } from './desk'
+import { buysOnline, card, invoicesOn, look, moneyBack, papers, sells, subjects, walkIn } from './desk'
 import { expect, h1, test } from './players'
 import { rowsOf, setClock, sql } from './program'
 import { approve, approveButton, asOwner, atDesk, CERTIFICATE, chooseReason, download, inQueue, openPayment, payment, paysOnline, PERMIT, rejectButton } from './staff'
@@ -31,7 +31,7 @@ test('[FR-39] on 4 March a sale of 3 March with paper invoice 000124 gets an inv
   await sells(await atDesk(visit, 'Mia'), { name: 'Ramon Papel', hours: ['8 PM'], court: 3, paper: ['000126', '2027-03-03'] })
   await late.click()
   await expect(ben.getByRole('dialog', { name: 'Add a walk-in' }).getByRole('alert')).toContainText('This time is taken.')
-  await ben.goto('/staff/bookings?q=Leo+Papel')
+  await look(ben, 'Leo Papel')
   await expect(ben.getByRole('heading', { name: 'Nothing found for Leo Papel' })).toBeVisible()
 })
 
@@ -125,7 +125,7 @@ test('[FR-35] two clerks approve at the same moment and a third approval is stop
 
   // two refunds for two credit memos
   for (const name of ['Ana Numero', 'Leo Numero']) {
-    await ben.goto(`/staff/bookings?q=${encodeURIComponent(name)}`)
+    await look(ben, name)
     await ben.getByRole('list', { name: 'Bookings' }).getByRole('link', { name }).click()
     await ben.getByRole('button', { name: 'Record a refund' }).click()
     await (await moneyBack(ben, name, { amount: '400', day: '2027-05-25', reference: `900122${name.length}` })).click()
@@ -163,7 +163,7 @@ test('[FR-20] Ben and Mia have the same payment open: Ben approves, Mia\'s rejec
   await invoiceOf(person.email)
   expect(await subjects(person.email)).toEqual(['We are checking your payment', 'Court 2 is yours'])
   // also in the booking itself, where an email that still waits would show
-  await ben.goto('/staff/bookings?q=Ana+Doppel')
+  await look(ben, 'Ana Doppel')
   await ben.getByRole('list', { name: 'Bookings' }).getByRole('link', { name: 'Ana Doppel' }).click()
   await expect(card(ben, 'Papers').getByRole('listitem')).toHaveCount(1)
   await expect(ben.getByRole('list', { name: 'Emails' }).getByRole('listitem')).toHaveCount(2)
