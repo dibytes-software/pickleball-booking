@@ -1,6 +1,6 @@
 import type { CloseSettleRequest, ContactRequest, MoveRequest, RefundRequest } from '../src/lib/api'
 import { momentOf } from '../src/lib/format'
-import { bookingLine, desk } from './desk.fixtures'
+import { bookingLine, counter, desk } from './desk.fixtures'
 import { problem, slot, TODAY } from './fixtures'
 import { expect, never, noConnection, nothing, refuse, test } from './harness'
 import { after, ANAS, anas, leos, LEOS, page as pageOf, RAMONS, signedIn } from './record.fixtures'
@@ -59,7 +59,7 @@ test('[screen-find] nothing found: the page says what to try, and one press look
 
 test('a session that ended leaves no names in memory: the way back starts empty', async ({ page, api }) => {
   const ended = () => refuse(401, problem('sign_in', 'Please sign in.'))
-  signedIn(api).on(LIST, pageOf([CRUZ])).on(DESK, desk())
+  counter(api).on(LIST, pageOf([CRUZ]))
   await page.goto('/staff/bookings')
   await expect(page.getByRole('link', { name: /Ana Cruz/ })).toBeVisible()
   await page.getByRole('link', { name: 'Desk', exact: true }).click()
