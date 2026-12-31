@@ -154,6 +154,7 @@ test('walk: players', async ({ visit }) => {
     await whole(page, 'pay-empty')
     const errors: Record<string, unknown> = { empty: await wrong(page), focus: await focused(page) }
     await page.getByLabel('Add your screenshot').setInputFiles({ name: 'my-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('no picture') })
+    await proofButton(page).click()
     errors.noPicture = await wrong(page)
     await whole(page, 'pay-no-picture')
     await fillProof(page, '5021 334 771299')
