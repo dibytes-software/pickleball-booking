@@ -79,6 +79,8 @@ test(slowest <= 1000, 'nfr_3_search_within_a_second');
 
 // ---- from here on the plan of every question of the app goes to the log of PostgreSQL
 
+const before = sql(`select max(issued_at) + interval '1 second' from sales_document`); // the restart below may hold up what belongs to these
+
 sql(`load 'auto_explain'`);
 for (const [name, value] of Object.entries({ 'session_preload_libraries': 'auto_explain', 'auto_explain.log_min_duration': '0', 'auto_explain.log_analyze': 'on',
   // Without the last one a new invoice file stands in the log as text, and Docker cuts an entry above 64 KB into pieces.
@@ -98,8 +100,6 @@ for (let tries = 1; ; tries++) {
     if (tries === 60) throw e;
   }
 }
-// The restart may have cut off an email that was just being sent. Its next try comes after a minute, as it should.
-const before = sql('select greatest((select max(issued_at) from sales_document), (select max(created_at) from email))');
 
 async function section(name, request) {
   for (let n = 0; n < TIMES; n++) {
