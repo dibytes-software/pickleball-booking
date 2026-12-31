@@ -21,7 +21,7 @@ test('[FR-44] Court 3 has a booking tomorrow: Carla cannot switch it off, and th
   await page.getByLabel('Players can book this court').uncheck()
   await press(page, 'Save court')
   await expect(page.getByRole('alert')).toHaveText('Court 3 has 1 coming booking. Move it first, then switch the court off.')
-  await expect(page.getByText(/^Ana Reyes, .*7 to 8 PM$/)).toBeVisible()
+  await expect(page.getByText(/^Ana Reyes, .*7\sto\s8\sPM$/)).toBeVisible()
   await page.reload()
   await expect(line(page, 'Court 3')).not.toContainText('Switched off')
   await expect(hour(await visit('/?day=2027-07-13'), '8 PM')).toContainText('5 free')

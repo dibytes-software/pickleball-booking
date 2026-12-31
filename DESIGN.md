@@ -162,7 +162,7 @@ Everything is cut with a blade: 3 pixels. Only the paper inside a gilt frame is 
 
 ## Imagery
 
-- On the first page the venue's photo lies on the felt as a print with a cream edge, a few degrees askew, with the visiting card over its corner. No words and no texture lie on it.
+- On the first page the venue's photo lies on the felt as a print with a cream edge, a few degrees askew, with the visiting card over its corner. No words and no texture lie on it. On a screen up to 700 pixels high both are lower, and the card with the hours is tighter, so that its main button is in the first view.
 - WebP or AVIF of at most 100 KB, cropped so that the courts can be seen in a small print. Until the owner sends one, a public-domain photo stands in, with its credit.
 - No photo on the other pages. No generated pictures of people or of courts that are not the venue.
 - QR codes are `green` on plain `cream-lit` with their white space kept: no texture and never askew. Payment screenshots lie straight and without texture, as the player sent them.

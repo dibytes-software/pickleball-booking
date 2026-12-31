@@ -38,7 +38,7 @@
   .added { max-width: 100%; max-height: 240px; border: 1px solid var(--edge); border-radius: var(--radius-stock) }
   @media (min-width: 1024px) { .halves { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
 
-  /* ---- money: the day and its missing numbers, then the goals and the lists ---- */
+  /* ---- money: the day and its missing numbers, then the lists and the goals ---- */
   .money { display: grid; gap: var(--space-4) var(--space-frame) }
   .money > * { min-width: 0 }
   .money > section > .line-up { align-items: center }
@@ -66,7 +66,12 @@
   }
   .lines:has(.paper-line) { container-type: inline-size }
   @container (min-width: 620px) { .paper-line { grid-template-columns: minmax(0, 1fr) 110px 190px 84px } }
-  @media (min-width: 1024px) { .money { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start } }
+  @media (min-width: 1024px) {
+    /* two columns that flow on their own: many missing numbers push nothing down on the left */
+    .money { display: flow-root }
+    .money > * { float: left; clear: left; width: calc(50% - var(--space-frame) / 2); margin-bottom: var(--space-4) }
+    .money > :nth-child(even) { float: right; clear: right }
+  }
 
   /* ---- the log ---- */
   .log > li { display: grid; gap: var(--space-1); break-inside: avoid }

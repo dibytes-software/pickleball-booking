@@ -59,6 +59,8 @@ test('at 360 pixels the three days stand in one row and the main button in the f
   await expect(page.getByRole('link', { name: 'Book Court 2' })).toBeInViewport({ ratio: 1 })
   const days = await Promise.all(['Today', 'Tomorrow', 'Another day'].map((name) => box('button', name)))
   expect(new Set(days.map(({ y }) => y)).size).toBe(1)
+  await page.setViewportSize({ width: 360, height: 640 }) // what a browser leaves of a phone
+  await expect(page.getByRole('link', { name: 'Book Court 2' })).toBeInViewport({ ratio: 1 })
 
   await page.setViewportSize({ width: 1280, height: 800 })
   const [main, mine, more] = [await box('main'), await box('link', 'My booking'), await box('link', 'Prices, rules and privacy')]
