@@ -116,14 +116,21 @@ new_reads_old() {
   curl -sSf "$PUBLIC_URL/api/booking" -H "authorization: Booking $(cat "$tmp/by-the-old-one")" | grep -o '"name":"Leo Santos"'
   book 12
 }
+# A newer version changed a table and wrote to it, and the owner puts the one before back. Then SC-1: Leo books and pays, Ben
+# approves, and the confirmation arrives. Without a program of the version before, the one of now takes its place.
 undone_after_a_table_change() {
+  local start=$SECONDS
   psql "$DATABASE_OWNER_URL" -qv ON_ERROR_STOP=1 <<'SQL'
 alter table booking add column later_note text;
 update booking set later_note = 'written by the newer version';
 insert into _sqlx_migrations (version, description, success, checksum, execution_time) values (9999, 'later', true, '\x00', 0);
 SQL
-  change_to "$program"
-  book 10
+  ask 'select id, state, total, later_note from booking order by id' > "$tmp/newer"
+  change_to "${before:-$program}"
+  node ops/test/people.mjs sale 6 made-up-for-ben > "$tmp/sale-after"
+  wait_for mail_text leo6@example.com "$(cut -d' ' -f1 "$tmp/sale-after")" > /dev/null
+  [ $((SECONDS - start)) -le 900 ]
+  ask 'select id, state, total, later_note from booking where later_note is not null order by id' | diff "$tmp/newer" -
 }
 
 check sc_9_all_staff_have_the_list_of_the_day_when_everything_is_down list_of_the_day

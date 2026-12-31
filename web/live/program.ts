@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { createHmac, randomUUID } from 'node:crypto'
-import { existsSync, readFileSync, readlinkSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, readlinkSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { expect, type Page } from '@playwright/test'
 
 const app = process.env.PUBLIC_URL ?? 'http://localhost:8080'
@@ -31,7 +32,10 @@ async function ask(url: string, body?: object) {
 /** Sets the program's clock to a moment in Manila, "2027-03-03 19:00". It goes on from there, or stands still. */
 export const setClock = (manila: string, runs = true) => moveClock(momentIn(manila), runs)
 /** The same with a moment as the program writes it. */
-export const moveClock = (at: string, runs = true) => ask(`${app}/test/clock`, { at, runs })
+export async function moveClock(at: string, runs = true) {
+  saveMarks()
+  await ask(`${app}/test/clock`, { at, runs })
+}
 /** What the program's clock says now. */
 export const programTime = async (): Promise<string> => (await (await ask(`${app}/api/venue`)).json()).now
 export const momentIn = (manila: string) => new Date(`${manila.replace(' ', 'T')}+08:00`).toISOString()
@@ -123,6 +127,9 @@ const psql = (database: string, ...what: string[]) => execFileSync('psql', [data
 export const sql = (text: string, database = DATABASE) => psql(database, '-c', text)
 /** Waits until PostgreSQL takes questions, after a start. */
 export const answers = (database = DATABASE) => expect(() => sql('select 1', database)).toPass({ timeout: 30_000 })
+/** Notes what the database knows about people, before the clean-up of a later day or a new system takes it away.
+ *  ops/test/logs.sh looks for all of it in the log. */
+const saveMarks = () => appendFileSync(new URL('results/marks', root), `${psql(DATABASE, '-f', fileURLToPath(new URL('ops/test/marks.sql', root)))}\n`)
 /** Every row of every table as text. */
 export const allRows = () => execFileSync('pg_dump', ['--data-only', DATABASE], { encoding: 'utf8', maxBuffer: 2 ** 28 })
 
@@ -146,6 +153,7 @@ export function refusalOf(text: string): string {
  *  internet connection the limits of the live site; the usual hundredfold lets many tests share a runner. `testCopy`
  *  makes it the copy for trying things out, which sends every email to Carla. */
 export async function newSystem(manila: string, { venue = true, limits = 100, testCopy = false } = {}) {
+  saveMarks()
   const program = await stop()
   const name = new URL(DATABASE).pathname.slice(1)
   psql(DATABASE.replace(/[^/]+$/, 'postgres'), '-c', `drop database ${name} with (force)`, '-c', `create database ${name}`)

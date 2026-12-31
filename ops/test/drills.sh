@@ -55,6 +55,7 @@ hourly_copy_restores() {
   empty from_hourly
   as_in_the_runbook "${hour%/}" from_hourly
   echo "restored in $((SECONDS - start)) s"
+  [ $((SECONDS - start)) -le 14400 ] # 4 hours; of the owner's own time the drill on the test copy tells
   books booking "$out/books-source.tsv"
   books from_hourly "$out/books-from-hourly.tsv"
   diff "$out/books-source.tsv" "$out/books-from-hourly.tsv"
