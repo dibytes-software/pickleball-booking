@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.0.6](https://github.com/dibytes-software/pickleball-booking/compare/v1.0.5...v1.0.6) (2026-12-31)
+
+### Bug Fixes
+
+* an email address that is taken away stops its private link and QR code ([#173](https://github.com/dibytes-software/pickleball-booking/issues/173)) ([e73f167](https://github.com/dibytes-software/pickleball-booking/commit/e73f1675e70d3494e617feddfa6a9f22a58d7300)), closes [#169](https://github.com/dibytes-software/pickleball-booking/issues/169)
+
 ## [1.0.5](https://github.com/dibytes-software/pickleball-booking/compare/v1.0.4...v1.0.5) (2026-12-31)
 
 ### Bug Fixes
