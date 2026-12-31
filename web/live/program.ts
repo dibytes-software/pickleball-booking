@@ -20,9 +20,10 @@ export type Mail = {
 export type Signal = { name: string; ok: boolean; at: string }
 
 async function ask(url: string, body?: object) {
-  // The program takes changes only from its own pages, and knows them by this address.
-  const headers = { 'content-type': 'application/json', origin: app }
-  const answer = await fetch(url, body && { method: 'POST', headers, body: JSON.stringify(body) })
+  // The program takes changes only from its own pages, and knows them by this address. A kept connection would end with
+  // the program at a restart(), and Node may not hear of it before the next request.
+  const headers = { 'content-type': 'application/json', origin: app, connection: 'close' }
+  const answer = await fetch(url, { headers, ...(body && { method: 'POST', body: JSON.stringify(body) }) })
   if (!answer.ok) throw new Error(`${url} answered ${answer.status}`)
   return answer
 }

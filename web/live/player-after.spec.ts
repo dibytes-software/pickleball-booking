@@ -87,7 +87,7 @@ test('[FR-11] proof after the 15 minutes: the free court is hers again and waits
 
   await setClock('2027-03-09 19:20', false)
   const ben = await atDesk(visit)
-  await expect(inQueue(ben, 'Ana Garcia')).toContainText('Court 2, 9 to 10 PM3 min')
+  await expect(inQueue(ben, 'Ana Garcia')).toContainText('GCash, Court 2, 9 to 10 PMwaits 3 min')
   await expect(inQueue(ben, 'Ana Flores')).toHaveCount(0)
   await expect(inQueue(ben, 'Ana Hizon')).toHaveCount(0)
   await ben.getByRole('link', { name: 'To settle', exact: true }).click()
