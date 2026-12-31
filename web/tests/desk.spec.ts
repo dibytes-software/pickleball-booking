@@ -118,7 +118,7 @@ test('[screen-desk] a double press approves one payment: the next one, in the sa
 
 test('[screen-desk] six courts are in view, also after a decision, and the next screenshot is as large as the last', async ({ page, api }) => {
   const day = deskDay()
-  const six = (lines = [LEO, MIA, ANA, RAMON]) => desk(lines, { day: { ...day, courts: [...day.courts, { id: 6, name: 'Court 6' }] } })
+  const six = (queue = [LEO, MIA, ANA, RAMON]) => desk(queue, { day: { ...day, courts: [...day.courts, { id: 6, name: 'Court 6' }] } })
   counter(api).on(DESK, six())
   for (const [what, end] of [['approve', 'approved'], ['reject', 'rejected']] as const) {
     api.on(`POST /api/staff/payments/p1/${what}`, () => {
