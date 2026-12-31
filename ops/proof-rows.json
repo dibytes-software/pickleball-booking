@@ -92,6 +92,10 @@
    "the TIN field says it is needed",
    "the invoice shows"
   ],
+  "FR-52": [
+   "is called directly",
+   "fr_52_a_clerk_is_refused_every_action_of_the_owner"
+  ],
   "FR-59": [
    "after the program has restarted",
    "new system"
