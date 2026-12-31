@@ -168,7 +168,7 @@ function Make({ day, view, off, onClose, onDone }: Props & { view: DeskDay; onDo
   return (
     <Panel title="Block courts" form={form.ref} onClose={onClose} onSubmit={submit}>
       <AreaFields view={view} area={area} onChange={change} errors={form.errors} />
-      <Field label="Reason" name="reason" autoComplete="off" error={form.errors.reason} hint="Players read it: your court is closed because of net repair." />
+      <Field label="Reason" name="reason" autoComplete="off" error={form.errors.reason} hint="Players read it. For example: Net repair." />
       {error && Object.keys(error.fields).length === 0 && <Warning>{error.message}</Warning>}
       {hits && <Hits hits={hits} />}
       {off && <Off />}

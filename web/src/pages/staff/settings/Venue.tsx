@@ -52,7 +52,7 @@ export function Venue({ settings, next, done }: PartProps) {
             <Field label="Phone" name="phone" type="tel" defaultValue={now.phone} error={errors.phone} />
             <Field label="Email" name="email" type="email" defaultValue={now.email} error={errors.email} hint="Players answer our emails to this address." />
             <Field as="textarea" label="How to complain" name="how_to_complain" defaultValue={now.how_to_complain} error={errors.how_to_complain} />
-            <PictureField label="Add a photo of the courts" name="photo_id" use="photo" saved={now.photo_id ?? null} alt="Photo of the courts" error={errors.photo_id} touch={touch} />
+            <PictureField label={now.photo_id ? 'Choose another photo of the courts' : 'Add a photo of the courts'} name="photo_id" use="photo" saved={now.photo_id ?? null} alt="Photo of the courts" error={errors.photo_id} touch={touch} />
           </div>
           <div className="grid content-start gap-frame">
             <h3 className="sub">What stands on invoices</h3>

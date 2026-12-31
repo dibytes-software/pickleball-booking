@@ -46,6 +46,7 @@ test('the filter of the log stands in the address, and older pages keep it', asy
   owner(api).on('GET /api/staff/log', { rows: [entry], next: '7' })
   await page.goto('/staff/log')
   await expect(page.getByRole('navigation', { name: 'Main' }).locator('[aria-current]')).toHaveText(['Settings'])
+  await expect(page.getByRole('link', { name: 'All settings' })).toHaveAttribute('href', '/staff/settings')
   await page.getByLabel('Who').selectOption('Ben')
   await page.getByLabel('Kind').selectOption('Payments')
   await page.getByLabel('From').fill('2027-03-03')

@@ -118,7 +118,7 @@
   .found a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-1) var(--space-frame); align-items: center; min-height: 48px; padding: var(--space-2) var(--space-1); text-decoration: none }
   .found a:hover b { text-decoration: underline }
   .found a:focus-visible { outline-offset: -3px }
-  .found li + li, .entries > li + li { border-top: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
+  :is(.found li, .entries > li):not(:last-child) { border-bottom: 1px solid color-mix(in srgb, var(--edge) 30%, #0000) }
   .found b { font-weight: 600; overflow-wrap: anywhere }
   .found b + .small { white-space: nowrap }
   .found a > :nth-child(-n + 2) { grid-column: 1 / -1 }

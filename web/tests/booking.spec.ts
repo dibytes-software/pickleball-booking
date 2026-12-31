@@ -76,6 +76,7 @@ test('[FR-10] after a lost connection "Send proof" goes out again with the same 
   await page.goto(path)
   await page.getByLabel('Add your screenshot').setInputFiles(screenshot)
   await expect(page.getByText('screenshot.png')).toBeVisible()
+  await expect.poll(() => page.locator('.file img').evaluate((picture: HTMLImageElement) => picture.naturalWidth)).toBeGreaterThan(0)
   await page.getByLabel('Reference number').fill('5021 334 771209')
   await page.getByRole('button', { name: 'Send proof' }).click()
   await expect(page.getByRole('alert')).toHaveText('No connection. Check it and try again.')

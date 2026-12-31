@@ -21,7 +21,7 @@ import { useSlot } from './PickSlot'
 import { slotTime } from './words'
 
 const WALK_IN = z.object({
-  name: fields.personName,
+  name: fields.theirName,
   email: fields.maybe(fields.email),
   mobile: fields.maybe(fields.mobile),
   reference_number: fields.referenceNumber.optional(),

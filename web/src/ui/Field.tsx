@@ -41,10 +41,12 @@ export function Field({ label, name, error, hint, as = 'input', children, ...con
 }
 
 /** A picture to add. The browser's own file button cannot take our look, so its label is the button and the name of the
- *  chosen file stands under it. */
-export function FileField({ label, name, error, accept = 'image/jpeg,image/png,image/webp', onChange, ...input }: Omit<FieldProps, 'hint' | 'as'>) {
+ *  chosen file stands under it, with `preview` also the picture. */
+export function FileField({ label, name, error, preview, accept = 'image/jpeg,image/png,image/webp', onChange, ...input }: Omit<FieldProps, 'hint' | 'as'> & { preview?: true }) {
   const id = useId()
-  const [chosen, setChosen] = useState('')
+  const [chosen, setChosen] = useState<File>()
+  const [picture, setPicture] = useState<string>()
+  useEffect(() => () => void (picture && URL.revokeObjectURL(picture)), [picture])
   return (
     <div className="bz-field file">
       <input
@@ -57,7 +59,9 @@ export function FileField({ label, name, error, accept = 'image/jpeg,image/png,i
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-note`}
         onChange={(event) => {
-          setChosen(event.target.files?.[0]?.name ?? '')
+          const file = event.target.files?.[0]
+          setChosen(file)
+          setPicture(preview && file && accept.includes(file.type) ? URL.createObjectURL(file) : undefined)
           onChange?.(event)
         }}
       />
@@ -65,7 +69,8 @@ export function FileField({ label, name, error, accept = 'image/jpeg,image/png,i
         {label}
       </label>
       <div id={`${id}-note`}>
-        {chosen && <p className="small">{chosen}</p>}
+        {picture && <img src={picture} alt="" />}
+        {chosen && <p className="small">{chosen.name}</p>}
         {error && <p className="small wrong">{error}</p>}
       </div>
     </div>

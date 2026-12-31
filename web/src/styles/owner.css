@@ -48,6 +48,7 @@
   .paper-date input { max-width: 220px }
   .paper-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-frame) }
   .paper-line > .amount { text-align: right }
+  .paper-line > .bz-btn { align-self: end } /* beside the field, not beside its label */
   .paper-line > .wrong { grid-column: 1 / -1 }
   .goals { display: grid; gap: var(--space-3) }
   .goals > li { display: grid; gap: var(--space-1); align-content: start }

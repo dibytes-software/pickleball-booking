@@ -186,7 +186,7 @@ function Faster({ view, hours, name, span, onTake, onClose }: {
         {name} {at} is taken, {other ? `${tied(other.name)} is still free.` : 'and so is every other court.'}
         {!other && times && ` Still free that day: ${times}.`}
       </p>
-      <div className="choice">
+      <div className="pair">
         {other && (
           <Button look="main-on-paper" onClick={() => onTake(other.id)}>
             Take {other.name}

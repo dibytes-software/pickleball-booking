@@ -61,6 +61,8 @@ export const hoursLabel = (starts: Moment, ends: Moment) => {
 }
 /** "Court 2" and "7 to 8 PM" in a sentence: the last word never stands alone on the next line. */
 export const tied = (words: string) => words.replace(/ (?=\S+$)/, '\u00a0')
+/** A phone or account number, never cut in the middle. */
+export const whole = (number: string) => number.replaceAll(' ', '\u00a0')
 /** "Sat 6 Mar, 7 to 8 PM" */
 export const when = (starts: Moment, ends: Moment) => `${shortDay(dayOf(starts))}, ${hoursLabel(starts, ends)}`
 /** "Tonight", "Today", "Tomorrow" or "Sat 6 Mar", seen from `now`. */
