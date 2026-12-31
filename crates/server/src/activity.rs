@@ -1,7 +1,7 @@
 //! The activity log: who did what, when, with the old and the new value. The database numbers and chains the entries
 //! and refuses every change.
 
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use rules::{DiscountKind, PaymentMethod, words};
 use serde::Serialize;
@@ -143,11 +143,10 @@ pub fn sentence(action: &str, old: Option<&Value>, new: Option<&Value>) -> Strin
         Some((_, words)) => (*words).to_owned(),
         None => capital(&label(&action.replace('.', " "))),
     };
-    let empty = serde_json::Map::new();
-    let old = old.and_then(Value::as_object).unwrap_or(&empty);
-    let new = new.and_then(Value::as_object).unwrap_or(&empty);
+    let (old, new) = (with_hours(old), with_hours(new));
     let changed = new.iter().filter_map(|(name, now)| match old.get(name) {
         Some(before) if before == now => None,
+        Some(_) if now.is_boolean() => Some(named(name, now)),
         Some(before) => Some(format!(
             "{} from {} to {}",
             label(name),
@@ -161,12 +160,41 @@ pub fn sentence(action: &str, old: Option<&Value>, new: Option<&Value>) -> Strin
         .iter()
         .filter(|(name, before)| !before.is_null() && !new.contains_key(*name))
         .map(|(name, before)| format!("{} was {}", label(name), said(before)));
-    let details: Vec<_> = changed.chain(gone).collect();
+    // "Staff switched off" has said it already.
+    let details = listed(changed.chain(gone).filter(|detail| !what.ends_with(detail)));
     if details.is_empty() {
         what
     } else {
-        format!("{what}: {}", details.join(", "))
+        format!("{what}: {details}")
     }
+}
+
+/// What has no words is left out.
+fn listed(details: impl Iterator<Item = String>) -> String {
+    let details = details.map(|detail| detail.trim().to_owned());
+    let said: Vec<_> = details.filter(|detail| !detail.is_empty()).collect();
+    said.join(", ")
+}
+
+/// What an entry holds. The start and the end of a block become hours, as a booking has them.
+fn with_hours(value: Option<&Value>) -> serde_json::Map<String, Value> {
+    let mut entry = value
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
+    let at = |name: &str| entry.get(name)?.as_str()?.parse::<Timestamp>().ok();
+    let block = at("starts").zip(at("ends"));
+    if let Some((starts, ends)) = block {
+        let first = rules::day_of(starts);
+        let hours = if rules::day_of(ends - SignedDuration::from_secs(1)) == first {
+            format!("{}, {}", words::day(first), words::from_to(starts, ends))
+        } else {
+            format!("{} to {}", words::day_hour(starts), words::day_hour(ends))
+        };
+        entry.retain(|name, _| name != "starts" && name != "ends");
+        entry.insert("hours".to_owned(), hours.into());
+    }
+    entry
 }
 
 fn capital(text: &str) -> String {
@@ -175,12 +203,37 @@ fn capital(text: &str) -> String {
     first.into_iter().chain(signs).collect()
 }
 
+/// A state says enough without its name: "from confirmed to no court".
 fn label(name: &str) -> String {
-    name.replace('_', " ")
+    match name {
+        "state" => String::new(),
+        _ => name.replace('_', " "),
+    }
+}
+
+/// Name, yes and no. Everything else is its own name when it is yes, and left out when it is no: give it a line here
+/// if the no is what people have to know.
+const YES_NO: &[(&str, &str, &str)] = &[
+    ("active", "switched on", "switched off"),
+    ("did_not_come", "did not come", "\"Did not come\" undone"),
+    ("has_court", "", "no court"),
+    ("open", "", ""),
+];
+
+fn yes_or_no(name: &str, yes: bool) -> String {
+    match YES_NO.iter().find(|(known, ..)| *known == name) {
+        Some((_, words, _)) if yes => (*words).to_owned(),
+        Some((.., words)) => (*words).to_owned(),
+        None if yes => label(name),
+        None => String::new(),
+    }
 }
 
 /// "method GCash". But "Court 2" and not "court Court 2".
 fn named(name: &str, value: &Value) -> String {
+    if let Value::Bool(yes) = value {
+        return yes_or_no(name, *yes);
+    }
     let (label, said) = (label(name), said(value));
     let again = format!("{} ", label.trim_end_matches('s'));
     if said.to_lowercase().starts_with(&again) {
@@ -205,10 +258,7 @@ fn said(value: &Value) -> String {
                 _ => list.iter().map(said).collect::<Vec<_>>().join(", "),
             }
         }
-        Value::Object(map) => {
-            let parts = map.iter().map(|(name, v)| named(name, v));
-            parts.collect::<Vec<_>>().join(", ")
-        }
+        Value::Object(map) => listed(map.iter().map(|(name, v)| named(name, v))),
     }
 }
 
@@ -279,7 +329,24 @@ mod tests {
             (json!({"method": "maya"}), "method Maya"),
             (json!({"discount": "pwd"}), "discount PWD"),
             (json!({"discount": "valor"}), "discount Medal of Valor"),
-            (json!({"state": "to_check"}), "state payment to check"),
+            (json!({"state": "to_check"}), "payment to check"),
+            (
+                json!({"amount": "400.00", "used_before": false}),
+                "amount ₱400.00",
+            ),
+            (json!({"used_before": true}), "used before"),
+            (json!({"has_court": true, "method": "maya"}), "method Maya"),
+            (json!({"has_court": false}), "no court"),
+            (json!({"active": true}), "switched on"),
+            (json!({"active": false}), "switched off"),
+            (
+                json!({"starts": "2027-03-05T13:00:00Z", "ends": "2027-03-05T16:00:00Z"}),
+                "hours Fri 5 Mar, 9 PM to midnight",
+            ),
+            (
+                json!({"starts": "2027-03-05T13:00:00Z", "ends": "2027-03-07T02:00:00Z"}),
+                "hours Fri 5 Mar, 9 PM to Sun 7 Mar, 10 AM",
+            ),
             (json!({"why": "wrong_amount"}), "why wrong amount"),
             (json!({"court": "Court 2"}), "Court 2"),
             (json!({"court": "Garden"}), "court Garden"),
@@ -299,8 +366,42 @@ mod tests {
         );
         assert_eq!(
             sentence("hold.ended", Some(&json!({"state": "held"})), None),
-            "Hold ended: state was held"
+            "Hold ended: was held"
         );
+        for (action, old, new, words) in [
+            (
+                "payment.taken_back",
+                json!({"state": "rejected"}),
+                json!({"state": "to_check"}),
+                "Payment taken back: from rejected to payment to check",
+            ),
+            (
+                "block.changed",
+                json!({"starts": "2027-03-05T10:00:00Z", "ends": "2027-03-05T13:00:00Z"}),
+                json!({"starts": "2027-03-05T10:00:00Z", "ends": "2027-03-05T12:00:00Z"}),
+                "Block changed: hours from Fri 5 Mar, 6 to 9 PM to Fri 5 Mar, 6 to 8 PM",
+            ),
+            (
+                "account.changed",
+                json!({"active": true}),
+                json!({"active": false, "account": "GCash"}),
+                "Account changed: account GCash, switched off",
+            ),
+            (
+                "staff.switched_off",
+                json!({"active": true}),
+                json!({"active": false, "person": "Ben"}),
+                "Staff switched off: person Ben",
+            ),
+            (
+                "booking.opened",
+                json!({"open": false}),
+                json!({"open": true}),
+                "Booking opened",
+            ),
+        ] {
+            assert_eq!(sentence(action, Some(&old), Some(&new)), words);
+        }
     }
 
     #[test]

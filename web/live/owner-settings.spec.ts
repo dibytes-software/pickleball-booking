@@ -224,15 +224,15 @@ test('[manage-core-records] Carla adds, changes and switches off a court, an acc
 
   await page.goto('/staff/log?who=Carla')
   for (const entry of [
-    'Court added: active yes, name Court 6',
+    'Court added: switched on, name Court 6',
     /Court changed: .*name from Court 6 to Center Court/,
-    /Court changed: active from yes to no.*Court 5/,
+    'Court changed: switched off, Court 5',
     'Account added: ',
     'account number from 1111 2222 to 3333 4444',
-    /Account changed: .*Other Bank.*active from yes to no/,
+    /Account changed: .*Other Bank.*switched off/,
     'Staff added: ',
-    'name from Leo to Leo Cruz',
-    'Staff switched off: active from yes to no',
+    'Staff changed: name from Leo to Leo Cruz, person Leo',
+    'Staff switched off: person Leo Cruz',
     'Opening hours changed: Tuesday from 6 AM to 11 PM to 8 AM to 11 PM',
     'Price changed: weekday 8 PM from ₱400.00 to ₱500.00',
   ]) {
