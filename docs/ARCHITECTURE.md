@@ -22,7 +22,7 @@ flowchart LR
 | Part | Job | May use |
 |---|---|---|
 | `crates/rules` | Prices, tax, time limits, decisions, checks of typed text, the words of answers. No database, no clock, no files | nothing of ours |
-| `crates/papers` | Draws the invoice, credit memo and payment receipt as PDF, and QR codes | nothing of ours |
+| `crates/papers` | Draws the invoice, credit memo and payment receipt as PDF, and QR codes | `rules`, for amounts in words |
 | `crates/pictures` | Opens an uploaded picture, saves it anew, compares two pictures | nothing of ours |
 | `crates/server` | Addresses, rights, transactions, jobs. Asks `rules` before it writes | all three |
 | `web` | Pages in React. Shows what the server says and never works out a price or a right itself | the server's `/api` |
@@ -61,6 +61,10 @@ The calculation is a crate without side effects: values in, values out. Its tabl
 | Pages | React, TanStack Query, React Router, Radix pieces from shadcn, zod | in the decision |
 
 **Different from the list in the requirements:** staff sessions are a hashed token in our own table instead of tower-sessions and axum-login. The rules need one session for each person, an end after one hour without use that repeated background questions do not extend, and an end in the same transaction that switches a person off. With the packages this would have been their table plus ours.
+
+garde, for checking input, is not used either, because the code did not need it. A request is read into a typed value, and every typed field goes through its own check in `crates/rules/src/input.rs`. That check cleans the text and answers with the sentence from the requirements; garde only says whether a value is allowed, so it would have come on top.
+
+utoipa, which writes a description of the interface, was looked at for the decision and is not used. Only our own pages read the interface, and `web/src/lib/api.ts` is its description.
 
 ## Known limits
 

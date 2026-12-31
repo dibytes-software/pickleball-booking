@@ -352,7 +352,6 @@ async fn gv_41_a_cancelled_paper_number_stays_used(db: PgPool) {
     let senior = Some(DiscountKind::Senior);
     let ramon = booked(&kit, "confirmed", "Ramon", 3, SEVEN, senior).await;
     let leo = booked(&kit, "confirmed", "Leo", 4, SEVEN, None).await;
-    let mia = booked(&kit, "to_check", "Mia", 5, SEVEN, None).await;
     let ben = kit.sign_in("Ben").await;
     let paper = |code: &str, number: &str| {
         let (kit, ben, code) = (&kit, &ben, code.to_owned());
@@ -377,18 +376,6 @@ async fn gv_41_a_cancelled_paper_number_stays_used(db: PgPool) {
         "paper": {"number": "000123", "date": "2027-03-03"},
     });
     used(kit.post("/api/staff/walk-ins", &ben, walk_in).await);
-    let payment: Uuid = sqlx::query_scalar(
-        "select p.id from payment p join booking b on b.id = p.booking_id where b.code = $1",
-    )
-    .bind(&mia)
-    .fetch_one(&kit.admin)
-    .await
-    .expect("payment");
-    let approval = json!({
-        "amount_arrived": "400.00", "reuse_reason": null, "paper_number": "000123",
-    });
-    let path = format!("/api/staff/payments/{payment}/approve");
-    used(kit.post(&path, &ben, approval).await);
 
     assert_eq!(paper(&ramon, "000124").await.0, StatusCode::OK);
     assert_eq!(paper(&leo, "000125").await.0, StatusCode::OK);

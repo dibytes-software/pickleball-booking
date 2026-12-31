@@ -1,6 +1,6 @@
 // ci.yml runs on every change and every week, and its job that moves the branch "test-copy" forward waits for every other job.
 // usage: node ops/test/workflow.mjs [another file than ci.yml]
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 const text = readFileSync(process.argv[2] ?? '.github/workflows/ci.yml', 'utf8');
 const jobs = [...text.slice(text.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):\s*$/gm)].map((m) => m[1]);
@@ -24,8 +24,15 @@ if (/if:.*(always|failure|cancelled)\(\)/.test(last) || /^\s*(- )?continue-on-er
   console.error('test-copy must not run after a job that failed');
   process.exitCode = 1;
 }
-// Outside actions are pinned by commit.
-for (const [, action] of text.matchAll(/uses:\s*(\S+)/g))
+// GitHub checks no commit that a workflow pushed. So release.yml starts ci.yml for the commit of a version, and "Put live"
+// takes the version only when that run also brings it to the test copy.
+if (!last.includes("github.event_name != 'schedule'")) {
+  console.error('a version would never reach the test copy');
+  process.exitCode = 1;
+}
+// Outside actions are pinned by commit, in every workflow.
+const others = readdirSync('.github/workflows').map((file) => readFileSync(`.github/workflows/${file}`, 'utf8'));
+for (const [, action] of [text, ...others].join('\n').matchAll(/uses:\s*(\S+)/g))
   if (!/@[0-9a-f]{40}$/.test(action)) {
     console.error(`${action} is not pinned by commit`);
     process.exitCode = 1;

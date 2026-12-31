@@ -176,6 +176,14 @@ async fn gv_51_lock(db: PgPool) {
     assert_eq!((status, body["code"].as_str()), (LOCKED, Some("locked")));
     kit.at("2027-03-03 19:15:00");
     ben(&kit).await;
+    // After a lock the count starts again: it takes five wrong ones once more.
+    for time in ["19:15:00", "19:30:00"] {
+        kit.at(&format!("2027-03-03 {time}"));
+        for expected in [WHO, WHO, WHO, WHO, LOCKED] {
+            let (status, ..) = sign_in(&kit, "ben@example.com", "wrong wrong wrong", "").await;
+            assert_eq!(status, expected, "{time}");
+        }
+    }
 }
 
 #[sqlx::test(migrations = "../../migrations")]

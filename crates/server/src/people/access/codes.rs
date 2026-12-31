@@ -13,7 +13,7 @@ use totp_rs::{Builder, Secret, Totp};
 use super::sign_in::wrong_or_locked;
 use crate::auth::{self, Me};
 use crate::config::Settings;
-use crate::{App, Problem};
+use crate::{App, Problem, venue};
 
 const NONCE: usize = 24;
 const BACKUP_CODES: usize = 10;
@@ -32,11 +32,7 @@ pub async fn second_step_in(
     me: &Me,
     headers: &HeaderMap,
 ) -> Result<(), Problem> {
-    let open = sqlx::query_scalar!("select opened_at from venue")
-        .fetch_optional(&mut *db)
-        .await?
-        .flatten();
-    if open.is_none() {
+    if !venue::is_open(db).await? {
         return Ok(());
     }
     let ask = |message: &str| Problem::new(StatusCode::FORBIDDEN, "code_needed", message);

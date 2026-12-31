@@ -331,7 +331,7 @@ jobs:
   # Railway builds the test copy from the branch "test-copy". It moves only when every job above is green.
   test-copy:
     needs: [lint, test, web, screens, parts, app, live, load, manila, drills, verdicts, changes, image]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule' # by hand: release.yml, for the commit of a version
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: { contents: write }

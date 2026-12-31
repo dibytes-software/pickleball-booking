@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Day, Moment } from '@/lib/api'
 import { useNow } from '@/lib/clock'
-import { dayOf, endOf, hoursLabel } from '@/lib/format'
+import { dayOf, endOf, hoursLabel, tied } from '@/lib/format'
 import { courtsFor, notOver, tap, type Chosen } from '@/lib/slots'
 import { Choice, HourPiece } from '@/ui/Choice'
 import { Field } from '@/ui/Field'
@@ -78,5 +78,5 @@ export function useSlot({ start, paper = false, count, own }: { start: Day; pape
       )}
     </>
   )
-  return { fields, slot: court && { court, day, hours: chosen, label: `${court.name}, ${hoursLabel(chosen[0], endOf(chosen))}` } }
+  return { fields, slot: court && { court, day, hours: chosen, label: `${tied(court.name)}, ${hoursLabel(chosen[0], endOf(chosen))}` } }
 }

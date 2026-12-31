@@ -207,7 +207,7 @@ pub async fn all(db: &mut PgConnection, now: Timestamp) -> Result<Settings, Prob
         accounts: accounts(db).await?,
         staff: staff(db).await?,
         setup_missing: setup_missing(db, now).await?,
-        open: setup::is_open(db).await?,
+        open: crate::venue::is_open(db).await?,
     })
 }
 

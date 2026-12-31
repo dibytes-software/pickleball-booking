@@ -4,18 +4,16 @@ use std::collections::BTreeMap;
 
 use axum::extract::State;
 use axum::{Extension, Json};
-use jiff::civil::Date;
-use jiff_sqlx::ToSqlx;
 use rules::input;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::activity::{By, Entry};
 use crate::auth::Me;
 use crate::bookings::{self, BookingLine, PAGE, Page};
-use crate::desk::counter::Change;
-use crate::error::{Asked, At, Sent, broke_rule, check};
+use crate::desk::counter::{Change, Paper, cite};
+use crate::error::{Asked, At, Sent, check};
 use crate::once::Once;
 use crate::{App, Problem};
 
@@ -49,19 +47,13 @@ pub(super) async fn missing(
     }))
 }
 
-#[derive(Deserialize, Serialize)]
-pub(super) struct PaperNumber {
-    number: String,
-    date: Date,
-}
-
 /// POST /api/staff/bookings/{code}/paper-number. A number that was typed wrong can be typed again.
 pub(super) async fn number(
     State(app): State<App>,
     Extension(me): Extension<Me>,
     At(code): At<String>,
     once: Once,
-    Sent(sent): Sent<PaperNumber>,
+    Sent(sent): Sent<Paper>,
 ) -> Result<Json<Value>, Problem> {
     let mut wrong = BTreeMap::new();
     let number = check(&mut wrong, "number", input::paper_number(&sent.number));
@@ -86,21 +78,11 @@ pub(super) async fn number(
         let message = "This booking needs no paper invoice.";
         return Err(Problem::conflict("not_possible", message));
     }
-    sqlx::query!(
-        "update booking set paper_number = $2, paper_date = $3 where id = $1",
-        booking,
+    let paper = Paper {
         number,
-        sent.date.to_sqlx()
-    )
-    .execute(&mut *change.tx)
-    .await
-    .map_err(|e| {
-        if broke_rule(&e, "booking_paper_number") {
-            let message = format!("Paper invoice {number} already belongs to another booking.");
-            return Problem::conflict("number_used", message);
-        }
-        e.into()
-    })?;
+        date: sent.date,
+    };
+    cite(&mut change.tx, booking, &paper).await?;
     let entry = Entry {
         by: By::Staff(&me),
         action: "booking.paper_number",
@@ -108,7 +90,7 @@ pub(super) async fn number(
         old: Some(json!({
             "paper_number": old.paper_number, "paper_date": old.paper_date.map(|d| d.to_jiff()),
         })),
-        new: Some(json!({"paper_number": number, "paper_date": sent.date})),
+        new: Some(json!({"paper_number": paper.number, "paper_date": paper.date})),
         reason: None,
     };
     change.finish(&me, entry).await
@@ -237,6 +219,26 @@ mod tests {
         let code = code_of(&kit, invoiced).await;
         assert_eq!(type_number(&kit, &ben, &code, body).await.0, 409);
         assert_eq!(missing(&kit, &ben).await, [json!(codes[2])]);
+    }
+
+    /// Approved, reversed and approved again, with another number on paper: the log keeps the first one.
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_55_a_second_paper_number_is_logged_with_the_first(db: PgPool) {
+        let kit = Kit::venue(db).await;
+        let (ben, carla) = (kit.sign_in("Ben").await, kit.sign_in("Carla").await);
+        let booking = ana().sold(&kit).await.0;
+        let code = code_of(&kit, booking).await;
+        let body = |number: &str| json!({"number": number, "date": "2027-03-01"});
+        assert_eq!(type_number(&kit, &ben, &code, body("000123")).await.0, 200);
+        let path = format!("/api/staff/bookings/{code}/reverse");
+        let why = json!({"reason": "Wrong payment"});
+        let (status, answer) = kit.post(&path, &carla, why).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+        approve(&kit, booking).await;
+        assert_eq!(type_number(&kit, &ben, &code, body("000125")).await.0, 200);
+        let first = "select count(*) from activity_log where action = 'booking.paper_number'
+            and old_value->>'paper_number' = '000123' and new_value->>'paper_number' = '000125'";
+        assert_eq!(kit.count(first).await, 1);
     }
 
     #[sqlx::test(migrations = "../../migrations")]

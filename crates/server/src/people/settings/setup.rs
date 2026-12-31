@@ -12,6 +12,7 @@ use sqlx::PgConnection;
 use super::{Answer, Change, in_words};
 use crate::auth::Me;
 use crate::once::Once;
+use crate::venue::is_open;
 use crate::{App, Problem};
 
 /// `SetupStep` in web/src/lib/api.ts, in the order of the setup.
@@ -41,13 +42,6 @@ impl SetupStep {
             Self::Staff => "staff",
         }
     }
-}
-
-pub async fn is_open(db: &mut PgConnection) -> sqlx::Result<bool> {
-    let opened = sqlx::query_scalar!("select opened_at from venue")
-        .fetch_optional(db)
-        .await?;
-    Ok(opened.flatten().is_some())
 }
 
 /// Steps of the first day that are missing. Empty once booking is open.
