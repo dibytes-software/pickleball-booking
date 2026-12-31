@@ -476,6 +476,19 @@ async fn fr_8_late_proofs_are_no_way_around_the_open_hours(db: PgPool) {
     for n in 5..7 {
         unchecked(&kit, here, n, ana.clone()).await;
     }
+    // The four that ran out leave the memory, so from here on only the late proofs bring them back.
+    let from_here = || {
+        let all = kit
+            .app
+            .players
+            .holds
+            .of(Some(here.parse().expect("address")));
+        all.len()
+    };
+    let forget = || crate::public::forget_connections(&kit.app);
+    assert_eq!(from_here(), 6);
+    forget().await.expect("the job");
+    assert_eq!(from_here(), 2);
     let refused = prove(&kit, &late[0]).await;
     assert_eq!(refusal(&refused), (409, "open_hours"));
     // Nothing is lost: when a clerk has decided, the same proof is taken.
@@ -494,6 +507,16 @@ async fn fr_8_late_proofs_are_no_way_around_the_open_hours(db: PgPool) {
     }
     let refused = four_hours(&kit, here, 12, json!({})).await;
     assert_eq!(refusal(&refused), (429, "open_hours"));
+
+    // An address is kept as long as something from it waits for a clerk, and no longer.
+    kit.at("2027-03-01 09:31:00");
+    forget().await.expect("the job");
+    assert_eq!(from_here(), 6);
+    let decided = "update booking set state = 'confirmed' where state = 'to_check'";
+    let decided = sqlx::query(decided).execute(&kit.admin).await;
+    decided.expect("decided");
+    forget().await.expect("the job");
+    assert_eq!(from_here(), 0);
 }
 
 /// Audit: one internet connection, the real limits, one hold a minute, and an invented proof for each of them.
