@@ -42,6 +42,7 @@ jiff-sqlx = { version = "1", features = ["postgres"] }
 # The same version that metrics-exporter-prometheus uses. With another one every counter vanishes without a word.
 metrics = "0.25"
 metrics-exporter-prometheus = { version = "0.19", default-features = false }
+pbkdf2 = "0.13"
 percent-encoding = "2"
 object_store = { version = "0.14", features = ["aws"] }
 pdf-extract = "0.12"

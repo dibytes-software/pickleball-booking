@@ -4,7 +4,8 @@ import type { Page } from '@playwright/test'
 import { bookAddress, expect, h1, hold, proofButton, someone } from './players'
 import { command, moveClock, outbox, programTime, sql } from './program'
 
-/** Ben and Mia have it in the test venue, web/live/venue.sql. Carla chooses it with her link. */
+/** Ben and Mia have it in the test venue, web/live/venue.sql. Carla chooses it with her link, and so does Leo, whom a
+ *  test invites. */
 export const PASSWORD = 'made-up for the live tests'
 
 export type Visit = (address?: string) => Promise<Page>
@@ -18,7 +19,7 @@ export async function signIn(page: Page, who: string, password = PASSWORD) {
 
 /** A clerk at the computer on the desk. The sign-in page leads on to `address`. Each person has one session: signing in
  *  a second time ends the first one, and so does a clock that is set more than an hour ahead. */
-export async function atDesk(visit: Visit, who: 'Ben' | 'Mia' = 'Ben', address = '/staff') {
+export async function atDesk(visit: Visit, who: 'Ben' | 'Mia' | 'Leo' = 'Ben', address = '/staff') {
   const page = await visit(address)
   await page.setViewportSize({ width: 1280, height: 800 })
   await signIn(page, who)

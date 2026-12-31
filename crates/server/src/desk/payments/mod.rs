@@ -49,7 +49,7 @@ pub fn routes(routes: Routes) -> Routes {
             record::open,
         )
         .on(
-            Who::Staff,
+            Who::StaffFile,
             Method::GET,
             "/api/staff/payments/{id}/picture",
             record::picture,
