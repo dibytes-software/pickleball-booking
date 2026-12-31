@@ -46,7 +46,7 @@ All accounts are in the owner's name, with the owner's email and a second step. 
 | `nightly-copy` is late or failed | This night's copy is not on the computer in the Philippines | Is that computer on and online? Open `fetch-nightly.log` in the copies folder; the last line says why. Start `fetch-nightly.ps1` by hand. |
 | `emails` failed | An email has waited more than 30 minutes | See [resend.com/emails](https://resend.com/emails) and Resend's status page. Bookings go on, and the emails go out by themselves within 3 days. |
 | `emails` or `nightly-check` is late | The app is not working in the background | Service `app`, tab Logs. Then Deployments, three dots, Restart. |
-| `nightly-check` failed | A log entry was changed, a copy differs, or a paid booking has no email | Service `app`, tab Logs, search `nightly`. The lines say which of the three. A changed log entry means that somebody reached the database: treat it as [a leak](PRIVACY-STEPS.md#a-leak). |
+| `nightly-check` failed | A log entry was changed, a copy differs, or a paid booking has no email | Service `app`, tab Logs, search `nightly`. The lines say which of the three. After a restore, look at [After every restore](#after-every-restore), step 4, first. Otherwise a changed log entry means that somebody reached the database: treat it as [a leak](PRIVACY-STEPS.md#a-leak). |
 
 Write down every alarm in one list: when, what, what you did.
 
@@ -271,14 +271,18 @@ You need `copies-key.txt` from the safe, and Git Bash, which came with Git.
    pickleball-booking after-restore --last-invoice 1234 --last-credit-memo 12
    ```
 
-   It answers up to which number everything counts as used, and writes that into the activity log. A number that is too low changes nothing. One that would skip more than 1000 is refused as a slip of the finger.
+   It answers up to which number everything counts as used, and writes that into the activity log. A number that is too low changes nothing. One that would skip more than 1000 is refused as a slip of the finger. Run it also when no number went out: it tells the nightly check about the restore, see step 4.
 
    **Nobody is sure?** Then take a number that is certainly too high: the highest one you found, and 100 more. Numbers that were skipped can be explained in a note. A number on two invoices cannot be put right.
 
    Keep what you found as PDF or photo. Give it to your accountant with a note: which numbers went out before the restore, which were skipped, and why.
 2. **Lost bookings.** Enter each one that is still to come again: **Desk**, **Add a walk-in**, with the email. The player gets a new QR code and a new invoice. Write the old number beside the new one in that note, because the player now has both. Hours that are over can only be entered as a sale on paper: write a paper invoice, and tick **It was sold on paper while the app was down**.
 3. **Payments.** Compare the wallets with the closing totals of the day. After way B the pictures of payments are missing, because no copy holds them. Find those payments in the wallet by their reference number.
-4. **The nightly check.** Copies that were made between that moment and the restore know entries of the activity log that are gone now. Until those copies are deleted, `nightly-check` turns red each night: for 2 days, or for 14 nights if a 4 AM lies in between. During that time look at the line "the nightly check found a difference" in the log of service `app`. Only `activity_log` may be wrong in it.
+4. **The nightly check.** Copies that were made between that moment and the restore know entries of the activity log that are gone now. The command of step 1 lists them and names the oldest, such as `hourly/2027-03-03T20`. From then on the nightly check leaves them out.
+   - **The oldest is from after the moment you went back to:** that is the restore, and all is well.
+   - **It is from before that moment:** the restore does not explain it. Somebody changed the log. Treat it as [a leak](PRIVACY-STEPS.md#a-leak).
+
+   If you forget the command, `nightly-check` turns red each night until those copies are deleted: for 2 days, or for up to 14 nights if a 4 AM lies in between. Run the command then, and look at the oldest copy in the same way. In the log of service `app`, the line "the nightly check found a difference" shows only `activity_log` as wrong. Anything else in it has nothing to do with the restore.
 5. Write down: when it broke, which moment you went back to, what was missing, how long it took.
 
 ## 6. Replace a secret

@@ -10,7 +10,7 @@ const BOOKS = `
   union all select kind, count(*), sum(total) from sales_document group by kind
   order by 1`
 
-test('[FR-62] the owner downloads everything, and it loads into an empty PostgreSQL 18 with the same bookings, payments and invoices', async ({ visit }, { outputPath }) => {
+test('[FR-62] the owner downloads everything, and it loads into an empty PostgreSQL 18 with the same bookings, payments and invoices', async ({ visit }, info) => {
   await setClock('2027-06-07 10:00')
   await paysOnline(visit, 'Ana Dela Torre', '2027-06-07 19:00', { court: 1 })
   const ben = await atDesk(visit)
@@ -20,7 +20,7 @@ test('[FR-62] the owner downloads everything, and it loads into an empty Postgre
   const { page } = await asOwner(visit, '/staff/privacy')
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download everything' }).click()])
   expect(file.suggestedFilename()).toBe('everything-2027-06-07.zip')
-  const folder = outputPath('everything')
+  const folder = info.outputPath('everything')
   await file.saveAs(`${folder}.zip`)
   execFileSync('unzip', ['-q', `${folder}.zip`, '-d', folder])
 

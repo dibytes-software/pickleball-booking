@@ -1,9 +1,12 @@
 //! After a restore (docs/RUNBOOK.md, part 5): people hold papers with numbers that this database no longer knows, and at
-//! another hosting company sales go back to paper invoices until the BIR has answered.
+//! another hosting company sales go back to paper invoices until the BIR has answered. The nightly check learns which
+//! ends of the activity log are gone because of the restore.
 
 use serde_json::{Value, json};
 use sqlx::PgConnection;
 
+use super::check::other_logs;
+use super::store::Store;
 use crate::activity::{self, By, Entry};
 use crate::{App, Problem};
 
@@ -61,9 +64,27 @@ pub async fn after_restore(app: &App, seen: &Seen) -> Result<String, Problem> {
         _ => "New sales get an emailed invoice.",
     };
     Ok(format!(
-        "Used up to: invoice {}, credit memo {}. {sales}",
-        new["last_invoice"], new["last_credit_memo"]
+        "Used up to: invoice {}, credit memo {}. {sales}{}",
+        new["last_invoice"],
+        new["last_credit_memo"],
+        explain_the_log(app).await?
     ))
+}
+
+/// Copies from after the moment that was restored end with entries that are gone now. From here on the nightly check
+/// does not count them. The owner sees the oldest: one from before that moment means that somebody changed the log.
+async fn explain_the_log(app: &App) -> Result<String, Problem> {
+    let store = Store::open(app)?;
+    let others = other_logs(app, &store).await?;
+    let chains: Vec<_> = others.iter().map(|(_, chain)| chain.as_str()).collect();
+    store.note_taken_away(&chains).await?;
+    Ok(match others.first() {
+        None => String::new(),
+        Some((oldest, _)) => format!(
+            "\nCopies with entries of the activity log that are gone here: {}. The oldest is {oldest}.",
+            others.len()
+        ),
+    })
 }
 
 async fn skip(db: &mut PgConnection, kind: &str, seen: i32) -> Result<(), Problem> {

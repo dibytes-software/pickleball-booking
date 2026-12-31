@@ -279,6 +279,35 @@ async fn fr_55_a_log_that_was_calculated_anew_is_found(db: PgPool) {
     assert_eq!(log_check(&outside.kit).await, (2, 0));
 }
 
+/// Going back to an older copy looks like a log that was cut short. The command that the owner runs then explains it.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_55_after_a_restore_the_check_knows_why_the_log_is_shorter(db: PgPool) {
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
+    entries(kit, 8).await;
+    outside.make_at("2027-03-03 04:00").await;
+    entries(kit, 1).await;
+    outside.make_at("2027-03-03 05:00").await;
+    let back = "begin; set local booking.purge = 'on';
+        delete from activity_log where id = (select max(id) from activity_log);
+        delete from copy_made where period = '2027-03-03T05'; commit";
+    let run = async || {
+        sqlx::raw_sql(back).execute(&kit.admin).await.expect("back");
+        entries(kit, 3).await;
+    };
+    run().await;
+    let says = after_restore(&kit.app, &seen(0, 0)).await.expect("noted");
+    let copies = "gone here: 1. The oldest is hourly/2027-03-03T05.";
+    assert!(says.ends_with(copies), "{says}");
+    outside.make_at("2027-03-04 04:00").await;
+    assert_eq!(log_check(kit).await, (0, 0));
+
+    // Later somebody cuts the log for real.
+    run().await;
+    outside.make_at("2027-03-05 04:00").await;
+    assert_eq!(log_check(kit).await, (2, 0));
+}
+
 /// Leo buys an hour at the counter. Gives the paper of the sale.
 async fn walk_in(kit: &Kit, court: i32) -> Value {
     let ben = kit.sign_in("Ben").await;
@@ -301,7 +330,8 @@ fn seen(last_invoice: i32, last_credit_memo: i32) -> Seen {
 /// The restored database ends with invoice 118. Resend knows 120, and Leo has seen 121 on the counter's screen.
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_35_after_a_restore_no_number_is_given_twice(db: PgPool) {
-    let kit = Kit::venue(db).await;
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
     kit.at("2027-03-03 18:00");
     kit.permit(118).await;
     let says = after_restore(&kit.app, &seen(121, 2)).await.expect("noted");
@@ -309,10 +339,10 @@ async fn fr_35_after_a_restore_no_number_is_given_twice(db: PgPool) {
         says.starts_with("Used up to: invoice 121, credit memo 2."),
         "{says}"
     );
-    assert_eq!(walk_in(&kit, 1).await["number"], 122);
+    assert_eq!(walk_in(kit, 1).await["number"], 122);
     // Lower than the last one here: nothing changes, and nothing is written down.
     after_restore(&kit.app, &seen(119, 0)).await.expect("noted");
-    assert_eq!(walk_in(&kit, 2).await["number"], 123);
+    assert_eq!(walk_in(kit, 2).await["number"], 123);
     let noted = "select count(*) from activity_log where action = 'invoices.after_restore'";
     assert_eq!(kit.count(noted).await, 1);
 
@@ -329,23 +359,24 @@ async fn fr_35_after_a_restore_no_number_is_given_twice(db: PgPool) {
         let message = refused.expect_err("refused").message;
         assert!(message.contains(says), "{message}");
     }
-    assert_eq!(walk_in(&kit, 3).await["number"], 124);
+    assert_eq!(walk_in(kit, 3).await["number"], 124);
 }
 
 /// Another hosting company needs a new permit (R-39), so sales go back to paper until the owner starts again.
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_38_back_to_paper_invoices_after_a_move_to_another_host(db: PgPool) {
-    let kit = Kit::venue(db).await;
+    let outside = Outside::new(db).await;
+    let kit = &outside.kit;
     kit.at("2027-03-03 18:00");
     kit.permit(118).await;
-    assert_eq!(walk_in(&kit, 1).await["kind"], "invoice");
+    assert_eq!(walk_in(kit, 1).await["kind"], "invoice");
     let paper = Seen {
         back_to_paper: true,
         ..seen(119, 0)
     };
     let says = after_restore(&kit.app, &paper).await.expect("noted");
     assert!(says.ends_with("an invoice on paper."), "{says}");
-    let receipt = walk_in(&kit, 2).await;
+    let receipt = walk_in(kit, 2).await;
     assert_eq!(
         (&receipt["kind"], &receipt["number"]),
         (&json!("payment_receipt"), &Value::Null)
@@ -369,7 +400,7 @@ async fn fr_38_back_to_paper_invoices_after_a_move_to_another_host(db: PgPool) {
         )
         .await;
     assert_eq!(status, StatusCode::OK, "{bir}");
-    let invoice = walk_in(&kit, 3).await;
+    let invoice = walk_in(kit, 3).await;
     assert_eq!(
         (&invoice["kind"], &invoice["number"]),
         (&json!("invoice"), &json!(120))

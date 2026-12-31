@@ -22,6 +22,10 @@ use crate::{App, Problem};
 /// Raised when the files or this description change. ops/restore.sh and ops/fetch-nightly.ps1 read it.
 const FORMAT: u32 = 1;
 
+/// Which ends of the log a restore has taken away (restored.rs). It lies here and not in the database, because whoever
+/// can change the log could change it there too.
+const TAKEN_AWAY: &str = "restored.json";
+
 pub type Tables = BTreeMap<String, Table>;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -171,8 +175,8 @@ impl Store {
         Ok((about, Sha256::digest(&text).to_vec()))
     }
 
-    /// The end of the log in every hourly and nightly copy that is there.
-    pub async fn log_ends(&self) -> Result<Vec<LogEnd>, Problem> {
+    /// The end of the log in every hourly and nightly copy that is there, each with the name of the copy.
+    pub async fn log_ends(&self) -> Result<Vec<(String, LogEnd)>, Problem> {
         let mut ends = Vec::new();
         for kind in [super::HOURLY, super::NIGHTLY] {
             let all: Vec<_> = self.0.list(Some(&Path::from(kind))).try_collect().await?;
@@ -180,10 +184,27 @@ impl Store {
                 .iter()
                 .filter(|o| o.location.filename() == Some("about.json"));
             for period in whole.filter_map(|o| period_of(&o.location)) {
-                ends.extend(self.about(kind, &period).await?.0.log);
+                let end = self.about(kind, &period).await?.0.log;
+                ends.extend(end.map(|end| (format!("{kind}/{period}"), end)));
             }
         }
         Ok(ends)
+    }
+
+    /// The chains of the entries that a restore has taken away. Copies from before it may still end with them.
+    pub async fn taken_away(&self) -> Result<Vec<String>, Problem> {
+        let found = match self.0.get(&Path::from(TAKEN_AWAY)).await {
+            Err(object_store::Error::NotFound { .. }) => return Ok(Vec::new()),
+            other => other?,
+        };
+        serde_json::from_slice(&found.bytes().await?)
+            .map_err(|_| Problem::broken("copy: restored.json cannot be read"))
+    }
+
+    pub async fn note_taken_away(&self, chains: &[&str]) -> Result<(), Problem> {
+        let text = serde_json::to_vec(chains).map_err(|_| Problem::broken("copy: json"))?;
+        self.0.put(&Path::from(TAKEN_AWAY), text.into()).await?;
+        Ok(())
     }
 
     /// The check sum of a file as it lies there now. None if it is gone.
