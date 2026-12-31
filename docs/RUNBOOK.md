@@ -371,7 +371,7 @@ The only owner, without phone and codes:
 
 ## 10. Waits for the owner
 
-These can only be shown on a real test copy. Everything for them is prepared; none of them is done.
+These can only be shown on a real test copy. Everything for them is prepared. A row with a date is done, the others are not.
 
 | Row | What to do on the test copy | What must happen | Date, name |
 |---|---|---|---|
@@ -384,9 +384,9 @@ These can only be shown on a real test copy. Everything for them is prepared; no
 | NFR-31 | During the restore of way A: enter both lines of step 3 with the new service's name | `/readyz` says `ready`, and the password is sealed again | |
 | data-copy-philippines | Restart the computer in the Philippines in the evening and let nobody sign in | After 6 AM the new night is in the folder, and `nightly-copy` is green | |
 | NFR-21 | Replace every secret in the table of part 6 | Within 1 hour, the app works, the old ones are refused | |
-| NFR-21, threat-database-attack | `psql` with the address of `postgres` from your own computer | No connection | |
-| NFR-19 | Run the command under this table from your own computer. It tries to sign in 30 times and each time claims to be somebody else | About 20 times `403`, then only `429`. If `429` never comes, Railway believes a made-up address and nobody is ever slowed down. Right after the `429`, open the sign-in page on a phone with mobile data and try a wrong password: it must say "The email or the password is not right." If it says "Too many tries, wait a minute", Railway gives everybody the same address, and one visitor slows down all. In both cases do not open, and have `CLIENT_ADDRESS_HEADER` repaired first | |
-| NFR-20 | Open the address with `http://` in front | The browser ends up at `https://` | |
+| NFR-21, threat-database-attack | `psql` with the address of `postgres` from your own computer | No connection | 31 Dec 2026, Claude: `postgres` has no public address, its private name is unknown outside Railway, and port 5432 of the site gives no answer |
+| NFR-19 | Run the command under this table from your own computer. It tries to sign in 30 times and each time claims to be somebody else | About 20 times `403`, then only `429`. If `429` never comes, Railway believes a made-up address and nobody is ever slowed down. Right after the `429`, open the sign-in page on a phone with mobile data and try a wrong password: it must say "The email or the password is not right." If it says "Too many tries, wait a minute", Railway gives everybody the same address, and one visitor slows down all. In both cases do not open, and have `CLIENT_ADDRESS_HEADER` repaired first | 31 Dec 2026, Claude: 21 times `403`, then 9 times `429`. A second connection (a GitHub runner instead of a phone) asked at the same time and was never slowed down |
+| NFR-20 | Open the address with `http://` in front | The browser ends up at `https://` | 31 Dec 2026, Claude: `301` to `https://booking.hanai.dev/` |
 | NFR-27 | After a month: service `app`, tab **Logs**, go back 29 days | Lines of that day are there | |
 | NFR-30 | Let the test copy run for 7 days with some bookings each day, then open **Usage** | 20 dollars a month or less | |
 | NFR-24, watch-1 | Service `app`, three dots, **Remove** the deployment | A message within 10 minutes | |
