@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 use clap::{Parser, Subcommand};
 use server::config::Settings;
-use server::copies::check;
+use server::copies::{check, restored};
 use server::people::access;
 use server::{App, observe, website, worker};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
@@ -39,6 +39,13 @@ enum What {
         #[arg(long, env, hide_env_values = true)]
         database_url: String,
     },
+    /// After a restore: goes on behind the numbers that people have seen already, and can send sales back to paper.
+    AfterRestore {
+        #[command(flatten)]
+        seen: restored::Seen,
+        #[command(flatten)]
+        settings: Box<Settings>,
+    },
     /// Compares what the app makes with the database: the copies outside, the emails, the invoice files.
     /// Ends with an error when something is missing, extra, different or late.
     Check {
@@ -64,6 +71,12 @@ async fn main() -> Result<(), Box<dyn Error>> {
             database_owner_url,
             database_url,
         } => migrate(&database_owner_url, &database_url).await,
+        What::AfterRestore { seen, settings } => {
+            let app = app(*settings).await?;
+            let done = restored::after_restore(&app, &seen).await;
+            println!("{}", done.map_err(|problem| problem.message)?);
+            Ok(())
+        }
         What::Check {
             what,
             out,
