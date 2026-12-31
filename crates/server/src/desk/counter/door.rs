@@ -17,6 +17,7 @@ use super::{Change, not_possible};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
 use crate::bookings::{self, BookingLine};
+use crate::desk::payments::settle;
 use crate::error::{At, Sent, optional};
 use crate::once::Once;
 use crate::{App, Problem, sales};
@@ -131,6 +132,8 @@ struct Door {
     paper_number: Option<String>,
     /// A block took hours, and nobody has settled their money yet.
     to_settle: bool,
+    /// Or somebody settled it with a note.
+    settled_with_note: bool,
     paid: Amounts,
     /// The money for it that the venue still has.
     kept: Money,
@@ -144,6 +147,8 @@ impl Door {
                  exists (select from door_code d where d.token = $2 and d.replaced_at is not null) as "replaced!",
                  exists (select from to_settle t where t.booking_id = b.id and t.closed_at is null
                            and t.why = 'closed_court') as "to_settle!",
+                 exists (select from to_settle t where t.booking_id = b.id and t.closed_how = 'other'
+                           and t.why = 'closed_court') as "settled_with_note!",
                  (select coalesce(sum(least(p.amount_due, coalesce(p.amount_arrived, p.amount_due) - p.refunded_total)), 0)
                   from payment p where p.booking_id = b.id and p.decision = 'approved') as "kept!"
                from booking b where b.id = $1"#,
@@ -160,6 +165,7 @@ impl Door {
             code_replaced: b.replaced,
             paper_number: b.paper_number,
             to_settle: b.to_settle,
+            settled_with_note: b.settled_with_note,
             paid: bookings::paid_for(db, booking).await?,
             kept: b.kept,
         })
@@ -167,6 +173,13 @@ impl Door {
 
     fn card_to_see(&self) -> Option<DiscountKind> {
         self.discount.filter(|_| !self.card_seen)
+    }
+
+    /// A player keeps goodwill (#38). But nobody has decided what to pay after all the money went back, while the venue
+    /// has more than the hours cost, or when it may have gone back for a closed hour that was settled with a note.
+    fn undecided(&self) -> bool {
+        self.kept != self.paid.total
+            && (self.kept.is_zero() || self.kept > self.paid.total || self.settled_with_note)
     }
 
     /// `seen`: the person at the door has just looked at the card.
@@ -236,7 +249,7 @@ pub struct NoCardRequest {
 }
 
 /// POST /api/staff/bookings/{code}/no-card. The player pays the difference, a credit memo cancels the discounted
-/// invoice, a new one follows at the full price, and the player is checked in (GV-11).
+/// invoice, a new one follows at the full price less any goodwill, and the player is checked in (GV-11).
 pub async fn no_card(
     State(app): State<App>,
     Extension(me): Extension<Me>,
@@ -270,10 +283,9 @@ pub async fn no_card(
             "Settle the closed hours of this booking first, with a new time or the money back.",
         ));
     }
-    // Does the player pay the discount back, or up to the full price? The owner has not decided that yet.
-    if door.kept != door.paid.total {
+    if door.undecided() {
         return Err(not_possible(
-            "Part of this payment was sent back already. Ask the owner what the player has to pay now.",
+            "Money for this booking was sent back already. Ask the owner what the player has to pay now.",
         ));
     }
     if door.paper_number.is_some() {
@@ -290,10 +302,13 @@ pub async fn no_card(
     let reused = receive(&app, &mut change.tx, now, &me, id, due, &money).await?;
     // While the discount still stands on the booking, because the credit memo names it.
     let reason = "No card at the door";
-    let memo = sales::credit_memo(&mut change.tx, now, id, &door.paid, reason).await?;
+    let left = settle::sale_left(&mut change.tx, id).await?;
+    let left = left.unwrap_or(door.paid);
+    let memo = sales::credit_memo(&mut change.tx, now, id, &left, reason).await?;
     let full = rules::amounts(door.paid.listed, None);
     without_discount(&mut change.tx, now, &me, id, &full).await?;
-    let invoice = sales::paper_for_sale(&mut change.tx, now, id).await?;
+    let sold = rules::invoice_without_card(&door.paid, door.kept);
+    let invoice = sales::sale(&mut change.tx, now, id, sold).await?;
     bookings::mail_paper(&mut change.tx, now, id, invoice.id).await?;
     let entry = Entry {
         by: By::Staff(&me),

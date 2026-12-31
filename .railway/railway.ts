@@ -1,18 +1,20 @@
 // What runs at Railway: one app and one PostgreSQL 18, twice, as the environments "test-copy" and "live".
 // docs/RUNBOOK.md says how the owner puts this in place: "railway config plan" shows every change first,
 // "railway config apply" makes it. (railway.toml is no longer read by Railway since 1 January 2027.)
-import { defineRailway, github, postgres, preserve, project, service } from 'railway/iac'
+import { bucket, defineRailway, github, postgres, preserve, project, service } from 'railway/iac'
 
 const singapore = 'asia-southeast1-eqsg3a'
 
 export default defineRailway((ctx) => {
   const live = ctx.isEnvironment('live')
 
-  const database = postgres('postgres', {
-    region: singapore,
-    // Not monthly: Railway keeps those for 89 days, and people are forgotten within 30.
-    volume: { region: singapore, backupSchedules: ['DAILY', 'WEEKLY'] },
-  })
+  // The backup schedule and PITR are not part of this file: docs/RUNBOOK.md, part F, step 4.
+  const database = postgres('postgres', { region: singapore })
+  // PITR makes this bucket by itself. An environment that has it must be in this list, or the next
+  // "apply" deletes the bucket and with it the way back to any minute.
+  const history = ['test-copy'].some((name) => ctx.isEnvironment(name))
+    ? [bucket('Postgres-PITR', { region: 'sin' })]
+    : []
 
   const app = service('app', {
     // CI moves the branch "test-copy" when every check is green. Only the owner moves "live".
@@ -49,5 +51,5 @@ export default defineRailway((ctx) => {
     },
   })
 
-  return project('pickleball-booking', { resources: [database, app] })
+  return project('pickleball-booking', { resources: [database, app, ...history] })
 })

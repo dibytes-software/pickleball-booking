@@ -7,7 +7,7 @@ use futures_util::future::{join_all, join3};
 
 use super::*;
 
-fn area(courts: &[i32], from: &str, to: &str) -> Value {
+pub(super) fn area(courts: &[i32], from: &str, to: &str) -> Value {
     json!({"court_ids": courts, "starts_at": manila(from), "ends_at": manila(to)})
 }
 
@@ -25,7 +25,7 @@ async fn save(kit: &Kit, who: &As, area: &Value, seen: &Value) -> (StatusCode, V
 }
 
 /// Looks, and then blocks what it saw.
-async fn block(kit: &Kit, who: &As, area: &Value) -> Value {
+pub(super) async fn block(kit: &Kit, who: &As, area: &Value) -> Value {
     let seen = look_at(kit, who, area).await["seen"].clone();
     let (status, block) = save(kit, who, area, &seen).await;
     assert_eq!(status, StatusCode::OK, "{block}");

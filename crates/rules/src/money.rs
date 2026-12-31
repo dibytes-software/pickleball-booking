@@ -142,6 +142,12 @@ pub fn to_pay_without_card(paid: &Amounts) -> Money {
     amounts(paid.listed, None).total - paid.total
 }
 
+/// The new invoice after that: over the money that is really there. `kept` is what is left of `paid` after goodwill,
+/// which the player keeps.
+pub fn invoice_without_card(paid: &Amounts, kept: Money) -> Amounts {
+    amounts(kept + to_pay_without_card(paid), None)
+}
+
 /// The price of each hour of the day, 0 to 23. Every court costs the same.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct PriceList {
