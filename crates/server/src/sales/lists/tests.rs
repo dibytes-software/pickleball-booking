@@ -23,7 +23,7 @@ fn read(file: &[u8]) -> Vec<Line> {
 }
 
 async fn download_as_carla(kit: &Kit, list: &str, from: &str, to: &str) -> Vec<u8> {
-    let carla = kit.sign_in("Carla").await;
+    let carla = kit.sign_in_with_codes("Carla").await;
     let path = format!("/api/staff/downloads/{list}.csv?from={from}&to={to}");
     let (status, file) = get_file(kit, &path, &carla).await;
     assert_eq!(status, StatusCode::OK, "{path}");

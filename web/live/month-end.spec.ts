@@ -49,7 +49,8 @@ test('[SC-8, SC-13] closing the day and the month: Ben compares the totals for c
 
   // 3. and 4. Saturday 31 July.
   await setClock('2027-07-31 22:50')
-  const { page: carla } = await asOwner(visit, '/staff/money')
+  const owner = await asOwner(visit, '/staff/money')
+  const { page: carla } = owner
   await expect(carla.getByText('Thu 1 Jul to Sat 31 Jul')).toBeVisible()
   expect(await goals(carla)).toEqual([
     ['Court hours sold twice', '0', 'Goal: 0', 'Reached'],
@@ -68,7 +69,7 @@ test('[SC-8, SC-13] closing the day and the month: Ben compares the totals for c
     ['2027-07-30', 'Paper invoice', '000205', 'Ana Reyes', '400.00'],
   ])
   expect(sumOf(sales)).toBe('2205.71') // as Ben counted it
-  const discounts = await download(carla, 'Download Discount sales')
+  const discounts = await download(owner, 'Download Discount sales')
   expect(discounts.name).toBe('discounts-2027-07-01-to-2027-07-31.csv')
   expect(rowsOf(discounts.bytes).map((sale) => [sale.Name, sale['Legal discount'], sale['ID number'], sale['Price with VAT'], sale.Discount, sale.Total, sale.Number])).toEqual([
     ['Ramon Reyes', 'Senior citizen', 'QC-0012345', '400.00', '71.43', '285.71', '000202'],
