@@ -13,6 +13,7 @@ use jiff_sqlx::ToSqlx;
 use rules::input::{self, Keyed};
 use rules::{Amounts, Channel, DiscountKind, Money, SelectionProblem};
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
@@ -547,24 +548,36 @@ pub async fn confirm(
     Ok(paper)
 }
 
-/// The email with the QR code and this invoice or payment receipt, if the booking has an address.
+/// The email with the QR code and this invoice or payment receipt, if the booking has an address. A paper that was in an
+/// email before says REPRINT.
 pub async fn mail_paper(
     db: &mut PgConnection,
     now: Timestamp,
     booking: Uuid,
     paper: Uuid,
 ) -> sqlx::Result<()> {
-    let email = sqlx::query_scalar!("select email from booking where id = $1", booking)
-        .fetch_one(&mut *db)
-        .await?;
-    let Some(to) = &email else {
+    let b = sqlx::query!(
+        r#"select b.email, exists (select from email m where m.booking_id = b.id and m.document_id = $2) as "again!"
+           from booking b where b.id = $1"#,
+        booking,
+        paper
+    )
+    .fetch_one(&mut *db)
+    .await?;
+    let Some(to) = &b.email else {
         return Ok(());
+    };
+    let data = if b.again {
+        json!({"reprint": true})
+    } else {
+        Value::Null
     };
     let letter = Letter {
         kind: "yours",
         to,
         booking: Some(booking),
         document: Some(paper),
+        data,
         ..Default::default()
     };
     mail::queue(db, now, letter).await
