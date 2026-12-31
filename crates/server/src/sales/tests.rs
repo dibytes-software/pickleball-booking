@@ -549,6 +549,28 @@ async fn fr_36_nobody_changes_or_deletes_an_issued_invoice(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
+async fn fr_36_the_saved_file_of_an_invoice_stays_as_it_is(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.permit(41).await;
+    let (_, invoice) = ana().sold(&kit).await;
+    make_files(&kit.app).await.expect("files");
+    let before = pdf(&kit.app, invoice.id, false).await.expect("file");
+    for sql in [
+        "update document_file set pdf = 'another paper'",
+        "update document_file set sha256 = sha256('another paper')",
+        "delete from document_file",
+        "truncate document_file",
+    ] {
+        let refused = sqlx::query(sql).execute(&kit.app.db).await;
+        let refused = refused.expect_err(sql).to_string();
+        assert!(refused.contains("permission denied"), "{sql}: {refused}");
+    }
+    let after = pdf(&kit.app, invoice.id, false).await.expect("file");
+    assert_eq!(after, before);
+    assert_eq!(kit.count("select count(*) from document_file").await, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
 async fn fr_37_before_the_permit_a_payment_receipt(db: PgPool) {
     let kit = Kit::venue(db).await;
     let (booking, receipt) = ana().sold(&kit).await;
