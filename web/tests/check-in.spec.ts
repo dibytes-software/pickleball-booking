@@ -143,6 +143,17 @@ test('[screen-check-in] no card: a number that was used before asks why, and ano
   expect(api.called(NO_CARD).at(-1)!.postDataJSON() as NoCardRequest).toEqual({ method: 'maya', reference_number: '5021 334 771 209', reuse_reason: 'Paid twice, both arrived' })
 })
 
+test('[screen-check-in] a code that was used says so, and never that the player is not checked in', async ({ page, api }) => {
+  staff(api).on(CHECK_IN, door('already_in', 'Already checked in at 6:52 PM by Ben'))
+  await noCamera(page, 'NotFoundError')
+  await page.goto('/staff/check-in')
+  await page.getByLabel('Booking code').fill('KT7-42Q')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name: 'Already checked in', exact: true })).toBeVisible()
+  await expect(page.getByText('Already checked in at 6:52 PM by Ben')).toBeVisible()
+  await expect(page.getByText('Not checked in')).toHaveCount(0)
+})
+
 test('[screen-check-in] a mistaken check-in is undone where it happened', async ({ page, api }) => {
   staff(api).on(CHECK_IN, yes()).on('POST /api/staff/bookings/KT7-42Q/undo-check-in', record())
   await noCamera(page, 'NotFoundError')
