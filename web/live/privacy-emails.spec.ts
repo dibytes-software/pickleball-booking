@@ -6,8 +6,7 @@ import { approve, asOwner, paysOnline, sendsReceipt, startInvoices } from './sta
 
 const alerts = async () => (await outbox('carla@example.com')).filter(({ subject }) => subject === 'A payment has waited 30 minutes')
 
-test("[FR-21] a proof has waited 30 minutes: the owner's mailbox holds exactly one alert, and no second one on the next two mornings", async ({ visit }) => {
-  test.slow() // three times the program has to notice a new hour by itself
+test("[FR-21] a proof has waited 30 minutes: the owner's mailbox holds exactly one alert, and no second one a day later", async ({ visit }) => {
   await setClock('2027-08-02 17:00')
   await asOwner(visit) // from now on she gets emails
   await paysOnline(visit, 'Ana Luna', '2027-08-02 19:00', { court: 2 })
@@ -17,12 +16,12 @@ test("[FR-21] a proof has waited 30 minutes: the owner's mailbox holds exactly o
   await expect.poll(alerts).toHaveLength(1)
   expect((await alerts())[0].text).toMatch(/₱400\.00[\s\S]*Ana Luna[\s\S]*Court 2/)
 
-  // Nobody decides. The list of the day leaves the program each morning, and nothing else about Ana.
-  for (const day of [3, 4]) {
-    await setClock(`2027-08-0${day} 05:00`)
-    await expect.poll(async () => (await subjects('carla@example.com')).join()).toMatch(new RegExp(`Today's bookings, [^,]*${day} Aug`))
-  }
-  expect(await alerts()).toHaveLength(1)
+  // Nobody decides. A day later the same job passes Ana's payment again on its way to a newer one.
+  await setClock('2027-08-03 17:00')
+  await paysOnline(visit, 'Mia Luna', '2027-08-03 19:00', { court: 2 })
+  await setClock('2027-08-03 17:31')
+  await expect.poll(async () => (await alerts()).length).toBeGreaterThan(1)
+  expect((await alerts()).map(({ text }) => text?.match(/\w+ Luna/)?.[0])).toEqual(['Ana Luna', 'Mia Luna'])
 })
 
 test('[FR-14] with a company name, address and TIN typed, the invoice shows all three', async ({ visit }) => {

@@ -149,7 +149,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
-    strategy: { fail-fast: false, matrix: { part: [player, clerk, door, papers, owner, privacy] } }
+    strategy: { fail-fast: false, matrix: { part: [player, clerk, door, papers, owner, design, privacy] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -176,7 +176,19 @@ jobs:
       - if: matrix.part == 'privacy'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: before, key: program-none, restore-keys: program- }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.part == 'design' # the scanner of forge, only for this run: it is not ours to keep here
+        with:
+          repository: Jss-on/autoforge
+          ref: 114b91361c272d445364c6659382470b1f1db521
+          path: scanner
+          sparse-checkout: /scripts/
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
       - run: npx playwright test --config live "live/${{ matrix.part }}-"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.part == 'design'
+        with: { name: design-scan, path: web/design-scan, retention-days: 3 } # findings, pictures, contact sheets
       - run: bash ops/test/logs.sh results/app/app.log
         if: always()
         working-directory: .
