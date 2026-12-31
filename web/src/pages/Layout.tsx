@@ -40,6 +40,7 @@ export const useVenue = () => useOutletContext<Venue>()
 
 export const Waiting = () => (
   <main className="player">
+    <h1 className="sr-only">Pickleball</h1>
     <Loading />
   </main>
 )

@@ -271,7 +271,7 @@ fn said_text(text: &str) -> String {
         && text.contains('-')
         && let Ok(day) = text.parse()
     {
-        return words::long_date(day);
+        return words::day_with_year(day);
     }
     let centavos = text.split_once('.').map(|(_, places)| places.len());
     if centavos == Some(2)
@@ -322,7 +322,7 @@ mod tests {
             "reference_number": "20270303"});
         assert_eq!(
             sentence("payment.approved", None, Some(&new)),
-            "Payment approved: amount ₱1,200.00, method Cash, paper date 3 March 2027, reference number 20270303"
+            "Payment approved: amount ₱1,200.00, method Cash, paper date Wed 3 Mar 2027, reference number 20270303"
         );
         for (stored, words) in [
             (json!({"method": "gcash"}), "method GCash"),
