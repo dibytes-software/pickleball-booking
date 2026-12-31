@@ -1,146 +1,137 @@
-# Design review, second look
+# Design review, third look
 
-**Verdict: FIX** (31 December 2026). No real user has tested the app: not tested with users. Every score below is one
-reviewer's judgment, made from pictures and a scripted walk.
+**Verdict: FIX** (31 December 2026, main at 6119d36). No real user has tested the app: not tested with users. Every score
+below is one reviewer's judgment, made from pictures and a scripted walk.
 
-20 of the 26 findings that were open are repaired and seen again, all three high ones among them. The look keeps to Baize on
-every page. What holds the verdict back is one high finding, which the first look missed: **a double press on "Money
-arrived, approve" approves two payments.**
+The high finding is repaired: a double press approves one payment. 11 of the 12 open findings are closed, each with a
+picture or a measurement of this look. What holds the verdict back are four findings of medium weight: one is left over, two
+came with the new foot of the walk-in, and one is a gap in that same repair.
 
-| Criterion | First look | Now | |
-|---|---|---|---|
-| Open findings, critical or high | 3 high | 1 high | fails |
-| Mechanical scan | SLOP 208, FAIL | SLOP 0, PASS | passes |
-| DESIGN.md | valid | valid | passes |
-| Expert score | 26 of 40, Acceptable | 29 of 40, Good | passes |
-| Pictures and fonts of the app | valid | valid | passes |
+| Criterion | First look | Second | Now | |
+|---|---|---|---|---|
+| Open findings, critical or high | 3 high | 1 high | none | passes |
+| Open findings, medium | 12 | 5 | 4 | **fails** |
+| Mechanical scan | SLOP 208, FAIL | SLOP 0, PASS | SLOP 0, PASS | passes |
+| DESIGN.md | valid | valid | valid | passes |
+| Expert score, of 40 | 26, Acceptable | 29, Good | 30, Good | passes |
+| Pictures and fonts of the app | valid | valid | valid | passes |
 
-The script's last line: `DESIGN_VERDICT: FIX`.
-
-## Not judged yet
-
-- **The printed sales list** (#126) and its new row under Money. It came to main while this look was going on. Its code was
-  read, no picture of it was seen. On BIR papers only the new line in the first view was seen.
-- The list of bookings when nothing is found: the walk asked with a wrong address and got the full list.
-- Everything that came to main after f30d9a2.
-- Real phones, a real screen reader, the counter's printer and scanner, sunlight, and any real person.
-
-The printed list cannot turn this verdict: one open high finding is enough for FIX.
-
-## What was looked at
-
-- **Every page at four sizes**, 104 pictures of main at d669cf9 (CI run 52902500050). All 13 contact sheets were opened, no
-  wrong or half-loaded page among them. The scan ran again at f30d9a2 (run 52905396953, clean); of those pictures only the
-  owner's two sheets were opened, because only the owner's pages had changed.
-- **A new walk** through every finding, at the page and not in the code: 129 files in the same first run. It covered phones
-  from 320 up, a tablet, forced colours, 400% zoom, wider text, no connection, four payments and six courts.
-- **A short walk for the double press**, run 52904469136.
-
-The walks are on the branch `part/design-walk-2`, which is never merged. `pictures/` holds only new pictures, made smaller.
-
-**A correction to the first report.** It said that every contact sheet had been opened. That was not so: player, clerk and
-owner were opened for it, `first-day` and `invited` only in an earlier scan. This time it is true for the 13 sheets of
-d669cf9.
+**Two verdicts, and why this one counts.** The script's last line is `DESIGN_VERDICT: SHIP`, because it stops only for
+critical and high findings. The rule for this look is stricter: a medium finding that is still wrong means FIX.
 
 ## The open findings
 
-All 34 rows with proof, picture and repair are in `design-defects.tsv`. 12 are open: 1 high, 5 medium, 6 low.
+All 40 rows with proof, picture and repair are in `design-defects.tsv`. 7 are open: 4 medium, 3 low.
 
-**High**
+**Medium, with the smallest repair**
 
-1. **D-29, desk: a double press approves two payments.** The next payment opens by itself, and its button stands where the
-   last one was. Four tries, 150 to 1000 ms between the presses, two approvals each time. Nobody looked at the second
-   payment, its email goes out, and only Carla can reverse it. Enter twice and a double tap on a phone are safe.
-   `web/src/pages/staff/desk/Decide.tsx:60`: a payment that opened by itself takes no decision in its first second.
+1. **D-36, the first page is broken when it is opened from the staff pages.** The link "Prices, rules and privacy" sticks
+   see-through over the hours and courts. Carla sees that on her phone at the end of the setup, when she presses "See what
+   players see". Players who come from outside never do. Two footers share one name.
+   `web/src/styles/desk.css:78` to `81`: `.panel .foot` instead of `.foot`, in the `:has()` too.
+2. **D-35, the foot covers the field in use** once it carries a message. After "This time is taken" Email and Mobile lie
+   wholly under it at 1280 by 800, and the courts on a phone. `desk.css:81`: 290 pixels of free space instead of 150.
+3. **D-37, no foot in low windows.** Below 640 pixels of height a name and Enter book a price nobody sees, as before.
+   `desk.css:79`: `@media (min-height: 640px), (min-width: 768px) and (min-height: 480px)`.
+4. **D-10, the sixth court.** See the next section. One sentence in `DESIGN.md:150`, with the owner's yes.
 
-**Medium**
+The first three are four lines in one file. The repairs were worked out from the code and the numbers, not tried.
 
-2. **D-30, walk-in: a name and Enter book at once**, in cash, while price, way to pay and button lie below the screen.
-   `web/src/pages/staff/desk/WalkIn.tsx:93`.
-3. **D-13, walk-in: the main button lies 200 pixels below the screen** at 1280 by 800. `WalkIn.tsx:126` to `131`. One repair
-   for both: "To collect" and the button in a foot that stays at the lower edge of the panel.
-4. **D-31, desk: after each decision the screenshot shrinks** from 295 to 223 pixels and is cut through the reference number.
-   `web/src/pages/staff/Desk.tsx:117`, `web/src/styles/desk.css:102`. The repair of D-11 brought it.
-5. **D-10, desk: the sixth court is not in view.** `web/src/styles/desk.css:92` and `:98`.
-6. **D-32, Money: the bookkeeper's lists start 1390 pixels down** beside an empty half. `web/src/styles/owner.css:69`.
+**Low, they may stay open:** D-38 "Court" and its number on two lines at 360, D-39 the field for the last payment's paper
+number right above the next name, D-40 total and booking code too close on the printed list.
 
-**Low:** D-08 main button on phones 640 high, D-17 the owner's third row, D-18 the queue's last line is still cut, D-21 the
-account number breaks inside its digits at 320, D-33 short words that break badly on narrow phones, D-34 words left over.
+## Six courts at 1280 by 800
 
-## The five questions
+`DESIGN.md:150` says that six courts stay in view also after a decision and with a warning open. **That is not true.**
 
-**The main button of the walk-in at 1280 by 800.** It still matters, and more than before. Since the cursor starts in the
-name, Enter is the natural next key, and it records a sale whose price and way to pay nobody has seen. It is medium and not
-high because the panel says at once what it booked, and Ben can move it and correct the name. Repair it before the first
-evening at the counter. A foot that stays in view is enough, the order of the fields can stay.
+| State of the desk | Lower edge of the sixth court, screen 800 | Five courts |
+|---|---|---|
+| Quiet | 797 | in view |
+| After a decision, short names | 790 to 797 | in view |
+| After a decision, message or next booking on two lines | 813 to 852 | in view, about 806 at most |
+| With a warning | 837, and 911 when the number was used twice before | in view, 791 |
+| With a warning after a decision | 876 to 932 | not in view, 854 and more |
+| Beside the walk-in or the block | 830 | in view |
+| No connection, the exception the sentence names | 850 | about 804 |
 
-**The sixth court.** The promise in DESIGN.md is not kept: 816 of 800 pixels on a quiet desk, 849 with a warning, 839 after an
-approval. Sixteen pixels alone would be a small thing. But the state after a decision is the usual one while Ben works
-through the queue, and there even five courts end at 816 or, with a warning open, at 920. Repair D-31 first. If warning and
-decision together still do not fit, DESIGN.md should name that exception, and that is the owner's to decide.
+The test in `web/tests/desk.spec.ts` is green because it knows only short names and no warning. For Ben alone this would be
+a low finding now: a short scroll in rarer moments. It stays medium because the approved design promises it.
 
-**The screenshot after a decision.** Not good enough. It is so for each payment but the first, and the cut goes through the
-number that Ben compares. That is D-31.
+## What was new
 
-**The owner's three rows on a phone.** Acceptable. They cost 46 pixels on pages that Carla reads in peace, and Settings is in
-view instead of hidden at the side. It looks left over, because Settings stands alone, so D-17 stays open as low.
+- **The foot of the walk-in.** Right in its normal state: price, way to pay and button stay in view, and with Tab and
+  Shift+Tab at 9 sizes it covers no field. With forced colours and wider text it holds. Not right with a message (D-35).
+- **The message beside the screenshot.** Good. The screenshot is never smaller than before a decision.
+- **The printed sales list.** Good: A4 across, column names and page number on each page, the total at the end, no row cut
+  in two, long names and addresses whole. A list with nothing sold prints a clean zero. The letters are 7 points, small but
+  clear in the file. Judged from the browser's PDF. #148 came later and changes only which rows a second print holds. That
+  was not looked at again.
+- **Its row on Money.** Clear. For more than 31 days the button is off, and "One month at a time" says why.
+- **The empty bookings list.** Good: it says what was looked for and offers the way on, "Look on every day" or "Show the
+  days around today". At 1280 that button is as wide as the page. No finding.
+- **Two columns on Money.** Good. The Tab key goes from the day to the missing numbers and then back left to the lists, a
+  small detour. On phones the lists still come after the missing numbers.
+- **Settings beside Sign out.** Good from 360 up. At 320 the bar has three rows.
+- **67 packages less (#130).** Nothing looks different: the pages that no other change touched are the same, compared
+  picture by picture with the second look by a program.
 
-**"Press" and the empty motion list.** Right as it is. The press is real: one element, one pixel, 80 ms, and nothing with
-reduced motion, measured again in this walk. The scanner knows no trigger that holds a button, so an entry would say
-something it cannot check. The price is that scan and verdict say nothing about motion. For that part only the two tests
-named in the first look stand as proof: `[design-motion]` in `web/tests/home.spec.ts` and `web/tests/keyboard.spec.ts`.
+## Not judged yet
+
+- Real phones, a real screen reader, a real printer, the counter's scanner, sunlight, and any real person.
+- With six courts: a decision that somebody else made first, and the desk when everything is checked. The walk failed there
+  through its own mistakes, twice.
+- The laptop at the counter. How high its window really is decides how much D-37 and D-10 weigh.
+
+## What was looked at
+
+- **Every page at four sizes**, 104 pictures (CI run 52916239483). All 13 contact sheets were opened, no wrong or half-loaded
+  page among them.
+- **The walk** through every open finding, in the running pages: same run, and runs 52917637940 (the setup up to the first
+  page) and 52918445223 (six courts, a taken time, no connection). The walks are on the branch `part/design-walk-2`, which
+  is never merged.
+- `pictures/` holds the proof of each row. Rows closed in the second look keep their picture from then.
 
 ## Ten heuristics
 
 The key issue of each is in `design-critique.tsv`.
 
-| Nielsen's heuristic | First look | Now |
-|---|---|---|
-| 1 Visibility of status | 3 | 3 |
-| 2 The words of the people | 2 | 3 |
-| 3 Control and freedom | 2 | 3 |
-| 4 Consistency | 3 | 3 |
-| 5 Preventing errors | 3 | 2 |
-| 6 Recognition, not recall | 3 | 3 |
-| 7 Speed for the practised | 3 | 3 |
-| 8 Only what is needed | 3 | 3 |
-| 9 Help with errors | 2 | 3 |
-| 10 Hints and help | 2 | 3 |
-| **Together, of 40** | **26** | **29, Good** |
+| Nielsen's heuristic | First look | Second | Now |
+|---|---|---|---|
+| 1 Visibility of status | 3 | 3 | 3 |
+| 2 The words of the people | 2 | 3 | 3 |
+| 3 Control and freedom | 2 | 3 | 3 |
+| 4 Consistency | 3 | 3 | 3 |
+| 5 Preventing errors | 3 | 2 | 3 |
+| 6 Recognition, not recall | 3 | 3 | 3 |
+| 7 Speed for the practised | 3 | 3 | 3 |
+| 8 Only what is needed | 3 | 3 | 3 |
+| 9 Help with errors | 2 | 3 | 3 |
+| 10 Hints and help | 2 | 3 | 3 |
+| **Together, of 40** | **26** | **29** | **30, Good** |
 
-Preventing errors went down, not because the app got worse there, but because the first look did not try a double press.
-
-Cognitive load: 2 of 8 checks fail. After a decision one card holds two payments, and the first view of the walk-in has no
-main button.
+Cognitive load: 1 of 8 checks fails, the grouping after a decision (D-39).
 
 ## Five people
 
-| Who | Red flags before | Now | Open |
-|---|---|---|---|
-| First-time player on a cheap phone | 6 | 2 | D-08 D-21 |
-| Ben, clerk, people waiting at the counter | 6 | 6 | D-29 D-30 D-31 D-13 D-18 D-10 |
-| Carla, owner, Sunday evening with the bookkeeper's lists | 3 | 2 | D-32 D-17 |
-| Screen reader and keyboard only | 1 | 1 | D-30 |
-| Low vision, 400% zoom, forced colours | 3 | 1 | D-21 |
+| Who | Red flags, first look | Second | Now | Open |
+|---|---|---|---|---|
+| First-time player on a cheap phone | 6 | 2 | 0 | |
+| Ben, clerk, people waiting at the counter | 6 | 6 | 5 | D-10 D-35 D-37 D-38 D-39 |
+| Carla, owner, Sunday evening with the bookkeeper's lists | 3 | 2 | 2 | D-36 D-40 |
+| Screen reader and keyboard only | 1 | 1 | 1 | D-35 |
+| Low vision, 400% zoom, forced colours | 3 | 1 | 0 | |
 
-The player's side is nearly done. What is left is almost all at the counter. The fourth person was walked with the
-accessibility tree and the Tab key, not with a real screen reader.
-
-## What works
-
-- Whoever loses the tab after paying finds the way back to the pay page with its countdown.
-- Errors go away when they are mended, and leaving with something typed asks first.
-- With forced colours, at 400% zoom and with wider text nothing is lost but the one number of D-21.
-- What is chosen looks the same on felt and on cream.
+Ben still has five, but lighter ones: at 1280 by 800 none of them approves or books something nobody looked at. The fourth
+person was walked with the accessibility tree and the Tab key, not with a real screen reader.
 
 ## The scan
 
-Clean, and binding now: `web/live/design-scan.spec.ts` fails when it is not. It also runs once with motion allowed. Its 67
-notes do not count and are explained in `scan.txt`. Two limits from the first look remain, each met with a small change that
-repairs no defect: `nav-no-current` ignores what follows the "?" in an address, so the parts of Settings carry
-`aria-current="false"`, and `clipped-text` takes words for screen readers for cut-off words, so `.sr-only` has an ellipsis.
+Clean and binding: `web/live/design-scan.spec.ts` fails when it is not. Its limits from the earlier looks remain. It ignores
+what follows the "?" in an address, it takes words for screen readers for cut-off words, and it knows no trigger that holds a
+button, so scan and verdict say nothing about motion. For the press of a button only two tests stand as proof:
+`[design-motion]` in `web/tests/home.spec.ts` and `web/tests/keyboard.spec.ts`.
 
 ## What comes next
 
-The repair of D-29, best together with D-30, D-13 and D-31, which touch the same three files. Then a look at those places and
-at the printed sales list, and a new verdict.
+The four lines in `desk.css`, and the owner's word on the sixth court. After that a short look at three places is enough: the
+first page after the setup, the walk-in after "This time is taken", and the walk-in at 1280 by 600.

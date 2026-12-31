@@ -1,14 +1,13 @@
-Second look. Main at f30d9a2, CI run 52905396953, artifact design-scan (GitHub deletes it after 3 days).
-The scan itself passed. That run is red because of the walk beside it, which had not opened the desk before it used it.
+Third look. Main at 6119d36, CI run 52916239483, artifact look-design (GitHub deletes it after 3 days).
 
 SLOP: 0
 SLOP_GATE: PASS
 104 pictures: 21 addresses at 1280x800, 390x844, 360x740 and 320x640, and 20 of them again at 1280x800 with motion allowed.
 Exception in use: --ignore gradient-text, as the row design-floor allows.
 
-Notes that do not count (67):
+Notes that do not count (67, as many as in the second look):
 tap-target-44        51  boxes to tick, 26 pixels inside a label that can be pressed whole, and Desk in the bar, 37 wide and 44 high
 unsized-image        14  the screenshot, the certificate and the chosen photo, whose size nobody knows before
 identical-card-grid   2  the hours on the first page, which are a grid of equal pieces on purpose
 
-The same scan at d669cf9, CI run 52902500050: SLOP: 0, SLOP_GATE: PASS, the same 67 notes.
+What the scan cannot see: it opens each address afresh, so it never met D-36, and it types nothing, so it never met D-35.
