@@ -87,17 +87,44 @@ async function stop() {
 const start = (program: string, at: string, how: object) =>
   execFileSync('bash', ['ops/test/start-app.sh', program], { cwd: root, env: { ...process.env, TEST_CLOCK: at, ...how }, stdio: 'ignore' })
 
-/** Stops the program and starts it again on the same database. Its clock goes on. */
-export async function restart() {
+/** Stops the program and starts it again on the same database. Its clock goes on. `database`: PostgreSQL restarts too. */
+export async function restart({ database = false } = {}) {
   const at = await programTime()
-  start(await stop(), at, { MIGRATE: 'no' })
+  const program = await stop()
+  if (database) {
+    const container = execFileSync('docker', ['ps', '-q', '--filter', 'publish=5432'], { encoding: 'utf8' }).trim()
+    execFileSync('docker', ['restart', container], { stdio: 'ignore' })
+    await answers()
+  }
+  start(program, at, { MIGRATE: 'no' })
+}
+
+/** Puts another version of the program in place as Railway does: stop, bring the tables up to date, start. Gives the
+ *  version that ran before. */
+export async function putInPlace(version: string) {
+  const at = await programTime()
+  const before = await stop()
+  start(version, at, {})
+  return before
+}
+
+/** The clean-up of this night, which is due from 3 AM on. The program looks for it when it starts, and then once a minute. */
+export async function cleanUp(day: string) {
+  await setClock(`${day} 03:01`)
+  await restart()
+  const done = `select count(*) from job_run where name = 'clean_up' and period = '${day}' and done_at is not null`
+  await expect.poll(() => sql(done), `the clean-up of ${day}`).toBe('1')
 }
 
 const DATABASE = process.env.DATABASE_OWNER_URL ?? 'postgres://postgres:ci-only@localhost:5432/booking'
 const psql = (database: string, ...what: string[]) => execFileSync('psql', [database, '-qAt', '-v', 'ON_ERROR_STOP=1', ...what], { encoding: 'utf8', stdio: 'pipe' }).trim()
 
 /** Runs SQL as the owner of the tables, for what no page can do, and gives what psql prints: values apart by |. */
-export const sql = (text: string) => psql(DATABASE, '-c', text)
+export const sql = (text: string, database = DATABASE) => psql(database, '-c', text)
+/** Waits until PostgreSQL takes questions, after a start. */
+export const answers = (database = DATABASE) => expect(() => sql('select 1', database)).toPass({ timeout: 30_000 })
+/** Every row of every table as text. */
+export const allRows = () => execFileSync('pg_dump', ['--data-only', DATABASE], { encoding: 'utf8', maxBuffer: 2 ** 28 })
 
 // ops/test/settings.sh gives the program this login
 const APP_LOGIN = process.env.APP_DATABASE_URL ?? 'postgres://booking_app:madeupmadeupmadeup@localhost:5432/booking'

@@ -36,7 +36,7 @@ export const anas = (changes: Partial<BookingRecord> = {}): BookingRecord =>
     history: [
       entry(3, '2027-03-03T09:12:00Z', 'Ben', 'Payment approved: amount ₱400.00, method GCash, reference number 5021334771209'),
       entry(2, '2027-03-03T09:09:00Z', 'Player', 'Proof sent: method GCash, reference number 5021334771209'),
-      entry(1, '2027-03-03T08:52:00Z', 'Player', 'Hold made: court Court 2, hours Wed 3 Mar, 7 to 8 PM'),
+      entry(1, '2027-03-03T08:52:00Z', 'Player', 'Hold made: Court 2, hours Wed 3 Mar, 7 to 8 PM'),
     ],
     may: ['move', 'refund', 'send_again'],
     hours_to_move: 1,

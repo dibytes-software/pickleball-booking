@@ -146,6 +146,7 @@ const Privacy = ({ venue }: { venue: Venue }) => (
       <li>Email, mobile number, screenshot and private link: 6 months after the day you play, or after we could not accept a payment.</li>
       <li>A hold that nobody paid: 30 days.</li>
       <li>Invoices, payments, reference numbers, and names and ID numbers of discounts: 10 years, because of tax rules.</li>
+      <li>The list of what our staff did: 10 years. If we corrected your name, the old and the new one stand in it.</li>
     </ul>
     <h3 className="label">Who sees it</h3>
     <p>Our staff. The companies that run this website, in Singapore, and send our emails handle it for us and for nobody else.</p>
