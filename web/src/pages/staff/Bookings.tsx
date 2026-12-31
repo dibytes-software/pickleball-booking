@@ -21,8 +21,9 @@ export default function Bookings() {
   const { day = '' } = asked
   const q = (useLocation().state as { q?: string } | null)?.q ?? ''
   const search = (next: { q: string; day?: string }) => go({ day: next.day }, { q: next.q })
-  const query = useInfiniteQuery({ ...listQuery<BookingLine>('bookings', '/api/staff/bookings', { q, day }), placeholderData: keepPreviousData })
+  const query = useInfiniteQuery({ ...listQuery<BookingLine>('bookings', '/api/staff/bookings/find', { q, day }), placeholderData: keepPreviousData })
   const rows = query.data?.pages.flatMap((page) => page.rows) ?? []
+  const looking = query.isPlaceholderData // these are the rows of the search before
   return (
     <StaffPage title="Bookings">
       <h1 className="heading">Bookings</h1>
@@ -31,11 +32,11 @@ export default function Bookings() {
       {query.isPending && <Loading on="cream" />}
       {!query.data && query.isError && <Problem query={query} />}
       {query.data && (
-        <p role="status" className={rows.length > 0 ? 'small' : 'sr-only'}>
-          {counted(rows.length, query.hasNextPage, q, day)}
+        <p role="status" className={looking || rows.length > 0 ? 'small' : 'sr-only'}>
+          {looking ? 'Looking.' : counted(rows.length, query.hasNextPage, q, day)}
         </p>
       )}
-      {query.data && rows.length === 0 && <Nothing q={q} day={day} onEveryDay={() => search({ q })} />}
+      {query.data && !looking && rows.length === 0 && <Nothing q={q} day={day} onEveryDay={() => search({ q })} />}
       {rows.length > 0 && (
         <Card on="cream">
           <Found rows={rows} />

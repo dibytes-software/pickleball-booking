@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from 'react'
+import { grouped } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 /** A piece of stock on the felt. green: what matters most. navy: what goes with it. cream: to read or write at length.
@@ -9,6 +10,13 @@ export function Card({ on = 'green', as: Tag = 'section', className, ...rest }: 
 }) {
   return <Tag className={cn('bz-card', `bz-${on}`, className)} {...rest} />
 }
+
+/** A phone number, to press. */
+export const Call = ({ number }: { number: string }) => (
+  <a className="bz-link whitespace-nowrap" href={`tel:${number.replace(/\s/g, '')}`}>
+    {grouped(number)}
+  </a>
+)
 
 /** Three to seven figures, each led to by a line of dots. */
 export const Ledger = ({ lines }: { lines: [name: string, figure: ReactNode][] }) => (

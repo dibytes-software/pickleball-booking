@@ -81,6 +81,9 @@ export const minutesLeft = (milliseconds: number) => {
 
 // ---- words
 
+/** "0917 123 4567" and "+63 917 123 4567", as people read them out. A number from elsewhere stays as it is. */
+export const grouped = (phone: string) => phone.replace(/^(\+63)?(\d{3,4})(\d{3})(\d{4})$/, '$1 $2 $3 $4').trim()
+
 export const METHODS: Record<Method, string> = { cash: 'Cash', gcash: 'GCash', maya: 'Maya', bank: 'Bank' }
 export const accountName = (account: PaymentAccount) => account.bank_name ?? METHODS[account.method]
 export const DISCOUNTS: Record<DiscountKind, string> = {

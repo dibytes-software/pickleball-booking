@@ -31,7 +31,7 @@ Until this is finished, the app sends payment receipts and staff write paper inv
 | 10 | Owner | Book, pay and approve one hour for yourself. Check every line of the invoice with the accountant | 15 minutes |
 | 11 | Accountant | Certification for sending invoice data to the BIR (EIS) | Within 6 months after the permit |
 
-**If the papers come back:** correct them and file again. The 20 working days count from complete papers. Go on with paper invoices.
+**If the papers come back:** correct them within 30 days and file again. The 20 working days start again, from complete papers. Go on with paper invoices.
 
 **If the BIR's permit site is not open yet** (RMC 123-2026 says that its opening will be announced): stay with step 5 and paper invoices, and ask the accountant every two weeks.
 

@@ -10,7 +10,7 @@ import { Button } from '@/ui/Button'
 import { Choice } from '@/ui/Choice'
 import { Panel } from '@/ui/Dialog'
 import { Field } from '@/ui/Field'
-import { Card } from '@/ui/pieces'
+import { Call, Card } from '@/ui/pieces'
 import { Loading, Message, Off, Problem, Stale } from '@/ui/states'
 import { SHUT, useAddress } from './desk/address'
 import { waited, WHY } from './desk/words'
@@ -102,7 +102,9 @@ function Entry({ entry, off, onOpen }: {
           {about} It was {slot.court}, <span className="whitespace-nowrap">{when(slot.starts_at, slot.ends_at)}</span>.
         </p>
         <p className="small">
-          Waits {waited(created_at, now).replace('just now', 'since a moment ago')}. {[mobile, email].filter(Boolean).join(', ') || 'No mobile number and no email address.'}
+          Waits {waited(created_at, now).replace('just now', 'since a moment ago')}. {mobile && <Call number={mobile} />}
+          {mobile && email && ', '}
+          {email ?? (!mobile && 'No mobile number and no email address.')}
         </p>
       </div>
       <div className="act" role="group" aria-label={`Ways out for ${name}, ${code}, ${peso(amount)}, ${about}`}>
