@@ -27,8 +27,10 @@ export function Authenticator({ as, app: { uri, key } }: { as: string; app: NonN
         <a href={uri}>The app is on this phone</a>
       </Button>
       <div className="copy">
-        <span className="label">Or type this key</span>
-        <span className="figure">{key.match(/.{1,4}/g)?.join(' ')}</span>
+        <div>
+          <span className="label">Or type this key</span>
+          <span className="figure">{key.match(/.{1,4}/g)?.join(' ')}</span>
+        </div>
         <CopyButton value={key} what="key" />
       </div>
     </>
