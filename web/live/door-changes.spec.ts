@@ -62,7 +62,7 @@ test('[FR-32] a paid booking moves to Saturday, 7 to 8 PM: a taken hour is refus
   await ben.unroute('**/api/staff/desk*')
   await ben.goto(`/staff/bookings/${code}`)
   const place = ben.getByText(`${code}, Court`)
-  await expect(place).toContainText('Court 2, today, 3 to 4 PM, ₱300.00')
+  await expect(place).toContainText('Court 2, Wed 26 May, 3 to 4 PM, ₱300.00')
   await expect(h1(ana)).toHaveText('Court 2 is yours')
 
   await ben.getByRole('button', { name: 'Move', exact: true }).click()
@@ -123,10 +123,10 @@ test('[SC-15, FR-33] rain closes Courts 1 to 4: Ben sees who is hit before he sa
   await expect(ben.getByText('The refund of ₱400.00 to Leo Lluvia is recorded.')).toBeVisible()
   await expect(toSettle(ben, 'Leo Lluvia')).toHaveCount(0)
   await expect.poll(async () => (await outbox(leo.email)).at(-1)?.subject).toBe('We sent your money back')
-  expect((await outbox(leo.email)).at(-1)?.text).toContain('9001223344')
+  for (const part of ['₱400.00', '9001223344']) expect((await outbox(leo.email)).at(-1)?.text).toContain(part)
   const memo = (await papers(leo.email)).at(-1)!
   expect(memo.name).toMatch(/^credit-memo-\d{6}\.pdf$/)
-  for (const part of [`Corrects Invoice ${invoice} of 27 May 2027`, 'Total ₱400.00', 'Money returned ₱400.00 by GCash, 27 May 2027, reference number 9001223344'])
+  for (const part of [`Corrects Invoice ${invoice} of 27 May 2027 Reason: Leo Lluvia asked for the money`, 'Price before VAT ₱357.14', 'VAT, 12% ₱42.86', 'Total ₱400.00'])
     expect(memo.words).toContain(part)
   await ben.goto(`/staff/bookings/${code}`)
   await expect(card(ben, 'Papers').getByRole('listitem').filter({ hasText: 'Credit memo' })).toContainText('₱400.00')

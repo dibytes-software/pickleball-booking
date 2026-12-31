@@ -1,5 +1,5 @@
 import { buysOnline, card, codeOn, subjects } from './desk'
-import { expect, h1, hour, someone, test } from './players'
+import { expect, h1, hour, test } from './players'
 import { outbox, setClock } from './program'
 import { approve, approveButton, asOwner, atDesk, chooseReason, inQueue, openPayment, payment, paysOnline, receipt, rejectButton } from './staff'
 
@@ -121,7 +121,7 @@ test('[FR-17] a number used on 3 Dec and a picture used before: the warning name
   }
 })
 
-test('[SC-3] Ben clears the queue: oldest first with urgent ones marked, one approved, one with a used number rejected, an email sent again to the right address, and two clerks at the same payment', async ({ visit }) => {
+test('[SC-3, FR-28] Ben clears the queue: oldest first with urgent ones marked, one approved, one with a used number rejected, an email sent again to the corrected address with the change in the history, and two clerks at the same payment', async ({ visit }) => {
   test.setTimeout(120_000)
   await setClock('2027-12-03 20:00')
   const reference = '6021334771299'
@@ -130,7 +130,7 @@ test('[SC-3] Ben clears the queue: oldest first with urgent ones marked, one app
   await setClock('2027-12-07 16:50')
   const { page: hers, person: ana } = await paysOnline(visit, 'Ana Reihe', '2027-12-07 20:00', { court: 2 })
   await setClock('2027-12-07 17:01')
-  const { person: leo } = await paysOnline(visit, 'Leo Reihe', '2027-12-07 18:00', { court: 3, reference })
+  const { person: leo } = await paysOnline(visit, 'Leo Reihe', '2027-12-07 18:00', { court: 3, reference, picture: await receipt(hers, '7188250946999') })
   await setClock('2027-12-07 17:03')
   await paysOnline(visit, 'Mia Reihe', '2027-12-07 21:00', { court: 4 })
 
@@ -156,9 +156,9 @@ test('[SC-3] Ben clears the queue: oldest first with urgent ones marked, one app
   await approveButton(ben).click()
   await expect.poll(() => subjects(ana.email)).toEqual(['We are checking your payment', 'Court 2 is yours'])
 
-  // 4. the next one is a proof that was used before, so it needs a reason
+  // 4. the number of the next one was used before, so it needs a reason
   await openPayment(ben, 'Leo Reihe')
-  await expect(open).toContainText('This reference number and this picture were used on 3 Dec.')
+  await expect(open).toContainText('This reference number was used on 3 Dec.')
   await approveButton(ben).click()
   await expect(open).toContainText('Write the reason, 5 to 300 characters.')
   await expect(inQueue(ben, 'Leo Reihe')).toBeVisible()
@@ -173,7 +173,7 @@ test('[SC-3] Ben clears the queue: oldest first with urgent ones marked, one app
   await expect.poll(async () => (await outbox(leo.email)).at(-1)?.text).toContain('Reason: This proof was used before')
 
   // 6. Ana calls: her address has a typing mistake
-  const right = someone('Ana').email
+  const right = ana.email.replace('.com', '.org')
   await ben.getByRole('link', { name: 'Bookings' }).click()
   await ben.getByLabel('Find a booking').fill('Ana Reihe')
   await ben.getByRole('list', { name: 'Bookings' }).getByRole('link', { name: await codeOn(hers) }).click()
@@ -182,6 +182,7 @@ test('[SC-3] Ben clears the queue: oldest first with urgent ones marked, one app
   await ben.getByRole('button', { name: 'Save the details' }).click()
   await ben.getByRole('button', { name: 'Send the last email again' }).click()
   await expect.poll(() => subjects(right)).toEqual(['Court 2 is yours'])
+  await expect(card(ben, 'History')).toContainText('Contact corrected: corrected email, email from a…@example.com to a…@example.org')
 
   // 7. two clerks open the same payment, and the first decision counts
   await setClock('2027-12-07 17:12', false)

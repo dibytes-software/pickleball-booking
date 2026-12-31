@@ -4,7 +4,8 @@ import { rowsOf, setClock, sql } from './program'
 import { approve, approveButton, asOwner, atDesk, CERTIFICATE, chooseReason, download, inQueue, openPayment, payment, paysOnline, PERMIT, rejectButton } from './staff'
 
 // 4 March and 24 to 26 May 2027 belong to this file. The permit is in since 2 March. An invoice never has an earlier date
-// than the one before it, so the tests stand in the order of their days.
+// than the one before it, so the tests stand in the order of their days. On 3 March the hours from 3 to 5 PM and 7 PM are
+// sold out in papers-before-permit.spec.ts.
 
 test.beforeEach(({ visit }) => invoicesOn(visit))
 
@@ -19,15 +20,15 @@ test('[FR-39] on 4 March a sale of 3 March with paper invoice 000124 gets an inv
   await setClock('2027-03-04 10:00')
   const ben = await atDesk(visit)
   const email = 'ana.papel@example.com'
-  await sells(ben, { name: 'Ana Papel', email, hours: ['7 PM'], court: 2, paper: ['000124', '2027-03-03'] })
+  await sells(ben, { name: 'Ana Papel', email, hours: ['8 PM'], court: 2, paper: ['000124', '2027-03-03'] })
   const { number, words } = await invoiceOf(email)
-  for (const part of [`No. ${number}`, '4 March 2027', 'First written on paper Paper invoice 000124 of 3 March 2027', 'Court 2, Wed 3 March 2027, 7 to 8 PM', 'Total ₱400.00'])
+  for (const part of [`No. ${number}`, '4 March 2027', 'First written on paper Paper invoice 000124 of 3 March 2027', 'Court 2, Wed 3 March 2027, 8 to 9 PM', 'Total ₱400.00'])
     expect(words).toContain(part)
 
   // Ben types the next one, and Mia is faster with Court 3 at the same hour
-  const late = await walkIn(ben, { name: 'Leo Papel', hours: ['7 PM'], court: 3, paper: ['000125', '2027-03-03'] })
+  const late = await walkIn(ben, { name: 'Leo Papel', hours: ['8 PM'], court: 3, paper: ['000125', '2027-03-03'] })
   await ben.route('**/api/staff/desk*', () => {})
-  await sells(await atDesk(visit, 'Mia'), { name: 'Ramon Papel', hours: ['7 PM'], court: 3, paper: ['000126', '2027-03-03'] })
+  await sells(await atDesk(visit, 'Mia'), { name: 'Ramon Papel', hours: ['8 PM'], court: 3, paper: ['000126', '2027-03-03'] })
   await late.click()
   await expect(ben.getByRole('dialog', { name: 'Add a walk-in' }).getByRole('alert')).toContainText('This time is taken.')
   await ben.goto('/staff/bookings?q=Leo+Papel')
