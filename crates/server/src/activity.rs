@@ -155,7 +155,7 @@ pub fn sentence(action: &str, old: Option<&Value>, new: Option<&Value>) -> Strin
             said(now)
         )),
         None if now.is_null() => None,
-        None => Some(format!("{} {}", label(name), said(now))),
+        None => Some(named(name, now)),
     });
     let gone = old
         .iter()
@@ -179,6 +179,17 @@ fn label(name: &str) -> String {
     name.replace('_', " ")
 }
 
+/// "method GCash". But "Court 2" and not "court Court 2".
+fn named(name: &str, value: &Value) -> String {
+    let (label, said) = (label(name), said(value));
+    let again = format!("{} ", label.trim_end_matches('s'));
+    if said.to_lowercase().starts_with(&again) {
+        said
+    } else {
+        format!("{label} {said}")
+    }
+}
+
 /// A value as people say it: hours, moments, days and pesos as everywhere else in the app.
 fn said(value: &Value) -> String {
     match value {
@@ -195,9 +206,7 @@ fn said(value: &Value) -> String {
             }
         }
         Value::Object(map) => {
-            let parts = map
-                .iter()
-                .map(|(name, v)| format!("{} {}", label(name), said(v)));
+            let parts = map.iter().map(|(name, v)| named(name, v));
             parts.collect::<Vec<_>>().join(", ")
         }
     }
@@ -272,6 +281,12 @@ mod tests {
             (json!({"discount": "valor"}), "discount Medal of Valor"),
             (json!({"state": "to_check"}), "state payment to check"),
             (json!({"why": "wrong_amount"}), "why wrong amount"),
+            (json!({"court": "Court 2"}), "Court 2"),
+            (json!({"court": "Garden"}), "court Garden"),
+            (
+                json!({"courts": ["Court 1", "Court 2"]}),
+                "Court 1, Court 2",
+            ),
         ] {
             let said = sentence("test.done", None, Some(&stored));
             assert_eq!(said, format!("Test done: {words}"));

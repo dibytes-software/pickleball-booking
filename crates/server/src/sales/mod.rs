@@ -29,7 +29,7 @@ pub use lists::{List, text as no_formula, write_list};
 pub fn routes(routes: Routes) -> Routes {
     let routes = routes
         .on(
-            Who::Staff,
+            Who::StaffFile,
             Method::GET,
             "/api/staff/documents/{id}",
             files::reprint,

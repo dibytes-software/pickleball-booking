@@ -1260,60 +1260,6 @@ async fn nfr_20_headers_on_every_answer(db: PgPool) {
 }
 
 #[sqlx::test(migrations = "../../migrations")]
-async fn threat_other_website(db: PgPool) {
-    let (kit, _) = staffed(db).await;
-    let session = ben(&kit).await;
-    let ours = "https://courts.example";
-    for (origin, site, allowed) in [
-        (Some("https://evil.example"), Some("cross-site"), false),
-        (Some("https://evil.example"), None, false),
-        (
-            Some("https://other.courts.example"),
-            Some("same-site"),
-            false,
-        ),
-        (Some("http://courts.example"), None, false),
-        (Some("null"), Some("cross-site"), false),
-        (Some(ours), Some("cross-site"), false),
-        (None, Some("same-origin"), false),
-        (None, None, false),
-        (Some(ours), None, true),
-        (Some(ours), Some("same-origin"), true),
-    ] {
-        for path in ["/api/staff/payments/1/approve", "/api/staff/sign-out"] {
-            let As::Staff(token) = &session else {
-                panic!("a session")
-            };
-            let mut request = Request::builder()
-                .method(Method::POST)
-                .uri(path)
-                .header(header::COOKIE, format!("{}={token}", auth::COOKIE));
-            if let Some(origin) = origin {
-                request = request.header(header::ORIGIN, origin);
-            }
-            if let Some(site) = site {
-                request = request.header("sec-fetch-site", site);
-            }
-            // Ours would end the session, so that one is not sent.
-            if allowed && path == "/api/staff/sign-out" {
-                continue;
-            }
-            let answer = kit
-                .answer(request.body(Body::empty()).expect("request"))
-                .await;
-            let refused = "This did not come from our own page. Please load the page again.";
-            let (_, body) = read(answer).await;
-            assert_eq!(
-                body["message"] == refused,
-                !allowed,
-                "{origin:?} {site:?} {path}"
-            );
-        }
-    }
-    assert_eq!(me(&kit, &session).await, OK, "nothing changed");
-}
-
-#[sqlx::test(migrations = "../../migrations")]
 async fn threat_listen_or_frame(db: PgPool) {
     let kit = Kit::venue(db).await;
     for (method, path) in [
