@@ -9,7 +9,7 @@ on:
 permissions:
   contents: write
   issues: write
-  pull-requests: write
+  actions: write
 concurrency:
   group: release
   cancel-in-progress: false
@@ -39,3 +39,8 @@ jobs:
         run: |
           echo "before=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
           npx --yes -p semantic-release@25.0.9 -p @semantic-release/commit-analyzer@13.0.1 -p @semantic-release/release-notes-generator@14.1.1 -p @semantic-release/changelog@7.0.0 -p @semantic-release/exec@7.1.0 -p @semantic-release/git@11.0.1 -p @semantic-release/github@12.0.10 -p conventional-changelog-conventionalcommits@9.3.1 semantic-release
+      # GitHub starts no checks for a commit that a workflow pushed, and "Put live" refuses a version without them.
+      - name: Check the commit of the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: '[ "$(git rev-parse HEAD)" = "$before" ] || gh workflow run ci.yml --ref main'

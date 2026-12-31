@@ -63,6 +63,8 @@ weaker_workflows() {
   refuses 'once a week' node ops/test/workflow.mjs "$tmp/ci.yml"
   sed 's/^  push:/&\n    branches: [main]/' .github/workflows/ci.yml > "$tmp/ci.yml"
   refuses 'every push' node ops/test/workflow.mjs "$tmp/ci.yml"
+  sed "s/event_name != 'schedule'/event_name == 'push'/" .github/workflows/ci.yml > "$tmp/ci.yml"
+  refuses 'never reach the test copy' node ops/test/workflow.mjs "$tmp/ci.yml"
 }
 asset_without_a_licence() {
   mkdir -p "$tmp/a/web/public" "$tmp/a/crates/papers"
