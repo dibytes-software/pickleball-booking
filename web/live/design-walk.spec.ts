@@ -45,6 +45,7 @@ test('walk: the sales list on paper', async ({ visit }) => {
   const { ben } = await evening(visit)
   const carla = await asOwner(visit, '/staff/money')
   await startInvoices(carla)
+  await ben.goto('/staff')
   await approve(ben, 'Leo Seis')
   await expect(payment(ben)).toContainText('Approved: Leo Seis')
   await approve(ben, 'Maria Ana')
