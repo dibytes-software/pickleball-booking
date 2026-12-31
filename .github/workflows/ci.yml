@@ -125,31 +125,34 @@ jobs:
   # The finished program for browser tests and drills: release build, with a clock that tests can set.
   # ops/test/start-app.sh starts it together with stand-ins for Resend and the watcher.
   # Built with the same settings as the image, so apart from that clock it is the program that Railway builds.
+  # The longest way through this file is app, live, test-copy. So this job waits for nobody and makes the pages itself.
   app:
-    needs: web
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services: *db
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: web-dist, path: web/dist }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { shared-key: app, cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
-      - run: bash ops/ci-schema.sh
+      - run: |
+          bash ops/ci-schema.sh &
+          (cd web && npm ci --no-audit --no-fund && npm run build)
+          wait $!
       - run: cargo build --release --locked --bin pickleball-booking --features test-clock
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: app, path: target/release/pickleball-booking, retention-days: 3 }
 
   # A browser against the running program: real pages, real database, stand-ins for Resend and the watcher.
   # The tests are in web/live. Each part has a program, a database and a clock of its own, and runs the files whose names
-  # begin with it. For another part add its word to "part".
+  # begin with it. For another part add its word to "part", and do so when one of them nears 2 minutes of tests.
   live:
     needs: app
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
-    strategy: { fail-fast: false, matrix: { part: [player, clerk, door, papers, owner, access, books, design, privacy] } }
+    strategy: { fail-fast: false, matrix: { part: [player, scenarios, clerk, queue, door, papers, owner, access, books, design, privacy] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -159,7 +162,10 @@ jobs:
           if ls live/*.spec.ts | grep -vE "^live/($names)-"; then echo "::error::These files would never run. Put their first word into the matrix."; exit 1; fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 24, cache: npm, cache-dependency-path: web/package-lock.json }
-      - run: npm ci --no-audit --no-fund
+      - run: |
+          (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils > /dev/null) & # pdftotext
+          npm ci --no-audit --no-fund
+          wait $!
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: ~/.cache/ms-playwright, key: "playwright-${{ hashFiles('web/package-lock.json') }}" }
       - run: npx playwright install chromium --only-shell
@@ -171,7 +177,6 @@ jobs:
       - run: bash ops/test/start-app.sh program/pickleball-booking results/app
         working-directory: .
         env: { VENUE_SQL: web/live/venue.sql }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends poppler-utils > /dev/null # pdftotext
       # To put a new version in place of the one before, as in the drills.
       - if: matrix.part == 'privacy'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
