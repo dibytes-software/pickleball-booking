@@ -96,7 +96,7 @@ async function shakyLine(program: { hostname: string; port: string }) {
   return Object.assign(line, { server: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, close: () => server.close() })
 }
 
-test('[FR-10] the connection drops during the upload and once more before the answer; she presses again and exactly one proof is stored', async ({ visit, baseURL }) => {
+test('[FR-10, SC-1] the connection drops during the upload and once more before the answer; she presses again and exactly one proof is stored', async ({ visit, baseURL }) => {
   await setClock('2027-04-19 19:00')
   const line = await shakyLine(new URL(baseURL!))
   const person = someone('Ana')
