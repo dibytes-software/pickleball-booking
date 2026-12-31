@@ -133,7 +133,7 @@ function Piece({ piece, court, now, payment }: { piece: Laid; court: string; now
       aria-label={[title, state, court, hoursLabel(piece.starts_at, ends)].filter(Boolean).join(', ')}
     >
       <span>{title}</span>
-      {state && <small>{state}</small>}
+      {state && <small> {state}</small>}
     </Link>
   )
 }
