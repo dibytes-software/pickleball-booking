@@ -20,7 +20,14 @@ type Props = { record: PaymentRecord; off: boolean; onDecided: (record: PaymentR
 /** The clerk says what arrived. Nothing is ever approved by itself. */
 export function Decide(props: Props) {
   const [rejecting, setRejecting] = useState(false)
-  return rejecting ? <Reject {...props} onBack={() => setRejecting(false)} /> : <Approve {...props} onReject={() => setRejecting(true)} />
+  // The next payment opens by itself, and its button stands where the last one was. A double press would approve that one
+  // too, unseen, so in its first second nobody can.
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const timer = setTimeout(() => setSeen(true), 1000)
+    return () => clearTimeout(timer)
+  }, [])
+  return rejecting ? <Reject {...props} onBack={() => setRejecting(false)} /> : <Approve {...props} seen={seen} onReject={() => setRejecting(true)} />
 }
 
 function useDecision({ onDecided, record }: Props, mark: (wrong: Record<string, string>) => void, said: (body: unknown) => Said) {
@@ -43,7 +50,9 @@ const approval = (reused: boolean) =>
     reuse_reason: reused ? fields.reason : fields.reason.optional(),
   })
 
-function Approve({ onReject, ...props }: Props & { onReject: () => void }) {
+const APPROVE = 'Money arrived, approve'
+
+function Approve({ onReject, seen, ...props }: Props & { onReject: () => void; seen: boolean }) {
   const { record, off } = props
   const form = useForm(approval(record.used_before.length > 0))
   const typed = useTyped()
@@ -68,8 +77,8 @@ function Approve({ onReject, ...props }: Props & { onReject: () => void }) {
       {off && <Off />}
       <div className="approve">
         <Field label="What arrived" name="amount_arrived" inputMode="decimal" autoComplete="off" defaultValue={record.amount_due} error={form.errors.amount_arrived} />
-        <Button type="submit" look="main" disabled={off} busy={send.isPending && 'Approving'}>
-          Money arrived, approve
+        <Button type="submit" look="main" disabled={off} busy={send.isPending ? 'Approving' : !seen && APPROVE}>
+          {APPROVE}
         </Button>
         <Button disabled={off || send.isPending} onClick={onReject}>
           Reject with a reason
