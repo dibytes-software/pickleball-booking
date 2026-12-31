@@ -37,7 +37,15 @@ file() { cut -f2 <<<"$files" | grep -- "-$1.age\$"; }
 
 echo "2. Loading the tables"
 ask -c "do \$\$ begin create role booking_app nologin; exception when duplicate_object then null; end \$\$"
-age --decrypt --identity "$key" "$copy/$(file tables.dump)" | pg_restore --no-owner --exit-on-error --dbname "$database"
+tables() { age --decrypt --identity "$key" "$copy/$(file tables.dump)"; }
+# What the app may do with tables of later versions is written down for the login that owned the old database. A company
+# with another login refuses that line, so the login of this database says it for itself.
+contents=$(mktemp)
+trap 'rm -f "$contents"' EXIT
+pg_restore --list < <(tables 2> /dev/null) | grep -v ' DEFAULT ACL ' > "$contents" || stop "this key does not open the copy"
+tables | pg_restore --no-owner --exit-on-error --use-list "$contents" --dbname "$database"
+ask -c "alter default privileges in schema public grant select, insert, update, delete on tables to booking_app" \
+  -c "alter default privileges in schema public grant usage, select on sequences to booking_app"
 if name=$(file document_file.copy); then
   age --decrypt --identity "$key" "$copy/$name" | ask -c '\copy document_file from pstdin (format binary)'
 fi
