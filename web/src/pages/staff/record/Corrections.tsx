@@ -18,7 +18,11 @@ export function Contact({ record, ...rest }: ActProps) {
       title="Correct the contact details"
       schema={CONTACT}
       request={(typed) => ({ path: `/api/staff/bookings/${code}/contact`, body: typed satisfies ContactRequest })}
-      said={() => 'The contact details are corrected. If an email went to a wrong address, send it again.'}
+      said={(answer) =>
+        answer?.email && answer.email.toLowerCase() !== record.email?.toLowerCase()
+          ? 'The contact details are corrected. A new private link goes to the new address, and the old link and QR code stop working. If another email went to a wrong address, send it again.'
+          : 'The contact details are corrected.'
+      }
       button="Save the details"
       busy="Saving"
     >

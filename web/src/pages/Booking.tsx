@@ -17,7 +17,8 @@ export default function Booking() {
   const navigate = useNavigate()
   const query = useQuery({ ...bookingQuery(secret), enabled: secret !== '' })
   const booking = query.data
-  const unknown = query.error?.status === 404
+  const status = query.error?.status
+  const without = !secret ? 'none' : status === 404 ? 'unknown' : status === 410 ? 'replaced' : undefined
 
   useEffect(() => {
     const kept = keptLink()
@@ -26,16 +27,16 @@ export default function Booking() {
   const known = booking !== undefined
   const until = booking?.state === 'held' ? booking.hold_ends_at : null
   useEffect(() => {
-    if (known) keepLink(secret, until)
-    else if (unknown) forgetLink(secret)
-  }, [known, until, unknown, secret])
+    if (secret && without) forgetLink(secret) // first, because what the page knew before is still there
+    else if (known) keepLink(secret, until)
+  }, [known, until, without, secret])
   // another state is another page: its heading takes the focus, and a screen reader starts to read there
   const step = booking && stepOf(booking.state)
   useEffect(() => {
     scrollTo(0, 0) // in braces: new browsers return a promise here, which React would take for a clean-up
   }, [step])
 
-  if (!secret || unknown) return <NoLink wrong={unknown} />
+  if (without) return <NoLink why={without} />
   if (!booking) {
     return (
       <Page title="My booking" ready={query.isError} bar={<MyBar />}>
@@ -103,14 +104,18 @@ const MyBar = ({ paying }: { paying?: boolean }) => (
   </Bar>
 )
 
-const NoLink = ({ wrong }: { wrong: boolean }) => (
+/** Title and sentence. Somebody else may have the replaced link, so nothing here says which address was corrected. */
+const NO_LINK = {
+  none: ['Open the link from our email', 'Your booking has a private link. We email it to you when your payment proof has arrived.'],
+  unknown: ['We cannot find this booking', 'The link may be cut off or too old. Open the newest one from our email.'],
+  replaced: ['This link was replaced', 'The new link is in the email to the corrected address.'],
+}
+
+const NoLink = ({ why }: { why: keyof typeof NO_LINK }) => (
   <Page title="My booking" bar={<MyBar />}>
-    <Message title={wrong ? 'We cannot find this booking' : 'Open the link from our email'} first>
+    <Message title={NO_LINK[why][0]} first>
       <p>
-        {wrong
-          ? 'The link may be cut off or too old. Open the newest one from our email.'
-          : 'Your booking has a private link. We email it to you when your payment proof has arrived.'}{' '}
-        You cannot find it? Call us at <Phone />.
+        {NO_LINK[why][1]} You cannot find it? Call us at <Phone />.
       </p>
       <Button look="main-on-paper" asChild>
         <Link to="/">See free courts</Link>

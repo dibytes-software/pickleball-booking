@@ -14,7 +14,7 @@ use crate::auth::Me;
 use crate::error::{At, Sent, check, optional};
 use crate::mail::{self, Letter};
 use crate::once::Once;
-use crate::{App, Problem, bookings};
+use crate::{App, Problem, auth, bookings};
 
 /// `ContactRequest` in web/src/lib/api.ts.
 #[derive(Deserialize, Serialize)]
@@ -45,9 +45,15 @@ pub async fn correct(
         Err(answer) => return Ok(answer),
     };
     let id = change.line.id;
-    let before = sqlx::query!("select name, email, mobile from booking where id = $1", id)
-        .fetch_one(&mut *change.tx)
-        .await?;
+    let before = sqlx::query!(
+        "select name, email, email_key, mobile from booking where id = $1",
+        id
+    )
+    .fetch_one(&mut *change.tx)
+    .await?;
+    let new_address = email
+        .as_ref()
+        .filter(|email| before.email_key.as_ref() != Some(&email.key));
     sqlx::query!(
         "update booking set name = $2, email = $3, email_key = $4, mobile = $5, mobile_key = $6 where id = $1",
         id,
@@ -59,6 +65,11 @@ pub async fn correct(
     )
     .execute(&mut *change.tx)
     .await?;
+    let (mut old, mut new, mut changed) = (Map::new(), Map::new(), Vec::new());
+    if let Some(email) = new_address {
+        new_link(&mut change, &email.value).await?;
+        new.insert("new_private_link".to_owned(), json!(true));
+    }
     // The log shortens emails and numbers, and then an old and a new one can look the same. So it names what changed.
     let (email, mobile) = (email.map(|e| e.value), mobile.map(|m| m.value));
     let all = [
@@ -66,7 +77,6 @@ pub async fn correct(
         ("email", json!(before.email), json!(email)),
         ("mobile", json!(before.mobile), json!(mobile)),
     ];
-    let (mut old, mut new, mut changed) = (Map::new(), Map::new(), Vec::new());
     for (field, was, is) in all.into_iter().filter(|(_, was, is)| was != is) {
         old.insert(field.to_owned(), was);
         new.insert(field.to_owned(), is);
@@ -84,8 +94,34 @@ pub async fn correct(
     change.finish(&me, entry).await
 }
 
+/// Whoever reads the mail at the old address has the private link and perhaps the QR code. Both stop working now, and
+/// the new ones go to the new address at once, whether or not somebody sends the last email again.
+async fn new_link(change: &mut Change, to: &str) -> sqlx::Result<()> {
+    let id = change.line.id;
+    let secret = auth::new_secret();
+    // The link is gone 6 months after play, and then there is no old one to remember.
+    sqlx::query!(
+        "update booking set old_links = array_remove(old_links || link_secret, null), link_secret = $2 where id = $1",
+        id,
+        &secret[..]
+    )
+    .execute(&mut *change.tx)
+    .await?;
+    if change.line.state == "confirmed" {
+        bookings::new_door_code(&mut change.tx, change.now, id).await?;
+    }
+    let letter = Letter {
+        kind: "new_link",
+        to,
+        booking: Some(id),
+        ..Default::default()
+    };
+    mail::queue(&mut change.tx, change.now, letter).await
+}
+
 /// POST /api/staff/bookings/{code}/send-again. The last email once more, to the address the booking has now. But when
-/// the invoice or payment receipt of a confirmed booking has not gone to that address yet, it goes first.
+/// the invoice or payment receipt of a confirmed booking has not gone to that address yet, it goes first. The email with
+/// a new link counts only when there is no other.
 pub async fn send_again(
     State(app): State<App>,
     Extension(me): Extension<Me>,
@@ -107,7 +143,7 @@ pub async fn send_again(
              order by s.issued_at desc, s.id desc limit 1) d on true
            left join lateral (
              select m.kind, m.document_id, m.data from email m where m.booking_id = b.id and m.staff_id is null
-             order by m.created_at desc, m.id desc limit 1) e on true
+             order by m.kind = 'new_link', m.created_at desc, m.id desc limit 1) e on true
            where b.id = $1"#,
         id
     )
@@ -158,6 +194,7 @@ fn kind(word: &str) -> Option<&'static str> {
         "closed_court",
         "new_time",
         "money_back",
+        "new_link",
     ];
     all.into_iter().find(|kind| *kind == word)
 }
