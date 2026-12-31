@@ -1,7 +1,7 @@
 import type { Response } from '@playwright/test'
 import { card } from './desk'
 import { expect, h1, test } from './players'
-import { setClock, sql } from './program'
+import { setClock, sql, standIns } from './program'
 import { asOwner, atDesk, chooseReason, inQueue, paysOnline, rejectButton } from './staff'
 
 // 7 May 2027 belongs to this file.
@@ -45,16 +45,20 @@ test('[NFR-20, threat-listen-or-frame] headers on every answer, nothing from oth
   expect(cookie).toMatchObject({ name: '__Host-session', domain: new URL(site).hostname, path: '/', httpOnly: true, secure: true, sameSite: 'Strict' })
   expect(await ben.evaluate(() => document.cookie)).toBe('')
 
-  // Ben opens another website. It shows our desk inside its own page, which his browser refuses, and sends a form to us.
-  // His browser keeps the cookie back.
+  // Ben opens another website, which shows our desk inside its own page. This one stands on the same computer: a site from
+  // the internet may not reach into it at all, whatever our headers say, and that would prove nothing.
+  const other = await ben.context().newPage()
+  await other.goto(`${standIns}/signals`)
+  const framed = other.waitForEvent('requestfailed', (request) => request.url() === `${site}/staff`)
+  await other.evaluate((src) => document.body.append(Object.assign(document.createElement('iframe'), { src })), `${site}/staff`)
+  expect((await framed).failure()?.errorText).toBe('net::ERR_BLOCKED_BY_RESPONSE')
+
+  // The next one sends a form to ours. His browser keeps the cookie back.
   const payment = sql("select p.id from payment p join booking b on b.id = p.booking_id where b.name = 'Ana Cinco'")
   const approval = `${site}/api/staff/payments/${payment}/approve`
-  const other = await ben.context().newPage()
-  const form = `<form method="post" enctype="text/plain" action="${approval}"><input name='{"amount_arrived":"400.00","x":"' value='"}'></form><iframe src="${site}/staff"></iframe>`
+  const form = `<form method="post" enctype="text/plain" action="${approval}"><input name='{"amount_arrived":"400.00","x":"' value='"}'></form>`
   await other.route('http://evil.example/**', (route) => route.fulfill({ contentType: 'text/html', body: form }))
-  const refused = other.waitForEvent('console', (line) => line.text().includes("frame-ancestors 'none'"))
   await other.goto('http://evil.example/')
-  await refused
   const [forged] = await Promise.all([other.waitForResponse(approval), other.evaluate(() => document.forms[0].submit())])
   expect(forged.status()).toBe(403)
   expect((await forged.request().allHeaders()).cookie).toBeUndefined()
