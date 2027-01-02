@@ -106,17 +106,17 @@ async fn fr_62_a_download_does_not_stay_in_the_storage(db: PgPool) {
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_62_every_column_that_could_hold_a_secret_is_known(db: PgPool) {
     let left_out: Vec<_> = NOT_IN_DOWNLOADS.map(str::to_owned).into();
-    let suspect: Vec<String> = sqlx::query_scalar(
+    let mut suspect: Vec<String> = sqlx::query_scalar(
         "select table_name || '.' || column_name from information_schema.columns
          where table_schema = 'public' and table_name <> all($1) and table_name <> '_sqlx_migrations'
            and (column_name ~ 'secret|hash|token|password|link|key|code' or data_type in ('bytea', 'jsonb', 'ARRAY'))
-           and table_name in (select relname from pg_class where relkind = 'r')
-         order by 1 collate \"C\"",
+           and table_name in (select relname from pg_class where relkind = 'r')",
     )
     .bind(left_out)
     .fetch_all(&db)
     .await
     .expect("columns");
+    suspect.sort();
     let known = [
         "activity_log.chain",
         "activity_log.new_value",
