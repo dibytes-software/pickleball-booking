@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test'
 import type { ApproveRequest, BlockRequest, RejectRequest, WalkInRequest } from '../src/lib/api'
 import { momentOf } from '../src/lib/format'
-import { ANA, block, counter, decided, desk, deskDay, door, hits, LEO, line, MIA, payment, RAMON, REASON_NEEDED, record, reused, walkedIn } from './desk.fixtures'
+import { ANA, block, counter, decided, desk, deskDay, door, hits, LEO, line, MIA, payment, RAMON, REASON_NEEDED, record, reused, USED, walkedIn } from './desk.fixtures'
 import { problem, TODAY } from './fixtures'
 import { expect, noConnection, refuse, test } from './harness'
 
@@ -16,8 +16,10 @@ const approve = (page: Page) => page.getByRole('button', { name: 'Money arrived,
 
 test.beforeEach(({ page }) => page.setViewportSize(WIDE))
 
-test('[screen-desk] the queue, the open payment with its screenshot and five courts are in view at 1280 by 800', async ({ page, api }) => {
-  counter(api).on('GET /api/staff/payments/p1', { ...reused(), paper_invoice: true })
+const AGAIN = [...USED, { what: 'number' as const, code: 'QW3-7TN', day: '2027-03-01' }]
+const OFTEN = [...AGAIN, ...['AA2-2AA', 'BB3-3BB'].map((code) => ({ what: 'number' as const, code, day: '2027-03-02' }))]
+for (const [often, used_before] of [['once', USED], ['twice', AGAIN]] as const) test(`[screen-desk] the queue, the open payment with its screenshot and five courts are in view at 1280 by 800, with a number used ${often} before`, async ({ page, api }) => {
+  counter(api).on('GET /api/staff/payments/p1', { ...reused(), used_before, paper_invoice: true })
   await page.goto('/staff')
   await expect(card(page).getByRole('heading', { name: 'Leo Santos' })).toBeVisible()
   for (const what of [
@@ -146,7 +148,7 @@ test('[screen-desk] six courts are in view, also after a decision, and the next 
 test('[screen-desk] a number that was used before names the booking and its date, and approving asks why', async ({ page, api }) => {
   counter(api).on('GET /api/staff/payments/p1', reused()).on(APPROVE, decided(LEO, 'approved'))
   await page.goto('/staff')
-  await expect(card(page).locator('.warn')).toContainText('This reference number was used on 3 Dec. Booking M4P-9RD.')
+  await expect(card(page).locator('.warn')).toContainText('This reference number was used on 3 Dec for booking M4P-9RD.')
   await expect(card(page).locator('.warn')).toHaveCSS('border-top-width', '3px')
   await expect(card(page).getByRole('link', { name: 'M4P-9RD' })).toHaveAttribute('href', '/staff/bookings/M4P-9RD')
   await approve(page).click()
@@ -158,6 +160,21 @@ test('[screen-desk] a number that was used before names the booking and its date
   await expect.poll(() => api.called(APPROVE).map((request) => request.postDataJSON() as ApproveRequest)).toEqual([
     { amount_arrived: '400.00', reuse_reason: 'Paid twice by mistake, both arrived' },
   ])
+})
+
+test('[screen-desk] several bookings with the same proof are named in one sentence, and after three only counted', async ({ page, api }) => {
+  counter(api).on('GET /api/staff/payments/p1', { ...reused(), used_before: AGAIN })
+  await page.goto('/staff')
+  const warning = card(page).locator('.warn p')
+  await expect(warning).toHaveText(['This reference number was used on 3 Dec for booking M4P-9RD and on 1 Mar for booking QW3-7TN.'])
+  await expect(warning.getByRole('link')).toHaveText(['M4P-9RD', 'QW3-7TN'])
+  api.on('GET /api/staff/payments/p1', { ...reused(), used_before: OFTEN })
+  await page.reload()
+  await expect(warning).toHaveText([
+    'This reference number was used on 3 Dec for booking M4P-9RD, on 1 Mar for booking QW3-7TN, on 2 Mar for booking AA2-2AA and 1 more.',
+  ])
+  const fifth = await page.getByRole('list', { name: 'Court 5' }).boundingBox()
+  expect(fifth && fifth.y + fifth.height).toBeLessThanOrEqual(WIDE.height)
 })
 
 test('[screen-desk, screen-offline-desk] before the permit the paper number is asked after the approval, waits for the connection, and says when it belongs to another booking', async ({ page, api }) => {
@@ -460,7 +477,7 @@ test('[screen-desk] a walk-in with a number that was used before asks why, until
   await panel.getByRole('button', { name: 'GCash' }).click()
   await number.fill('5021 334 771 209')
   await book.click()
-  const asks = panel.getByRole('group', { name: 'This reference number was used on 3 Dec. Booking M4P-9RD.' })
+  const asks = panel.getByRole('group', { name: 'This reference number was used on 3 Dec for booking M4P-9RD.' })
   const why = asks.getByLabel('To approve anyway, write why')
   await expect(why).toBeFocused()
   await expect(asks.getByRole('link', { name: 'M4P-9RD' })).toHaveAttribute('href', '/staff/bookings/M4P-9RD')
@@ -563,7 +580,7 @@ test('[screen-desk] a block shows what it hits before it asks for the yes, and s
 })
 
 test('[screen-desk] a block that stands is made shorter, never longer, or removed', async ({ page, api }) => {
-  counter(api).on('GET /api/staff/blocks', { rows: [block()], next: null }).on('PUT /api/staff/blocks/b1', block())
+  counter(api).on('GET /api/staff/blocks/b1', block()).on('PUT /api/staff/blocks/b1', block())
   await page.goto('/staff')
   await page.getByRole('link', { name: /Closed: Net repair/ }).click()
   const panel = page.getByRole('dialog', { name: 'Closed: Net repair' })

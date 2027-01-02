@@ -105,8 +105,8 @@ test('[FR-17] a number used on 3 Dec and a picture used before: the warning name
   const ben = await atDesk(visit)
   const open = payment(ben)
   for (const [name, warning] of [
-    ['Ana Danach', 'This reference number was used on 3 Dec.'],
-    ['Leo Danach', 'This picture was used on 3 Dec.'],
+    ['Ana Danach', 'This reference number was used on 3 Dec'],
+    ['Leo Danach', 'This picture was used on 3 Dec'],
   ]) {
     await openPayment(ben, name)
     await expect(open).toContainText(warning)
@@ -176,7 +176,7 @@ test('[SC-3, FR-28, NFR-13] Ben clears the queue: oldest first with urgent ones 
   await expect(open).toContainText('Approved: Ana Reihe')
   await enter(ben, /^Leo Reihe/, 'Shift+Tab')
   await lies(ben, 'Leo Reihe')
-  await expect(open).toContainText('This reference number was used on 3 Dec.')
+  await expect(open).toContainText('This reference number was used on 3 Dec')
   await enter(ben, 'Money arrived, approve')
   await expect(open).toContainText('Write the reason, 5 to 300 characters.')
   await expect(inQueue(ben, 'Leo Reihe')).toBeVisible()

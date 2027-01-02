@@ -1,17 +1,18 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { z } from 'zod'
-import type { BookingLine, Day, Page, PaperNumberRequest } from '@/lib/api'
+import type { BookingLine, Day, PaperNumberRequest } from '@/lib/api'
 import { peso, when } from '@/lib/format'
-import { api } from '@/lib/http'
 import { useSend } from '@/lib/send'
 import { Button } from '@/ui/Button'
 import { useForm } from '@/ui/Field'
 import { Card } from '@/ui/pieces'
 import { Loading, Problem, Stale } from '@/ui/states'
+import { More } from '../record/More'
+import { listQuery } from '../record/queries'
 
-const LIST = ['paper-missing']
+const LIST = listQuery<BookingLine>('paper-missing', '/api/staff/paper-missing')
 const NUMBER = z.object({
   number: z
     .string()
@@ -22,8 +23,8 @@ const NUMBER = z.object({
 /** Paid bookings without an invoice number. The numbers are typed one after the other: Enter saves one and goes on. */
 export function PaperNumbers({ today }: { today: Day }) {
   const client = useQueryClient()
-  // ponytail: the first 50; the next ones come as soon as these are done
-  const list = useQuery({ queryKey: LIST, queryFn: () => api<Page<BookingLine>>('/api/staff/paper-missing') })
+  const list = useInfiniteQuery(LIST)
+  const rows = list.data?.pages.flatMap((page) => page.rows) ?? []
   const [date, setDate] = useState(today)
   const [said, setSaid] = useState('')
   const title = useRef<HTMLHeadingElement>(null)
@@ -31,11 +32,11 @@ export function PaperNumbers({ today }: { today: Day }) {
     setSaid(`${number} is saved for ${booking.name}.`)
     const next = line?.nextElementSibling ?? line?.previousElementSibling
     ;(next?.querySelector('input') ?? title.current)?.focus()
-    const rest = list.data?.rows.filter(({ code }) => code !== booking.code) ?? []
-    client.setQueryData<Page<BookingLine>>(LIST, (now) => now && { ...now, rows: now.rows.filter(({ code }) => code !== booking.code) })
-    if (rest.length === 0) void client.invalidateQueries({ queryKey: LIST })
+    const others = ({ code }: BookingLine) => code !== booking.code
+    client.setQueryData(LIST.queryKey, (now) => now && { ...now, pages: now.pages.map((page) => ({ ...page, rows: page.rows.filter(others) })) })
+    // A page that is on its way would bring the line back with it: it was added to the lines of before.
+    if (!rows.some(others) || client.isFetching({ queryKey: LIST.queryKey })) void client.invalidateQueries({ queryKey: LIST.queryKey })
   }
-  const rows = list.data?.rows ?? []
   if (list.isPending) return <Loading on="cream" />
   if (!list.data) return <Problem query={list} quiet />
   return (
@@ -45,7 +46,7 @@ export function PaperNumbers({ today }: { today: Day }) {
       </h2>
       <Stale query={list} />
       {rows.length === 0 ? (
-        <p>{list.data.next ? 'These are done. The next ones are on their way.' : 'None. Every paid booking has its invoice number.'}</p>
+        <p>{list.hasNextPage ? 'These are done. The next ones are on their way.' : 'None. Every paid booking has its invoice number.'}</p>
       ) : (
         <>
           <p>These bookings are paid and still need the number of their paper invoice. Enter saves a number and goes on to the next one.</p>
@@ -60,7 +61,7 @@ export function PaperNumbers({ today }: { today: Day }) {
               <Line key={booking.code} booking={booking} date={date} onSaved={saved} />
             ))}
           </ul>
-          {list.data.next && <p className="small">There are more. They come when these are done.</p>}
+          <More query={list} />
         </>
       )}
       <p role="status" className="empty:hidden">

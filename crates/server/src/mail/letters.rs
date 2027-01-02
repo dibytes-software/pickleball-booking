@@ -178,6 +178,9 @@ struct Booking {
     card: Option<(DiscountKind, Money)>,
     /// Closed hours were answered: a new time, money back, or closed with a note.
     answered: bool,
+    /// Once money went back: what came in, and what of it went back. What is between them is on the invoice. Extra
+    /// money that still stands on the To settle list is in neither.
+    sent_back: Option<(Money, Money)>,
 }
 
 async fn booking(
@@ -194,6 +197,10 @@ async fn booking(
              (select d.token from door_code d where d.booking_id = b.id and d.replaced_at is null) as door,
              (select bool_and(t.closed_at is not null) from to_settle t
               where t.booking_id = b.id and t.why = 'closed_court') as answered,
+             (select coalesce(sum(least(p.amount_due + p.refunded_total, coalesce(p.amount_arrived, p.amount_due))), 0)
+              from payment p where p.booking_id = b.id and p.decision = 'approved') as "came!",
+             (select coalesce(sum(p.refunded_total), 0) from payment p
+              where p.booking_id = b.id and p.decision = 'approved') as "went!",
              exists (select from email e where e.id = $2 and e.staff_id is null and e.to_address is distinct from b.email) as "moved!"
            from booking b where b.id = $1"#,
         id,
@@ -217,6 +224,7 @@ async fn booking(
             .filter(|_| b.card_seen_at.is_none())
             .map(|kind| (kind, without_card)),
         answered: b.answered.unwrap_or(false),
+        sent_back: (b.went > Money::ZERO).then_some((b.came, b.went)),
         line,
     }))
 }
@@ -389,14 +397,17 @@ impl Writer<'_> {
                 words::pesos(more)
             ))
         });
-        let facts = Piece::Facts(vec![
-            ("Name", b.line.name.clone()),
-            ("Paid", words::pesos(b.line.total)),
-        ]);
+        // The invoice is over what is left of it, and without the second sum the two would look like a mistake.
+        let paid = b.sent_back.map_or(b.line.total, |(came, _)| came);
+        let mut facts = vec![("Name", b.line.name.clone()), ("Paid", words::pesos(paid))];
+        facts.extend(
+            b.sent_back
+                .map(|(_, went)| ("Sent back", words::pesos(went))),
+        );
         let first = [
             say("Show this QR code at the door. The booking code does the same."),
             b.at_the_door(),
-            facts,
+            Piece::Facts(facts),
         ];
         sheet(
             format!("{} is yours", b.line.slot.court),

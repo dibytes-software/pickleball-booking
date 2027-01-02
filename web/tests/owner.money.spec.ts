@@ -46,6 +46,54 @@ test('missing paper numbers are typed one after the other with the keyboard', as
   expect(api.called('POST /api/staff/bookings/KT7-42Q/paper-number')[0].postDataJSON()).toEqual({ number: '000124', date: '2027-03-02' })
 })
 
+test('staff begin with a later missing number, and saving it keeps the lines before it', async ({ page, api }) => {
+  clerk(api)
+    .on('GET /api/staff/paper-missing', (request) =>
+      request.url().endsWith('?after=50')
+        ? { rows: [line('Leo Cruz', '2027-03-03', 8, { code: 'LC8-2PX' }), line('Mia Santos', '2027-03-03', 9, { code: 'MS4-7KD' })], next: null }
+        : { rows: [line('Ana Reyes', '2027-03-03', 7)], next: '50' },
+    )
+    .on('POST /api/staff/bookings/LC8-2PX/paper-number', {})
+  await page.goto('/staff/money')
+  await page.getByRole('button', { name: 'Show 50 more' }).click()
+  const leo = page.getByLabel(/^Paper number for Leo Cruz/)
+  await leo.fill('000125')
+  await leo.press('Enter')
+  await expect(page.getByLabel(/^Paper number for Mia Santos/)).toBeFocused()
+  await expect(leo).toHaveCount(0)
+  await expect(page.getByLabel(/^Paper number for Ana Reyes/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Show 50 more' })).toHaveCount(0)
+})
+
+test('a line that is saved while more lines are on their way does not come back', async ({ page, api }) => {
+  const ana = line('Ana Reyes', '2027-03-03', 7, { code: 'AR2-9QX' })
+  const leo = line('Leo Cruz', '2027-03-03', 8, { code: 'LC8-2PX' })
+  let arrive = () => {}
+  const late = new Promise<void>((done) => (arrive = done))
+  let saved = false
+  clerk(api)
+    .on('GET /api/staff/paper-missing', async (request) => {
+      if (!request.url().endsWith('?after=50')) return { rows: saved ? [leo] : [ana, leo], next: '50' }
+      await late
+      return { rows: [line('Mia Santos', '2027-03-03', 9, { code: 'MS4-7KD' })], next: null }
+    })
+    .on('POST /api/staff/bookings/AR2-9QX/paper-number', () => {
+      saved = true
+      return {}
+    })
+  await page.goto('/staff/money')
+  const more = page.getByRole('button', { name: 'Show 50 more' })
+  await more.click()
+  const first = page.getByLabel(/^Paper number for Ana Reyes/)
+  await first.fill('000125')
+  await first.press('Enter')
+  await expect(first).toHaveCount(0)
+  arrive()
+  await more.click()
+  await expect(page.getByLabel(/^Paper number for Mia Santos/)).toBeVisible()
+  await expect(first).toHaveCount(0)
+})
+
 test('the day stands in the address, and moving ends at today', async ({ page, api }) => {
   clerk(api)
   await page.goto('/staff/money?day=2030-01-01')

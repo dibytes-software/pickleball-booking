@@ -1,9 +1,10 @@
 //! Emails. A change queues them in its own transaction; the worker writes the words, sends and tries again.
 //!
-//! `letters` has the words and the rule for what is no longer true, `look` the HTML, `send` the way to Resend,
-//! `reports` what Resend tells us afterwards, `alerts` the two emails that nobody's click causes.
+//! `letters` has the words and the rule for what is no longer true, `look` the HTML, `send` the way to Resend, `ask` the
+//! question whether it has an email already, `reports` what Resend tells us afterwards, `alerts` the two emails that nobody's click causes.
 
 mod alerts;
+mod ask;
 mod letters;
 mod look;
 mod reports;

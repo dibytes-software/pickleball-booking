@@ -104,7 +104,7 @@ At UptimeRobot, add an HTTP(s) monitor named `site` for `https://<your address>/
 ### E. Emails
 
 1. Resend, **Domains**, **Add domain**. Enter the lines it shows at the company where you bought your address. Wait for "Verified".
-2. **API keys**, **Create**: permission "Sending access", only this domain. One key for each environment.
+2. **API keys**, **Create**: permission "Sending access", only this domain. One key for each environment. A key with "Full access" would let the app ask whether an email went out already, when a whole day of answers was lost. But whoever gets hold of it can read every email of the account, so it is not worth it.
 3. **Webhooks**, **Add**: `https://<your address>/hooks/resend`, with the events sent, delivered, bounced, complained, failed, suppressed and delivery delayed. Without "sent", an email could go out twice. Copy the signing secret.
 
 ### F. Railway

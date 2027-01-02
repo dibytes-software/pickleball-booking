@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { z } from 'zod'
-import type { Block, BlockHits, BlockLookRequest, BlockRequest, Day, DeskDay, Page } from '@/lib/api'
+import type { Block, BlockHits, BlockLookRequest, BlockRequest, Day, DeskDay } from '@/lib/api'
 import { serverNow } from '@/lib/clock'
 import { addDays, clockHour, dayOf, hourOf, hoursLabel, momentOf, peso, shortDay } from '@/lib/format'
 import { api } from '@/lib/http'
@@ -24,17 +24,16 @@ type Props = { id?: string; day: Day; off: boolean; onClose: () => void }
 export function BlockPanel({ id, ...props }: Props) {
   const today = props.day === dayOf(serverNow())
   const desk = useQuery(deskQuery(today ? undefined : props.day))
-  // ponytail: the first 50 running and coming blocks; ask for one by its id when a venue has more
-  const blocks = useQuery({ queryKey: ['blocks'], queryFn: () => api<Page<Block>>('/api/staff/blocks'), enabled: id !== undefined })
+  const one = useQuery({ queryKey: ['blocks', id], queryFn: () => api<Block>(`/api/staff/blocks/${encodeURIComponent(id!)}`), enabled: id !== undefined })
+  const gone = one.error?.status === 404
   const [done, setDone] = useState<string>()
-  const query = id !== undefined && !blocks.data ? blocks : desk
-  const block = blocks.data?.rows.find((one) => one.id === id)
+  const query = id !== undefined && !one.data ? one : desk
   if (done) return <Done sentence={done} onClose={props.onClose} />
   if (id === undefined && desk.data) return <Make {...props} view={desk.data.day} onDone={setDone} />
-  if (block && desk.data) return <Change {...props} view={desk.data.day} block={block} onDone={setDone} />
+  if (one.data && !gone && desk.data) return <Change {...props} view={desk.data.day} block={one.data} onDone={setDone} />
   return (
     <Panel title={id === undefined ? 'Block courts' : 'Blocked'} onClose={props.onClose}>
-      {query.isPending ? <Loading on="cream" /> : query.isError ? <Problem query={query} /> : <p>This block is over, or somebody removed it.</p>}
+      {gone ? <p>This block is over, or somebody removed it.</p> : query.isPending ? <Loading on="cream" /> : <Problem query={query} />}
       <Button wide onClick={props.onClose}>
         Close
       </Button>

@@ -381,7 +381,7 @@ mod tests {
         let (fake, _) = used_key(&mut kit, Kind::OnlyNotesTheKey).await;
         minutes(&kit, START, 6..120).await;
         assert_eq!(new_words(&fake), [true], "once, with the new words");
-        assert_eq!((fake.asked(), state(&kit).await), (3, "sent".into()));
+        assert_eq!((fake.asked(), state(&kit).await), (4, "sent".into()));
     }
 
     #[sqlx::test(migrations = "../../migrations")]
@@ -420,9 +420,20 @@ mod tests {
     }
 
     #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_57_without_answer_and_report_we_ask_before_sending_new_words(db: sqlx::PgPool) {
+        let mut kit = Kit::venue(db).await;
+        let (fake, _) = used_key(&mut kit, Kind::TakesItAndFails).await;
+        minutes(&kit, START, 6..120).await;
+        assert_eq!(new_words(&fake), [false], "she has it already");
+        assert_eq!(state(&kit).await, "sent");
+    }
+
+    /// The key may not read, so nobody can tell that the first one went out.
+    #[sqlx::test(migrations = "../../migrations")]
     async fn fr_57_accepted_rest_two_emails_when_answer_and_report_are_lost(db: sqlx::PgPool) {
         let mut kit = Kit::venue(db).await;
         let (fake, id) = used_key(&mut kit, Kind::TakesItAndFails).await;
+        fake.set(Kind::MayOnlySend);
         minutes(&kit, START, 6..120).await;
         assert_eq!(new_words(&fake), [false, true]);
         assert_eq!(state(&kit).await, "sent");

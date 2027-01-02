@@ -36,7 +36,8 @@ if (together > MOST_TOGETHER) wrong.push(`all together ${together} bytes, at mos
 
 const inFonts = readdirSync(fonts)
 for (const name of inFonts.filter((file) => !file.endsWith('.txt'))) {
-  if (!inFonts.includes(`${name.split('-')[0]}-OFL.txt`)) wrong.push(`${name}: its licence is not beside it`)
+  const family = name.split('-')[0]
+  if (!inFonts.some((file) => file === `${family}-OFL.txt` || file === `${family}-Apache.txt`)) wrong.push(`${name}: its licence is not beside it`)
   if (!credits.includes(name)) wrong.push(`${name}: not in CREDITS.md`)
 }
 

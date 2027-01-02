@@ -42,7 +42,7 @@ A player books, pays into our GCash, Maya or bank account, and sends the referen
 | The money is there | **Approve.** The email with QR code goes out by itself. |
 | More or less arrived | Change **What arrived** first. Too much: approve, and the rest goes to **To settle**. Too little: **Reject with a reason**, "wrong amount". |
 | The typed number is not the one on the screenshot | **Correct** the number, then look again. |
-| "This reference number was used" | Usually a picture sent twice. Approve only if you are sure, and write why. |
+| "This reference number was used" | It names the earlier bookings and their days. Usually a picture sent twice. Approve only if you are sure, and write why. |
 | No money after some time | **Reject with a reason.** The player reads the reason, and the hours are free again. |
 
 Rejected the wrong one? **Take it back**, right above the next payment. Approved the wrong one? Tell the owner. Only the owner can open the booking and **Reverse the approval**.

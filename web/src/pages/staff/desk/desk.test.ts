@@ -33,18 +33,21 @@ test('how soon play starts', () => {
   expect(slotTime(slot('2027-03-06', 19, 20), NOW)).toBe('Sat 6 Mar, 7\u00a0to\u00a08\u00a0PM')
 })
 
-test('a proof that was used before names each booking once, with its date', () => {
-  expect(reuse([{ what: 'number', code: 'M4P-9RD', day: '2026-12-03' }], NOW)).toEqual([
-    { code: 'M4P-9RD', sentence: 'This reference number was used on 3 Dec.' },
+test('a proof that was used before is said once, with each booking and its date', () => {
+  expect(reuse([
+    { what: 'number', code: 'M4P-9RD', day: '2026-12-03' },
+    { what: 'number', code: 'QW3-7TN', day: '2027-03-01' },
+  ], NOW)).toEqual([
+    { what: 'This reference number was used', bookings: [{ code: 'M4P-9RD', on: '3 Dec' }, { code: 'QW3-7TN', on: '1 Mar' }] },
   ])
   const both = reuse([
     { what: 'number', code: 'M4P-9RD', day: '2025-12-03' },
     { what: 'picture', code: 'M4P-9RD', day: '2025-12-03' },
     { what: 'picture', code: 'QW3-7TN', day: '2027-03-01' },
   ], NOW)
-  expect(both.map(({ sentence }) => sentence)).toEqual([
-    'This reference number and this picture were used on 3 Dec 2025.',
-    'This picture was used on 1 Mar.',
+  expect(both).toEqual([
+    { what: 'This reference number and this picture were used', bookings: [{ code: 'M4P-9RD', on: '3 Dec 2025' }] },
+    { what: 'This picture was used', bookings: [{ code: 'QW3-7TN', on: '1 Mar' }] },
   ])
 })
 

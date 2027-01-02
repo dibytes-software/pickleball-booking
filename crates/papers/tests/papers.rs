@@ -10,7 +10,7 @@ use hayro::{RenderCache, RenderSettings, render};
 use image::{Rgb, RgbaImage};
 use papers::{
     Approvals, Buyer, Company, Corrects, Discount, Line, Money, Paper, PaperError, PaperInvoice,
-    PaperKind, Payment, Seller, pdf, qr_png,
+    PaperKind, Payment, Seller, drawn, pdf, qr_png,
 };
 
 fn money(text: &str) -> Money {
@@ -379,6 +379,27 @@ fn text_of_players_is_never_read_as_markup() {
     assert!(text.contains(&paper.buyer.name), "{text}");
 }
 
+/// To look at; that no letter is missing is a test in pdf.rs.
+fn names() -> Paper {
+    let mut paper = company();
+    paper.buyer.name = "王秀英 山田さくら 김민준 Ana 🎾😀".into();
+    let company = paper.buyer.company.as_mut().unwrap();
+    company.name = "Γιώργος Дмитрий محمد أحمد דוד לוי สมชาย ใจดี प्रिया शर्मा".into();
+    company.address = "রহিম தமிழ் తెలుగు ગુજરાતી ខ្មែរ ລາວ မြန်မာ ქართული አማርኛ".into();
+    paper
+}
+
+#[test]
+fn names_in_other_alphabets_can_be_copied_from_the_pdf() {
+    // The reader that this test uses puts a space where the letters get narrower, as between 山田 and さくら.
+    let all = ["王秀英 山田", "さくら 김민준 Ana 🎾😀", "Дмитрий"];
+    assert_shows(&names(), &all);
+    let mut paper = names();
+    assert!(!drawn(&paper).unwrap().1);
+    paper.buyer.name = "Ana \u{13000}".into();
+    assert!(drawn(&paper).unwrap().1, "no font of ours has hieroglyphs");
+}
+
 #[test]
 fn papers_that_would_be_wrong_are_refused() {
     let wrong = |change: fn(&mut Paper)| {
@@ -436,6 +457,7 @@ fn every_paper_is_one_small_page_and_always_the_same_bytes() {
         ("sample", sample()),
         ("outage", outage()),
         ("full", full),
+        ("names", names()),
     ];
     for (name, paper) in papers {
         let file = pdf(&paper).unwrap();
