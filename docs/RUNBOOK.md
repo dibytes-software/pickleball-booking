@@ -27,7 +27,7 @@ For the owner. The owner does every step here and is the named person for all of
 | Nightly copy and tax archives again | Your computer in the Philippines | The same encrypted files |
 | Emails to players and staff | Resend | Emails of the last 30 days |
 | Alarms | UptimeRobot and Healthchecks.io | Only "alive" and "done" signals |
-| The code and its checks | GitHub | No data and no secrets |
+| The code and its checks | GitHub | No data. One secret: the key that makes versions, see [part 12](#12-the-rules-at-github) |
 
 All accounts are in the owner's name, with the owner's email and a second step. Nobody else owns one.
 
@@ -194,7 +194,7 @@ Every saved change is checked by GitHub. Only when all checks are green does the
 
 1. Read `RELEASE_NOTES.md`. If it says "file with the BIR first", go to [BIR-FILING.md](BIR-FILING.md) and stop here.
 2. Try the change on the test copy: book, pay, approve, check in.
-3. Choose a quiet hour. GitHub, **Actions**, **Put live**, **Run workflow**. Leave the version empty for what is on the test copy now.
+3. Choose a quiet hour. GitHub, **Actions**, **Put live**, **Run workflow**. Leave the version empty for what is on the test copy now. Open the run that appears: it waits for you. **Review deployments**, tick `live`, **Approve and deploy**. Did you not start it yourself? Then **Reject**, and find out who did.
 4. The workflow shows the version that is live now and the one before. Write down the one before.
 5. Railway builds for some minutes. The old version answers until the new one is ready. Service `app`, tab Deployments, must then say "Active". If the tables of only one venue cannot be changed, no venue gets the new version. The log names that venue.
 6. Open the live site and look at one booking.
@@ -205,7 +205,7 @@ A version made trouble. Bookings made in the meantime stay.
 
 **The quick way**, about 2 minutes: Railway, environment `live`, service `app`, tab **Deployments**. At the last good one, three dots, **Rollback**, confirm. Wait for "Active", then open the site.
 
-**Use the other way** when Rollback is not offered, or when you replaced a secret after that version. Rollback also brings back the settings of that day, so the old secret too. GitHub, **Actions**, **Put live**, **Run workflow**, and type the version before.
+**Use the other way** when Rollback is not offered, or when you replaced a secret after that version. Rollback also brings back the settings of that day, so the old secret too. GitHub, **Actions**, **Put live**, **Run workflow**, type the version before, and approve the run as in [part 3](#3-update).
 
 **More than one venue, and back to a version before 1.1.0?** That version knows only the first venue and would show it at every address. First take the addresses of the other venues away: service `app`, **Settings**, **Networking**. Their data stays as it is, and they are back with the next version.
 
@@ -318,6 +318,7 @@ Always in this order: make the new one, enter it at Railway under **Variables**,
 | `METRICS_TOKEN` | Made up | `/metrics` refuses the old one | At once |
 | `COPY_KEY_ID` and `COPY_KEY_SECRET` | Cloudflare, R2, **Manage API tokens** | Within the next hour `hourly-copy` is green | Delete the old token |
 | Key of the computer in the Philippines | The same page, read only. Enter it with `rclone config` | Run `fetch-nightly.ps1` | Delete the old token |
+| `RELEASE_KEY` at GitHub | `bash ops/repository-rules.sh new-key`, see [part 12](#12-the-rules-at-github) | The next change reaches the test copy | The script deletes the old one |
 | `WATCH_…` addresses | Healthchecks.io, make the check again | The check turns green | Delete the old check |
 | `COPY_PUBLIC_KEY` | `age-keygen -pq -o copies-key-2.txt` | Restore the next hourly copy with the new key | Never. **Keep the old key for 10 years**, because it opens the old tax archives |
 | Your passwords and second steps at the companies | Each company's security page | Sign in again | At once |
@@ -507,3 +508,24 @@ Forgot one? Its address says that there is no venue, and the next start writes t
 5. When its owner has written that the download is complete and can be opened: `drop database venue_1a2b3c4d5e`, and delete `nightly` in the folder that you moved.
 
 **Does it go on with this program on a server of its own?** There it is the first venue, and its secrets for signing in were sealed under its name here. So before the first start there, choose one owner and run in its database, with the address of that one: `update staff set role = 'clerk', totp_secret = null where role = 'owner' and email_key is distinct from 'you@example.com';` Then steps 1 to 3 of [part 7](#7-the-owner-is-locked-out). That owner makes the others owners again on the page **Settings**.
+
+## 12. The rules at GitHub
+
+They make sure that nothing goes live which did not pass every check. They are switched on since January 2027.
+
+| What | The rule |
+|---|---|
+| `main` | Changes only by pull request, and only when the check `green` is green. Nobody can push to it, delete it or rewrite it, you neither |
+| `test-copy` and `live` | Only the workflows move them |
+| Versions, the tags such as `v1.4.0` | Only the workflow "Release" makes them |
+| Putting something live | Only from `main`, and only when you have approved that run |
+
+One key may pass these rules, `RELEASE_KEY`. GitHub gives it only to jobs that run from `main`. Nobody can read it, you neither.
+
+**Is a rule missing, or was the repository moved?** In the folder of the project, signed in to `gh` as the administrator: `bash ops/repository-rules.sh`. It puts everything back and ends with three lines that begin with `active`.
+
+**Is a second person allowed to write here?** First write `1` in place of `0` behind `required_approving_review_count` in that script and run it. From then on, each change needs the yes of somebody who did not write it. Without that, this person could change the checks and the program in the same pull request.
+
+**Does "Release" or `test-copy` stop with "Permission denied (publickey)"?** The key is gone. Make a new one: `bash ops/repository-rules.sh new-key`. Then start the red job again.
+
+**In an emergency** you can switch a rule off: GitHub, **Settings**, **Rules**, **Rulesets**. Afterwards run the script.

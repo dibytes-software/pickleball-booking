@@ -65,6 +65,22 @@ weaker_workflows() {
   refuses 'every push' node ops/test/workflow.mjs "$tmp/ci.yml"
   sed "s/event_name != 'schedule'/event_name == 'push'/" .github/workflows/ci.yml > "$tmp/ci.yml"
   refuses 'never reach the test copy' node ops/test/workflow.mjs "$tmp/ci.yml"
+  sed 's/^    needs: \[lint, /    needs: [/' .github/workflows/ci.yml > "$tmp/ci.yml"
+  refuses 'does not wait for: lint' node ops/test/workflow.mjs "$tmp/ci.yml"
+  sed 's/^    if: always()$/    if: success()/' .github/workflows/ci.yml > "$tmp/ci.yml"
+  refuses 'also when a job before it has failed' node ops/test/workflow.mjs "$tmp/ci.yml"
+}
+# $1: how lint ended. $2: whether something of the image has changed. $3: how the image ended
+green() {
+  NEEDS='{"lint":{"result":"'$1'"},"changes":{"result":"success","outputs":{"image":"'$2'"}},"image":{"result":"'$3'"}}' \
+    bash -ec "$(yq .jobs.green.steps[0].run .github/workflows/ci.yml)"
+}
+one_red_job_is_enough() {
+  green success true success
+  green success '' skipped
+  local ended
+  for ended in failure cancelled skipped; do refuses false green "$ended" '' skipped; done
+  for ended in failure cancelled skipped; do refuses false green success true "$ended"; done
 }
 asset_without_a_licence() {
   mkdir -p "$tmp/a/web/public" "$tmp/a/crates/papers"
@@ -94,6 +110,7 @@ check configuration_secret_in_the_code_stops_the_change secret_in_code
 check data_migrations_safe_unsafe_change_is_stopped unsafe_migration
 check "nfr_29_nothing_reaches_the_test_copy_unless_every_job_passed scan_every_change_runs_on_every_change_and_every_week" node ops/test/workflow.mjs
 check "nfr_29_a_red_step_cannot_be_forgiven scan_every_change_cannot_be_switched_off_unseen" weaker_workflows
+check nfr_29_one_red_job_keeps_a_change_out_of_main one_red_job_is_enough
 check nfr_23_every_button_that_the_steps_name_is_in_the_app node ops/test/words.mjs
 check proof_list_does_not_lie node ops/proof.cjs check
 exit $failed
