@@ -493,13 +493,17 @@ async fn nfr_32_made_up_addresses_end_the_emails_that_strangers_cause_and_no_oth
     let mut kit = Kit::venue(db).await;
     let fake = Fake::start(&mut kit).await;
     kit.at("2027-03-02 17:00");
-    for (lost, day, sent) in [(4, "2027-03-03", 2), (1, "2027-03-04", 1)] {
+    for (lost, kind, day, sent) in [
+        (4, "checking", "2027-03-03", 2),
+        (1, "not_accepted", "2027-03-04", 1),
+    ] {
         sqlx::query(
             "insert into email (id, kind, state, created_at, sent_at)
-               select gen_random_uuid(), 'checking', 'did_not_arrive', t, t
+               select gen_random_uuid(), $2, 'did_not_arrive', t, t
                from generate_series(1, $1), (values (timestamptz '2027-03-02 12:00+08')) at(t)",
         )
         .bind(lost)
+        .bind(kind)
         .execute(&kit.admin)
         .await
         .expect("lost");
@@ -510,6 +514,30 @@ async fn nfr_32_made_up_addresses_end_the_emails_that_strangers_cause_and_no_oth
         let before = fake.sent().len();
         send_all(&kit).await;
         assert_eq!(fake.sent().len() - before, sent, "{lost} more were lost");
+    }
+    // A clerk rejects two proofs. Only one address has worked before.
+    for (first, day, sent) in [
+        ("delivered", "2027-03-05", 1),
+        ("not_sent", "2027-03-06", 0),
+    ] {
+        let hour = format!("{day} 19:00");
+        let booking = booked(&kit, "rejected", "Ana Cruz", 2, &[&hour]).await;
+        let id = queued(&kit, letter("checking", booking)).await;
+        sqlx::query("update email set state = $2, next_try_at = null where id = $1")
+            .bind(id)
+            .bind(first)
+            .execute(&kit.admin)
+            .await
+            .expect("first email");
+        let data = json!({"reason": "no_money", "note": null});
+        let rejection = Letter {
+            data,
+            ..letter("not_accepted", booking)
+        };
+        queued(&kit, rejection).await;
+        let before = fake.sent().len();
+        send_all(&kit).await;
+        assert_eq!(fake.sent().len() - before, sent, "the first was {first}");
     }
 }
 
