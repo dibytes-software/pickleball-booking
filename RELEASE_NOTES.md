@@ -2,6 +2,17 @@
 
 For the owner, in plain words, the newest version on top. Read it before you press "Put live". A version that needs new papers first says **File with the BIR first**; then go to [docs/BIR-FILING.md](docs/BIR-FILING.md#before-a-major-change) and wait with it.
 
+## v1.1.0, not live yet
+
+**File with the BIR first:** nothing beyond the first filing below, as long as there is one venue. Before a second venue sends its first emailed invoice, that venue files its own papers, and questions 14 and 15 in [the list for the accountant](docs/accountant-questions-2.md) need an answer.
+
+One installation can now serve many venues.
+
+- **Your venue stays as it is:** same address, same bookings, same people, same numbers.
+- **Each further venue has its own** web address, courts, hours, prices, staff, bookings, payment accounts, BIR details, invoice numbers, log, emails and copies. No venue can see or change anything of another. Each one's data lies in a database of its own.
+- **You add a venue with one command.** The steps are in the [runbook, part 11](docs/RUNBOOK.md#11-more-than-one-venue), together with restoring one venue alone and saying goodbye to one.
+- **What it does not do:** venues do not sign up or pay you by themselves, and no page shows numbers over all venues.
+
 ## v1.0.6, not live yet
 
 **File with the BIR first:** nothing beyond the first filing below. An email address that your staff only take away, without a new one, now stops its link and QR code too, and no email that still waits goes there.

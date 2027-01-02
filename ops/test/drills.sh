@@ -155,6 +155,39 @@ login_of_the_app_is_weak() {
   done
 }
 
+start_again() {
+  local old
+  old=$(cat "$out/app.pid")
+  kill "$old"
+  wait_for eval "! kill -0 $old 2> /dev/null"
+  bash ops/test/start-app.sh "$program" "$out"
+}
+# The commands of "C. Restore one venue", as the owner types them. The other venue answers all the time and keeps its books.
+one_venue_comes_back_alone() {
+  local at=http://north.localhost:$PORT venue its hour commands
+  "$program" add-venue --address "$at" --name Dana --email dana@example.com | grep "$at/staff/password"
+  venue=$(ask 'select database from other_venue')
+  its=$(database "$venue")
+  start_again
+  copied() { [ "$(psql "$its" -At -c "select count(*) from copy_made where kind = 'hourly'")" -ge 1 ]; }
+  wait_for copied
+  hour=$(rclone lsf "copies:pickleball/$venue/hourly" --dirs-only | sort | tail -1)
+  rclone copy "copies:pickleball/$venue/hourly/$hour" "$tmp/one-venue"
+  psql "$its" -qc "update staff set name = 'Lost' where name = 'Dana'"
+  books booking "$out/books-before.tsv"
+  commands=$(node ops/test/runbook.mjs "C. Restore one venue" bash 'postgresql://…/railway' "$DATABASE_OWNER_URL" \
+    'postgresql://…' "${DATABASE_OWNER_URL%/*}" venue_north_example_ph "$venue" before_north_example_ph before_north \
+    '~/copy' "$tmp/one-venue" /path/to/copies-key.txt "$tmp/key")
+  bash -euo pipefail -c "$commands"
+  curl -sf "$PUBLIC_URL/readyz" | grep '^ready'
+  start_again
+  [ "$(psql "$its" -At -c 'select name from staff')" = Dana ]
+  [ "$(psql "$(database before_north)" -At -c 'select name from staff')" = Lost ]
+  curl -sf -H "host: ${at#http://}" "$PUBLIC_URL/api/venue" > /dev/null
+  books booking "$out/books-after.tsv"
+  diff "$out/books-before.tsv" "$out/books-after.tsv"
+}
+
 check data_derived_reconciles_every_copy_agrees_with_the_database checks_agree
 check "data_restore_drill_hourly_copy_gives_the_same_books sc_9_a_lost_database_comes_back_from_the_hourly_copy nfr_31_restore_with_the_commands_of_the_runbook" hourly_copy_restores
 check data_restore_drill_app_starts_from_the_hourly_copy app_starts_from_it
@@ -165,6 +198,7 @@ check "data_copy_philippines_a_night_without_a_copy_is_reported watch_3_a_night_
 check "nfr_10_a_changed_tax_archive_is_reported_and_kept data_derived_reconciles_a_changed_tax_archive_is_found" changed_archive_is_reported
 check data_derived_reconciles_a_damaged_copy_is_found damaged_copy_is_found
 check threat_database_attack_the_login_of_the_app_cannot_destroy_records login_of_the_app_is_weak
+check "fr_63_one_venue_comes_back_alone nfr_32_one_venue_comes_back_alone" one_venue_comes_back_alone
 check watch_2_without_an_hourly_copy_there_is_no_signal no_copy_no_signal
 close_the_venue
 docker rm -f storage > /dev/null

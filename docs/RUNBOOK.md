@@ -48,6 +48,8 @@ All accounts are in the owner's name, with the owner's email and a second step. 
 | `emails` or `nightly-check` is late | The app is not working in the background | Service `app`, tab Logs. Then Deployments, three dots, Restart. |
 | `nightly-check` failed | A log entry was changed, a copy differs, or a paid booking has no email | Service `app`, tab Logs, search `nightly`. The lines say which of the three. After a restore, look at [After every restore](#after-every-restore), step 4, first. Otherwise a changed log entry means that somebody reached the database: treat it as [a leak](PRIVACY-STEPS.md#a-leak). |
 
+**More than one venue?** Each alarm stands for all of them, and the line in the log says which one it is: `"venue":"venue_…"`. A line without that belongs to the first venue.
+
 Write down every alarm in one list: when, what, what you did.
 
 ## 2. First installation
@@ -204,6 +206,8 @@ A version made trouble. Bookings made in the meantime stay.
 
 **Use the other way** when Rollback is not offered, or when you replaced a secret after that version. Rollback also brings back the settings of that day, so the old secret too. GitHub, **Actions**, **Put live**, **Run workflow**, and type the version before.
 
+**More than one venue, and back to a version before 1.1.0?** That version knows only the first venue and would show it at every address. First take the addresses of the other venues away: service `app`, **Settings**, **Networking**. Their data stays as it is, and they are back with the next version.
+
 Then write down what was wrong and tell the person who changes the code. The next "Put live" would bring the same trouble again.
 
 ## 5. Restore
@@ -215,6 +219,8 @@ Then write down what was wrong and tell the person who changes the code. The nex
 | All of Railway is gone for longer than you can wait | [B. From a copy](#b-from-a-copy), at another company | 1 hour, or 1 day from the computer in the Philippines |
 
 First: tell staff to use the paper booklet, and write down the time.
+
+**More than one venue?** Way A brings all of them back to that minute, and way B only one. Do "After every restore" for each venue that went back. To bring back a single venue and leave the others alone, see [part 11 C](#c-restore-one-venue).
 
 ### A. To a chosen minute
 
@@ -403,3 +409,61 @@ The command for NFR-19, in PowerShell, with the address of the test copy:
 ```powershell
 1..30 | ForEach-Object { try { Invoke-WebRequest 'https://test.example.ph/api/staff/sign-in' -Method Post -Headers @{ 'X-Real-IP' = "198.51.100.$_" } -UseBasicParsing | Out-Null } catch { [int]$_.Exception.Response.StatusCode } }
 ```
+
+## 11. More than one venue
+
+One installation serves many venues. Each has its own address and its own database, and begins as empty as the first one did. What they share: the program, the bill at Railway, the address that emails come from, the storage, the key that opens the copies, and the alarms.
+
+**Before a venue of somebody else begins:** ask your accountant questions 14 and 15 in [accountant-questions-2.md](accountant-questions-2.md), and sign an agreement with that venue. You keep the data of its players for it, and the Data Privacy Act wants that in writing. You hold the key to its copies too. The venue needs its own BIR certificate and permit before its first emailed invoice.
+
+### A. Add a venue
+
+1. Choose its address, such as `https://north.example.ph`. Railway, service `app`, **Settings**, **Networking**, **Custom domain**: enter it, and the line it shows at the company where the address was bought. Railway's Hobby plan allows 2 own addresses for a service, the Pro plan 20.
+2. `railway link`, choose the project, the environment and `app`. Then `railway ssh`, and with your words:
+
+   ```bash
+   pickleball-booking add-venue --address https://north.example.ph --name "Name of its owner" --email owner@example.com
+   ```
+
+   It makes the database and prints a link, once. Was it cut off, or is the link lost? Run it again: it finishes what is missing and changes nothing else. The address cannot be changed later, so look at it twice.
+3. Service `app`, **Deployments**, three dots, **Restart**. The new venue opens with that.
+4. Open its address. It must say "Booking is not open yet". Open the first venue too.
+5. Give the link to the owner of the venue. It is valid for 3 days. The page **Set up** leads through the rest.
+6. The next morning: the folder `venue_…` is on the computer in the Philippines too. `fetch-nightly.ps1` finds it by itself. It has to be the one from version 1.1.0 or newer.
+
+About 5 venues fit into the database as it is set up. Before the sixth, ask the person who changes the code ([#176](https://github.com/Jss-on/pickleball-booking/issues/176)).
+
+### B. A command for one venue
+
+`owner`, `after-restore` and `check` mean the first venue. For another one, add its address: `pickleball-booking owner --venue https://north.example.ph --name … --email …`. SQL for it goes into its own database `venue_…`, not into the first one. `migrate` always does all of them.
+
+### C. Restore one venue
+
+The others go on without a break, except for the two restarts.
+
+1. Get the copy as in [5 B](#b-from-a-copy), steps 1 to 3. Its copies are in a folder with its name: `copies:pickleball-live/venue_north_example_ph/hourly`.
+2. Give `postgres` **Public access** for this hour. Its address is in `DATABASE_PUBLIC_URL` and ends with the name of the first database, `/railway`. Make an empty database beside it and load the copy:
+
+   ```bash
+   psql "postgresql://…/railway" -c "create database restored"
+   bash ops/restore.sh ~/copy /path/to/copies-key.txt "postgresql://…/restored"
+   ```
+3. It said `RESTORED`? Then let it take the place of the old one, which stays under another name:
+
+   ```bash
+   psql "postgresql://…/railway" -c "alter database venue_north_example_ph with allow_connections false"
+   psql "postgresql://…/railway" -c "select pg_terminate_backend(pid, 5000) from pg_stat_activity where datname = 'venue_north_example_ph'"
+   psql "postgresql://…/railway" -c "alter database venue_north_example_ph rename to before_north_example_ph"
+   psql "postgresql://…/railway" -c "alter database restored rename to venue_north_example_ph"
+   ```
+4. Service `app`: **Redeploy**. That brings the tables up to date and opens the venue.
+5. Do [5 B](#b-from-a-copy), step 6, and [After every restore](#after-every-restore), with `--venue` in the command.
+6. After a week without trouble: `drop database before_north_example_ph`.
+
+### D. A venue leaves
+
+1. Its owner does steps 1, 2, 4 and 5 of [Closing down](#9-closing-down). The file of "Download everything" is theirs, and so is the duty to keep the tax records for 10 years.
+2. Take its address away: service `app`, **Settings**, **Networking**.
+3. In the first database, `postgres`, tab **Data**, **Query**: `delete from other_venue where address = 'https://north.example.ph';` It must say that 1 row was changed. Then restart `app`. From now on nothing is written for this venue.
+4. On the computer in the Philippines, move its folder `venue_…` out of the folder with the copies, or the alarm `nightly-copy` comes every morning.
+5. When its owner has written that the download is complete and can be opened: `drop database venue_north_example_ph`, and delete its folders `hourly` and `nightly` at Cloudflare and on that computer. The tax archive at Cloudflare stays until its lock ends.

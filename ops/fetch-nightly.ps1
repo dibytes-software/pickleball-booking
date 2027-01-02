@@ -1,4 +1,4 @@
-# Brings the nightly copy and the tax archives to this computer in the Philippines (NFR-10).
+# Brings the nightly copies and the tax archives of every venue to this computer in the Philippines (NFR-10).
 # The files stay encrypted. The key that opens them must not be on this computer.
 #
 #   .\fetch-nightly.ps1 -Install     once, as administrator: runs this every day at 6 AM, or as soon as the computer is on
@@ -25,9 +25,18 @@ if ($Install) {
 
 $my = Get-Content -Raw $Settings | ConvertFrom-Json
 
-function Copy-FromStorage([string]$Kind, [string[]]$Options) {
-    & rclone copy "$($my.storage)/$Kind" (Join-Path $my.folder $Kind) @Options
-    if ($LASTEXITCODE -ne 0) { throw "rclone could not fetch $Kind" }
+# The Philippines are 8 hours ahead of world time all year.
+$lastNight = [DateTime]::UtcNow.AddHours(8).ToString('yyyy-MM-dd')
+
+function Copy-FromStorage([string]$From, [string]$To, [string[]]$Options) {
+    & rclone copy $From $To @Options
+    if ($LASTEXITCODE -ne 0) { throw "rclone could not fetch $From" }
+}
+
+function Get-Folders([string]$At) {
+    $found = & rclone lsf $At --dirs-only
+    if ($LASTEXITCODE -ne 0) { throw "rclone could not look into $At" }
+    $found | ForEach-Object { $_.TrimEnd('/') }
 }
 
 # Every file that about.json names is there and has the right check sum.
@@ -41,21 +50,20 @@ function Test-Copy([string]$Folder) {
     }
 }
 
-try {
+# One venue, from its place in the storage to its folder here.
+function Update-Venue([string]$From, [string]$To) {
     # A night that is here already stays as it is, so whoever has the keys of the storage cannot spoil it. Not --immutable:
     # after a restore the app may write a night again, and that is no reason to report every morning that nothing is done.
-    Copy-FromStorage 'nightly' @('--ignore-existing')
+    $nights = Join-Path $To 'nightly'
+    Copy-FromStorage "$From/nightly" $nights @('--ignore-existing')
     # An archive that is here already is never written over, even if the one in the storage changed.
-    if (& rclone lsf $my.storage --dirs-only | Where-Object { $_ -eq 'tax_archive/' }) {
-        Copy-FromStorage 'tax_archive' @('--immutable')
+    $archives = Join-Path $To 'tax_archive'
+    if (@(Get-Folders $From) -contains 'tax_archive') {
+        Copy-FromStorage "$From/tax_archive" $archives @('--immutable')
     }
-    # The Philippines are 8 hours ahead of world time all year.
-    $lastNight = [DateTime]::UtcNow.AddHours(8).ToString('yyyy-MM-dd')
-    $nights = Join-Path $my.folder 'nightly'
     # Somebody may have put nights that are still to come into the storage. If they stayed, the real ones would not be fetched.
     Get-ChildItem -Directory $nights | Where-Object { $_.Name -match '^\d{4}-\d\d-\d\d$' -and $_.Name -gt $lastNight } | Remove-Item -Recurse
     Test-Copy (Join-Path $nights $lastNight)
-    $archives = Join-Path $my.folder 'tax_archive'
     if (Test-Path $archives) {
         $months = @(Get-ChildItem -Directory $archives | Sort-Object Name)
         if (-not $CheckAll) { $months = @($months | Select-Object -Last 1) }
@@ -68,11 +76,26 @@ try {
     # back further than 14 nights, and hold data of people who have been deleted since.
     $firstNight = ([DateTime]$lastNight).AddDays(1 - $nightsKept).ToString('yyyy-MM-dd')
     Get-ChildItem -Directory $nights | Where-Object { $_.Name -match '^\d{4}-\d\d-\d\d$' -and $_.Name -lt $firstNight } | Remove-Item -Recurse
+}
+
+# The first venue lies at the top, each other one in a folder with its name. One that is here but no longer in the storage
+# is looked for too, so that nobody can make it disappear without a message. Trouble at one does not keep the others away.
+$trouble = @()
+$others = @()
+try {
+    $others = @(@(Get-Folders $my.storage) + @(Get-ChildItem -Directory $my.folder -ErrorAction SilentlyContinue | ForEach-Object { $_.Name }) |
+        Where-Object { $_ -cmatch '^venue_[a-z0-9_]+$' } | Sort-Object -Unique)
+} catch { $trouble += "$_" }
+try { Update-Venue $my.storage $my.folder } catch { $trouble += "$_" }
+foreach ($venue in $others) {
+    try { Update-Venue "$($my.storage)/$venue" (Join-Path $my.folder $venue) } catch { $trouble += "${venue}: $_" }
+}
+if ($trouble) {
+    $address = "$($my.watcher)/fail"
+    $result = "NOT DONE: $($trouble -join '; ')"
+} else {
     $address = $my.watcher
     $result = "The copy of $lastNight is here and complete."
-} catch {
-    $address = "$($my.watcher)/fail"
-    $result = "NOT DONE: $_"
 }
 $result
 "$([DateTime]::Now.ToString('yyyy-MM-dd HH:mm'))  $result" | Out-File -Append -Encoding utf8 (Join-Path $my.folder 'fetch-nightly.log')

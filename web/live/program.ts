@@ -11,12 +11,14 @@ export const standIns = process.env.RESEND_URL ?? 'http://localhost:8025'
 export type Mail = {
   id: string
   at: string
+  from: string
   to: string[]
   subject: string
   reply_to?: string
   html?: string
   text?: string
   attachments?: { filename: string; content: string }[]
+  tags: { name: string; value: string }[]
 }
 export type Signal = { name: string; ok: boolean; at: string }
 
@@ -53,7 +55,8 @@ export const switchMail = (on: boolean) => ask(`${standIns}/${on ? 'up' : 'down'
 export async function report(mail: Mail, type: 'email.delivered' | 'email.bounced') {
   const id = randomUUID()
   const at = String(Math.floor(Date.parse(await programTime()) / 1000))
-  const body = JSON.stringify({ type, data: { email_id: mail.id } })
+  const tags = Object.fromEntries(mail.tags.map(({ name, value }) => [name, value]))
+  const body = JSON.stringify({ type, data: { email_id: mail.id, tags } })
   const signature = createHmac('sha256', Buffer.from('bWFkZS11cC1mb3ItdGVzdHM=', 'base64')).update(`${id}.${at}.${body}`).digest('base64')
   const headers = { 'content-type': 'application/json', 'svix-id': id, 'svix-timestamp': at, 'svix-signature': `v1,${signature}` }
   const answer = await fetch(`${app}/hooks/resend`, { method: 'POST', headers, body })
@@ -127,6 +130,11 @@ const psql = (database: string, ...what: string[]) => execFileSync('psql', [data
 
 /** Runs SQL as the owner of the tables, for what no page can do, and gives what psql prints: values apart by |. */
 export const sql = (text: string, database = DATABASE) => psql(database, '-c', text)
+/** The address of another database beside the first one: `sql('select 1', otherDatabase('venue_second_example'))`. */
+export const otherDatabase = (name: string) => DATABASE.replace(/[^/]+$/, name)
+/** Puts the test venue of venue.sql into a database that has nothing but its tables. */
+export const fillVenue = (database: string) =>
+  execFileSync('psql', [database, '-qv', 'ON_ERROR_STOP=1', '-f', 'web/live/venue.sql'], { cwd: root, stdio: 'pipe' })
 /** Waits until PostgreSQL takes questions, after a start. */
 export const answers = (database = DATABASE) => expect(() => sql('select 1', database)).toPass({ timeout: 30_000 })
 /** Notes what the database knows about people, before the clean-up of a later day or a new system takes it away.

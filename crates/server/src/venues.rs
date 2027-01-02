@@ -56,6 +56,7 @@ pub async fn open(settings: Settings) -> Result<Vec<App>, Failed> {
         let login = login.clone().database(&other.database);
         apps.push(App {
             name: other.database.into(),
+            clock: apps[0].clock.clone(),
             ..app(login, settings)
         });
     }

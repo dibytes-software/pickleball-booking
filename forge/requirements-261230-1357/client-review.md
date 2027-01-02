@@ -1,6 +1,6 @@
 # Client review — pickleball court booking
 
-Revision: 18 · 2026-12-31 · Status: APPROVED by the owner up to revision 17; the six answers of revision 18 were decided for the owner, at their request
+Revision: 19 · 2027-01-02 · Status: APPROVED by the owner up to revision 17; the six answers of revision 18 were decided for the owner, at their request; in revision 19 the owner asked for several venues, and how that works was decided for them
 Approval: 30 December 2026, by the owner, with the answer to A-120 given in the same dialog. Revision 17 changes only the look, which the owner chose. The owner saw the new drawings and started the build on 31 December 2026 without asking for a change. Revision 18 holds six answers to questions from the build. The owner left them to Forge on 31 December 2026 ("Decide it for me") and can change each one.
 
 Names (Ana, Ben, Carla) and the ₱400 price are invented examples, not facts about your venue.
@@ -68,10 +68,15 @@ States: open · confirmed · excluded · not-applicable · deferred
 ### Purpose, scope and feasibility
 | ID | What I heard, assume, or need to know | Why it matters if wrong | Basis | State / owner response | Linked |
 |---|---|---|---|---|---|
-| A-1 | This is for one venue that you run, with several courts. | Several branches need separate calendars, staff and tax details. Selling it to other venues is a much bigger product with extra BIR duties. | Forge guess | confirmed (owner, rev 3) | US-1, SC-1 |
+| A-1 | This is for one venue that you run, with several courts. Replaced by A-127 in revision 19. | Several branches need separate calendars, staff and tax details. Selling it to other venues is a much bigger product with extra BIR duties. | Forge guess | confirmed (owner, rev 3) | US-1, SC-1 |
 | A-2 | First release: online court booking, payment review, walk-ins, door check-in and invoices. No rental, open play, memberships, lessons or tournaments. | Extra features cost time before launch. | owner | confirmed (owner, rev 9) | all |
 | A-3 | Ninety days after opening, success means: no court sold twice; nine out of ten payments checked within 10 minutes in opening hours; no paid booking without a valid invoice at month end; more than half of bookings made by players online. The app shows you these four numbers. | I could build the wrong thing well. | owner | confirmed (owner, rev 13) | SC-3, SC-8 |
 | A-4 | You want to open in 1–2 months, so around February 2027. | Release one must stay small, and paper invoices must work on opening day. | owner | confirmed (owner, rev 4) | SC-7, SC-14 |
+| A-127 | One installation serves many venues. Each has its own web address and its own database, with the same tables. What exists today stays as it is, as the first venue. | With all venues in one database, a single forgotten condition in one of 466 questions would show one venue the players of another. | owner ("make this multitenant"); the way: Forge | decided for the owner (rev 19) | SC-16 |
+| A-128 | Each venue is its own seller towards the BIR: its own TIN, certificate, permit and invoice numbers, and its own owner. Nobody sees numbers over all venues together. | A venue of another company cannot use your permit. | Forge proposal, for the accountant to check | decided for the owner (rev 19) | SC-14, SC-16 |
+| A-129 | You add a venue with one command, and it opens after the next start of the app. There is no page where venues sign up or pay you. | A page for that is a product of its own, and nobody needs it for a few venues. | Forge proposal | decided for the owner (rev 19) | SC-16 |
+| A-130 | All venues send emails from one address, each under its own name, and answers go to the venue. They share one hosting bill, one storage with a folder for each, and one key for the copies, which you keep. | A mail domain and a storage for each venue cost money and time each time. | Forge proposal | decided for the owner (rev 19) | SC-9, SC-16 |
+| A-131 | One alarm stands for all venues. The log says which one it is. Running several venues may cost more than one; about 5 fit into what is set up today. | Alarms for each venue would be set up by hand each time. | Forge proposal | decided for the owner (rev 19) | SC-9, SC-16 |
 | A-66 | Running the app may cost ₱1,500–5,000 a month. | Decides hosting and spare copies. | owner | confirmed (owner, rev 6) | SC-9 |
 
 ### People and access
@@ -246,6 +251,7 @@ States: open · confirmed · excluded · not-applicable · deferred
 - US-8 — As the owner, I want every paid booking to get a proper BIR invoice by email so I am safe in a tax check.
 - US-9 — As the owner, I want to hear when something breaks and get my records back.
 - US-10 — As a senior or PWD player, I want my legal discount applied when I book so I pay the right amount.
+- US-11 — As the person who looks after the app, I want to add a venue with one command, and be sure that no venue sees another one.
 
 ## 4. Scenarios
 
@@ -350,6 +356,16 @@ Later: a major change to the app → file again before using it.
 
 Goes wrong: a player never answers → the booking stays on a "to settle" list until someone closes it.
 
+### SC-16 — A second venue joins · US-11 · A-127 to A-131
+1. Dana opens a venue in another town and wants the same app. Carla's nephew Jun, who looks after the app, points the address of the new venue at it and runs one command with that address and Dana's name and email → it prints a link for Dana, once.
+2. Jun starts the program again → the new address shows "Booking is not open yet". Carla's venue goes on as before.
+3. Dana opens the link, sets a password, connects an authenticator app and sets up courts, hours, prices, accounts and staff → players book at Dana's address.
+4. Ana books Court 2 at 7 PM at Dana's venue while Leo has Court 2 at 7 PM at Carla's → both are right. Each gets an email in the name of the venue. Each venue's first invoice has its own number 1, from its own BIR certificate.
+5. Ben works for Carla and opens Dana's address → he is a stranger there and sees only what every player sees.
+
+Goes wrong: the copies of one venue fail → the alarm for the copies comes, and the log names the venue.
+Later: Dana leaves → Dana downloads everything, and Jun takes the address and the database away. Nobody else notices.
+
 ### Who does what, from hold to door
 
 ```mermaid
@@ -407,3 +423,4 @@ flowchart TB
 - Rev 16 (2026-12-30): you said yes to all 27 small rules (A-93 to A-119) and to each of the 16 rules from the law. The legal discount, the card check and the passwords needed a second question (A-28, A-59, A-64). For the discount you first chose "only at the counter"; after I read the government's circular for online orders, you chose online with the card checked at the counter. The same circular added A-120, where you decided that only the senior citizen card counts, and one line to question 4 for your accountant. You approved this revision as final.
 - Rev 17 (2026-12-31): you replaced the look "Floodlights" by your own design system "Baize" and asked for new drawings (A-31). What you will notice: a chosen hour is cream instead of lime. Your photo is a smaller print, next to your name card. "Urgent", a warning and "reject" are words with a heavier border, because Baize has no red and no icons. While a payment is checked the player sees an envelope, and after approval a letter with the QR code. The drawings now also show the price of an hour before the player chooses, and no longer offer hours that have begun, both as agreed before. Steps, rules, prices and emails are unchanged. You saw the new drawings and started the build on 31 December 2026 without asking for a change.
 - Rev 18 (2026-12-31): the build ended with six questions, and you wrote "Decide it for me". Added A-121 to A-126: a limit for hours that wait for your clerk, a missing card after goodwill, the apostrophe in spreadsheet files, 60 seconds for two copies, a new private link after a corrected address, and a code for the list of discount sales. Nothing else changed.
+- Rev 19 (2027-01-02): you asked for several venues ("make this multitenant"). A-1 is replaced by A-127. Added A-127 to A-131: a database and an address for each venue, each one its own seller towards the BIR, one command to add one, shared mail address, storage and alarms. If a venue belongs to somebody else, you supply invoicing software to another business and handle the data of its players for it. Both need papers: questions 14 and 15 for your accountant, and an agreement with that venue. New scenario SC-16: a second venue joins. Nothing changes for the first one.

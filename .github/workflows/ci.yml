@@ -155,7 +155,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services: *db
-    strategy: { fail-fast: false, matrix: { part: [player, scenarios, clerk, queue, door, changes, papers, owner, access, books, month, design, privacy] } }
+    strategy: { fail-fast: false, matrix: { part: [player, scenarios, clerk, queue, door, changes, papers, owner, access, books, month, design, privacy, venues] } }
     defaults: { run: { working-directory: web } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

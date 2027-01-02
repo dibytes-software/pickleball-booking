@@ -5,7 +5,7 @@ use axum::http::Method;
 use axum::response::Response;
 use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};
-use sqlx::PgPool;
+use sqlx::{ConnectOptions, PgPool};
 use uuid::Uuid;
 
 use super::*;

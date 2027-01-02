@@ -1,0 +1,40 @@
+# A database for each venue
+
+Status: decided for the owner on 2 January 2027, after they asked for several venues (A-127 to A-131)
+
+**In short:** to let one installation serve many venues, we give each venue its own PostgreSQL database and its own web address, and neglect one shared set of tables with a venue number in each row, a schema for each venue, and an installation for each venue. That keeps venues apart by construction and leaves every existing query and row as it is. We accept that the number of venues is limited by database connections, and that a new venue opens with a restart.
+
+## What had to be true
+
+1. Nobody at one venue can see or change anything of another, not even through a mistake in one query.
+2. Each venue is its own seller for the BIR: numbers without gaps, a log that nobody can change, its own records for 10 years.
+3. What the first venue has entered stays as it is.
+4. A venue can leave with all its data, and can be restored alone.
+5. One person can run it.
+
+## What was compared
+
+| Way | For | Against |
+|---|---|---|
+| **A database for each venue** (chosen) | A connection cannot read another database. 466 checked queries, number series, log chain, copies, restore and leaving work without a change. Nothing has to be moved | Connections for each venue; changes to tables run once for each |
+| A venue number in each row, with row security | One set of connections, good for thousands of venues | Every table, key and query changes. One wrong setting opens all venues at once. Copies, restore, the log chain and "Download everything" have to be taken apart by venue |
+| A schema for each venue | One database | Functions and triggers name the schema `public`. Which schema counts hangs on a setting of each connection, and a wrong one shows another venue |
+| An installation for each venue | Nothing to build | A bill, settings, alarms and updates for each. It is not one app for many venues |
+
+The address decides which venue answers, not a part of the path such as `/north/…`. So a browser itself keeps the sign-in of two venues apart, and links, QR codes and the check against forged requests stay as they were.
+
+## Consequences
+
+- Good: a mistake in one query can show a person too much of their own venue, never of another.
+- Good: one venue can be restored, moved to another server or handed over by itself.
+- Bad: each venue keeps up to 8 connections or more. PostgreSQL takes 100. About 5 venues fit as it is set up now, about 12 if nothing is updated at the same time. After that `max_connections` has to go up. ([#176](https://github.com/Jss-on/pickleball-booking/issues/176))
+- Bad: questions over all venues, such as the total of a chain, have to be asked at each one.
+- Risk: what is shared is shared by all: one program, one mail address, one key for the copies, one `SECRET_KEY`. Everything that is signed with that key has to name its venue.
+
+## When to look at it again
+
+More than 20 venues, venues that sign up by themselves, or an owner who needs numbers over several venues. The first step is then a connection pooler in front of PostgreSQL, not a shared set of tables.
+
+## How it is checked
+
+FR-63, FR-64 and NFR-32 in `evals/fullstack/pickleball-booking.spec.yaml`. The widest check calls every address of the app at one venue with the sign-in and the private link of the other.
