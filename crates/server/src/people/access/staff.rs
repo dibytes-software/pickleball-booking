@@ -288,8 +288,8 @@ async fn finish(
 /// Can anybody sign in as owner here?
 pub async fn has_owner(db: impl PgExecutor<'_>) -> sqlx::Result<bool> {
     sqlx::query_scalar!(
-        "select exists (select from staff where role = 'owner' and password_hash is not null and switched_off_at is null)
-           as \"has!\""
+        "select exists (select from staff where role = 'owner' and switched_off_at is null
+           and password_hash is not null and totp_secret is not null) as \"has!\""
     )
     .fetch_one(db)
     .await
@@ -305,10 +305,9 @@ pub fn read_owner(name: &str, email: &str) -> Result<(String, Keyed), Problem> {
     })
 }
 
-/// The first owner of an empty venue. Answers the invitation link, which is shown once and never saved. As long as that
-/// owner has not set a password, the same again makes a new link, also for another name or email: the first one may have
-/// been typed wrong. Owners who were switched off do not count, and of several who have no password it is for the one with
-/// this email.
+/// The first owner of an empty venue. Answers the invitation link, which is shown once and never saved. As long as
+/// nobody can sign in as owner, the same again makes a new link, also for another name or email: the first one may have
+/// been typed wrong. Owners who were switched off do not count, and of several who wait it is for the one with this email.
 pub async fn first_owner(app: &App, name: &str, email: &str) -> Result<String, Problem> {
     let now = app.clock.now();
     let (name, email) = read_owner(name, email)?;
@@ -318,7 +317,7 @@ pub async fn first_owner(app: &App, name: &str, email: &str) -> Result<String, P
         .execute(&mut *tx)
         .await?;
     let owners = sqlx::query!(
-        "select id, name, email, password_hash is null as \"waits!\" from staff
+        "select id, name, email, password_hash is null or totp_secret is null as \"waits!\" from staff
          where role = 'owner' and switched_off_at is null order by email_key = $1 desc, id for update",
         email.key
     )

@@ -388,6 +388,12 @@ async fn fr_64_the_owner_adds_a_venue_on_a_page(db: PgPool) {
     for field in ["address", "name", "email"] {
         assert!(says["fields"][field].is_string(), "{field}: {says}");
     }
+    // A new link for a venue that has left does not add it again.
+    let left =
+        json!({"address": "north", "name": "Dana", "email": "dana@example.com", "again": true});
+    let (status, says) = kit.post(path, &carla, left).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(says["fields"]["address"].is_string(), "{says}");
     let (status, added) = kit.post(path, &carla, north.clone()).await;
     assert_eq!(status, StatusCode::OK, "{added}");
     assert_eq!(added["address"], "https://north.courts.example");
@@ -436,7 +442,7 @@ async fn fr_64_the_owner_adds_a_venue_on_a_page(db: PgPool) {
     );
 
     // Its owner has come. From now on nobody gets in there from here.
-    sqlx::query("update staff set password_hash = 'x'")
+    sqlx::query("update staff set password_hash = 'x', totp_secret = '\\x01'")
         .execute(&mut its)
         .await
         .expect("a password");

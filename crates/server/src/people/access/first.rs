@@ -64,7 +64,7 @@ mod tests {
         let link = body["link"].as_str().expect("a link");
         assert!(link.contains("/staff/password#"), "{link}");
         // The code is no way around an owner who can sign in.
-        sqlx::query("update staff set password_hash = 'made-up'")
+        sqlx::query("update staff set password_hash = 'made-up', totp_secret = '\\x01'")
             .execute(&kit.admin)
             .await
             .expect("a password");

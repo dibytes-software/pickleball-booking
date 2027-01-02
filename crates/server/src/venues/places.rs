@@ -41,12 +41,15 @@ pub async fn migrate(owner_url: &str, places: u16) -> Result<Vec<String>, Failed
             Ok(()) => {}
             Err(e) if line.place => {
                 println!("{database} is not ready for a venue: {e}");
-                sqlx::query!(
+                let kept = sqlx::query!(
                     "update venue_place set ready = false where database = $1",
                     database
                 )
                 .execute(&mut home)
                 .await?;
+                if kept.rows_affected() == 0 {
+                    trouble.push(format!("{database}, just given to a venue: {e}"));
+                }
             }
             Err(e) => trouble.push(format!("{database}: {e}")),
         }

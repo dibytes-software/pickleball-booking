@@ -1008,21 +1008,22 @@ async fn threat_payment_account_needs_a_fresh_code(db: PgPool) {
     assert_eq!((status, body["code"].as_str()), (NO, Some("code_needed")));
 }
 
-/// The only owner lost phone and codes. A former owner, and one who was invited and never came, are still in the list.
+/// The only owner lost phone and codes. A former owner, and a clerk who was made an owner and never set up the app, are
+/// still in the list.
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_65_owners_who_cannot_sign_in_are_not_in_the_way(db: PgPool) {
     let kit = Kit::venue(db).await;
     let run = async |sql: &'static str| {
         sqlx::query(sql).execute(&kit.admin).await.expect(sql);
     };
-    run("insert into staff (name, email, email_key, role, password_hash, created_at, switched_off_at) values
-         ('Gone', 'gone@example.com', 'gone@example.com', 'owner', 'x', now(), now()),
-         ('Late', 'late@example.com', 'late@example.com', 'owner', null, now(), null)")
+    run("insert into staff (name, email, email_key, role, password_hash, totp_secret, created_at, switched_off_at) values
+         ('Gone', 'gone@example.com', 'gone@example.com', 'owner', 'x', '\\x01', now(), now()),
+         ('Late', 'late@example.com', 'late@example.com', 'owner', 'x', null, now(), null)")
     .await;
-    run("update staff set password_hash = 'x' where name = 'Carla'").await;
+    run("update staff set password_hash = 'x', totp_secret = '\\x01' where name = 'Carla'").await;
     let refused = first_owner(&kit.app, "Carla", "carla@example.com").await;
     assert_eq!(refused.expect_err("refused").code, "owner_exists");
-    run("update staff set password_hash = null where name = 'Carla'").await;
+    run("update staff set password_hash = null, totp_secret = null where name = 'Carla'").await;
     for (name, email) in [("Late", "late@example.com"), ("Carla", "carla@example.com")] {
         let link = first_owner(&kit.app, name, email).await;
         link.expect("a link");

@@ -223,12 +223,12 @@ Then write down what was wrong and tell the person who changes the code. The nex
 
 First: tell staff to use the paper booklet, and write down the time.
 
-**More than one venue?** Way A brings all of them back to that minute, and way B only the first. The others are closed after way B, and each start writes `IS MISSING` with their names into the log. Nobody makes an empty one in their place. **The list of the venues goes back too, in both ways.** Before the app starts with it, run this in the first database: `delete from venue_place returning database;` These places were empty then, but one may have been given to a venue since, and new ones are made by themselves. **After way A each of them is still there as an empty database. Delete it on the new server, and only there:** `drop database venue_1a2b3c4d5e;`, once for every name that was shown. Otherwise a venue that was added since would open empty, and its empty copies would become the newest. Then compare `select * from other_venue` with the folders `venue_…` in the storage. In each copy `about.json` says the address. Is one missing that was added since? `insert into other_venue values ('venue_1a2b3c4d5e', 'https://north.example.ph');` Is one back that has left? `delete from other_venue where address = 'https://north.example.ph';` Bring each one back with [part 11 C](#c-restore-one-venue) on the new server, within 2 days, because Cloudflare deletes an hourly copy after 3. Do "After every restore" for each venue that went back. To bring back a single venue and leave the others alone, go to part 11 C at once.
+**More than one venue?** Way A brings all of them back to that minute, and way B only the first. The others are closed after way B, and each start writes `IS MISSING` with their names into the log. Nobody makes an empty one in their place. **The list of the venues goes back too, in both ways.** Before the app starts with it, run this in the first database, with `psql` as in part 11 C, step 2: `delete from venue_place returning database;` Is there no such table? Then there are none of them. These places were empty then, but one may have been given to a venue since, and new ones are made by themselves. **After way A each of them is still there as an empty database. Give it another name, on the new server:** `alter database venue_1a2b3c4d5e rename to empty_1a2b3c4d5e;`, once for every name that was shown. Otherwise a venue that was added since would open empty, and its empty copies would become the newest. Then compare `select * from other_venue` with the folders `venue_…` in the storage. In each copy `about.json` says the address. Is one missing that was added since? `insert into other_venue values ('venue_1a2b3c4d5e', 'https://north.example.ph');` Is one back that has left? `delete from other_venue where address = 'https://north.example.ph';` Bring each one back with [part 11 C](#c-restore-one-venue) on the new server, within 2 days, because Cloudflare deletes an hourly copy after 3. Do "After every restore" for each venue that went back. To bring back a single venue and leave the others alone, go to part 11 C at once.
 
 ### A. To a chosen minute
 
 1. Railway, service `postgres`, **Backups**. Choose the last minute when all was well, then **Restore to this moment**. Railway makes a new service named `postgres-restored-…`. The old one stays as it is.
-2. Wait until the new service is "Active". More than one venue? Then correct the lists now, as said above.
+2. Wait until the new service is "Active". More than one venue? Then correct the lists now, as said above, and bring single venues back only after step 4. Until then the app still works with the old service.
 3. Service `app`, **Variables**. `DATABASE_URL` is sealed and cannot be read, so type both values whole, with the name of the new service. Make up a new password as in [2 G](#g-the-settings), then seal it again and **Deploy**. The app gives its own login the new password when it starts.
 
    | Name | Value |
@@ -270,7 +270,7 @@ You need `copies-key.txt` from the safe, and Git Bash, which came with Git.
 
    It checks that each file is complete and undamaged, loads it, and compares every table with what was counted when the copy was made. It ends with `RESTORED` and the numbers of bookings, payments and invoices. If it says `STOPPED`, it also says why. It never writes over a database that has anything in it.
 6. Take the public access away again. Delete `copies-key.txt` and the folder `copy` from this computer, run `rclone config delete copies`, and delete the token at Cloudflare.
-7. Point the app to it, as in A, steps 3 and 4. The app makes missing invoice files again by itself.
+7. More than one venue? Then correct the lists now, as said at the top of this part. Point the app to it, as in A, steps 3 and 4. The app makes missing invoice files again by itself.
 8. Do [After every restore](#after-every-restore).
 
 **At another company:** any host that can build a `Dockerfile` can run the app. It needs a PostgreSQL 18, the settings in `.env.example` with new values, `pickleball-booking migrate` before each start and `pickleball-booking serve` as the start. A move to another hosting company has to be filed with the BIR first, so until the answer is there no invoice may be emailed from the new place. Add `--back-to-paper` to the command below. From then on each sale gets a payment receipt, and staff write the invoice on paper, as before the first permit. Wait with refunds and corrections of older emailed invoices until the accountant agrees, because those still make a credit memo. When the new certificate and permit are there, type them under **BIR papers and numbers** and press **Start emailed invoices** again.
@@ -342,7 +342,7 @@ The only owner, without phone and codes:
 3. Open `https://<your address>/staff/first`, type the code, your name and your email, and set up password, app and backup codes again. Then take `SETUP_CODE` out and **Deploy**.
 4. Write down when and why you did this. The app's own log shows the new link, but not step 1.
 
-**The only owner of another venue** writes to you. Make sure that it is really this person, by calling a number that you know. Do step 1 in the database of that venue, whose name the page **Venues** shows. Then press **New link** beside it, and send the link.
+**The only owner of another venue** writes to you. Make sure that it is really this person, by calling a number that you know. Do step 1 in the database of that venue, whose name the page **Venues** shows, with **Public access** and `psql` as in [part 11 C](#c-restore-one-venue), step 2. Take the access away again. Then press **New link** beside it, and send the link.
 
 ## 8. Monthly, every 6 months, yearly
 
@@ -452,7 +452,7 @@ The others go on without a break, except for the restart in step 6. You need `co
 
 **First tell the staff of this venue:** approve and sell nothing in the app until step 7 is done, and use the paper booklet. From step 3 on the venue is open again, but it does not know yet which invoice numbers went out after the copy. A number on two invoices cannot be put right.
 
-1. Do steps 1 and 2 of [5 B](#b-from-a-copy). Then get the copy. The folder has the name of the venue's database. Did the venue go on after the trouble began? Then take the newest copy from before that:
+1. Do steps 1 and 2 of [5 B](#b-from-a-copy). Then get the copy. The folder has the name of the venue's database. Was something broken or deleted in this venue itself? Then take the newest copy from before that, and otherwise the newest:
 
    ```bash
    rclone lsf copies:pickleball-live/venue_1a2b3c4d5e/hourly                              # the newest is the last line
@@ -485,7 +485,7 @@ The others go on without a break, except for the restart in step 6. You need `co
    ```
 
    Is there none, or can it not be read? After way A of [part 5](#5-restore) the old service `postgres` still has the venue, so ask there. Otherwise look for the numbers as [After every restore](#after-every-restore) says.
-5. Take the public access away again, now: the data of every venue is behind it. Then do step 6 of [5 B](#b-from-a-copy), and [replace](#6-replace-a-secret) the password in `DATABASE_OWNER_URL`, because you have typed it.
+5. Take the public access away again, now, at every service that you gave it to: the data of every venue is behind it. Then do step 6 of [5 B](#b-from-a-copy), and [replace](#6-replace-a-secret) the password in `DATABASE_OWNER_URL`, because you have typed it.
 6. Service `app`: **Redeploy**. That brings the tables up to date.
 7. Do [After every restore](#after-every-restore), with the numbers of step 4, and with the address in the command: `pickleball-booking after-restore --venue https://north.example.ph …`.
 8. After a week without trouble: `drop database before_1a2b3c4d5e`.

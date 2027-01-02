@@ -93,8 +93,8 @@ async fn look(its: &App) -> (Option<String>, Stage) {
     let row = sqlx::query!(
         r#"select (select trade_name from venue) as "trade_name?",
              exists (select from venue where opened_at is not null) as "open!",
-             exists (select from staff where role = 'owner' and password_hash is not null and switched_off_at is null)
-               as "owner!""#
+             exists (select from staff where role = 'owner' and switched_off_at is null
+               and password_hash is not null and totp_secret is not null) as "owner!""#
     )
     .fetch_one(&its.db);
     match tokio::time::timeout(PATIENCE, row).await {
@@ -157,8 +157,12 @@ async fn add(
     )
     .fetch_optional(&mut *tx)
     .await?;
-    if there.is_some() && !form.again {
-        let fix = "This address is in the list already. Does its owner need a new link? Press \"New link\" there.";
+    if there.is_some() != form.again {
+        let fix = if form.again {
+            "This venue is not in the list any more."
+        } else {
+            "This address is in the list already. Does its owner need a new link? Press \"New link\" there."
+        };
         return Err(Problem::fields([("address", fix.to_owned())].into()));
     }
     let (database, action, did) = match there {
