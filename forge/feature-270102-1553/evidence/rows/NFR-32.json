@@ -1,0 +1,87 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "NFR-32",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "nfr_32_one_venue_comes_back_alone",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "live",
+   "name": "[FR-63, NFR-32] the same hour is sold at two venues: each has its own queue, sign-in, papers, emails and copies, and a private link of one opens nothing at the other",
+   "ok": true,
+   "from": "tests-live-venues/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::nfr_32_a_pass_for_everything_counts_at_one_venue",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::nfr_32_one_download_of_everything_at_a_time",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::tests::nfr_32_one_venue_cannot_use_up_the_emails_of_the_others",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "venues::tests::nfr_32_the_address_decides_which_venue_answers",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::nfr_32_a_venue_deletes_only_its_own_old_copies",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::nfr_32_the_rules_of_the_storage_reach_the_copies_of_every_venue",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::tests::nfr_32_made_up_addresses_end_the_emails_that_strangers_cause_and_no_others",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::rights::nfr_32_what_opens_one_venue_opens_nothing_at_another",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::nfr_32_a_sealed_secret_opens_only_at_its_venue",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "venues::tests::nfr_32_the_running_app_cannot_change_the_list_of_venues",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "venues::tests::nfr_32_a_staff_link_opens_only_its_own_venue",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

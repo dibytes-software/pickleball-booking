@@ -1,0 +1,371 @@
+{
+  "version": "3.3.0",
+  "source": "feature",
+  "status": "BLOCKED",
+  "status_reason": "197 of 214 checks are proven, with every new one of this feature. 17 are open as before: they wait for an answer or an account of the owner, see docs/RUNBOOK.md, part 10.",
+  "timestamp": "2027-01-02T08:02:34.717Z",
+  "host": "github",
+  "role": "owner",
+  "repo": "https://github.com/Jss-on/pickleball-booking",
+  "pr": "https://github.com/Jss-on/pickleball-booking/pull/177",
+  "results_tsv": "build-results.tsv",
+  "metric": {
+    "name": "fullstack_pass_rate",
+    "value": 0.5
+  },
+  "checks": {
+    "proven": 197,
+    "all": 214,
+    "dimensions": {
+      "logic": "57/57",
+      "functional": "80/80",
+      "devops": "4/9",
+      "hardening": "25/28",
+      "ux": "18/18",
+      "monitoring": "2/9",
+      "data": "11/13"
+    },
+    "new": [
+      "FR-63: pass",
+      "FR-64: pass",
+      "NFR-32: pass"
+    ]
+  },
+  "regression_verdict": "STABLE",
+  "regression_results": "regression-results.tsv",
+  "acceptance": {
+    "plan": "acceptance-plan.json",
+    "plan_sha256": "ea6ae767d0ad844cfb03cb6148d7ab5b0a57c03197c37c906f4c1a3b456c2946"
+  },
+  "coverage": {
+    "requirements": 1,
+    "design": 1,
+    "data": 1
+  },
+  "security": {
+    "verdict": "BLOCKED",
+    "fail_on": "high",
+    "checks": [
+      {
+        "id": "SC-11",
+        "status": "pass",
+        "evidence": "evidence/rows/SC-11.json"
+      },
+      {
+        "id": "threat-other-booking",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-other-booking.json"
+      },
+      {
+        "id": "threat-payment-account",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-payment-account.json"
+      },
+      {
+        "id": "threat-approve-without-money",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-approve-without-money.json"
+      },
+      {
+        "id": "threat-guess-password",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-guess-password.json"
+      },
+      {
+        "id": "threat-former-clerk",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-former-clerk.json"
+      },
+      {
+        "id": "threat-stolen-session",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-stolen-session.json"
+      },
+      {
+        "id": "threat-other-website",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-other-website.json"
+      },
+      {
+        "id": "threat-reset-link",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-reset-link.json"
+      },
+      {
+        "id": "NFR-18",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-18.json"
+      },
+      {
+        "id": "threat-text-as-code",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-text-as-code.json"
+      },
+      {
+        "id": "threat-own-price",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-own-price.json"
+      },
+      {
+        "id": "threat-race-for-court",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-race-for-court.json"
+      },
+      {
+        "id": "NFR-19",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-19.json"
+      },
+      {
+        "id": "threat-false-delivery-report",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-false-delivery-report.json"
+      },
+      {
+        "id": "NFR-21",
+        "status": "blocked",
+        "evidence": "evidence/rows/NFR-21.json",
+        "waits_for": "secrets replaced on the test copy"
+      },
+      {
+        "id": "threat-database-attack",
+        "status": "blocked",
+        "evidence": "evidence/rows/threat-database-attack.json",
+        "waits_for": "a connection from the internet can only be tried on the test copy at Railway"
+      },
+      {
+        "id": "threat-leak-in-logs",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-leak-in-logs.json"
+      },
+      {
+        "id": "threat-listen-or-frame",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-listen-or-frame.json"
+      },
+      {
+        "id": "NFR-22",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-22.json"
+      },
+      {
+        "id": "NFR-16",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-16.json"
+      },
+      {
+        "id": "NFR-17",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-17.json"
+      },
+      {
+        "id": "NFR-20",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-20.json"
+      },
+      {
+        "id": "NFR-23",
+        "status": "blocked",
+        "evidence": "evidence/rows/NFR-23.json",
+        "waits_for": "the step lists walked through on the test copy"
+      },
+      {
+        "id": "NFR-32",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-32.json"
+      },
+      {
+        "id": "logs-without-personal-data",
+        "status": "pass",
+        "evidence": "evidence/rows/logs-without-personal-data.json"
+      },
+      {
+        "id": "main-content-speed",
+        "status": "pass",
+        "evidence": "evidence/rows/main-content-speed.json"
+      },
+      {
+        "id": "licences-and-credits",
+        "status": "pass",
+        "evidence": "evidence/rows/licences-and-credits.json"
+      }
+    ],
+    "findings": [
+      {
+        "id": "V1",
+        "severity": "medium",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V2",
+        "severity": "medium",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V3",
+        "severity": "medium",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V4",
+        "severity": "medium",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V5",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V6",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V7",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V8",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V9",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V10",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V11",
+        "severity": "info",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V12",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V13",
+        "severity": "info",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V14",
+        "severity": "info",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V15",
+        "severity": "info",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V16",
+        "severity": "info",
+        "status": "accepted",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V17",
+        "severity": "medium",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V18",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V19",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V20",
+        "severity": "info",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V21",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      },
+      {
+        "id": "V22",
+        "severity": "medium",
+        "status": "resolved",
+        "evidence": "evidence/security-findings.md"
+      }
+    ]
+  },
+  "security_record": "../security-270102-1251/handoff.json",
+  "findings": [
+    "check SC-9 (devops): waits: the drill on the test copy: the restore to a chosen minute, and the messages of the watching service",
+    "check NFR-28 (devops): waits: the test copy at Railway, which only the owner can start",
+    "check rollback-keeps-data (devops): waits: undo at Railway itself within 15 minutes, on the test copy",
+    "check NFR-30 (devops): waits: seven days of test traffic at Railway",
+    "check NFR-31 (devops): waits: the owner follows both step lists on the test copy",
+    "check NFR-24 (monitoring): waits: the watching service outside Railway, on the test copy",
+    "check watch-1 (monitoring): waits: the test copy at Railway, which only the owner can start",
+    "check watch-2 (monitoring): waits: the test copy at Railway, which only the owner can start",
+    "check watch-3 (monitoring): waits: the computer in the Philippines and the test copy",
+    "check watch-4 (monitoring): waits: the test copy at Railway, which only the owner can start",
+    "check watch-5 (monitoring): waits: the message of the watching service, on the test copy at Railway",
+    "check NFR-25 (monitoring): waits: the watching service outside Railway, on the live site",
+    "check NFR-21 (hardening): waits: secrets replaced on the test copy",
+    "check threat-database-attack (hardening): waits: a connection from the internet can only be tried on the test copy at Railway",
+    "check NFR-23 (hardening): waits: the step lists walked through on the test copy",
+    "check data-restore-drill (data): waits: Railway's own restore to a chosen minute, with at most 300 seconds missing",
+    "check data-copy-philippines (data): waits: the message by 9 AM, and the real computer in the Philippines",
+    "security: V16 (info, accepted): One database login has the same rights at every venue",
+    "security: from the check before, M2-rest (low): database.dump still holds private links that work",
+    "security: from the check before, M3 (medium): main, test-copy and live are not protected at GitHub",
+    "security: from the check before, L6 (low): A few connections can keep the one place for pictures busy",
+    "security: from the check before, L8 (low): A copy does not prove who made it",
+    "security: from the check before, I1 (info): Later tables would be open to update and delete by the app",
+    "security: from the check before, I2 (info): The link of a hold stays in the browser until the next visit",
+    "security: from the check before, I3 (info): A clerk can change a reused number and is then not asked",
+    "security: from the check before, I4 (info): Entries of the log that vanish between two copies are not seen",
+    "security: from the re-check before, L12 (low): A stranger can use up the 8 hours of a person, or the 24 of a shared connection",
+    "security: from the re-check before, L13 (low): Late proofs without a court are counted by no limit",
+    "security: from the re-check before, L14 (low): The typed booking code still opens the door after a correction",
+    "security: from the re-check before, M1-rest (low): Several connections still take a whole day",
+    "security: from the re-check before, L9-rest (low): The same ID numbers can be read one by one"
+  ],
+  "config": {
+    "feature": "one installation serves many venues, and none can see or change the data of another",
+    "target": "the repository Jss-on/pickleball-booking",
+    "spec": "evals/fullstack/pickleball-booking.spec.yaml",
+    "target_rate": 1,
+    "commit": "e77ab75",
+    "ci_run": "53267719467",
+    "load_run": "53267936748"
+  }
+}

@@ -1,0 +1,40 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "data-copy-philippines",
+ "dimension": "data",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "the message by 9 AM, and the real computer in the Philippines",
+ "tests": [
+  {
+   "level": "script",
+   "name": "data_copy_philippines_the_night_arrives_and_can_be_restored",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_copy_philippines_a_night_without_a_copy_is_reported",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_copy_philippines_windows_fetches_the_night_while_nobody_is_signed_in",
+   "ok": true,
+   "from": "tests-manila/manila.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_10_a_changed_older_night_does_not_replace_the_one_here",
+   "ok": true,
+   "from": "tests-manila/manila.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_10_a_planted_night_of_tomorrow_makes_way_for_the_real_one",
+   "ok": true,
+   "from": "tests-manila/manila.txt"
+  }
+ ]
+}

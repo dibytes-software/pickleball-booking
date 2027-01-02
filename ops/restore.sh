@@ -60,7 +60,8 @@ where (here.rows, here.digest) is distinct from (there.rows, there.digest)
 SQL
 )
 [ -z "$differs" ] || stop "these tables differ (name, rows in the copy, rows here): $differs"
-ask <<'SQL'
+ask -v about="$about" <<'SQL'
+select '   venue: ' || (:'about'::jsonb ->> 'venue') where :'about'::jsonb ->> 'venue' is not null;
 select '   bookings: ' || count(*) from booking;
 select '   payments approved: ' || count(*) || ', together ' || coalesce(sum(amount_arrived), 0) from payment where decision = 'approved';
 select '   ' || replace(kind, '_', ' ') || ': ' || count(*) || ', together ' || sum(total) from sales_document group by kind order by kind;

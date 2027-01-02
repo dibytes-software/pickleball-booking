@@ -1,0 +1,15 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "fresh-empty",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[fresh-empty, FR-59] a new system holds no court, price, player, booking or sample: every list is empty, \"/\" says that booking is not open yet, and the first sign-in of the owner leads to the setup",
+   "ok": true,
+   "from": "tests-live-owner/live.xml"
+  }
+ ]
+}

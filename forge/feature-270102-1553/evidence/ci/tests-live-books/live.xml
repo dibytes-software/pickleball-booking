@@ -1,0 +1,14 @@
+<testsuites id="" name="" tests="4" failures="0" skipped="0" errors="0" time="71.344753">
+<testsuite name="books-log.spec.ts" timestamp="2027-01-02T07:45:23.998Z" hostname="" tests="1" failures="0" skipped="0" time="14.958" errors="0">
+<testcase name="[FR-55] neither the owner&apos;s session nor the app&apos;s own database login can change or delete an entry of the log; an entry changed behind the app&apos;s back is reported by the nightly check" classname="books-log.spec.ts" time="14.958">
+</testcase>
+</testsuite>
+<testsuite name="books-mistakes.spec.ts" timestamp="2027-01-02T07:45:23.998Z" hostname="" tests="3" failures="0" skipped="0" time="55.739" errors="0">
+<testcase name="[FR-36] invoice 42 has a wrong company name: a credit memo cancels it and invoice 43 has the right one; nobody can change or delete invoice 42, neither the owner in the app nor the app&apos;s own database login" classname="books-mistakes.spec.ts" time="13.271">
+</testcase>
+<testcase name="[FR-31, GV-47] Carla reverses an approval with a reason: the payment is back in the queue, the court stays taken, the code is refused at the door, a credit memo exists and Ana gets an email; Ben has no such button, and his session is refused" classname="books-mistakes.spec.ts" time="22.378">
+</testcase>
+<testcase name="[SC-6] fixing a mistake: a wrong approval is reversed and the log keeps both; the invoice stays, with a credit memo and a new number; a refund has amount, date and reference number; a walk-in by mistake is reversed and rejected, and its hour is free again" classname="books-mistakes.spec.ts" time="20.09">
+</testcase>
+</testsuite>
+</testsuites>

@@ -1,0 +1,27 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-54",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-54] the fifth wrong password locks the account for 15 minutes; on day 30 a new one is asked for; a forgotten one is reset through the email link, for the owner only together with a code or a backup code",
+   "ok": true,
+   "from": "tests-live-access/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::fr_54_passwords",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::fr_54_a_reset_link_refuses_the_password_that_is_due",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

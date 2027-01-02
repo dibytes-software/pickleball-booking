@@ -8,15 +8,17 @@ use hmac::{Hmac, KeyInit, Mac};
 use server::config::Settings;
 use server::copies::{check, restored};
 use server::people::access;
-use server::{App, observe, website, worker};
+use server::{App, observe, venues, worker};
 use sha2::{Digest, Sha256};
-use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::sync::watch;
 
-/// Court booking for one pickleball venue.
+/// Court booking for pickleball venues.
 #[derive(Parser)]
 #[command(version)]
 struct Cli {
+    /// For owner, after-restore and check: the address of another venue than the first.
+    #[arg(long, global = true)]
+    venue: Option<String>,
     #[command(subcommand)]
     what: What,
 }
@@ -34,7 +36,23 @@ enum What {
         #[command(flatten)]
         settings: Box<Settings>,
     },
-    /// Brings the tables up to date and gives the app's own login its password. Runs before each new version starts.
+    /// Adds a venue at an address of its own and makes its first owner. Prints the invitation link, once.
+    AddVenue {
+        /// As people type it: https://courts.example
+        #[arg(long)]
+        address: String,
+        /// The name of its owner.
+        #[arg(long)]
+        name: String,
+        #[arg(long)]
+        email: String,
+        /// The login that owns the tables. It makes the database of the new venue.
+        #[arg(long, env, hide_env_values = true)]
+        database_owner_url: String,
+        #[command(flatten)]
+        settings: Box<Settings>,
+    },
+    /// Brings the tables of every venue up to date and gives the app's own login its password. Runs before each new version starts.
     Migrate {
         /// The login that owns the tables. Only this command uses it.
         #[arg(long, env, hide_env_values = true)]
@@ -64,37 +82,54 @@ enum What {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-    match Cli::parse().what {
+    let Cli { venue, what } = Cli::parse();
+    match what {
         What::Serve(settings) => serve(*settings).await,
         What::Owner {
             name,
             email,
             settings,
-        } => owner(*settings, &name, &email).await,
+        } => owner(*settings, venue, &name, &email).await,
+        What::AddVenue {
+            address,
+            name,
+            email,
+            database_owner_url,
+            settings,
+        } => {
+            venues::add(&database_owner_url, &settings.public_url, &address).await?;
+            owner(*settings, Some(address), &name, &email).await?;
+            println!("Start the app again, and point the address at it: docs/RUNBOOK.md, part 11.");
+            Ok(())
+        }
         What::Migrate {
             database_owner_url,
             database_url,
         } => migrate(&database_owner_url, &database_url).await,
         What::AfterRestore { seen, settings } => {
-            let app = app(*settings).await?;
+            let chosen = venue.is_some();
+            let app = app(*settings, venue).await?;
+            let at = |app: &App| app.settings.public_url.clone();
+            if !chosen && app.all().len() > 1 {
+                // Skipped numbers cannot be taken back, so nobody is guessed here.
+                let all: Vec<String> = app.all().iter().map(at).collect();
+                return Err(
+                    format!("Which venue? Add --venue and one of: {}", all.join(" ")).into(),
+                );
+            }
             let done = restored::after_restore(&app, &seen).await;
-            println!("{}", done.map_err(|problem| problem.message)?);
+            println!("{}\n{}", at(&app), done.map_err(|problem| problem.message)?);
             Ok(())
         }
         What::Check {
             what,
             out,
             settings,
-        } => compare(what, out, *settings).await,
+        } => compare(what, out, app(*settings, venue).await?).await,
     }
 }
 
-async fn compare(
-    what: check::What,
-    out: Option<PathBuf>,
-    settings: Settings,
-) -> Result<(), Box<dyn Error>> {
-    let app = app(settings).await?;
+async fn compare(what: check::What, out: Option<PathBuf>, app: App) -> Result<(), Box<dyn Error>> {
     let compared = check::compare(&app, what).await.map_err(|p| p.message)?;
     if let Some(folder) = out {
         compared.write_to(&folder)?;
@@ -116,27 +151,22 @@ async fn compare(
     }
 }
 
-/// The app with its connections, ready to work.
-async fn app(settings: Settings) -> Result<App, Box<dyn Error>> {
+/// The venue at this address, or the first one, with its connections, ready to work.
+async fn app(settings: Settings, address: Option<String>) -> Result<App, Box<dyn Error>> {
     observe::logs::start();
-    // PostgreSQL plans for a disk with a moving arm unless it is told otherwise, and then reads whole tables where an
-    // index is faster.
-    let login: PgConnectOptions = settings.database_url.parse()?;
-    let login = login.options([("random_page_cost", "1.1")]);
-    let db = PgPoolOptions::new()
-        .max_connections(20)
-        .connect_with(login)
-        .await?;
-    let http = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(30))
-        .build()?;
-    let app = App::new(db, settings, http);
-    access::check_settings(&app).await?;
-    Ok(app)
+    let address = address.unwrap_or_else(|| settings.public_url.clone());
+    let mut all = venues::open(settings).await?.into_iter();
+    let app = all.find(|app| app.settings.public_url == address);
+    app.ok_or_else(|| format!("There is no venue at {address}.").into())
 }
 
-async fn owner(settings: Settings, name: &str, email: &str) -> Result<(), Box<dyn Error>> {
-    let app = app(settings).await?;
+async fn owner(
+    settings: Settings,
+    venue: Option<String>,
+    name: &str,
+    email: &str,
+) -> Result<(), Box<dyn Error>> {
+    let app = app(settings, venue).await?;
     let link = access::first_owner(&app, name, email).await;
     let link = link.map_err(|problem| {
         let fields: Vec<String> = problem.fields.into_values().collect();
@@ -147,13 +177,14 @@ async fn owner(settings: Settings, name: &str, email: &str) -> Result<(), Box<dy
 }
 
 async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
-    let app = app(settings).await?;
-    let port = app.settings.port;
+    observe::logs::start();
+    let port = settings.port;
+    let apps = venues::open(settings).await?;
     let (stop, stopped) = watch::channel(false);
-    let jobs = worker::start(&app, &stopped);
+    let jobs = worker::start(&apps, &stopped);
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
-    tracing::info!(port, "ready");
-    axum::serve(listener, website(app))
+    tracing::info!(port, venues = apps.len(), "ready");
+    axum::serve(listener, venues::websites(&apps))
         .with_graceful_shutdown(asked_to_stop())
         .await?;
     stop.send_replace(true);
@@ -175,10 +206,8 @@ async fn asked_to_stop() {
 }
 
 async fn migrate(owner_url: &str, app_url: &str) -> Result<(), Box<dyn Error>> {
+    let trouble = venues::migrate(owner_url).await?;
     let mut db = <sqlx::PgConnection as sqlx::Connection>::connect(owner_url).await?;
-    let mut changes = sqlx::migrate!("../../migrations");
-    // An update is undone by starting the version before. That one must accept a table change it does not know yet.
-    changes.set_ignore_missing(true).run(&mut db).await?;
     let url = reqwest::Url::parse(app_url)?;
     let password = url
         .password()
@@ -188,6 +217,9 @@ async fn migrate(owner_url: &str, app_url: &str) -> Result<(), Box<dyn Error>> {
     sqlx::raw_sql(sqlx::AssertSqlSafe(set_password(password)))
         .execute(&mut db)
         .await?;
+    if !trouble.is_empty() {
+        return Err(trouble.join("\n").into());
+    }
     println!("The tables are up to date.");
     Ok(())
 }

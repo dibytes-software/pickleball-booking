@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-45",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-45] Carla sets the prices and marks a holiday: Friday 7 PM costs ₱400.00, Saturday and the marked day ₱450.00; after a price change the booking already held still costs ₱400.00 and the next one ₱500.00",
+   "ok": true,
+   "from": "tests-live-owner/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::settings::tests::changes::fr_45_every_open_hour_keeps_a_price",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

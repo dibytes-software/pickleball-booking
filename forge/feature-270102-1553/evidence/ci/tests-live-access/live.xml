@@ -1,0 +1,18 @@
+<testsuites id="" name="" tests="6" failures="0" skipped="0" errors="0" time="47.252493">
+<testsuite name="access-sign-in.spec.ts" timestamp="2027-01-02T07:45:34.599Z" hostname="" tests="5" failures="0" skipped="0" time="39.596" errors="0">
+<testcase name="[FR-53] Ben signs in with email and password, Carla also with a code or a backup code; a second device ends the first; after 1 hour without use and after 12 hours in any case Ben signs in again" classname="access-sign-in.spec.ts" time="6.623">
+</testcase>
+<testcase name="[FR-54] the fifth wrong password locks the account for 15 minutes; on day 30 a new one is asked for; a forgotten one is reset through the email link, for the owner only together with a code or a backup code" classname="access-sign-in.spec.ts" time="7.241">
+</testcase>
+<testcase name="[FR-51] Ben is signed in and Carla switches him off: his next click is refused" classname="access-sign-in.spec.ts" time="2.838">
+</testcase>
+<testcase name="[SC-10] a new clerk gets a link and uses the desk the same day; forgets the password and gets a new link, and the old password stops working; is switched off and stopped at once on every device, while the old approvals keep the name" classname="access-sign-in.spec.ts" time="14.01">
+</testcase>
+<testcase name="[FR-52] with the session of a clerk every action of the owner is called directly: each is refused, and nothing changes" classname="access-sign-in.spec.ts" time="8.884">
+</testcase>
+</testsuite>
+<testsuite name="access-strangers.spec.ts" timestamp="2027-01-02T07:45:34.599Z" hostname="" tests="1" failures="0" skipped="0" time="6.876" errors="0">
+<testcase name="[SC-11] a stranger with an edited link gets &quot;Not found&quot; instead of a booking or a screenshot; a huge file and a program named photo.jpg are refused; nobody holds every court without paying" classname="access-strangers.spec.ts" time="6.876">
+</testcase>
+</testsuite>
+</testsuites>

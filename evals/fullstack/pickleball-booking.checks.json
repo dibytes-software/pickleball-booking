@@ -954,6 +954,22 @@
   },
   {
    "spec": "pickleball-booking",
+   "id": "FR-63",
+   "dimension": "functional",
+   "weight": 2,
+   "required": false,
+   "applicable": true
+  },
+  {
+   "spec": "pickleball-booking",
+   "id": "FR-64",
+   "dimension": "functional",
+   "weight": 2,
+   "required": false,
+   "applicable": true
+  },
+  {
+   "spec": "pickleball-booking",
    "id": "persist-across-restart",
    "dimension": "functional",
    "weight": 2,
@@ -1560,6 +1576,14 @@
   {
    "spec": "pickleball-booking",
    "id": "NFR-23",
+   "dimension": "hardening",
+   "weight": 2,
+   "required": true,
+   "applicable": true
+  },
+  {
+   "spec": "pickleball-booking",
+   "id": "NFR-32",
    "dimension": "hardening",
    "weight": 2,
    "required": true,

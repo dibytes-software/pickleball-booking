@@ -35,6 +35,10 @@ pub const TAX_ARCHIVE: &str = "tax_archive";
 /// At most an hour of work may be missing (NFR-8). The rest of the hour is for the pause between two rounds, and for the
 /// time that making a copy takes.
 const HOURLY_AFTER: SignedDuration = SignedDuration::from_mins(55);
+/// A venue whose newest copy is older than this is missing one. A little more than the time between two copies.
+const HOURLY_MISSING: SignedDuration = SignedDuration::from_mins(60);
+/// Older than this, and the owner has to hear of it (NFR-24).
+const HOURLY_LATE: SignedDuration = SignedDuration::from_mins(90);
 /// After the clean-up of 3 AM, so that what was deleted is not in the copy.
 const NIGHT_ENDS: i8 = 4;
 const KEPT_HOURS: i64 = 48;
@@ -81,12 +85,19 @@ async fn due(app: &App) -> Result<(), Problem> {
     let now = jiff::tz::offset(8).to_datetime(app.clock.now());
     let minute = |at: DateTime| at.strftime("%Y-%m-%dT%H%M").to_string();
     let store = Store::open(app)?;
-    if !made_lately(app).await? {
+    if !made_lately(app, HOURLY_AFTER).await? {
         tables(app, &store, HOURLY, &minute(now)).await?;
         store
             .forget(app, HOURLY, &minute(now - KEPT_HOURS.hours()))
             .await?;
-        watcher::tell(app, &app.settings.watch_hourly_copy_url, true).await;
+        // One signal stands for all venues, so it stays away while one of them has no copy.
+        let mut all = true;
+        for venue in app.all() {
+            all &= made_lately(venue, HOURLY_MISSING).await.unwrap_or(false);
+        }
+        if all {
+            watcher::tell(app, &app.settings.watch_hourly_copy_url, true).await;
+        }
     }
     if now.hour() < NIGHT_ENDS {
         return Ok(());
@@ -105,13 +116,34 @@ async fn due(app: &App) -> Result<(), Problem> {
     check::nightly(app, today).await
 }
 
+/// Every two minutes, for all venues: is one of them without a copy for too long? The signal above stays away then. But
+/// the last one may have come from another venue up to an hour after the last copy of this one, and the watcher would
+/// count from there. With one venue there is nothing to add: then the signal is as old as the copy.
+pub async fn late(app: &App) -> Result<(), Problem> {
+    let several = app.all().iter().filter(|_| app.all().len() > 1);
+    let mut late = false;
+    for venue in several {
+        // A venue that has never had a copy is a new one. The signal waits for its first.
+        late |= sqlx::query_scalar!(
+            r#"select coalesce(max(made_at) < $1, false) as "late!" from copy_made where kind = 'hourly'"#,
+            (venue.clock.now() - HOURLY_LATE).to_sqlx()
+        )
+        .fetch_one(&venue.db)
+        .await?;
+    }
+    if late {
+        watcher::tell(app, &app.settings.watch_hourly_copy_url, false).await;
+    }
+    Ok(())
+}
+
 /// Is there an hourly copy that is young enough? One from the future does not count: then the clock was set back. During
 /// an update the clocks of two copies of the app may be a little apart.
-async fn made_lately(app: &App) -> Result<bool, Problem> {
+async fn made_lately(app: &App, within: SignedDuration) -> Result<bool, Problem> {
     let now = app.clock.now();
     let there = sqlx::query_scalar!(
         r#"select exists (select from copy_made where kind = 'hourly' and made_at > $1 and made_at < $2) as "there!""#,
-        (now - HOURLY_AFTER).to_sqlx(),
+        (now - within).to_sqlx(),
         (now + SignedDuration::from_mins(1)).to_sqlx()
     );
     Ok(there.fetch_one(&app.db).await?)

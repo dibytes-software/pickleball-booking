@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "GV-46",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "desk::counter::tests::check_in::gv_46_counts_once",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "gv_46_counts_once",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

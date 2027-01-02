@@ -1,0 +1,57 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-63",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "fr_63_one_venue_comes_back_alone",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "live",
+   "name": "[FR-63, NFR-32] the same hour is sold at two venues: each has its own queue, sign-in, papers, emails and copies, and a private link of one opens nothing at the other",
+   "ok": true,
+   "from": "tests-live-venues/live.xml"
+  },
+  {
+   "level": "script",
+   "name": "fr_63_nights_of_every_venue_are_fetched_and_a_missing_one_is_told",
+   "ok": true,
+   "from": "tests-manila/manila.txt"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::fr_63_copies_lie_apart_and_one_signal_waits_for_every_venue",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "venues::tests::fr_63_what_one_owner_sets_counts_only_there",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::reports::tests::fr_63_emails_come_from_their_venue_and_reports_go_back_to_it",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "observe::tests::fr_63_signals_and_counters_speak_for_every_venue",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "venues::tests::fr_63_each_venue_has_its_own_hours_numbers_and_log",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

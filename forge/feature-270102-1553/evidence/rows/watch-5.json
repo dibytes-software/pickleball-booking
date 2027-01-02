@@ -1,0 +1,28 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "watch-5",
+ "dimension": "monitoring",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "the message of the watching service, on the test copy at Railway",
+ "tests": [
+  {
+   "level": "server",
+   "name": "copies::tests::watch_5_the_nightly_check_reports_secrets_that_do_not_open",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::watch_5_the_nightly_check_reports_a_damaged_copy_and_a_missing_email",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "observe::tests::watch_5_the_nightly_check_reports_a_changed_log_entry",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

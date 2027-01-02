@@ -16,7 +16,8 @@
 //! | todays_bookings | the venue has not closed that day |
 //! | waited_long | the payment is still to check |
 //!
-//! Nobody who was switched off gets an email any more.
+//! Nobody who was switched off gets an email any more. And when a venue has sent its share of "checking" for today, a
+//! new proof causes none: `send`.
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -50,6 +51,8 @@ pub struct Due {
 }
 
 pub struct Mail {
+    /// The name of the venue.
+    pub from: String,
     pub subject: String,
     pub html: String,
     pub text: String,
@@ -139,6 +142,7 @@ fn finished(sheet: Sheet, venue: &Venue, door: Option<String>, paper: Option<Fil
     // The name of a court is part of a subject, and a subject is one line.
     let title = sheet.title.replace(char::is_control, " ");
     Mail {
+        from: venue.name.clone(),
         html: look::html(&title, &sheet.pieces, venue),
         text: look::text(&title, &sheet.pieces, venue),
         subject: title,

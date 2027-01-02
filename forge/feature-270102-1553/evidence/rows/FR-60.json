@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-60",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-60] Ana asks to be forgotten and Carla confirms: email, mobile number and screenshot are gone at once, and the invoice stays",
+   "ok": true,
+   "from": "tests-live-privacy/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::settings::tests::people::fr_60_the_owner_sees_what_is_stored_and_deletes_it",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

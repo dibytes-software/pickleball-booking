@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-21",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-21] a proof has waited 30 minutes: the owner's mailbox holds exactly one alert, and no second one a day later",
+   "ok": true,
+   "from": "tests-live-privacy/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::alerts::tests::fr_21_the_owner_gets_one_email",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

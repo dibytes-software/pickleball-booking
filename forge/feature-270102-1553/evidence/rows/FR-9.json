@@ -1,0 +1,27 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-9",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-9] Copy puts 400.00 on the clipboard; GCash, Maya and bank show name and number, and the QR code can be saved",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-pay] [FR-9] Copy puts 400.00 on the clipboard and says so for 2 seconds, also to a screen reader",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-9] the payment QR code can be saved as a picture",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

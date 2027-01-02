@@ -584,6 +584,14 @@ acceptance:
       assert: "Given the full download, when it is loaded into an empty PostgreSQL 18, then bookings, payments and invoices have the same counts and totals."
       weight: 1
       traces: "FR-62,SC-12"
+    - id: FR-63
+      assert: "Given two venues in one installation, when the same court hour is sold at both, then both sales stand, each with its own invoice number, queue, emails in the name of its venue and its own copies, and a session or a private link of one opens nothing at the other."
+      weight: 2
+      traces: "FR-63,SC-16"
+    - id: FR-64
+      assert: "Given a running system with one venue, when the command \"add-venue\" is run with an address and the program starts again, then the new venue answers there, empty, its owner gets in with the printed link, and the first venue keeps all its bookings."
+      weight: 2
+      traces: "FR-64,SC-16"
     - id: persist-across-restart
       assert: "A booking, a price change and a new clerk made on the screens are all still there after the app and the database were restarted, and after a new version was put in place."
       weight: 2
@@ -892,6 +900,10 @@ acceptance:
       assert: "Each step list is walked through once on the test copy with made-up data."
       weight: 2
       traces: "NFR-23,SC-11,SC-12,SC-14"
+    - id: NFR-32
+      assert: "Every address of the app is called at one venue with an owner session and a private link of the other: none gets past the guard and nothing changes. An address that belongs to no venue gives \"Not found\"."
+      weight: 2
+      traces: "NFR-32,SC-11,SC-16"
     - id: logs-without-personal-data
       assert: "SC-1 to SC-6 are run with marked test data; none of the marks appears in the logs."
       weight: 2

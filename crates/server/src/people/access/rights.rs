@@ -3,6 +3,7 @@
 use axum::body::Body;
 use axum::http::{Method, StatusCode, header};
 use rules::{Channel, input};
+use serde_json::{Value, json};
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -10,6 +11,7 @@ use crate::auth;
 use crate::bookings::{self, New};
 use crate::routes::{self, PastTheGuard, Who};
 use crate::testkit::{As, Kit, manila};
+use crate::venues::tests::{Two, twins};
 
 /// Written by hand from the table "People and what each may do" in requirements.md, never copied from the code: a
 /// wrong `Who` in the code has to differ from this list. `{}` stands for one part of the address.
@@ -252,7 +254,7 @@ async fn booked(kit: &Kit, name: &str, court: i32) -> Booked {
 async fn everything(kit: &Kit) -> Vec<(String, String)> {
     let one_each: String = sqlx::query_scalar(
         "select string_agg(format('select %L, coalesce(md5(string_agg(t::text, ''|'' order by t::text)), '''') from %I t',
-           tablename, tablename), ' union all ' order by tablename) from pg_tables where schemaname = 'public'",
+           tablename, tablename), ' union all ') || ' order by 1' from pg_tables where schemaname = 'public'",
     )
     .fetch_one(&kit.admin)
     .await
@@ -371,5 +373,45 @@ async fn nfr_16_a_new_password_is_due_before_anything_else(db: PgPool) {
         let answer = kit.answer(request.expect("request")).await;
         let got_in = answer.extensions().get::<PastTheGuard>().is_some();
         assert_eq!(got_in, who == Some(Who::StaffPasswordDue), "{path}");
+    }
+}
+
+/// Both venues count their people from 1 and have a Carla with the same number, so a number alone never helps.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_32_what_opens_one_venue_opens_nothing_at_another(db: PgPool) {
+    let (first, second) = twins(db).await;
+    let two = Two::of(first, second);
+    for (home, other) in [(&two.first, &two.second), (&two.second, &two.first)] {
+        let hers = booked(home, "Ana Cruz", 2).await;
+        let (link, carla) = (As::Link(hers.link.clone()), home.sign_in("Carla").await);
+        other.sign_in("Carla").await;
+        for (path, who) in [("/api/booking", &link), ("/api/staff/me", &carla)] {
+            let at_home = two.ask(home, Method::GET, path, who, Value::Null).await;
+            assert_eq!(at_home.status(), StatusCode::OK, "{path} at home");
+        }
+        let before = everything(other).await;
+        let mut refused = 0;
+        for (method, path, _) in routes::all(&home.app).list {
+            let Some(who) = right(&method, path) else {
+                continue;
+            };
+            let Some(expected) = refusal(who, Nobody) else {
+                continue;
+            };
+            let caller = if who == Who::BookingLink {
+                &link
+            } else {
+                &carla
+            };
+            let what = format!("{method} {path}");
+            let path = filled(path, &hers);
+            let answer = two.ask(other, method, &path, caller, json!({})).await;
+            let got_in = answer.extensions().get::<PastTheGuard>().is_some();
+            assert!(!got_in, "{what} got past the guard of the other venue");
+            assert_eq!(answer.status(), expected, "{what}");
+            refused += 1;
+        }
+        assert!(refused > 50, "only {refused} addresses were asked");
+        assert_eq!(before, everything(other).await, "something has changed");
     }
 }

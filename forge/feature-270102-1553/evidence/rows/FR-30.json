@@ -1,0 +1,15 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-30",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-30, screen-offline-desk] the network is cut at 5:12 PM: the desk says so and still shows tonight's courts, also after a reload, and its buttons are off until the connection is back",
+   "ok": true,
+   "from": "tests-live-clerk/live.xml"
+  }
+ ]
+}

@@ -1,0 +1,39 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-14",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-14] a company name without a TIN: the TIN field says it is needed; with all three the court is held",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[FR-14] with a company name, address and TIN typed, the invoice shows all three",
+   "ok": true,
+   "from": "tests-live-privacy/live.xml"
+  },
+  {
+   "level": "unit",
+   "name": "[FR-13] [FR-14] ID number, company and TIN keep to their limits",
+   "ok": true,
+   "from": "tests-pages/pages.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::fr_14_invoice_in_a_companys_name",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-14] a company needs its TIN, and has no discount beside it",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

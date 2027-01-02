@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "GV-6",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "public::tests::choose::gv_06_three_hours_for_a_senior",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "gv_06_three_hours_for_a_senior",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

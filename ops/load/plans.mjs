@@ -124,6 +124,7 @@ await section('find_day', () => ask('/api/staff/bookings/find', { day: today }))
 await section('record', () => ask(`/api/staff/bookings/${code}`));
 await section('payment', () => ask(`/api/staff/payments/${payment}`));
 await section('approve', approve);
+await section('emails', () => wait(500)); // those of the approvals leave: 6 seconds
 await section('desk_many', () => ask(`/api/staff/desk?day=${today}`));
 await section('to_settle_many', () => ask('/api/staff/to-settle'));
 await section('money', () => ask(`/api/staff/money/${dayAfter(today, -1)}`));
@@ -175,7 +176,7 @@ for (const line of log.trim().split('\n')) {
 const nodes = (plan) => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
 const readAll = (n) => /Seq Scan/.test(n['Node Type']) && (n['Actual Rows'] + (n['Rows Removed by Filter'] ?? 0)) * n['Actual Loops'] >= LARGE;
 const jobs = new Set(asked.filter((a) => a.section === 'jobs').map((a) => a.query));
-const of = (name) => asked.filter((a) => a.section === name && (name === 'jobs' || !jobs.has(a.query)));
+const of = (name) => asked.filter((a) => a.section === name && (['jobs', 'emails'].includes(name) || !jobs.has(a.query)));
 
 mkdirSync('results/plans', { recursive: true });
 for (const name of new Set(asked.map((a) => a.section))) {
@@ -200,6 +201,7 @@ const PROOF = {
   payment_day: ['money'],
   to_settle_open: ['to_settle_many'],
   email_due: ['jobs'],
+  email_sent: ['emails'],
   email_address: ['person'],
   log_booking: ['record'],
   document_day: ['sales_many'],

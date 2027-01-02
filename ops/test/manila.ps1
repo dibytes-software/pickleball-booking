@@ -131,6 +131,35 @@ function Test-AddedFile {
     if ((Get-Content -Raw $ours) -ne $good) { throw 'the older night on this computer names a file of somebody else' }
 }
 
+# Two more venues in the same storage. One has no copy of this night: that is reported, and the others are fetched anyway.
+function Test-OtherVenues {
+    $script = Join-Path $place 'fetch-nightly.ps1'
+    $good = Join-Path $outside 'pickleball-live\venue_second_example'
+    $late = Join-Path $outside 'pickleball-live\venue_a_late_example'
+    New-Copy (Join-Path $good "nightly\$lastNight")
+    New-Copy (Join-Path $good 'tax_archive\2027-02')
+    New-Copy (Join-Path $late "nightly\$(Get-Night 1)")
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+    if ($LASTEXITCODE -eq 0) { throw 'a venue without a copy of this night counted as done' }
+    if (-not (Select-String -Quiet 'NOT DONE: venue_a_late_example: ' (Join-Path $kept 'fetch-nightly.log'))) { throw 'the log does not name the venue' }
+    foreach ($copy in "nightly\$lastNight", 'tax_archive\2027-02') {
+        if (-not (Test-Path (Join-Path $kept "venue_second_example\$copy\abc-tables.dump.age"))) { throw "$copy of the second venue is not here" }
+    }
+
+    # A third one has left. Only its tax archive is still in the storage, because that is locked.
+    New-Copy (Join-Path $outside 'pickleball-live\venue_gone_example\tax_archive\2027-02')
+    New-Copy (Join-Path $late "nightly\$lastNight")
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+    if ($LASTEXITCODE -ne 0) { throw 'every night is there, and it was not done' }
+
+    # Its copies disappear from the storage.
+    Remove-Item -Recurse $late
+    Remove-Item -Recurse (Join-Path $kept "venue_a_late_example\nightly\$lastNight")
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $script
+    if ($LASTEXITCODE -eq 0) { throw 'nobody hears that the copies of a venue are gone' }
+    Remove-Item -Recurse (Join-Path $outside 'pickleball-live\venue_*'), (Join-Path $kept 'venue_*')
+}
+
 # Somebody has the key of the storage and puts the night of tomorrow there today. Tomorrow the app writes the real one over
 # it. For that the clock of the runner goes on by a day, so this test comes last.
 function Test-PlantedNight {
@@ -163,6 +192,7 @@ $tests = [ordered]@{
     data_erasure_complete_after_missed_nights_nothing_older_than_14_nights_is_left = 'Test-MissedNights'
     nfr_10_a_changed_older_night_does_not_replace_the_one_here = 'Test-ChangedNight'
     nfr_10_a_file_added_to_an_older_night_is_not_named_there = 'Test-AddedFile'
+    fr_63_nights_of_every_venue_are_fetched_and_a_missing_one_is_told = 'Test-OtherVenues'
     nfr_10_a_planted_night_of_tomorrow_makes_way_for_the_real_one = 'Test-PlantedNight'
 }
 $standIns = Start-Process node 'ops/test/stand-ins.mjs' -PassThru -NoNewWindow

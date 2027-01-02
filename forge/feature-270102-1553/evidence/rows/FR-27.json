@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-27",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-27] among more than 5,000 bookings Ben types part of \"Ana Cruz\", her mobile number, her code or her reference number, and her booking is there within 1 second",
+   "ok": true,
+   "from": "tests-live-changes/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::find::fr_27_one_among_five_thousand",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

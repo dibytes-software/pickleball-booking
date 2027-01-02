@@ -1,0 +1,15 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "GV-27",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "desk::counter::tests::walk_in::gv_27_walk_in_against_online",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

@@ -30,6 +30,16 @@ flowchart LR
 
 `web/src/lib/api.ts` is the written contract between pages and server.
 
+## Many venues
+
+Each venue has a PostgreSQL database of its own, with the same tables. The first one is the database in `DATABASE_URL`, at the address in `PUBLIC_URL`. Its table `other_venue` lists the others: the name of the database and the address. Why it is done like this is in [adr/0002-many-venues.md](adr/0002-many-venues.md).
+
+- At start the program makes one `App` for each venue: its own connections, its own address, the same settings otherwise. Handlers, jobs, emails and copies get one `App` and cannot see another.
+- `venues.rs` looks at the host a browser asked for and hands the request to the website of that venue. Any other host gets "There is no venue at this address." Only `/healthz`, `/metrics` and `/hooks/resend` answer everywhere, because the host and Resend know one address. `/readyz` speaks for the venue at that address, because each has a monitor of its own.
+- One signal to the watcher stands for all venues. "All is well" is told only when it is true for each of them.
+- The copies of the other venues lie in a folder with the name of their database, those of the first one at the top. Each copy says in `about.json` whose it is.
+- Emails leave from one mailbox. Those of the other venues carry their own name with their address behind it, and a tag that brings the delivery report back to the right database.
+
 ## What happens on a change
 
 1. `routes.rs` checks who is asking. An address without a rule cannot be added.

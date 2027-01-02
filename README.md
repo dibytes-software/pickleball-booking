@@ -1,6 +1,6 @@
 # Pickleball booking
 
-Court booking for one pickleball venue in the Philippines. Players book an hour on their phone without an account and pay the venue directly by GCash, Maya or bank. A clerk checks that the money arrived and approves. The player gets one email with a QR code and the BIR invoice.
+Court booking for pickleball venues in the Philippines. One installation serves many venues, each with its own address, database, staff, prices and invoice numbers. Players book an hour on their phone without an account and pay the venue directly by GCash, Maya or bank. A clerk of the venue checks that the money arrived and approves. The player gets one email with a QR code and the BIR invoice.
 
 **State:** being built. Nothing is deployed yet, and no account at an outside service exists.
 
@@ -40,6 +40,7 @@ A change that is merged into `main` with all checks green reaches the test copy 
 pickleball-booking migrate    brings the tables up to date; before each start of a new version
 pickleball-booking serve      the website and all jobs
 pickleball-booking owner      makes the first owner of an empty system and prints the invitation link
+pickleball-booking add-venue  adds a venue at an address of its own, with its first owner
 ```
 
 Each setting is explained in [.env.example](.env.example). `serve` names every missing one and stops.

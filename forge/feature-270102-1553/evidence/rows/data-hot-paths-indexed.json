@@ -1,0 +1,213 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "data-hot-paths-indexed",
+ "dimension": "data",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_court_hour_pk_in_day_many",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_court_hour_pk_in_day_full",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_court_hour_pk_in_hold",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_booking_to_check_in_desk_many",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_booking_held_in_hold",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_booking_code_in_find_code",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_booking_code_in_record",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_booking_email_in_person",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_booking_mobile_in_find_mobile",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_booking_mobile_in_person",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_booking_name_in_find_many",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_booking_name_in_find_one",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_booking_play_day_in_find_day",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_payment_reference_in_find_reference",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_payment_reference_in_payment",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_payment_picture_in_payment",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_payment_similar_in_payment",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_payment_day_in_money",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_to_settle_open_in_to_settle_many",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_email_due_in_jobs",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_email_sent_in_emails",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_email_address_in_person",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_log_booking_in_record",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_document_day_in_sales_many",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_log_day_in_log",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_document_number_in_approve",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_every_index_of_the_record_is_asked",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_same_questions_day_view",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_same_questions_queue",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_same_questions_search",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_same_questions_to_settle",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_same_questions_sales_list",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_jobs",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_hot_paths_indexed_verdict",
+   "ok": true,
+   "from": "tests-verdicts/verdicts.txt"
+  }
+ ]
+}

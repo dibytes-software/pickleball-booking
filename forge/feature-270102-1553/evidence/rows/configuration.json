@@ -1,0 +1,141 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "configuration",
+ "dimension": "devops",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "configuration_does_not_start_without_a_required_setting",
+   "ok": true,
+   "from": "tests-image/image.txt"
+  },
+  {
+   "level": "script",
+   "name": "configuration_test_copy_needs_the_owners_address",
+   "ok": true,
+   "from": "tests-image/image.txt"
+  },
+  {
+   "level": "script",
+   "name": "configuration_example_explains_every_setting",
+   "ok": true,
+   "from": "tests-image/image.txt"
+  },
+  {
+   "level": "script",
+   "name": "configuration_no_secret_in_the_built_app",
+   "ok": true,
+   "from": "tests-image/image.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-access/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-books/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-changes/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-clerk/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-design/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-door/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-month/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-owner/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-papers/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-player/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-privacy/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-queue/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-scenarios/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-live-venues/logs.txt"
+  },
+  {
+   "level": "script",
+   "name": "configuration_no_secret_in_the_code_or_its_history",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "configuration_secret_in_the_code_stops_the_change",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "server",
+   "name": "configuration_without_a_required_setting_the_program_stops_and_names_it",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::configuration_no_secret_reaches_the_browser",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

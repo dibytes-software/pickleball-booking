@@ -13,6 +13,7 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use hmac::{Hmac, KeyInit, Mac};
 use sha2::Sha256;
+use tokio::sync::OwnedMutexGuard;
 
 use crate::auth::Me;
 use crate::{App, Problem};
@@ -27,6 +28,7 @@ pub async fn give(
     State(app): State<App>,
     Extension(me): Extension<Me>,
 ) -> Result<Response, Problem> {
+    drop(only_one(&app)?);
     all_papers_are_there(&app).await?;
     let ends = app.clock.now().as_second() + SECONDS;
     let sign = URL_SAFE_NO_PAD.encode(signed(&app, &me, ends)?.finalize().into_bytes());
@@ -34,6 +36,15 @@ pub async fn give(
         "{PASS}={ends}.{sign}; Path=/; Max-Age={SECONDS}; Secure; HttpOnly; SameSite=Strict"
     );
     Ok((StatusCode::NO_CONTENT, [(header::SET_COOKIE, cookie)]).into_response())
+}
+
+/// One download of everything at a time. Each needs its whole size on the disk of this server until the last byte is sent,
+/// and the copies of every venue need that disk too.
+pub fn only_one(app: &App) -> Result<OwnedMutexGuard<()>, Problem> {
+    let says =
+        "A download of everything is running already. Wait until it is there, or break it off.";
+    let one = app.everything.clone().try_lock_owned();
+    one.map_err(|_| Problem::conflict("download_running", says))
 }
 
 /// Asked here, because a browser shows no sentence when a download fails.
@@ -79,6 +90,8 @@ pub fn check(app: &App, me: &Me, headers: &HeaderMap) -> Result<(), Problem> {
 fn signed(app: &App, me: &Me, ends: i64) -> Result<Hmac<Sha256>, Problem> {
     let mut mac = Hmac::<Sha256>::new_from_slice(app.settings.secret_key.as_bytes())
         .map_err(|_| Problem::broken("pass: the key"))?;
-    mac.update(format!("everything {} {ends}", me.id).as_bytes());
+    // All venues share the key, and each counts its people from 1.
+    let at = &app.settings.public_url;
+    mac.update(format!("everything {at} {} {ends}", me.id).as_bytes());
     Ok(mac)
 }

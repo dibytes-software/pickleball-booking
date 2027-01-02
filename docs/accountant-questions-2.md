@@ -27,3 +27,14 @@ The app still lists it as "paper number missing".
 **13. In which month does a paper invoice belong in the sales list?**
 The app uses the day the payment was approved and shows the date of the paper invoice in a column of its own. The two can
 fall in different months.
+
+## Only if the app serves more than one venue
+
+**14. Does each venue need its own certificate and permit, also when they belong to the same company?**
+The app gives each venue its own TIN, branch code, certificate, permit and number range, and its own series of invoices.
+Two branches of one company would each start with invoice number 1. May they, or must the numbers of one company never
+repeat?
+
+**15. What do we file if a venue belongs to somebody else?**
+Then we supply invoicing software to another business. Do we need an accreditation or a sworn statement as its supplier,
+and who signs which paper? We need the answer before that venue sends its first emailed invoice.

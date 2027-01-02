@@ -1,0 +1,15 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "SC-5",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-5, FR-25, FR-26] at the door: Ana's code is good once and can be undone; without a camera her booking code or her name do the same; a wrong day, a replaced code and a payment not approved each say so; a senior has to show the senior citizen card or pays ₱114.29 for a new invoice",
+   "ok": true,
+   "from": "tests-live-door/live.xml"
+  }
+ ]
+}

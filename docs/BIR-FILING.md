@@ -193,7 +193,7 @@ Fill in the lines and sign.
 | Name of the system | Pickleball booking and invoicing system |
 | Version, and date of this description | |
 | Internet address | |
-| Owner and user of the system | The business above. It is not sold or lent to others |
+| Owner and user of the system | The business above. It is not sold or lent to others. *If this installation also serves another business, this line is not true: ask [questions 14 and 15](accountant-questions-2.md) first. Every venue files its own papers, with its own internet address* |
 | Made by | |
 | Named person for questions, phone, email | The owner: |
 

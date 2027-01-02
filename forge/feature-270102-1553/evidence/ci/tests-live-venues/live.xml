@@ -1,0 +1,12 @@
+<testsuites id="" name="" tests="2" failures="0" skipped="0" errors="0" time="11.186708">
+<testsuite name="venues-two.spec.ts" timestamp="2027-01-02T07:45:23.294Z" hostname="" tests="2" failures="0" skipped="0" time="10.629" errors="0">
+<testcase name="[FR-64] the command adds a venue: after a restart it starts empty at its own address, its owner gets in with the link, and the first venue keeps its bookings" classname="venues-two.spec.ts" time="3.963">
+<system-err>
+<![CDATA[Error: "There is no venue at http://third.localhost:8080."
+]]>
+</system-err>
+</testcase>
+<testcase name="[FR-63, NFR-32] the same hour is sold at two venues: each has its own queue, sign-in, papers, emails and copies, and a private link of one opens nothing at the other" classname="venues-two.spec.ts" time="6.666">
+</testcase>
+</testsuite>
+</testsuites>

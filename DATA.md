@@ -39,6 +39,7 @@ model:
     document_day: { columns: [issued_on, kind], query: "sales list and discount list for a period (FR-41)" }
     to_settle_open: { columns: [created_at], query: "open entries of the To settle list; only open rows (FR-22)" }
     email_due: { columns: [next_try_at], query: "emails that wait; only rows not yet accepted (FR-57)" }
+    email_sent: { columns: [kind, sent_at], query: "emails of one kind that left within a day, before the next one leaves (NFR-32)" }
     log_booking: { columns: [booking_id, id], query: "history of one booking (FR-55)" }
     log_day: { columns: [at], query: "whole log by day (FR-55)" }
 integrity:
@@ -87,7 +88,7 @@ retention:
   deletion: { sla_days: 30, covers_derived: true, path: "owner page Personal data: one transaction clears the rows at once; copies age out after 2 days (hourly), 14 nights (Philippines), 27 days (Railway weekly backup) and 30 days (Resend)" }
   minimization: "no player accounts, no birth dates, no photos of ID cards, no wallet or card passwords; contact details are shortened in the log; internet addresses stay in memory for the limits and are never written down"
 ---
-# Data record: court booking for one venue
+# Data record: court booking for one venue, and for each further one
 
 This is the contract the build follows. The numbers come from the owner's answers in `client-review.md` (A-35, A-43, A-49, A-51, A-77, A-83, A-104, A-105, A-108, A-109, A-115).
 
@@ -110,6 +111,16 @@ PostgreSQL holds the one true version of every fact. Nothing else is ever writte
 Copies made from it: emails, invoice files, the hourly copy, the nightly copy, the monthly tax archive. Each one has a maximum age and a check that compares it with the source. Free hours, closing totals and the four success numbers are worked out when someone looks. They are not stored, so they cannot be wrong.
 
 Pages are not copies either. The desk asks again every 5 seconds and shows the time of its list.
+
+## More than one venue
+
+Every venue has a database of its own on the same PostgreSQL, with these same tables, so all of this page holds for each one. Number series, the chain of the log, locks, clean-up, copies and "Download everything" never cross from one to another. The numbers of the load at the top are those of one venue.
+
+| Fact | Table | Who writes it |
+|---|---|---|
+| Which other venues exist: database and address | `other_venue`, filled only in the database of the first venue | the command `add-venue`, with the login that owns the tables. The app may only read it |
+
+The list is in the copies of the first venue, because a restore needs it. It is not in "Download everything", because it is not about that venue. A staff member who works at two venues, or a player who books at two, is two people here: nothing connects them, and each venue answers for its own.
 
 ## Dataflow
 

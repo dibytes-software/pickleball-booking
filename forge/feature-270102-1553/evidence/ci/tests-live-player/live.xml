@@ -1,0 +1,105 @@
+<testsuites id="" name="" tests="27" failures="0" skipped="0" errors="0" time="89.52579300000001">
+<testsuite name="player-after.spec.ts" timestamp="2027-01-02T07:45:24.810Z" hostname="" tests="3" failures="0" skipped="0" time="24.383" errors="0">
+<testcase name="[FR-12] a link that cannot be guessed opens one booking; within 10 seconds of the approval it says &quot;Court 2 is yours&quot; without a reload" classname="player-after.spec.ts" time="8.716">
+</testcase>
+<testcase name="[FR-11] proof after the 15 minutes: the free court is hers again and waits since 7:17 PM; Leo keeps what he holds, and after play has started it is too late; both go on To settle" classname="player-after.spec.ts" time="2.77">
+</testcase>
+<testcase name="[FR-57] the mail service is down for 20 minutes: bookings go on, and then every email goes out once; the booking says what became of each" classname="player-after.spec.ts" time="12.897">
+</testcase>
+</testsuite>
+<testsuite name="player-book.spec.ts" timestamp="2027-01-02T07:45:24.810Z" hostname="" tests="9" failures="0" skipped="0" time="8.789" errors="0">
+<testcase name="[FR-3] 3 to 5 PM costs ₱700.00, said at the top, and the refund rule stands right above the button" classname="player-book.spec.ts" time="0.548">
+</testcase>
+<testcase name="[FR-4] with &quot;ana@&quot; as the email nothing is held, and the field says what to fix" classname="player-book.spec.ts" time="0.647">
+</testcase>
+<testcase name="[FR-5, SC-1] a double tap whose requests both arrive makes one hold and one countdown" classname="player-book.spec.ts" time="0.547">
+</testcase>
+<testcase name="[FR-6, SC-1] two browsers press &quot;Hold&quot; for the same hour: one gets the countdown, the other sees &quot;Someone was faster&quot; and free times" classname="player-book.spec.ts" time="1.849">
+</testcase>
+<testcase name="whoever was slower takes another court for the same hour with one press" classname="player-book.spec.ts" time="0.686">
+</testcase>
+<testcase name="[FR-8] a third unpaid hold with the same email or mobile number is refused and says why; after proof for one it works" classname="player-book.spec.ts" time="1.478">
+</testcase>
+<testcase name="[FR-8] with 8 court hours that wait for a clerk, one more for the same person is refused, and the page says to wait or to ask at the desk" classname="player-book.spec.ts" time="1.485">
+</testcase>
+<testcase name="[FR-13] a senior sees ₱400.00 drop to ₱285.71 before paying, an athlete ₱320.00; one discount only, and never without an ID number" classname="player-book.spec.ts" time="0.922">
+</testcase>
+<testcase name="[FR-14] a company name without a TIN: the TIN field says it is needed; with all three the court is held" classname="player-book.spec.ts" time="0.627">
+</testcase>
+</testsuite>
+<testsuite name="player-home.spec.ts" timestamp="2027-01-02T07:45:24.810Z" hostname="" tests="4" failures="0" skipped="0" time="9.142" errors="0">
+<testcase name="[FR-1] with 3 of 5 courts taken 7 PM shows &quot;2 free&quot;; with all 5 taken it shows &quot;Full&quot; and cannot be chosen" classname="player-home.spec.ts" time="1.833">
+</testcase>
+<testcase name="[FR-2] day 30, Court 2 and 4 hours in a row lead to the details; day 31, a fifth hour, a gap and an hour past closing do not, and the server refuses them too" classname="player-home.spec.ts" time="1.173">
+</testcase>
+<testcase name="[FR-47] within 2 taps of the first page: name, address, phone, email, prices, certificate, complaints, privacy and photo" classname="player-home.spec.ts" time="0.484">
+</testcase>
+<testcase name="no page of the player asks for anything that the program refuses, whatever date and time zone the phone has" classname="player-home.spec.ts" time="5.652">
+</testcase>
+</testsuite>
+<testsuite name="player-pay.spec.ts" timestamp="2027-01-02T07:45:24.810Z" hostname="" tests="4" failures="0" skipped="0" time="19.458" errors="0">
+<testcase name="[FR-7] at 15:00 her page says without a reload that the hold ran out, and a second browser holds the hour at once" classname="player-pay.spec.ts" time="13.838">
+</testcase>
+<testcase name="[FR-9] Copy puts 400.00 on the clipboard; GCash, Maya and bank show name and number, and the QR code can be saved" classname="player-pay.spec.ts" time="0.881">
+</testcase>
+<testcase name="[FR-10, SC-1] the connection drops during the upload and once more before the answer; she presses again and exactly one proof is stored" classname="player-pay.spec.ts" time="1.282">
+</testcase>
+<testcase name="[FR-59] a booking made on screen is still there after the program has restarted" classname="player-pay.spec.ts" time="3.457">
+</testcase>
+</testsuite>
+<testsuite name="player-speed.spec.ts" timestamp="2027-01-02T07:45:24.810Z" hostname="" tests="5" failures="0" skipped="0" time="26.713" errors="0">
+<testcase name="[main-content-speed] [NFR-4] the main content is there within 2.5 seconds on slow mobile data" classname="player-speed.spec.ts" time="10.318">
+<system-out>
+<![CDATA[one visit: hours after 1629 ms, photo after 1648 ms
+  0 to 154 ms, 1 KB, /
+  176 to 394 ms, 2 KB, /first.js
+  176 to 537 ms, 9 KB, /assets/index-QZsJjW0w.css
+  396 to 574 ms, 1 KB, /api/venue
+  176 to 731 ms, 22 KB, /media/Montserrat.woff2
+  176 to 747 ms, 23 KB, /media/Newsreader.woff2
+  575 to 1437 ms, 68 KB, /api/pictures/00000000-0000-7000-8000-000000000001
+  176 to 1602 ms, 123 KB, /assets/index-neAg0Kaf.js
+  575 to 762 ms, 1 KB, /api/days/2027-06-09
+  1625 to 1812 ms, 1 KB, /assets/Dialog-CBBxsr3m.js
+  1625 to 1835 ms, 2 KB, /assets/fields-CpcijvZQ.js
+  1625 to 1850 ms, 2 KB, /assets/send-CQXugblw.js
+  1625 to 1857 ms, 2 KB, /assets/extras-BSxT6xoX.js
+  1624 to 1864 ms, 3 KB, /assets/Book-CWiX8lOt.js
+main content after 1652, 1656, 1652, 1656, 1648 ms, middle 1652
+]]>
+</system-out>
+</testcase>
+<testcase name="[first-visit-size] [NFR-4] the first visit weighs at most 600 KB, and the textures come last and move nothing" classname="player-speed.spec.ts" time="3.993">
+<system-out>
+<![CDATA[first visit 507 KB, main content after 1648 ms, 5 textures from 1739 ms
+]]>
+</system-out>
+</testcase>
+<testcase name="[tap-and-layout] [NFR-4] home-nothing-jumps, and a tap is answered within 200 ms" classname="player-speed.spec.ts" time="3.92">
+<system-out>
+<![CDATA[home: layout shift 0.010, taps answered after 1, 2 ms
+]]>
+</system-out>
+</testcase>
+<testcase name="[tap-and-layout] [NFR-4] book-nothing-jumps, and a tap is answered within 200 ms" classname="player-speed.spec.ts" time="4.114">
+<system-out>
+<![CDATA[book: layout shift 0.000, taps answered after 5 ms
+]]>
+</system-out>
+</testcase>
+<testcase name="[tap-and-layout] [NFR-4] booking-nothing-jumps, and a tap is answered within 200 ms" classname="player-speed.spec.ts" time="4.368">
+<system-out>
+<![CDATA[booking: layout shift 0.000, taps answered after 1, 8 ms
+]]>
+</system-out>
+</testcase>
+</testsuite>
+<testsuite name="player-stand-ins.spec.ts" timestamp="2027-01-02T07:45:24.810Z" hostname="" tests="1" failures="0" skipped="0" time="0.007" errors="0">
+<testcase name="the stand-in for Resend sends once per key and refuses the key with another email" classname="player-stand-ins.spec.ts" time="0.007">
+</testcase>
+</testsuite>
+<testsuite name="player-start.spec.ts" timestamp="2027-01-02T07:45:24.810Z" hostname="" tests="1" failures="0" skipped="0" time="0.193" errors="0">
+<testcase name="the program serves its pages, its clock can be set, and no email leaves the runner" classname="player-start.spec.ts" time="0.193">
+</testcase>
+</testsuite>
+</testsuites>

@@ -35,6 +35,8 @@ test('[FR-19] rejected with "Money did not arrive": the hour is free at once and
   await setClock('2027-05-04 17:00')
   const { page: ana, person } = await paysOnline(visit, 'Ana Dos', '2027-05-04 19:00', { court: 2 })
   await expect(hour(await visit(), '7 PM')).toContainText('4 free')
+  // Emails leave once a second. One about checking that is no longer true by then is rightly not sent.
+  await expect.poll(() => subjects(person.email)).toEqual(['We are checking your payment'])
 
   const ben = await atDesk(visit)
   await chooseReason(ben, 'Ana Dos', 'Money did not arrive')

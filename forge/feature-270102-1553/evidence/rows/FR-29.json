@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-29",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-29] \"Did not come\" is refused at 6:59 PM; at 7:20 PM Ben's name and the time are noted, money and invoice stay as they are, and he can undo it",
+   "ok": true,
+   "from": "tests-live-door/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::door::fr_29_marked_and_undone_once",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

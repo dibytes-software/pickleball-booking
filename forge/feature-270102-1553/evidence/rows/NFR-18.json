@@ -1,0 +1,51 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "NFR-18",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "pure",
+   "name": "nfr_18_a_picture_with_its_place_is_stored_without_it",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "nfr_18_a_tiny_file_that_unpacks_to_a_huge_picture_is_refused",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::picture::nfr_18_a_payment_gives_its_own_picture_and_no_other",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "nfr_18_a_50_mb_file_is_refused_and_so_is_one_byte_too_many",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "nfr_18_a_program_renamed_to_jpg_is_refused",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::picture::nfr_18_a_screenshot_opens_only_for_signed_in_staff",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::proofs::nfr_18_only_pictures_are_taken_and_each_is_made_anew",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

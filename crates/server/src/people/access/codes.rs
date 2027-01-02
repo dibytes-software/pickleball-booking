@@ -7,12 +7,11 @@ use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
-use sqlx::{PgConnection, PgPool};
+use sqlx::PgConnection;
 use totp_rs::{Builder, Secret, Totp};
 
 use super::sign_in::wrong_or_locked;
 use crate::auth::{self, Me};
-use crate::config::Settings;
 use crate::{App, Problem, venue};
 
 const NONCE: usize = 24;
@@ -140,7 +139,7 @@ pub fn authenticator(
     label: Option<(&str, &str)>,
 ) -> Result<Totp, Problem> {
     let key = cipher(&app.settings.secret_key);
-    let secret = key.and_then(|key| open(&key, staff, sealed));
+    let secret = key.and_then(|key| open(&key, (app, staff), sealed));
     let secret = secret.ok_or_else(|| Problem::broken("SECRET_KEY does not open this secret"))?;
     let mut builder = Builder::new().with_secret(secret);
     if let Some((venue, email)) = label {
@@ -159,7 +158,7 @@ pub fn authenticator(
 pub fn new_secret(app: &App, staff: i32) -> Result<Vec<u8>, Problem> {
     let secret: [u8; 20] = rand::random();
     let key = cipher(&app.settings.secret_key);
-    let sealed = key.and_then(|key| seal(&key, staff, &secret));
+    let sealed = key.and_then(|key| seal(&key, (app, staff), &secret));
     sealed.ok_or_else(|| Problem::broken("SECRET_KEY does not seal"))
 }
 
@@ -199,29 +198,35 @@ fn cipher(secret_key: &str) -> Option<XChaCha20Poly1305> {
     XChaCha20Poly1305::new_from_slice(&bytes).ok()
 }
 
-/// The person's number is sealed in, so that a secret copied to another account does not open.
-fn seal(key: &XChaCha20Poly1305, staff: i32, secret: &[u8]) -> Option<Vec<u8>> {
+/// The person's number and the name of the venue are sealed in, so that a secret copied to another account does not open.
+/// All venues share the key, and each counts its people from 1. The name of the first venue is empty.
+fn sealed_for((app, staff): (&App, i32)) -> Vec<u8> {
+    [staff.to_be_bytes().as_slice(), app.name.as_bytes()].concat()
+}
+
+fn seal(key: &XChaCha20Poly1305, whose: (&App, i32), secret: &[u8]) -> Option<Vec<u8>> {
     let nonce: [u8; NONCE] = rand::random();
     let payload = Payload {
         msg: secret,
-        aad: &staff.to_be_bytes(),
+        aad: &sealed_for(whose),
     };
     let sealed = key.encrypt(&XNonce::from(nonce), payload).ok()?;
     Some([nonce.as_slice(), &sealed].concat())
 }
 
-fn open(key: &XChaCha20Poly1305, staff: i32, sealed: &[u8]) -> Option<Vec<u8>> {
+fn open(key: &XChaCha20Poly1305, whose: (&App, i32), sealed: &[u8]) -> Option<Vec<u8>> {
     let (nonce, sealed) = sealed.split_first_chunk::<NONCE>()?;
     let payload = Payload {
         msg: sealed,
-        aad: &staff.to_be_bytes(),
+        aad: &sealed_for(whose),
     };
     key.decrypt(&XNonce::from(*nonce), payload).ok()
 }
 
-/// Before the start: SECRET_KEY has to open what is stored. With SECRET_KEY_BEFORE, secrets that the key before has
-/// sealed are sealed anew, which is how the key is replaced.
-pub async fn check_key(db: &PgPool, settings: &Settings) -> Result<(), Box<dyn std::error::Error>> {
+/// Before the start, and each night: SECRET_KEY has to open what is stored. With SECRET_KEY_BEFORE, secrets that the key
+/// before has sealed are sealed anew, which is how the key is replaced.
+pub async fn check_key(app: &App) -> Result<(), Box<dyn std::error::Error>> {
+    let (db, settings) = (&app.db, &app.settings);
     let key = cipher(&settings.secret_key).ok_or("SECRET_KEY has to be 32 bytes in base64")?;
     let before = settings.secret_key_before.as_deref().map(cipher);
     let before = match before {
@@ -235,13 +240,13 @@ pub async fn check_key(db: &PgPool, settings: &Settings) -> Result<(), Box<dyn s
     .fetch_all(db)
     .await?;
     for owner in owners {
-        if open(&key, owner.id, &owner.secret).is_some() {
+        if open(&key, (app, owner.id), &owner.secret).is_some() {
             continue;
         }
         let secret = before
             .as_ref()
-            .and_then(|key| open(key, owner.id, &owner.secret));
-        let sealed = secret.and_then(|secret| seal(&key, owner.id, &secret));
+            .and_then(|key| open(key, (app, owner.id), &owner.secret));
+        let sealed = secret.and_then(|secret| seal(&key, (app, owner.id), &secret));
         let sealed = sealed.ok_or(
             "SECRET_KEY does not open the authenticator secrets in the database. Put the right key back, or give the \
              key before as SECRET_KEY_BEFORE",
@@ -261,7 +266,7 @@ pub async fn check_key(db: &PgPool, settings: &Settings) -> Result<(), Box<dyn s
     .fetch_all(db)
     .await?;
     for link in links {
-        if open(&key, link.staff_id, &link.secret).is_none() {
+        if open(&key, (app, link.staff_id), &link.secret).is_none() {
             sqlx::query!(
                 "delete from staff_link where token_hash = $1",
                 link.token_hash

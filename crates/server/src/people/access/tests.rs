@@ -47,6 +47,23 @@ async fn staffed(db: PgPool) -> (Kit, Totp) {
     (kit, totp)
 }
 
+/// Both venues share one SECRET_KEY, and Carla has the same number at each. Her secret of one venue, copied to the
+/// other, would let her in there with her own authenticator app.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_32_a_sealed_secret_opens_only_at_its_venue(db: PgPool) {
+    let (first, second) = crate::venues::tests::twins(db).await;
+    let sealed = codes::new_secret(&first.app, 3).expect("sealed");
+    for (kit, opens) in [(&first, true), (&second, false)] {
+        sqlx::query("update staff set totp_secret = $1 where id = 3")
+            .bind(&sealed)
+            .execute(&kit.admin)
+            .await
+            .expect("copied");
+        let checked = codes::check_key(&kit.app).await;
+        assert_eq!(checked.is_ok(), opens, "{}", kit.app.name);
+    }
+}
+
 /// What the authenticator app shows now.
 fn shown(kit: &Kit, totp: &Totp) -> String {
     let now = u64::try_from(kit.app.clock.now().as_second()).expect("after 1970");

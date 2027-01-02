@@ -1,0 +1,15 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "SC-10",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-10] a new clerk gets a link and uses the desk the same day; forgets the password and gets a new link, and the old password stops working; is switched off and stopped at once on every device, while the old approvals keep the name",
+   "ok": true,
+   "from": "tests-live-access/live.xml"
+  }
+ ]
+}

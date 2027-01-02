@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-32",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-32] a paid booking moves to Saturday, 7 to 8 PM: a taken hour is refused and the old place stays; then there is nothing more to pay, Ana gets a new code by email, and the old one was replaced",
+   "ok": true,
+   "from": "tests-live-changes/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::moves::fr_32_the_same_number_of_hours",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

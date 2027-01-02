@@ -1,12 +1,14 @@
-# Court booking for one pickleball venue
+# Court booking for pickleball venues
 
-**Status:** approved by the owner in review revision 16, on 30 December 2026. Revision 17 of 31 December 2026 changes only the look (NFR-14). The owner chose it. The owner saw the new drawings and started the build on 31 December 2026 without asking for a change. Revision 18 holds six answers to questions from the build. The owner left them to Forge on 31 December 2026 ("Decide it for me") and can change each one.
+**Status:** approved by the owner in review revision 16, on 30 December 2026. Revision 17 of 31 December 2026 changes only the look (NFR-14). The owner chose it. The owner saw the new drawings and started the build on 31 December 2026 without asking for a change. Revision 18 holds six answers to questions from the build. The owner left them to Forge on 31 December 2026 ("Decide it for me") and can change each one. Revision 19 of 2 January 2027 makes room for several venues, because the owner asked for it ("make this multitenant"). How that works was decided for the owner (A-127 to A-131), who can change each point.
 
 This document says what the app does, how well it does it and how each point is checked. The plain-language version, with every decision and who made it, is `client-review.md`. Names (Ana, Ben, Carla) and all prices are invented examples.
 
 ## Overview and goals
 
 One venue in the Philippines with 5 to 8 pickleball courts opens around February 2027. Players book court hours from their phone without an account, pay straight to the venue's GCash, Maya or bank account, and send a screenshot as proof. A clerk checks that the money arrived and approves. The player then gets one email with a QR code and the BIR invoice. The app never holds money.
+
+Since revision 19 one installation can serve more venues. Each has its own web address and its own database, so everything below is said of one venue and holds for each.
 
 **Problems it solves**
 
@@ -97,6 +99,7 @@ The same word is used on every screen, in every email and in this document.
 | US-8 | **A proper invoice every time** As the owner, I want every paid booking to get a proper BIR invoice by email so I am safe in a tax check. | SC-8, SC-14 |
 | US-9 | **Hear about trouble, get records back** As the owner, I want to hear when something breaks and get my records back. | SC-9, SC-11, SC-12 |
 | US-10 | **The right price with a legal discount** As a senior or PWD player, I want my legal discount applied when I book so I pay the right amount. | SC-13 |
+| US-11 | **Look after several venues at once** As the person who looks after the app, I want to add a venue with one command, and be sure that no venue sees another one. | SC-16 |
 
 ## Day-in-the-life scenarios
 
@@ -248,6 +251,19 @@ Later: a major change to the app → file again before using it.
 
 Goes wrong: a player never answers → the booking stays on a "to settle" list until someone closes it.
 
+### SC-16: A second venue joins
+
+*Stories US-11. Decisions A-127, A-128, A-129, A-130, A-131.*
+
+1. Dana opens a venue in another town and wants the same app. Carla's nephew Jun, who looks after the app, points the address of the new venue at it and runs one command with that address and Dana's name and email → it prints a link for Dana, once.
+2. Jun starts the program again → the new address shows "Booking is not open yet". Carla's venue goes on as before.
+3. Dana opens the link, sets a password, connects an authenticator app and sets up courts, hours, prices, accounts and staff → players book at Dana's address.
+4. Ana books Court 2 at 7 PM at Dana's venue while Leo has Court 2 at 7 PM at Carla's → both are right. Each gets an email in the name of the venue. Each venue's first invoice has its own number 1, from its own BIR certificate.
+5. Ben works for Carla and opens Dana's address → he is a stranger there and sees only what every player sees.
+
+Goes wrong: the copies of one venue fail → the alarm for the copies comes, and the log names the venue.
+Later: Dana leaves → Dana downloads everything, and Jun takes the address and the database away. Nobody else notices.
+
 ### Who does what, from hold to door
 
 ```mermaid
@@ -385,6 +401,13 @@ Each card says what the app does, how it is checked, how important it is, where 
 | FR-61 | **Automatic clean-up** Every night the app deletes what has passed its time in the table "How long things are kept". *Check:* given an unpaid hold that ran out 31 days ago and a screenshot from 6 months and 1 day ago, when the clean-up runs, then both are gone and the picture's fingerprint stays (GV-57). | Must | stated | functional, logic | A-35, A-104, SC-12, US-9 |
 | FR-62 | **Leaving with all data** The owner can download everything: a standard PostgreSQL copy, spreadsheet files and every invoice as PDF. *Check:* given the full download, when it is loaded into an empty PostgreSQL 18, then bookings, payments and invoices have the same counts and totals. | Should | default-confirmed | functional | A-54, A-72, SC-12, US-9 |
 
+### More than one venue
+
+| ID | Requirement | Priority | Basis | Area | From |
+|---|---|---|---|---|---|
+| FR-63 | **Many venues, each for itself** One installation serves many venues. Each has its own address, courts, hours, prices, staff, bookings, payment accounts, BIR details, invoice numbers, log, emails and copies. Somebody who works at two venues has an account at each. *Check:* given two venues in one installation, when the same court hour is sold at both, then both sales stand, each with its own invoice number, queue, emails in the name of its venue and its own copies, and a session or a private link of one opens nothing at the other. | Must | stated | functional | A-127, A-128, A-130, SC-16, US-11 |
+| FR-64 | **Adding a venue** The person who looks after the app adds a venue with one command: its address, and the name and email of its first owner. It begins as empty as the first one did, after the next start of the program. Nothing at the other venues changes. *Check:* given a running system with one venue, when the command "add-venue" is run with an address and the program starts again, then the new venue answers there, empty, its owner gets in with the printed link, and the first venue keeps all its bookings. | Must | default-confirmed | functional | A-129, SC-16, US-11 |
+
 ## Non-functional requirements
 
 How well the app has to work, in numbers. "Area" names the group of build tests that proves it.
@@ -431,6 +454,7 @@ How well the app has to work, in numbers. "Area" names the group of build tests 
 | NFR-21 | **Few secrets, all replaceable** Secrets are kept only in the host's sealed settings, never in the code. The key that opens the outside copies is never on Railway. The database cannot be reached from the internet. The mail key can only send from one address. *Check:* on the test copy every secret is replaced within 1 hour, the app keeps working, and the old ones are refused. | Must | stated | hardening | A-83, SC-9, SC-11 |
 | NFR-22 | **Clean and current parts** Exact versions are fixed. No known critical or high flaw at release. A new critical flaw is fixed within 7 days, a high one within 30. Only free licences that never force the owner to publish code. *Check:* the scan of all parts runs on every change and every week. | Must | default-confirmed | hardening, devops | A-79, A-80, A-114, SC-9, SC-12 |
 | NFR-23 | **Privacy and tax duties are met** The privacy notice, the correction and deletion steps, the 72-hour leak report and the BIR filing before a major change are written down with a named person: the owner. *Check:* each step list is walked through once on the test copy with made-up data. | Must | derived-domain | hardening | A-49, A-73, A-78, SC-11, SC-12, SC-14 |
+| NFR-32 | **Venues are kept apart** Each venue has a database of its own, and the address that was asked for decides which one is used. So no question to a database can reach another venue. Cookies, private links, door codes, download passes and delivery reports count at their own venue only. *Check:* every address of the app is called at one venue with an owner session and a private link of the other: none gets past the guard and nothing changes. An address that belongs to no venue gives "Not found". | Must | stated | hardening | A-127, SC-11, SC-16, US-11 |
 
 ### Running it
 
@@ -991,6 +1015,7 @@ These are planned protections. They count as real only after the build has run e
 | The database is attacked directly | Private network only, no default passwords; the app's own login cannot drop tables or change the log or invoices | Connect from the internet; change a log entry with the app's login → refused | 12.3.1, 13.2.2, 13.2.3, 16.4.2 | FR-36, FR-55, NFR-21 |
 | Private data leaks through logs or error pages | Plain messages for people, no personal data in logs, no storing by browsers | Cause errors on purpose and search logs and pages for marked test data → nothing found | 13.4.2, 14.3.2, 16.2.5, 16.5.1 | NFR-16, NFR-27 |
 | Someone listens in, or puts our page inside theirs | HTTPS only, strict transport header, no framing | Plain HTTP → sent to HTTPS; framing → blocked | 3.4.1, 3.4.5, 3.4.6, 12.1.1, 12.2.1 | NFR-20 |
+| Somebody from one venue looks for data of another | A database for each venue; the address decides which one; passes are signed for one venue | An owner session, a private link and a download pass of one venue at the address of the other → refused, for every address of the app | 8.2.1, 8.2.2, 8.4.1 | NFR-32 |
 | A part we use has a known flaw | Fixed versions, scan on every change and weekly, time limits for fixing | Add a part with a known flaw → the check stops it | 15.1.1, 15.1.2, 15.2.1 | NFR-22 |
 
 ### Where we differ from the standard on purpose
@@ -1007,7 +1032,7 @@ These are planned protections. They count as real only after the build has run e
 |---|---|---|
 | Owners, data and duties | yes | The owner is responsible for security and for incidents. Data and time limits are in "How long things are kept". |
 | Sign-in, sessions, recovery | yes | FR-51 to FR-54, NFR-17 |
-| Rights on every request | yes | FR-52, NFR-16. Separating several businesses does not apply: there is one venue. |
+| Rights on every request | yes | FR-52, NFR-16. Several businesses are kept apart by a database for each: NFR-32. |
 | Harmful input | yes | NFR-16, NFR-20 |
 | AI features | no | The app has none. |
 | Browser and connection | yes | NFR-20 |
@@ -1135,30 +1160,30 @@ One accepted risk: from a senior, staff take only the senior citizen card (A-120
 | SMS, Viber, Messenger | Won't | Email, and the phone for urgent cases |
 | Working without internet | Won't | Paper, entered later |
 | Accounting books | Won't | The bookkeeper uses the sales list |
-| Several venues, or selling the app to others | Won't | One installation for one venue |
+| A page where venues sign up and pay by themselves, and numbers over all venues together | Won't | The person who looks after the app adds each venue with one command (FR-64) |
 | Import from an older system | Won't | There is none |
 | Prices per court | Won't | One price list for all courts |
 
 ## Traceability
 
-62 functional and 31 non-functional requirements, 57 exact examples, 10 stories, 15 scenarios, 125 decisions.
+64 functional and 32 non-functional requirements, 57 exact examples, 11 stories, 16 scenarios, 130 decisions.
 
 | Kind | Must | Should | Said by the owner | From rules and similar venues | Proposed and accepted |
 |---|---|---|---|---|---|
-| Functional | 56 | 6 | 20 | 13 | 29 |
-| Non-functional | 30 | 1 | 9 | 3 | 19 |
-| Together | 86 | 7 | 29 | 16 | 48 |
+| Functional | 58 | 6 | 21 | 13 | 30 |
+| Non-functional | 31 | 1 | 10 | 3 | 19 |
+| Together | 89 | 7 | 31 | 16 | 49 |
 
 A requirement can belong to more than one group of build tests:
 
 | Group of build tests | Functional | Non-functional | Examples |
 |---|---|---|---|
 | logic | 38 | 0 | 57 |
-| functional | 62 | 0 |  |
+| functional | 64 | 0 |  |
 | ux | 10 | 5 |  |
 | devops | 0 | 6 |  |
 | monitoring | 0 | 4 |  |
-| hardening | 10 | 10 |  |
+| hardening | 10 | 11 |  |
 | data | 0 | 10 |  |
 
 ### From scenario to requirement
@@ -1180,6 +1205,7 @@ A requirement can belong to more than one group of build tests:
 | SC-13 A senior books | FR-13, FR-26 | none |
 | SC-14 Getting the BIR approvals | FR-34, FR-35, FR-37, FR-38, FR-42, FR-55 | NFR-23 |
 | SC-15 Rain closes the courts | FR-22, FR-24, FR-32, FR-33, FR-56 | none |
+| SC-16 A second venue joins | FR-63, FR-64 | NFR-32 |
 
 ### From story to requirement
 
@@ -1195,6 +1221,7 @@ A requirement can belong to more than one group of build tests:
 | US-8 A proper invoice every time | FR-14, FR-34, FR-35, FR-36, FR-37, FR-38, FR-39, FR-40, FR-41, FR-42, FR-48, FR-50 |
 | US-9 Hear about trouble, get records back | FR-8, NFR-16, FR-30, FR-58, FR-59, FR-60, FR-61, FR-62 |
 | US-10 The right price with a legal discount | FR-13, FR-26 |
+| US-11 Look after several venues at once | FR-63, FR-64, NFR-32 |
 
 ### From decision to requirement
 
@@ -1325,18 +1352,23 @@ A requirement can belong to more than one group of build tests:
 | A-124 | NFR-9 |
 | A-125 | FR-28 |
 | A-126 | FR-41, NFR-17 |
+| A-127 | FR-63, NFR-32 |
+| A-128 | FR-63 |
+| A-129 | FR-64 |
+| A-130 | FR-63 |
+| A-131 | FR-63 |
 
 ## Provenance and checklist
 
-Source: `client-review.md`, revision 18, with 125 decisions: 118 confirmed by the owner, 6 left to Forge by the owner, 1 waiting for the accountant on purpose, 0 open.
+Source: `client-review.md`, revision 19, with 130 decisions: 118 confirmed by the owner, 6 left to Forge by the owner, 5 decided for the owner after they asked for several venues, 1 waiting for the accountant on purpose, 0 open.
 
 Final approval: 30 December 2026, by the owner, with the answer to A-120 given in the same dialog. Revision 17 changes only the look, which the owner chose. The owner saw the new drawings and started the build on 31 December 2026 without asking for a change. Revision 18 holds six answers to questions from the build. The owner left them to Forge on 31 December 2026 ("Decide it for me") and can change each one.
 
 | Basis | Meaning | Requirements |
 |---|---|---|
-| stated | The owner said it | FR-3, FR-5, NFR-5, FR-6, NFR-6, FR-7, FR-8, NFR-8, FR-9, FR-10, NFR-14, FR-15, FR-17, FR-18, NFR-21, FR-23, FR-24, NFR-24, FR-25, NFR-28, NFR-30, NFR-31, FR-34, FR-45, FR-49, FR-55, FR-56, FR-59, FR-61 |
+| stated | The owner said it | FR-3, FR-5, NFR-5, FR-6, NFR-6, FR-7, FR-8, NFR-8, FR-9, FR-10, NFR-14, FR-15, FR-17, FR-18, NFR-21, FR-23, FR-24, NFR-24, FR-25, NFR-28, NFR-30, NFR-31, FR-34, FR-45, FR-49, FR-55, FR-56, FR-59, FR-61, FR-63, NFR-32 |
 | derived-domain | Came from tax, privacy or consumer rules, or from similar venues, and was confirmed | NFR-10, NFR-11, FR-13, FR-14, NFR-23, FR-26, FR-35, FR-36, FR-37, FR-38, FR-39, FR-41, FR-42, FR-47, FR-54, FR-60 |
-| default-confirmed | Was proposed and accepted | FR-1, NFR-1, FR-2, NFR-2, NFR-3, FR-4, NFR-4, NFR-7, NFR-9, FR-11, FR-12, NFR-12, NFR-13, NFR-15, FR-16, NFR-16, NFR-17, NFR-18, FR-19, NFR-19, FR-20, NFR-20, FR-21, FR-22, NFR-22, NFR-25, NFR-26, FR-27, NFR-27, FR-28, FR-29, NFR-29, FR-30, FR-31, FR-32, FR-33, FR-40, FR-43, FR-44, FR-46, FR-48, FR-50, FR-51, FR-52, FR-53, FR-57, FR-58, FR-62 |
+| default-confirmed | Was proposed and accepted | FR-1, NFR-1, FR-2, NFR-2, NFR-3, FR-4, NFR-4, NFR-7, NFR-9, FR-11, FR-12, NFR-12, NFR-13, NFR-15, FR-16, NFR-16, NFR-17, NFR-18, FR-19, NFR-19, FR-20, NFR-20, FR-21, FR-22, NFR-22, NFR-25, NFR-26, FR-27, NFR-27, FR-28, FR-29, NFR-29, FR-30, FR-31, FR-32, FR-33, FR-40, FR-43, FR-44, FR-46, FR-48, FR-50, FR-51, FR-52, FR-53, FR-57, FR-58, FR-62, FR-64 |
 
 ### The things clients assume
 

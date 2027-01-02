@@ -1,0 +1,15 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "GV-39",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "sales::tests::gv_39_numbers_without_gaps",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

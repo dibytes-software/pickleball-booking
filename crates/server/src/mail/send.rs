@@ -20,17 +20,25 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::letters::{self, Due, File, Mail};
-use crate::{App, Problem};
+use crate::{App, Problem, venues};
 
 const GIVE_UP_AFTER: SignedDuration = SignedDuration::from_hours(3 * 24);
 /// Shorter than the first pause, so that a slow try is over before the next one begins.
 const PATIENCE: Duration = Duration::from_secs(20);
-/// Resend takes 10 requests a second from one team. The job runs once a second, one email after the other.
+/// Resend takes 10 requests a second from one team, which is all venues together. The job of each runs once a second, one
+/// email after the other.
 const PER_RUN: usize = 8;
+/// So many emails of one kind leave a venue within a day. All venues send through one account at Resend, so none may use
+/// it up for the others. Each kind counts for itself, because strangers can cause some of them, and those must not hold
+/// up an invoice. On a busy day there are 130 of all kinds together.
+const OF_A_KIND: i64 = 300;
+/// After so many that did not arrive, no more of those that strangers can cause leave that day (`lost_too_many`).
+const LOST: i64 = 5;
+const A_DAY: SignedDuration = SignedDuration::from_hours(24);
 
 /// The job: everything that is due, the oldest first.
 pub async fn send_due(app: &App) -> Result<(), Problem> {
-    for _ in 0..PER_RUN {
+    for _ in 0..(PER_RUN / app.all().len()).max(1) {
         if !send_next(app).await? {
             break;
         }
@@ -44,6 +52,26 @@ async fn send_next(app: &App) -> Result<bool, Problem> {
     let Some(due) = claim(app, now).await? else {
         return Ok(false);
     };
+    // After a decision that was taken back, people have to know that we are checking again.
+    let again = matches!(due.data["why"].as_str(), Some("reversed" | "taken_back"));
+    if !again && lost_too_many(app, now, &due).await? {
+        tracing::warn!(
+            kind = due.kind,
+            "email dropped, too many did not arrive today"
+        );
+        finish(app, due.id, "not_sent", None, None).await?;
+        return Ok(true);
+    }
+    if let Some(free) = next_place(app, now, &due).await? {
+        tracing::warn!(kind = due.kind, "this venue has sent its share of today");
+        // By tomorrow nobody needs to read that we are checking, and the invoice of that booking would wait for it.
+        if due.kind == "checking" && !again {
+            finish(app, due.id, "not_sent", None, None).await?;
+        } else {
+            wait(app, &due, Some(free)).await?;
+        }
+        return Ok(true);
+    }
     let written = {
         let mut db = app.db.acquire().await?;
         letters::write(app, &mut db, now, &due).await
@@ -117,6 +145,44 @@ async fn claim(app: &App, now: Timestamp) -> sqlx::Result<Option<Due>> {
         newer: r.newer,
         switched_off: r.switched_off,
     }))
+}
+
+/// Anybody can send a proof with an address that does not exist. We answer "We are checking your payment", and later a
+/// clerk rejects it. Resend pauses an account, which is that of all venues, when more than 4 % do not arrive. So after a
+/// few that were lost, these two leave only if the first one for the same booking has arrived. The player sees both on
+/// the page of the booking too.
+async fn lost_too_many(app: &App, now: Timestamp, due: &Due) -> sqlx::Result<bool> {
+    if !matches!(due.kind.as_str(), "checking" | "not_accepted") {
+        return Ok(false);
+    }
+    sqlx::query_scalar!(
+        r#"select count(*) >= $2 and not exists (select from email c
+             where c.booking_id = $3 and c.kind = 'checking' and c.state = 'delivered') as "many!"
+           from email where kind in ('checking', 'not_accepted') and sent_at > $1 and state = 'did_not_arrive'"#,
+        (now - A_DAY).to_sqlx(),
+        LOST * i64::from(app.settings.limits_times()),
+        due.booking,
+    )
+    .fetch_one(&app.db)
+    .await
+}
+
+/// When the next email of this kind may leave, if the share of this venue is used up. Only emails that left count. Links
+/// for a forgotten password, which strangers can ask for, do not hold up invitations.
+async fn next_place(app: &App, now: Timestamp, due: &Due) -> sqlx::Result<Option<Timestamp>> {
+    let share = OF_A_KIND * i64::from(app.settings.limits_times());
+    let first = sqlx::query_scalar!(
+        r#"select sent_at as "at!" from email where kind = $1 and sent_at > $2
+             and data->>'purpose' is not distinct from $3
+           order by sent_at desc offset $4 limit 1"#,
+        due.kind,
+        (now - A_DAY).to_sqlx(),
+        due.data["purpose"].as_str(),
+        share - 1,
+    )
+    .fetch_optional(&app.db)
+    .await?;
+    Ok(first.map(|at| at.to_jiff() + A_DAY))
 }
 
 /// The end of an email's way. A delivery report can be faster than this; then it has written everything already.
@@ -194,15 +260,22 @@ async fn hand_over(app: &App, due: &Due, mail: &Mail) -> Answer {
         None if s.test_copy => return Answer::Later(None),
         None => (real, mail.subject.clone()),
     };
+    // Comes back with each delivery report. "format" is the version of what we send (DATA.md).
+    let mut tags = vec![
+        json!({"name": "email", "value": due.id}),
+        json!({"name": "format", "value": "1"}),
+    ];
+    if !app.name.is_empty() {
+        tags.push(json!({"name": "venue", "value": &*app.name}));
+    }
     let mut body = json!({
-        "from": s.mail_from,
+        "from": from(app, &mail.from),
         "to": [to],
         "subject": subject,
         "html": mail.html,
         "text": mail.text,
         "attachments": mail.files.iter().map(attachment).collect::<Vec<_>>(),
-        // Comes back with each delivery report. "format" is the version of what we send (DATA.md).
-        "tags": [{"name": "email", "value": due.id}, {"name": "format", "value": "1"}],
+        "tags": tags,
     });
     if let Some(reply_to) = &mail.reply_to {
         body["reply_to"] = json!(reply_to);
@@ -225,6 +298,22 @@ async fn hand_over(app: &App, due: &Due, mail: &Mail) -> Answer {
             Answer::Later(None)
         }
     }
+}
+
+/// The first venue writes as MAIL_FROM says. Every other one writes from the same mailbox, the only one that Resend lets us
+/// use, under its own name. Only signs that cannot end that name or start an address stay in it. Its owner types that
+/// name, and could type the one of another venue, so the address stands behind it: nobody there can change that.
+fn from(app: &App, venue: &str) -> String {
+    let set = &app.settings.mail_from;
+    if app.name.is_empty() {
+        return set.clone();
+    }
+    let mailbox = set.rsplit('<').next().unwrap_or_default();
+    let mailbox = mailbox.trim_end_matches('>').trim();
+    let fits = |c: &char| c.is_alphanumeric() || " .,'&-".contains(*c);
+    let name: String = venue.chars().filter(fits).collect();
+    let at = venues::host(&app.settings.public_url);
+    format!("\"{}, {at}\" <{mailbox}>", name.trim())
 }
 
 fn attachment(file: &File) -> Value {

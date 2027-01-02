@@ -1,0 +1,15 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "SC-2",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-2] nothing paid: free after 15 minutes; paid at minute 14 and sent at minute 17: hers if it is free, otherwise Ben sends the money back or gives a new time",
+   "ok": true,
+   "from": "tests-live-scenarios/live.xml"
+  }
+ ]
+}

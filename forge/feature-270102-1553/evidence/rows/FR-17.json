@@ -1,0 +1,45 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-17",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-17] the transfer that paid for Ramon is shown again: a walk-in with its number is refused until Ben writes why, and so is the difference when Ramon has no card",
+   "ok": true,
+   "from": "tests-live-door/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[FR-17] a number used on 3 Dec and a picture used before: the warning names booking and date, nothing is approved until Ben writes why, and the log keeps the reason",
+   "ok": true,
+   "from": "tests-live-queue/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::check_in::fr_17_a_used_number_for_the_difference_needs_a_reason",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::walk_in::fr_17_a_used_number_at_the_counter_needs_a_reason",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::walk_in::fr_17_one_number_at_two_counters_at_once",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::decide::fr_17_warnings_name_booking_and_date",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

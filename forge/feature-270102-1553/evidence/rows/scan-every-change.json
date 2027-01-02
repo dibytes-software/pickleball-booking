@@ -1,0 +1,45 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "scan-every-change",
+ "dimension": "devops",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "scan_every_change_rust_parts",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "scan_every_change_page_parts",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "scan_every_change_wrong_licence_in_a_rust_part_stops_the_change",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "scan_every_change_wrong_licence_in_a_page_part_stops_the_change",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "scan_every_change_runs_on_every_change_and_every_week",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "scan_every_change_cannot_be_switched_off_unseen",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  }
+ ]
+}

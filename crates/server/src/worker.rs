@@ -8,7 +8,9 @@ use std::time::Duration;
 use futures_util::FutureExt;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
+use tracing::Instrument;
 
+use crate::observe::logs;
 use crate::{App, Problem};
 
 type Done = Pin<Box<dyn Future<Output = Result<(), Problem>> + Send>>;
@@ -30,6 +32,7 @@ macro_rules! job {
     };
 }
 
+/// What each venue needs for itself.
 fn jobs() -> Vec<Job> {
     vec![
         job!(60, crate::bookings::sweep),
@@ -41,16 +44,32 @@ fn jobs() -> Vec<Job> {
         job!(5, crate::mail::waited_long),
         job!(5, crate::mail::todays_bookings),
         job!(60, crate::copies::make),
+    ]
+}
+
+/// What is done once for all venues. The first one does it.
+fn jobs_for_all() -> Vec<Job> {
+    vec![
         job!(120, crate::observe::watcher::emails),
+        job!(120, crate::copies::late),
         job!(60, crate::observe::compare_clocks),
     ]
 }
 
-/// Starts all jobs. They finish what they are doing when `stop` turns true.
-pub fn start(app: &App, stop: &watch::Receiver<bool>) -> JoinSet<()> {
+/// Starts all jobs. They finish what they are doing when `stop` turns true. Each venue has its own, so that one whose
+/// database hangs does not hold up the others.
+pub fn start(apps: &[App], stop: &watch::Receiver<bool>) -> JoinSet<()> {
     let mut set = JoinSet::new();
-    for job in jobs() {
-        set.spawn(repeat(app.clone(), stop.clone(), job));
+    let each = apps
+        .iter()
+        .flat_map(|app| jobs().into_iter().map(move |job| (app, job)));
+    let once = apps
+        .iter()
+        .take(1)
+        .flat_map(|app| jobs_for_all().into_iter().map(move |job| (app, job)));
+    for (app, job) in each.chain(once) {
+        let span = tracing::info_span!("job", venue = logs::other(&app.name));
+        set.spawn(repeat(app.clone(), stop.clone(), job).instrument(span));
     }
     set
 }

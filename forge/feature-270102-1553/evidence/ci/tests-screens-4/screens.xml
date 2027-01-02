@@ -1,0 +1,428 @@
+<testsuites id="" name="" tests="209" failures="0" skipped="0" errors="0" time="126.204045">
+<testsuite name="owner.screens.spec.ts" timestamp="2027-01-02T07:43:38.222Z" hostname="pages" tests="63" failures="0" skipped="0" time="137.204" errors="0">
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-wrong-360" classname="owner.screens.spec.ts" time="2.358">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-wrong-768" classname="owner.screens.spec.ts" time="2.774">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-wrong-1280" classname="owner.screens.spec.ts" time="3.145">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-code-360" classname="owner.screens.spec.ts" time="2.752">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-code-768" classname="owner.screens.spec.ts" time="2.672">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-code-1280" classname="owner.screens.spec.ts" time="2.879">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-code-wrong-360" classname="owner.screens.spec.ts" time="2.35">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-code-wrong-768" classname="owner.screens.spec.ts" time="2.856">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-code-wrong-1280" classname="owner.screens.spec.ts" time="2.916">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-locked-360" classname="owner.screens.spec.ts" time="2.615">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-locked-768" classname="owner.screens.spec.ts" time="2.523">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-locked-1280" classname="owner.screens.spec.ts" time="2.692">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-no-connection-360" classname="owner.screens.spec.ts" time="2.337">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-no-connection-768" classname="owner.screens.spec.ts" time="2.503">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-no-connection-1280" classname="owner.screens.spec.ts" time="2.821">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-forgot-360" classname="owner.screens.spec.ts" time="1.611">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-forgot-768" classname="owner.screens.spec.ts" time="2.122">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-forgot-1280" classname="owner.screens.spec.ts" time="2.08">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-forgot-sent-360" classname="owner.screens.spec.ts" time="2.118">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-forgot-sent-768" classname="owner.screens.spec.ts" time="2.137">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] sign-in-forgot-sent-1280" classname="owner.screens.spec.ts" time="2.156">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-invited-clerk-360" classname="owner.screens.spec.ts" time="1.607">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-invited-clerk-768" classname="owner.screens.spec.ts" time="2.267">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-invited-clerk-1280" classname="owner.screens.spec.ts" time="2.061">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-loading-360" classname="owner.screens.spec.ts" time="1.559">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-loading-768" classname="owner.screens.spec.ts" time="1.813">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-loading-1280" classname="owner.screens.spec.ts" time="1.736">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-no-connection-360" classname="owner.screens.spec.ts" time="2.535">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-no-connection-768" classname="owner.screens.spec.ts" time="1.445">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-no-connection-1280" classname="owner.screens.spec.ts" time="3.017">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-too-short-360" classname="owner.screens.spec.ts" time="1.373">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-too-short-768" classname="owner.screens.spec.ts" time="1.776">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-too-short-1280" classname="owner.screens.spec.ts" time="1.838">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-too-common-360" classname="owner.screens.spec.ts" time="2.052">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-too-common-768" classname="owner.screens.spec.ts" time="2.194">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-too-common-1280" classname="owner.screens.spec.ts" time="2.336">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-saved-360" classname="owner.screens.spec.ts" time="1.755">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-saved-768" classname="owner.screens.spec.ts" time="2.032">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-saved-1280" classname="owner.screens.spec.ts" time="2.244">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-link-ended-360" classname="owner.screens.spec.ts" time="1.571">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-link-ended-768" classname="owner.screens.spec.ts" time="1.741">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-link-ended-1280" classname="owner.screens.spec.ts" time="1.937">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-reset-owner-360" classname="owner.screens.spec.ts" time="1.751">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-reset-owner-768" classname="owner.screens.spec.ts" time="1.974">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-reset-owner-1280" classname="owner.screens.spec.ts" time="2.272">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-invited-owner-360" classname="owner.screens.spec.ts" time="1.93">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-invited-owner-768" classname="owner.screens.spec.ts" time="2.267">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-invited-owner-1280" classname="owner.screens.spec.ts" time="2.444">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-backup-codes-360" classname="owner.screens.spec.ts" time="1.997">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-backup-codes-768" classname="owner.screens.spec.ts" time="2.294">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-backup-codes-1280" classname="owner.screens.spec.ts" time="2.489">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-backup-codes-lost-360" classname="owner.screens.spec.ts" time="2.047">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-backup-codes-lost-768" classname="owner.screens.spec.ts" time="2.199">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-backup-codes-lost-1280" classname="owner.screens.spec.ts" time="2.11">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-30-days-old-360" classname="owner.screens.spec.ts" time="1.814">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-30-days-old-768" classname="owner.screens.spec.ts" time="1.971">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-30-days-old-1280" classname="owner.screens.spec.ts" time="2.206">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-second-step-360" classname="owner.screens.spec.ts" time="1.999">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-second-step-768" classname="owner.screens.spec.ts" time="2.228">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-second-step-1280" classname="owner.screens.spec.ts" time="2.438">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-not-signed-in-360" classname="owner.screens.spec.ts" time="1.561">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-not-signed-in-768" classname="owner.screens.spec.ts" time="1.924">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] password-not-signed-in-1280" classname="owner.screens.spec.ts" time="1.983">
+</testcase>
+</testsuite>
+<testsuite name="owner.settings.screens.spec.ts" timestamp="2027-01-02T07:43:38.222Z" hostname="pages" tests="132" failures="0" skipped="0" time="340.114" errors="0">
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-360" classname="owner.settings.screens.spec.ts" time="2.006">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-768" classname="owner.settings.screens.spec.ts" time="2.528">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-1280" classname="owner.settings.screens.spec.ts" time="2.464">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-loading-360" classname="owner.settings.screens.spec.ts" time="1.434">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-loading-768" classname="owner.settings.screens.spec.ts" time="1.9">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-loading-1280" classname="owner.settings.screens.spec.ts" time="1.428">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-no-connection-360" classname="owner.settings.screens.spec.ts" time="2.817">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-no-connection-768" classname="owner.settings.screens.spec.ts" time="3.227">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-no-connection-1280" classname="owner.settings.screens.spec.ts" time="3.07">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-clerk-360" classname="owner.settings.screens.spec.ts" time="0.719">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-clerk-768" classname="owner.settings.screens.spec.ts" time="1.669">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-clerk-1280" classname="owner.settings.screens.spec.ts" time="1.971">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-not-open-360" classname="owner.settings.screens.spec.ts" time="2.082">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-not-open-768" classname="owner.settings.screens.spec.ts" time="2.318">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-not-open-1280" classname="owner.settings.screens.spec.ts" time="2.41">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-360" classname="owner.settings.screens.spec.ts" time="2.294">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-768" classname="owner.settings.screens.spec.ts" time="2.612">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-1280" classname="owner.settings.screens.spec.ts" time="2.398">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-wrong-fields-360" classname="owner.settings.screens.spec.ts" time="2.406">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-wrong-fields-768" classname="owner.settings.screens.spec.ts" time="2.733">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-wrong-fields-1280" classname="owner.settings.screens.spec.ts" time="2.959">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-second-step-360" classname="owner.settings.screens.spec.ts" time="2.231">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-second-step-768" classname="owner.settings.screens.spec.ts" time="3.021">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-second-step-1280" classname="owner.settings.screens.spec.ts" time="2.692">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-saved-360" classname="owner.settings.screens.spec.ts" time="2.426">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-saved-768" classname="owner.settings.screens.spec.ts" time="2.605">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-saved-1280" classname="owner.settings.screens.spec.ts" time="2.575">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-leaving-360" classname="owner.settings.screens.spec.ts" time="2.393">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-leaving-768" classname="owner.settings.screens.spec.ts" time="2.503">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-venue-leaving-1280" classname="owner.settings.screens.spec.ts" time="2.398">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-certificate-360" classname="owner.settings.screens.spec.ts" time="1.83">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-certificate-768" classname="owner.settings.screens.spec.ts" time="1.899">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-certificate-1280" classname="owner.settings.screens.spec.ts" time="2.082">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-certificate-refused-360" classname="owner.settings.screens.spec.ts" time="1.909">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-certificate-refused-768" classname="owner.settings.screens.spec.ts" time="2.359">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-certificate-refused-1280" classname="owner.settings.screens.spec.ts" time="2.123">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-certificate-added-360" classname="owner.settings.screens.spec.ts" time="2.059">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-certificate-added-768" classname="owner.settings.screens.spec.ts" time="2.183">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-certificate-added-1280" classname="owner.settings.screens.spec.ts" time="2.202">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-courts-360" classname="owner.settings.screens.spec.ts" time="1.719">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-courts-768" classname="owner.settings.screens.spec.ts" time="2.134">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-courts-1280" classname="owner.settings.screens.spec.ts" time="2.09">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-courts-change-360" classname="owner.settings.screens.spec.ts" time="1.942">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-courts-change-768" classname="owner.settings.screens.spec.ts" time="2.215">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-courts-change-1280" classname="owner.settings.screens.spec.ts" time="2.119">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-courts-has-bookings-360" classname="owner.settings.screens.spec.ts" time="2.367">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-courts-has-bookings-768" classname="owner.settings.screens.spec.ts" time="2.375">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-courts-has-bookings-1280" classname="owner.settings.screens.spec.ts" time="2.508">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-opening-hours-360" classname="owner.settings.screens.spec.ts" time="2.78">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-opening-hours-768" classname="owner.settings.screens.spec.ts" time="3.137">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-opening-hours-1280" classname="owner.settings.screens.spec.ts" time="3.136">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-opening-hours-wrong-360" classname="owner.settings.screens.spec.ts" time="2.845">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-opening-hours-wrong-768" classname="owner.settings.screens.spec.ts" time="3.258">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-opening-hours-wrong-1280" classname="owner.settings.screens.spec.ts" time="3.34">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-360" classname="owner.settings.screens.spec.ts" time="2.984">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-768" classname="owner.settings.screens.spec.ts" time="3.238">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-1280" classname="owner.settings.screens.spec.ts" time="3.605">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-wrong-360" classname="owner.settings.screens.spec.ts" time="3.62">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-wrong-768" classname="owner.settings.screens.spec.ts" time="3.715">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-wrong-1280" classname="owner.settings.screens.spec.ts" time="4.254">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-filled-360" classname="owner.settings.screens.spec.ts" time="3.18">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-filled-768" classname="owner.settings.screens.spec.ts" time="3.758">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-filled-1280" classname="owner.settings.screens.spec.ts" time="3.675">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-marked-twice-360" classname="owner.settings.screens.spec.ts" time="2.85">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-marked-twice-768" classname="owner.settings.screens.spec.ts" time="3.513">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-prices-marked-twice-1280" classname="owner.settings.screens.spec.ts" time="4.005">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-accounts-360" classname="owner.settings.screens.spec.ts" time="1.902">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-accounts-768" classname="owner.settings.screens.spec.ts" time="2.191">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-accounts-1280" classname="owner.settings.screens.spec.ts" time="2.133">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-accounts-code-wrong-360" classname="owner.settings.screens.spec.ts" time="2.535">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-accounts-code-wrong-768" classname="owner.settings.screens.spec.ts" time="2.854">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-accounts-code-wrong-1280" classname="owner.settings.screens.spec.ts" time="2.949">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-staff-360" classname="owner.settings.screens.spec.ts" time="2.016">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-staff-768" classname="owner.settings.screens.spec.ts" time="2.179">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-staff-1280" classname="owner.settings.screens.spec.ts" time="2.363">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-staff-change-360" classname="owner.settings.screens.spec.ts" time="2.131">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-staff-change-768" classname="owner.settings.screens.spec.ts" time="2.586">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-staff-change-1280" classname="owner.settings.screens.spec.ts" time="2.817">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-staff-add-360" classname="owner.settings.screens.spec.ts" time="2.089">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-staff-add-768" classname="owner.settings.screens.spec.ts" time="2.591">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] settings-staff-add-1280" classname="owner.settings.screens.spec.ts" time="2.638">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-venue-360" classname="owner.settings.screens.spec.ts" time="2.606">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-venue-768" classname="owner.settings.screens.spec.ts" time="2.875">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-venue-1280" classname="owner.settings.screens.spec.ts" time="2.836">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-certificate-360" classname="owner.settings.screens.spec.ts" time="2.134">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-certificate-768" classname="owner.settings.screens.spec.ts" time="2.384">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-certificate-1280" classname="owner.settings.screens.spec.ts" time="2.411">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-certificate-too-early-360" classname="owner.settings.screens.spec.ts" time="2.108">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-certificate-too-early-768" classname="owner.settings.screens.spec.ts" time="2.338">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-certificate-too-early-1280" classname="owner.settings.screens.spec.ts" time="2.477">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-courts-360" classname="owner.settings.screens.spec.ts" time="2.31">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-courts-768" classname="owner.settings.screens.spec.ts" time="2.434">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-courts-1280" classname="owner.settings.screens.spec.ts" time="2.402">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-opening-hours-360" classname="owner.settings.screens.spec.ts" time="3.139">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-opening-hours-768" classname="owner.settings.screens.spec.ts" time="3.288">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-opening-hours-1280" classname="owner.settings.screens.spec.ts" time="3.415">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-prices-too-early-360" classname="owner.settings.screens.spec.ts" time="2.309">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-prices-too-early-768" classname="owner.settings.screens.spec.ts" time="2.672">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-prices-too-early-1280" classname="owner.settings.screens.spec.ts" time="2.386">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-prices-360" classname="owner.settings.screens.spec.ts" time="3.267">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-prices-768" classname="owner.settings.screens.spec.ts" time="3.774">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-prices-1280" classname="owner.settings.screens.spec.ts" time="3.826">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-prices-missing-360" classname="owner.settings.screens.spec.ts" time="3.66">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-prices-missing-768" classname="owner.settings.screens.spec.ts" time="4.034">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-prices-missing-1280" classname="owner.settings.screens.spec.ts" time="4.237">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-accounts-360" classname="owner.settings.screens.spec.ts" time="2.433">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-accounts-768" classname="owner.settings.screens.spec.ts" time="2.625">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-accounts-1280" classname="owner.settings.screens.spec.ts" time="2.613">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-staff-360" classname="owner.settings.screens.spec.ts" time="2.406">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-staff-768" classname="owner.settings.screens.spec.ts" time="2.534">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-staff-1280" classname="owner.settings.screens.spec.ts" time="2.48">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-staff-done-360" classname="owner.settings.screens.spec.ts" time="2.506">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-staff-done-768" classname="owner.settings.screens.spec.ts" time="2.642">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-staff-done-1280" classname="owner.settings.screens.spec.ts" time="2.738">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-open-missing-360" classname="owner.settings.screens.spec.ts" time="2.403">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-open-missing-768" classname="owner.settings.screens.spec.ts" time="2.453">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-open-missing-1280" classname="owner.settings.screens.spec.ts" time="2.455">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-open-360" classname="owner.settings.screens.spec.ts" time="2.397">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-open-768" classname="owner.settings.screens.spec.ts" time="2.593">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-open-1280" classname="owner.settings.screens.spec.ts" time="2.565">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-open-refused-360" classname="owner.settings.screens.spec.ts" time="2.594">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-open-refused-768" classname="owner.settings.screens.spec.ts" time="2.729">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-open-refused-1280" classname="owner.settings.screens.spec.ts" time="2.759">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-done-360" classname="owner.settings.screens.spec.ts" time="1.783">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-done-768" classname="owner.settings.screens.spec.ts" time="1.888">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-done-1280" classname="owner.settings.screens.spec.ts" time="2.053">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-loading-360" classname="owner.settings.screens.spec.ts" time="1.449">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-loading-768" classname="owner.settings.screens.spec.ts" time="1.823">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-loading-1280" classname="owner.settings.screens.spec.ts" time="1.525">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-no-connection-360" classname="owner.settings.screens.spec.ts" time="2.781">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-no-connection-768" classname="owner.settings.screens.spec.ts" time="3.175">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] setup-no-connection-1280" classname="owner.settings.screens.spec.ts" time="3.119">
+</testcase>
+</testsuite>
+<testsuite name="owner.settings.spec.ts" timestamp="2027-01-02T07:43:38.222Z" hostname="pages" tests="7" failures="0" skipped="0" time="7.97" errors="0">
+<testcase name="[screen-setup] one step at a time: a step that is saved leads to the next, going back loses nothing" classname="owner.settings.spec.ts" time="0.721">
+</testcase>
+<testcase name="[screen-setup] it goes on at the first step that is missing and ends with booking open" classname="owner.settings.spec.ts" time="1.34">
+</testcase>
+<testcase name="[screen-settings] leaving with unsaved changes asks first, and &quot;Stay here&quot; keeps the entry" classname="owner.settings.spec.ts" time="1.248">
+</testcase>
+<testcase name="[screen-settings] a change that needs the second step asks for the code in place and keeps the entry" classname="owner.settings.spec.ts" time="1.341">
+</testcase>
+<testcase name="[screen-settings] prices are typed by hour, for weekdays and weekends, or filled in for several hours" classname="owner.settings.spec.ts" time="1.224">
+</testcase>
+<testcase name="[screen-settings] a new picture is saved with the form, not before" classname="owner.settings.spec.ts" time="0.93">
+</testcase>
+<testcase name="[screen-settings] marked days are added and taken away in one press each" classname="owner.settings.spec.ts" time="1.166">
+</testcase>
+</testsuite>
+<testsuite name="owner.sign-in.spec.ts" timestamp="2027-01-02T07:43:38.222Z" hostname="pages" tests="7" failures="0" skipped="0" time="6.822" errors="0">
+<testcase name="[screen-sign-in] a password manager can fill the form, and the password can be shown" classname="owner.sign-in.spec.ts" time="0.863">
+</testcase>
+<testcase name="[screen-sign-in] a wrong entry does not say which part was wrong, and nothing typed is lost" classname="owner.sign-in.spec.ts" time="0.933">
+</testcase>
+<testcase name="[screen-sign-in] the owner pastes the code into the field that appears, and goes on to the page asked for" classname="owner.sign-in.spec.ts" time="1.063">
+</testcase>
+<testcase name="[screen-sign-in] a password that is 30 days old is changed before anything else" classname="owner.sign-in.spec.ts" time="1">
+</testcase>
+<testcase name="&quot;I forgot my password&quot; gives the same answer for every address" classname="owner.sign-in.spec.ts" time="1.205">
+</testcase>
+<testcase name="the link of an email leaves the address bar and goes into the header only" classname="owner.sign-in.spec.ts" time="0.759">
+</testcase>
+<testcase name="the backup codes are shown once, can be saved, and the way on opens with a clear yes" classname="owner.sign-in.spec.ts" time="0.999">
+</testcase>
+</testsuite>
+</testsuites>
