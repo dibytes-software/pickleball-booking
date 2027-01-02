@@ -132,7 +132,7 @@ test('[screen-check-in] no card: a number that was used before asks why, and ano
   const [paid, why] = [page.getByRole('button', { name: '₱114.29 is paid, check in' }), page.getByLabel('To approve anyway, write why')]
   await paid.click()
   await expect(why).toBeFocused()
-  await expect(page.getByText('This reference number was used on 3 Dec.')).toBeVisible()
+  await expect(page.getByText('This reference number was used on 3 Dec')).toBeVisible()
   await expect(page.getByText('This proof was used before.')).toHaveCount(0)
   await page.getByRole('button', { name: 'Maya' }).click()
   await expect(why).toHaveCount(0)

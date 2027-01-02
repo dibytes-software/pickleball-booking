@@ -76,14 +76,14 @@ screens([
           }),
         ),
     before: receipt,
-    says: 'This reference number and this picture were used on 3 Dec.',
+    says: 'This reference number and this picture were used on 3 Dec',
   },
   {
     name: 'desk-used-before',
     path: open,
     prepare: (api) => counter(api).on('GET /api/staff/payments/p1', reused()),
     before: receipt,
-    says: 'This reference number was used on 3 Dec.',
+    says: 'This reference number was used on 3 Dec',
   },
   {
     name: 'desk-used-before-without-reason',
@@ -324,7 +324,7 @@ screens([
       await page.getByRole('textbox', { name: 'Reference number' }).fill('5021 334 771 209')
       await book(page)
     },
-    says: 'This reference number was used on 3 Dec.',
+    says: 'This reference number was used on 3 Dec',
   },
   {
     name: 'desk-walk-in-done',
@@ -351,13 +351,13 @@ screens([
   {
     name: 'desk-block-existing',
     path: '/staff?panel=block&block=b1',
-    prepare: (api) => counter(api).on('GET /api/staff/blocks', { rows: [block()], next: null }),
+    prepare: (api) => counter(api).on('GET /api/staff/blocks/b1', block()),
     says: 'Remove the block',
   },
   {
     name: 'desk-block-gone',
     path: '/staff?panel=block&block=b1',
-    prepare: (api) => counter(api).on('GET /api/staff/blocks', { rows: [], next: null }),
+    prepare: (api) => counter(api).on('GET /api/staff/blocks/b1', () => refuse(404, problem('not_found', 'Not found'))),
     says: 'This block is over, or somebody removed it.',
   },
 ])

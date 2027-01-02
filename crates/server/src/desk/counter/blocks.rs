@@ -472,20 +472,36 @@ pub async fn list(
     State(app): State<App>,
     Asked(asked): Asked<After>,
 ) -> Result<Json<Page<Block>>, Problem> {
+    let mut rows = not_over(&app, asked.after, None).await?;
+    let more = rows.len() > PAGE;
+    rows.truncate(PAGE);
+    let last = rows.last().filter(|_| more);
+    let next = last.map(|block| block.id.to_string());
+    Ok(Json(Page { rows, next }))
+}
+
+/// GET /api/staff/blocks/{id}, as long as it runs or is coming.
+pub async fn one(State(app): State<App>, At(id): At<Uuid>) -> Result<Json<Block>, Problem> {
+    let block = not_over(&app, None, Some(id)).await?.pop();
+    block.map(Json).ok_or_else(Problem::not_found)
+}
+
+/// Running and coming blocks, the next one first: one more than a page after this one, or only the one with this id.
+async fn not_over(app: &App, after: Option<Uuid>, id: Option<Uuid>) -> sqlx::Result<Vec<Block>> {
     let rows = sqlx::query!(
         "select k.id, k.court_ids, k.starts_at, k.ends_at, k.reason, s.name as by
          from block k join staff s on s.id = k.made_by
-         where k.removed_at is null and k.ends_at > $1
+         where k.removed_at is null and k.ends_at > $1 and ($4::uuid is null or k.id = $4)
            and ($2::uuid is null or (k.starts_at, k.id) > (select a.starts_at, a.id from block a where a.id = $2))
          order by k.starts_at, k.id limit $3",
         app.clock.now().to_sqlx(),
-        asked.after,
-        PAGE as i64 + 1
+        after,
+        PAGE as i64 + 1,
+        id
     )
     .fetch_all(&app.db)
     .await?;
-    let more = rows.len() > PAGE;
-    let block = rows.into_iter().take(PAGE).map(|k| Block {
+    let block = rows.into_iter().map(|k| Block {
         id: k.id,
         area: Area {
             court_ids: k.court_ids,
@@ -495,10 +511,7 @@ pub async fn list(
         reason: k.reason,
         by: k.by,
     });
-    let rows: Vec<_> = block.collect();
-    let last = rows.last().filter(|_| more);
-    let next = last.map(|block| block.id.to_string());
-    Ok(Json(Page { rows, next }))
+    Ok(block.collect())
 }
 
 /// PUT /api/staff/blocks/{id}. Shorter or fewer courts, never more: a bigger one needs a look at what it hits.

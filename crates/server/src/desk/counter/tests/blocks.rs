@@ -184,6 +184,11 @@ async fn fr_24_look_first_then_smaller_or_gone(db: PgPool) {
     assert_eq!(status, StatusCode::OK, "{answer}");
     let (_, list) = kit.get("/api/staff/blocks", &ben).await;
     assert_eq!(list, json!({"rows": [answer], "next": null}));
+    assert_eq!(kit.get(&path, &ben).await, (StatusCode::OK, answer));
+    assert_eq!(
+        kit.get(&path, &As::Player).await.0,
+        StatusCode::UNAUTHORIZED
+    );
     assert_eq!(kit.count("select count(*) from court_hour").await, 2);
     assert!(
         hold(&kit, 2, "2027-03-03 18:00").await,
@@ -197,11 +202,38 @@ async fn fr_24_look_first_then_smaller_or_gone(db: PgPool) {
     assert!(hold(&kit, 1, "2027-03-03 19:00").await, "free again");
     let (_, list) = kit.get("/api/staff/blocks", &ben).await;
     assert_eq!(list["rows"], json!([]));
+    assert_eq!(kit.get(&path, &ben).await.0, StatusCode::NOT_FOUND);
     assert_eq!(
         standing(&kit, &ben, &leo).await.0,
         "no_court",
         "it does not come back"
     );
+}
+
+/// The page of a block asks for it by its id, however many come before it.
+#[sqlx::test(migrations = "../../migrations")]
+async fn a_block_is_found_behind_50_others_until_it_is_over(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2027-03-03 17:00:00");
+    let ben = kit.sign_in("Ben").await;
+    let late = area(&[1], "2027-03-09 18:00", "2027-03-09 19:00");
+    let late = block(&kit, &ben, &late).await;
+    sqlx::query(
+        "insert into block (id, court_ids, starts_at, ends_at, reason, made_at, made_by)
+         select gen_random_uuid(), court_ids, starts_at - interval '1 day', ends_at, reason, made_at, made_by
+         from block, generate_series(1, 50)",
+    )
+    .execute(&kit.admin)
+    .await
+    .expect("50 more");
+    let (_, first) = kit.get("/api/staff/blocks", &ben).await;
+    let rows = first["rows"].as_array().expect("rows");
+    assert!(rows.len() == 50 && !rows.contains(&late));
+    let path = format!("/api/staff/blocks/{}", late["id"].as_str().expect("id"));
+    assert_eq!(kit.get(&path, &ben).await, (StatusCode::OK, late));
+    kit.at("2027-03-09 19:00:00");
+    let ben = kit.sign_in("Ben").await;
+    assert_eq!(kit.get(&path, &ben).await.0, StatusCode::NOT_FOUND);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

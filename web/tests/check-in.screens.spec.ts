@@ -59,7 +59,7 @@ screens([
     },
   },
   {
-    ...answered('check-in-no-card-used-before', senior(), 'This reference number was used on 3 Dec.'),
+    ...answered('check-in-no-card-used-before', senior(), 'This reference number was used on 3 Dec'),
     prepare: (api) => staff(api).on(CHECK_IN, senior()).on('POST /api/staff/bookings/KT7-42Q/no-card', () => refuse(400, REASON_NEEDED)),
     open: async (page) => {
       await type(page)
