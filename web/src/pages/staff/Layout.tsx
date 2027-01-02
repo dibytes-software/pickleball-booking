@@ -4,7 +4,7 @@ import { Link, Navigate, NavLink, Outlet, ScrollRestoration, useLocation, useNav
 import type { Me } from '@/lib/api'
 import { meQuery, venueQuery } from '@/lib/queries'
 import { useSend } from '@/lib/send'
-import { Page, TestCopy } from '@/ui/Page'
+import { Page } from '@/ui/Page'
 import { Problem } from '@/ui/states'
 import '@/styles/desk.css'
 import { Waiting } from '../Layout'
@@ -37,7 +37,6 @@ export default function StaffLayout() {
   if (me.data.password_due) return <Navigate to="/staff/password" replace />
   return (
     <>
-      {me.data.test_copy && <TestCopy />}
       <ScrollRestoration />
       <Outlet context={me.data} />
     </>

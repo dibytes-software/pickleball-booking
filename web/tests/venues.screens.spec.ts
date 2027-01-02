@@ -100,8 +100,8 @@ test('[screen-venues] the link stands on the page until the next venue is added,
   await on.goto('/staff/venues')
   await expect(on.getByText('Players open north.booking.example.')).toBeVisible()
   await typed(on, ' South ')
-  expect(api.called('POST /api/staff/venues')[0].postDataJSON()).toEqual({ address: 'south', name: 'Dana', email: 'dana@example.com' })
   await expect(on.getByRole('heading', { name: 'The venue is added' })).toBeFocused()
+  expect(api.called('POST /api/staff/venues')[0].postDataJSON()).toEqual({ address: 'south', name: 'Dana', email: 'dana@example.com' })
   await expect(on.getByText(ADDED.link)).toBeVisible()
   await expect(on.getByRole('link', { name: 'Open the link' })).toHaveCount(0)
   state = 'waits_for_owner'
@@ -152,5 +152,5 @@ test('[screen-first] the setup code leads straight to choosing the password', as
   await on.getByRole('link', { name: 'Make the first account' }).click()
   await typesCode(on)
   await expect(on.getByRole('heading', { level: 1 })).toHaveText('Choose a password')
-  expect(api.called('GET /api/staff/link')[0].headers().authorization).toBe(`Link ${LINK}`)
+  await expect.poll(() => api.called('GET /api/staff/link')[0]?.headers().authorization).toBe(`Link ${LINK}`) // the heading is there before the answer
 })

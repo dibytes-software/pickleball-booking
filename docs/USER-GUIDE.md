@@ -1,6 +1,6 @@
 # Using the booking app
 
-For the people at the venue. Part 1 is for everybody at the counter, part 2 for the owner. Practise on the test copy first: every page there says "Test copy", and nothing in it is real.
+For the people at the venue. Part 1 is for everybody at the counter, part 2 for the owner. Practise on the test copy first. Nothing in it is real, but its pages look the same as those of the live site, so check the address.
 
 - [Part 1: at the counter](#part-1-at-the-counter)
 - [When the app or the internet is down](#when-the-app-or-the-internet-is-down)

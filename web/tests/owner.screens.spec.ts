@@ -15,7 +15,7 @@ const refused = (status: number, code: string, message: string) => (api: Api) =>
   api.on('GET /api/venue', venue()).on('POST /api/staff/sign-in', () => refuse(status, problem(code, message)))
 
 const signingIn: State[] = [
-  { name: 'sign-in', path: '/staff/sign-in', prepare: (api) => api.on('GET /api/venue', venue({ test_copy: true })), says: 'Show the password' },
+  { name: 'sign-in', path: '/staff/sign-in', prepare: (api) => api.on('GET /api/venue', venue()), says: 'Show the password' },
   {
     name: 'sign-in-empty-fields',
     path: '/staff/sign-in',

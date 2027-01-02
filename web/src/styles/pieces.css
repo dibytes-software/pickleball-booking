@@ -24,7 +24,6 @@ main { grid-template-columns: minmax(0, 1fr) } /* nothing inside makes the page 
 .bar a.wordmark { padding: var(--space-2) 0 }
 .bar .bz-link, .foot .bz-link { display: inline-block; padding: var(--space-frame) 0; font-weight: 500; white-space: nowrap }
 .foot { display: grid; gap: var(--space-2) }
-.test-copy { background: var(--shade); color: var(--foil); font: 500 14px/1.45 var(--font-sans); text-align: center; padding: var(--space-1) var(--space-frame); max-width: none }
 
 /* ---- the venue shows itself: its print and its visiting card lie on the felt ---- */
 .who { position: relative; min-height: 152px; padding: var(--space-2) 0; display: grid; place-items: start }

@@ -47,10 +47,3 @@ export function Page({ title, ready = true, className = 'player', bar, foot, chi
     </div>
   )
 }
-
-/** Shown on every page of the copy that is only for trying things out. */
-export const TestCopy = () => (
-  <aside className="test-copy" aria-label="Test copy">
-    Test copy. Nothing you do here is real.
-  </aside>
-)

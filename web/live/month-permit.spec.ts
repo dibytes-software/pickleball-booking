@@ -42,7 +42,6 @@ test('[FR-42] on the test copy Carla prints a sample invoice and a sample credit
   await newSystem('2027-07-12 10:00', { testCopy: true })
   const carla = await asOwner(visit, '/staff/bir')
   const { page } = carla
-  await expect(page.getByRole('complementary', { name: 'Test copy' })).toHaveText('Test copy. Nothing you do here is real.')
 
   // As BIR-FILING.md says: with made-up numbers a sale and a refund, so that the log and the sales list hold something.
   await startInvoices(carla)
