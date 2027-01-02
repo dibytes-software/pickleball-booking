@@ -4,6 +4,8 @@ use jiff::tz::TimeZone;
 use rules::words::pesos;
 use serde_json::{Value, json};
 use typst::foundations::{Datetime, Dict, IntoValue};
+use typst::layout::{Frame, FrameItem};
+use typst::text::TextItem;
 use typst_as_lib::{TypstEngine, TypstTemplateMainFile};
 use typst_pdf::{PdfOptions, Timestamp};
 
@@ -48,6 +50,11 @@ static ENGINE: LazyLock<TypstEngine<TypstTemplateMainFile>> = LazyLock::new(|| {
 
 /// Lays the paper out on A4 and returns the PDF file. The same input gives the same bytes.
 pub fn pdf(paper: &Paper) -> Result<Vec<u8>, PaperError> {
+    drawn(paper).map(|(file, _)| file)
+}
+
+/// The file of `pdf`, and whether a letter on it has no shape in any of our fonts.
+pub fn drawn(paper: &Paper) -> Result<(Vec<u8>, bool), PaperError> {
     check(paper)?;
     // The data goes in as one JSON value, so nothing in it can be read as markup.
     let inputs = Dict::from_iter([("paper".into(), view(paper).to_string().into_value())]);
@@ -59,7 +66,28 @@ pub fn pdf(paper: &Paper) -> Result<Vec<u8>, PaperError> {
         timestamp: made_at(paper),
         ..Default::default()
     };
-    typst_pdf::pdf(&page, &options).map_err(|e| PaperError::Layout(format!("{e:?}")))
+    let gap = page
+        .pages()
+        .iter()
+        .any(|page| runs(&page.frame).into_iter().any(has_gap));
+    let file = typst_pdf::pdf(&page, &options);
+    let file = file.map_err(|e| PaperError::Layout(format!("{e:?}")))?;
+    Ok((file, gap))
+}
+
+/// All texts on a page.
+fn runs(frame: &Frame) -> Vec<&TextItem> {
+    let items = frame.items().flat_map(|(_, item)| match item {
+        FrameItem::Group(group) => runs(&group.frame),
+        FrameItem::Text(text) => vec![text],
+        _ => Vec::new(),
+    });
+    items.collect()
+}
+
+/// Shape 0 of each font is the one for letters that it does not have.
+fn has_gap(run: &TextItem) -> bool {
+    run.glyphs.iter().any(|glyph| glyph.id == 0)
 }
 
 /// What `pdf` refuses to print. Ask before a paper is saved for good.
@@ -253,19 +281,7 @@ fn approvals(paper: &Paper) -> Option<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
-    use typst::layout::{Frame, FrameItem};
-    use typst::text::TextItem;
-
     use super::*;
-
-    fn runs(frame: &Frame) -> Vec<&TextItem> {
-        let items = frame.items().flat_map(|(_, item)| match item {
-            FrameItem::Group(group) => runs(&group.frame),
-            FrameItem::Text(text) => vec![text],
-            _ => Vec::new(),
-        });
-        items.collect()
-    }
 
     /// The fonts of a page with this name on it, and the texts in which a letter has no shape.
     fn fonts_and_gaps(name: &str) -> (Vec<String>, Vec<String>) {
@@ -280,11 +296,13 @@ mod tests {
         typst_pdf::pdf(&page, &PdfOptions::default()).expect("a file");
         let runs = runs(&page.pages()[0].frame);
         let font = |run: &&TextItem| run.font.font().info().family.to_string();
-        let gap = |run: &&&TextItem| run.glyphs.iter().any(|glyph| glyph.id == 0);
         let mut fonts: Vec<_> = runs.iter().map(font).collect();
         fonts.sort();
         fonts.dedup();
-        let gaps = runs.iter().filter(gap).map(|run| run.text.to_string());
+        let gaps = runs
+            .iter()
+            .filter(|run| has_gap(run))
+            .map(|run| run.text.to_string());
         (fonts, gaps.collect())
     }
 

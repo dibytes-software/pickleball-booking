@@ -178,7 +178,8 @@ struct Booking {
     card: Option<(DiscountKind, Money)>,
     /// Closed hours were answered: a new time, money back, or closed with a note.
     answered: bool,
-    /// Once money went back: what came in, and what of it went back.
+    /// Once money went back: what came in, and what of it went back. What is between them is on the invoice. Extra
+    /// money that still stands on the To settle list is in neither.
     sent_back: Option<(Money, Money)>,
 }
 
@@ -196,8 +197,8 @@ async fn booking(
              (select d.token from door_code d where d.booking_id = b.id and d.replaced_at is null) as door,
              (select bool_and(t.closed_at is not null) from to_settle t
               where t.booking_id = b.id and t.why = 'closed_court') as answered,
-             (select coalesce(sum(coalesce(p.amount_arrived, p.amount_due)), 0) from payment p
-              where p.booking_id = b.id and p.decision = 'approved') as "came!",
+             (select coalesce(sum(least(p.amount_due + p.refunded_total, coalesce(p.amount_arrived, p.amount_due))), 0)
+              from payment p where p.booking_id = b.id and p.decision = 'approved') as "came!",
              (select coalesce(sum(p.refunded_total), 0) from payment p
               where p.booking_id = b.id and p.decision = 'approved') as "went!",
              exists (select from email e where e.id = $2 and e.staff_id is null and e.to_address is distinct from b.email) as "moved!"

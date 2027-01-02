@@ -10,7 +10,7 @@ use hayro::{RenderCache, RenderSettings, render};
 use image::{Rgb, RgbaImage};
 use papers::{
     Approvals, Buyer, Company, Corrects, Discount, Line, Money, Paper, PaperError, PaperInvoice,
-    PaperKind, Payment, Seller, pdf, qr_png,
+    PaperKind, Payment, Seller, drawn, pdf, qr_png,
 };
 
 fn money(text: &str) -> Money {
@@ -394,6 +394,10 @@ fn names_in_other_alphabets_can_be_copied_from_the_pdf() {
     // The reader that this test uses puts a space where the letters get narrower, as between 山田 and さくら.
     let all = ["王秀英 山田", "さくら 김민준 Ana 🎾😀", "Дмитрий"];
     assert_shows(&names(), &all);
+    let mut paper = names();
+    assert!(!drawn(&paper).unwrap().1);
+    paper.buyer.name = "Ana \u{13000}".into();
+    assert!(drawn(&paper).unwrap().1, "no font of ours has hieroglyphs");
 }
 
 #[test]

@@ -54,6 +54,8 @@ pub struct Sent {
     pub id: String,
     pub body: Value,
     at: Timestamp,
+    /// What the service says became of it.
+    last_event: &'static str,
 }
 
 #[derive(Default)]
@@ -96,6 +98,12 @@ impl Fake {
         self.inner().kind = kind;
     }
 
+    pub fn happened(&self, email: Uuid, last_event: &'static str) {
+        let (mut inner, key) = (self.inner(), email.to_string());
+        let sent = inner.sent.iter_mut().filter(|sent| sent.key == key);
+        sent.for_each(|sent| sent.last_event = last_event);
+    }
+
     /// How many requests came in, good or bad.
     pub fn asked(&self) -> usize {
         self.inner().asked
@@ -115,11 +123,26 @@ fn refused(status: u16, name: &str, message: &str) -> Reply {
     (status, HeaderMap::new(), Json(body))
 }
 
+fn busy() -> Reply {
+    let (status, mut headers, body) = refused(429, "rate_limit_exceeded", "Slow down");
+    headers.insert(header::RETRY_AFTER, HeaderValue::from_static("7"));
+    (status, headers, body)
+}
+
 /// What the service says to a question, unless it has an answer.
-fn no_answer(inner: &mut Inner) -> Option<Reply> {
-    inner.asked += 1;
-    match inner.kind {
-        Kind::Fine | Kind::Slow | Kind::OnlyNotesTheKey => None,
+async fn no_answer(inner: &Mutex<Inner>) -> Option<Reply> {
+    let kind = {
+        let mut inner = inner.lock().expect("fake");
+        inner.asked += 1;
+        inner.kind
+    };
+    match kind {
+        Kind::Fine | Kind::OnlyNotesTheKey => None,
+        Kind::Slow => {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            None
+        }
+        Kind::Busy => Some(busy()),
         Kind::MayOnlySend => Some(refused(401, "restricted_api_key", "Only sends emails")),
         _ => Some(refused(503, "service_unavailable", "Down")),
     }
@@ -132,7 +155,7 @@ fn row(sent: &Sent) -> Value {
         .to_string()
         .replace('T', " ")
         .replace('Z', ".674981+00");
-    json!({"id": sent.id, "to": sent.body["to"], "created_at": at, "subject": sent.body["subject"]})
+    json!({"id": sent.id, "to": sent.body["to"], "created_at": at, "last_event": sent.last_event})
 }
 
 /// The newest first, and without the tags.
@@ -140,10 +163,10 @@ async fn list(
     State(inner): State<Arc<Mutex<Inner>>>,
     Query(asked): Query<HashMap<String, String>>,
 ) -> Reply {
-    let mut inner = inner.lock().expect("fake");
-    if let Some(no) = no_answer(&mut inner) {
+    if let Some(no) = no_answer(&inner).await {
         return no;
     }
+    let inner = inner.lock().expect("fake");
     let before = match asked.get("after") {
         Some(id) => inner.sent.iter().position(|sent| sent.id == *id),
         None => Some(inner.sent.len()),
@@ -155,10 +178,10 @@ async fn list(
 }
 
 async fn one(State(inner): State<Arc<Mutex<Inner>>>, Path(id): Path<String>) -> Reply {
-    let mut inner = inner.lock().expect("fake");
-    if let Some(no) = no_answer(&mut inner) {
+    if let Some(no) = no_answer(&inner).await {
         return no;
     }
+    let inner = inner.lock().expect("fake");
     let Some(sent) = inner.sent.iter().find(|sent| sent.id == id) else {
         return refused(404, "not_found", "Email not found");
     };
@@ -185,11 +208,7 @@ async fn take(
         | Kind::TellsNothing => {}
         Kind::Slow => tokio::time::sleep(Duration::from_millis(60)).await,
         Kind::Down => return refused(503, "service_unavailable", "Down"),
-        Kind::Busy => {
-            let (status, mut headers, body) = refused(429, "rate_limit_exceeded", "Slow down");
-            headers.insert(header::RETRY_AFTER, HeaderValue::from_static("7"));
-            return (status, headers, body);
-        }
+        Kind::Busy => return busy(),
         Kind::WrongKey => return refused(400, "validation_error", "API key is invalid"),
         Kind::BadAddress => return refused(422, "validation_error", "Invalid `to` field."),
     }
@@ -219,6 +238,7 @@ async fn take(
                 id,
                 body,
                 at: now,
+                last_event: "sent",
             };
             inner.sent.push(new.clone());
             new

@@ -37,6 +37,9 @@ const LOST: i64 = 5;
 const A_DAY: SignedDuration = SignedDuration::from_hours(24);
 /// Resend recognises a second try for 24 hours. This leaves it an hour to spare.
 const KEY_LASTS: SignedDuration = SignedDuration::from_hours(23);
+/// So long an email waits for the answer whether it went out before. An invoice that is days late is worse than a second
+/// email.
+const ASK_FOR: SignedDuration = SignedDuration::from_hours(4);
 
 /// The job: everything that is due, the oldest first.
 pub async fn send_due(app: &App) -> Result<(), Problem> {
@@ -74,21 +77,16 @@ async fn send_next(app: &App) -> Result<bool, Problem> {
         }
         return Ok(true);
     }
-    let written = {
-        let mut db = app.db.acquire().await?;
-        letters::write(app, &mut db, now, &due).await
-    };
-    let answer = match written {
-        Ok(Some(mail)) => hand_over(app, &due, &mail).await,
-        Ok(None) => {
-            tracing::info!(kind = due.kind, "email dropped, it is no longer true");
-            Answer::Refused
-        }
-        // The log already has the reason.
-        Err(_) => Answer::Later(None),
+    // The question can take a minute, so the letter is written after it, from what is true then.
+    let before = went_before(app, now, &due).await?;
+    let now = app.clock.now();
+    let answer = match before {
+        Some(answer) => answer,
+        None => write_and_hand_over(app, now, &due).await?,
     };
     match answer {
         Answer::Taken(name) => finish(app, due.id, "sent", Some(now), name).await?,
+        Answer::Lost(name) => finish(app, due.id, "did_not_arrive", Some(now), name).await?,
         Answer::Refused => finish(app, due.id, "not_sent", None, None).await?,
         Answer::KeyUsed => {
             new_key(app, due.id).await?;
@@ -100,6 +98,69 @@ async fn send_next(app: &App) -> Result<bool, Problem> {
         }
     }
     Ok(true)
+}
+
+async fn write_and_hand_over(app: &App, now: Timestamp, due: &Due) -> sqlx::Result<Answer> {
+    let written = {
+        let mut db = app.db.acquire().await?;
+        letters::write(app, &mut db, now, due).await
+    };
+    Ok(match written {
+        Ok(Some(mail)) => hand_over(app, due, &mail).await,
+        Ok(None) => {
+            tracing::info!(kind = due.kind, "email dropped, it is no longer true");
+            Answer::Refused
+        }
+        // The log already has the reason.
+        Err(_) => Answer::Later(None),
+    })
+}
+
+/// Before a try that Resend would not recognise: what it says about this email. `None`: the email may leave.
+async fn went_before(app: &App, now: Timestamp, due: &Due) -> sqlx::Result<Option<Answer>> {
+    if due.data["key"].is_null() && now < due.created_at + KEY_LASTS {
+        return Ok(None);
+    }
+    let s = &app.settings;
+    let to = match &s.mail_only_to {
+        None if s.test_copy => None,
+        only => due.to.as_ref().map(|real| only.as_ref().unwrap_or(real)),
+    };
+    let Some(to) = to else {
+        return Ok(None);
+    };
+    match ask::taken_before(app, due, to).await {
+        Ok(answer) => return Ok(answer),
+        Err(Trouble::CannotTell) => {}
+        Err(Trouble::NoAnswer(pause)) => {
+            let last_try = due.next_try_at >= due.created_at + GIVE_UP_AFTER;
+            if !last_try && now < first_asked(app, now, due).await? + ASK_FOR {
+                tracing::warn!(kind = due.kind, "the mail service did not answer");
+                return Ok(Some(Answer::Later(pause)));
+            }
+        }
+    }
+    tracing::warn!(
+        kind = due.kind,
+        "sent without knowing whether it went out before"
+    );
+    Ok(None)
+}
+
+/// Since when this email waits for an answer.
+async fn first_asked(app: &App, now: Timestamp, due: &Due) -> sqlx::Result<Timestamp> {
+    let known = due.data["asked_at"].as_str();
+    if let Some(at) = known.and_then(|at| at.parse().ok()) {
+        return Ok(at);
+    }
+    sqlx::query!(
+        "update email set data = data || jsonb_build_object('asked_at', $2::text) where id = $1 and state = 'waiting'",
+        due.id,
+        now.to_string()
+    )
+    .execute(&app.db)
+    .await?;
+    Ok(now)
 }
 
 /// Takes the oldest email that is due. The pauses are those of DATA.md: 1, 5, 15 and 60 minutes, then every hour.
@@ -240,9 +301,11 @@ async fn new_key(app: &App, id: Uuid) -> sqlx::Result<()> {
     Ok(())
 }
 
-enum Answer {
+pub enum Answer {
     /// With the name that Resend gave it, which its reports use.
     Taken(Option<String>),
+    /// Taken by an earlier try, but it did not arrive.
+    Lost(Option<String>),
     /// This email can never be sent.
     Refused,
     /// An earlier try used up the key, with other words. It went out or it failed.
@@ -262,21 +325,6 @@ async fn hand_over(app: &App, due: &Due, mail: &Mail) -> Answer {
         None if s.test_copy => return Answer::Later(None),
         None => (real, mail.subject.clone()),
     };
-    if !due.data["key"].is_null() || app.clock.now() >= due.created_at + KEY_LASTS {
-        match ask::taken_before(app, due, to).await {
-            Ok(None) => {}
-            Ok(name) => return Answer::Taken(name),
-            Err(Trouble::NoAnswer) if due.next_try_at < due.created_at + GIVE_UP_AFTER => {
-                tracing::warn!(kind = due.kind, "the mail service did not answer");
-                return Answer::Later(None);
-            }
-            // An invoice that never leaves is worse than a second email.
-            Err(_) => tracing::warn!(
-                kind = due.kind,
-                "sent without knowing whether it went out before"
-            ),
-        }
-    }
     // Comes back with each delivery report. "format" is the version of what we send (DATA.md).
     let mut tags = vec![
         json!({"name": "email", "value": due.id}),
@@ -345,13 +393,17 @@ fn attachment(file: &File) -> Value {
     value
 }
 
+/// How long a busy service wants to be left alone.
+pub fn pause_of(response: &reqwest::Response) -> Option<SignedDuration> {
+    let seconds = response.headers().get(header::RETRY_AFTER)?;
+    let seconds: i64 = seconds.to_str().ok()?.parse().ok()?;
+    Some(SignedDuration::from_secs(seconds.clamp(1, 3600)))
+}
+
 /// What an answer of Resend means for the email. Its message can quote the address, so only the code is logged.
 async fn understood(response: reqwest::Response) -> Answer {
     let status = response.status();
-    let seconds = response
-        .headers()
-        .get(header::RETRY_AFTER)
-        .and_then(|v| v.to_str().ok()?.parse::<i64>().ok());
+    let pause = pause_of(&response);
     let body: Value = response.json().await.unwrap_or_default();
     let word = |name: &str| body[name].as_str().unwrap_or_default();
     if status.is_success() {
@@ -375,9 +427,7 @@ async fn understood(response: reqwest::Response) -> Answer {
         {
             Answer::Refused
         }
-        StatusCode::TOO_MANY_REQUESTS => {
-            Answer::Later(seconds.map(|s| SignedDuration::from_secs(s.clamp(1, 3600))))
-        }
+        StatusCode::TOO_MANY_REQUESTS => Answer::Later(pause),
         _ => Answer::Later(None),
     }
 }
@@ -450,8 +500,8 @@ mod tests {
         minutes(&kit, "2027-03-02 17:00", 142..4320).await;
         assert_eq!(state(&kit, id).await.0, "not_sent");
         let asked = fake.asked();
-        // After a day it is a question first, and only the last try sends without an answer.
-        assert_eq!(asked, 4 + 71 + 1, "every hour until the third day is over");
+        // After a day it is a question first, and from 4 hours later on each try sends without an answer as well.
+        assert_eq!(asked, 4 + 71 + 45, "every hour until the third day is over");
         fake.set(Kind::Fine);
         minutes(&kit, "2027-03-05 17:00", 0..120).await;
         assert_eq!(fake.asked(), asked);

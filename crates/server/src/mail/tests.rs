@@ -327,6 +327,25 @@ async fn threat_text_as_code_in_emails(db: PgPool) {
     assert_eq!(holding.count(), 3 + 3, "shown as it was typed");
 }
 
+/// ₱500.00 came for ₱400.00, and half of the extra money went back. The other half is still on the To settle list.
+#[sqlx::test(migrations = "../../migrations")]
+async fn what_went_back_and_the_invoice_make_what_was_paid(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    kit.at("2027-03-02 17:00");
+    let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+    approve(&kit, booking).await;
+    sql(
+        &kit,
+        "update payment set amount_arrived = 500, refunded_total = 50",
+    )
+    .await;
+    send_all(&kit).await;
+    let sent = fake.sent();
+    let text = part(sent.last().expect("yours"), "text");
+    assert!(text.contains("Paid: ₱450.00\nSent back: ₱50.00"), "{text}");
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn data_derived_single_writer_emails(db: PgPool) {
     let mut kit = Kit::venue(db).await;

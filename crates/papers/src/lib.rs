@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 mod pdf;
 mod qr;
 
-pub use pdf::{check, pdf};
+pub use pdf::{check, drawn, pdf};
 pub use qr::qr_png;
 pub use rules::Money;
 

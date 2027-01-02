@@ -34,7 +34,8 @@ export function PaperNumbers({ today }: { today: Day }) {
     ;(next?.querySelector('input') ?? title.current)?.focus()
     const others = ({ code }: BookingLine) => code !== booking.code
     client.setQueryData(LIST.queryKey, (now) => now && { ...now, pages: now.pages.map((page) => ({ ...page, rows: page.rows.filter(others) })) })
-    if (!rows.some(others)) void client.invalidateQueries({ queryKey: LIST.queryKey })
+    // A page that is on its way would bring the line back with it: it was added to the lines of before.
+    if (!rows.some(others) || client.isFetching({ queryKey: LIST.queryKey })) void client.invalidateQueries({ queryKey: LIST.queryKey })
   }
   if (list.isPending) return <Loading on="cream" />
   if (!list.data) return <Problem query={list} quiet />
