@@ -30,7 +30,6 @@ export default defineRailway((ctx) => {
     deploy: { drainingSeconds: 30, restartPolicyType: 'ALWAYS' },
     env: {
       DATABASE_OWNER_URL: database.env.DATABASE_URL,
-      TEST_COPY: live ? 'false' : 'true',
       // Typed in once by the owner in each environment and sealed. .env.example explains each one.
       DATABASE_URL: preserve(),
       PUBLIC_URL: preserve(),
@@ -48,7 +47,6 @@ export default defineRailway((ctx) => {
       WATCH_HOURLY_COPY_URL: preserve(),
       WATCH_EMAILS_URL: preserve(),
       WATCH_NIGHTLY_CHECK_URL: preserve(),
-      ...(live ? {} : { MAIL_ONLY_TO: preserve() }),
     },
   })
 

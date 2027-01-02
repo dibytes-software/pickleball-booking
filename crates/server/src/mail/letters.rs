@@ -130,7 +130,7 @@ pub async fn write(
 }
 
 fn finished(sheet: Sheet, venue: &Venue, door: Option<String>, paper: Option<File>) -> Mail {
-    let shows_code = |piece: &Piece| matches!(piece, Piece::Code { picture: true, .. });
+    let shows_code = |piece: &Piece| matches!(piece, Piece::Pass { picture: true, .. });
     let picture = door
         .filter(|_| sheet.pieces.iter().any(shows_code))
         .map(|token| File {
@@ -243,7 +243,9 @@ impl Booking {
     }
 
     fn at_the_door(&self) -> Piece {
-        Piece::Code {
+        Piece::Pass {
+            when: self.when(),
+            court: self.line.slot.court.clone(),
             code: self.line.code.clone(),
             picture: self.door.is_some(),
         }
@@ -387,7 +389,7 @@ impl Writer<'_> {
                 words::pesos(more)
             ))
         });
-        let facts = b.facts([
+        let facts = Piece::Facts(vec![
             ("Name", b.line.name.clone()),
             ("Paid", words::pesos(b.line.total)),
         ]);
@@ -496,7 +498,7 @@ impl Writer<'_> {
                 "We moved your booking. There is nothing more to pay. Please use this QR code at the door. An older one no longer works.",
             ),
             b.at_the_door(),
-            b.facts([("Name", b.line.name.clone())]),
+            Piece::Facts(vec![("Name", b.line.name.clone())]),
         ];
         sheet(
             "Your new time",
@@ -517,7 +519,6 @@ impl Writer<'_> {
                 "Please use this QR code at the door. An older one no longer works.",
             ));
             pieces.push(b.at_the_door());
-            pieces.push(b.facts([]));
         } else {
             pieces.push(b.facts([b.code()]));
         }
