@@ -1,0 +1,31 @@
+evidence_violations=0
+dims_ran=logic,functional,ux,devops,monitoring,hardening,data
+dims_unavailable=none
+logic_gate=PASS
+data_gate=CAPPED@0.50
+  logic       score=1.00 weight=0.30
+  functional  score=1.00 weight=0.30
+  ux          score=1.00 weight=0.20
+  devops      score=0.44 weight=0.15
+  monitoring  score=0.23 weight=0.15
+  hardening   score=0.89 weight=0.20
+  data        score=0.84 weight=0.20
+  pass_rate=0.50 over dims_ran=logic,functional,ux,devops,monitoring,hardening,data
+PASS_RATE: 0.50
+COMPLETION: BLOCKED
+{"verdict":"BLOCKED","passed":189,"total":205,"unresolved":["SC-9: blocked","NFR-28: blocked","rollback-keeps-data: blocked","NFR-30: fail","NFR-31: blocked","NFR-24: blocked","watch-1: blocked","watch-2: blocked","watch-3: blocked","watch-4: blocked","watch-5: blocked","NFR-21: blocked","threat-database-attack: blocked","NFR-23: blocked","data-restore-drill: blocked","data-copy-philippines: blocked"],"plan_sha256":"1d32dd90c33bc8f343f4b99aa4be4af81beeacb9766a599787027d8dfda07a7d"}
+req_total=97 req_covered=97 untraced=none
+design_total=7 design_covered=7 design_missing=none
+orphan_traces=none
+data_total=8 data_covered=8 data_missing=none data_orphans=none lint_errors=0
+REQ_COVERAGE: 1.00
+DESIGN_COVERAGE: 1.00
+DATA_COVERAGE: 1.00
+compared=0 regressed=0
+INTERACTIONS: STABLE
+  stability_score=100.00 threshold=95
+VERDICT: STABLE
+score=100.00
+blocking=none
+dims_ran=functional
+dims_unavailable=api-contract,data-migration,integration-e2e,flakiness,performance,resource,visual-ui

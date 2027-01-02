@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "main-content-speed",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[main-content-speed] [NFR-4] the main content is there within 2.5 seconds on slow mobile data",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[main-content-speed] [NFR-4] the main content is there within 2.5 seconds on slow mobile data",
+   "ok": true,
+   "from": "tests-screens-speed/screens.xml"
+  }
+ ]
+}

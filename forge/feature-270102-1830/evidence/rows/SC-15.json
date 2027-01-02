@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "SC-15",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-15, FR-33] rain closes Courts 1 to 4: Ben sees who is hit before he saves, everybody may choose, Ana gets Saturday and a new code, Leo gets ₱400.00 back and not a centavo more, with a credit memo and an email, and Ramon, who never answers, stays on To settle",
+   "ok": true,
+   "from": "tests-live-changes/live.xml"
+  }
+ ]
+}

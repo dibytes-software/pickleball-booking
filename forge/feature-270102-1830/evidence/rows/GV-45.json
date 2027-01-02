@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "GV-45",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "sales::correct::tests::gv_45_wrong_name",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

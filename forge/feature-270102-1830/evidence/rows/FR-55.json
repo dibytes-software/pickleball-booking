@@ -1,0 +1,45 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-55",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-55] neither the owner's session nor the app's own database login can change or delete an entry of the log; an entry changed behind the app's back is reported by the nightly check",
+   "ok": true,
+   "from": "tests-live-books/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::fr_55_a_log_that_was_cut_short_is_found",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::settings::tests::people::fr_55_the_log_page_shows_every_entry_and_changes_none",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::by_hand::tests::fr_55_a_second_paper_number_is_logged_with_the_first",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::fr_55_a_log_that_was_calculated_anew_is_found",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::fr_55_after_a_restore_the_check_knows_why_the_log_is_shorter",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

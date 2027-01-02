@@ -1,0 +1,33 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-13",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-13] a senior sees ₱400.00 drop to ₱285.71 before paying, an athlete ₱320.00; one discount only, and never without an ID number",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "unit",
+   "name": "[FR-13] [FR-14] ID number, company and TIN keep to their limits",
+   "ok": true,
+   "from": "tests-pages/pages.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::fr_13_a_legal_discount_needs_its_number",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-13] a senior pays ₱285.71 and an athlete ₱320.00, with the ID number",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

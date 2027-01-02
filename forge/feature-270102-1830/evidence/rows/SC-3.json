@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "SC-3",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-3, FR-28, NFR-13] Ben clears the queue: oldest first with urgent ones marked, one approved, one with a used number rejected, an email sent again to the corrected address with the change in the history, and two clerks at the same payment, keyboard only: SC-3",
+   "ok": true,
+   "from": "tests-live-queue/live.xml"
+  }
+ ]
+}

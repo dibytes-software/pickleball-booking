@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "GV-33",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "pure",
+   "name": "gv_33_too_much",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::decide::gv_33_too_much",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

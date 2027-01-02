@@ -1,0 +1,33 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-1",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-1] with 3 of 5 courts taken 7 PM shows \"2 free\"; with all 5 taken it shows \"Full\" and cannot be chosen",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "unit",
+   "name": "[FR-1] hours stand under their price, and hours that are over are gone",
+   "ok": true,
+   "from": "tests-pages/pages.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::choose::fr_1_free_hours_at_a_glance",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-court-hours] [FR-1] without a tap: tonight, its prices, the next free hour and a free court",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  }
+ ]
+}

@@ -1,0 +1,39 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "screen-pay",
+ "dimension": "ux",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "screens",
+   "name": "[screen-pay] at 360 pixels the time left, the amount and the account number are visible together",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-pay] the account number stays on one line at 320 pixels too, and Copy stands under it only there",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-pay] [FR-9] Copy puts 400.00 on the clipboard and says so for 2 seconds, also to a screen reader",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-pay] the countdown runs on the time of the server and is not read out every second",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-pay] [FR-12] when the clerk approves, the page says so within 10 seconds, without a reload",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

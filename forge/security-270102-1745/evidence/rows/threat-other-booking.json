@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "threat-other-booking",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "public::tests::private::threat_other_booking_opens_for_nobody",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

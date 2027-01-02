@@ -1,0 +1,33 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-58",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-58] opening is at 6 AM: at 5 AM everybody who works here gets every booking of the day in order of time",
+   "ok": true,
+   "from": "tests-live-clerk/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::alerts::tests::fr_58_also_without_bookings_and_after_a_downtime",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::alerts::tests::fr_58_a_day_that_opens_at_midnight",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::alerts::tests::fr_58_morning_list_leaves_one_hour_before_opening",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

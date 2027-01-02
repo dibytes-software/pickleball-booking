@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "SC-12",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-12] [FR-62] Carla downloads everything, and an empty PostgreSQL 18 has the same bookings, payments and invoices; later the personal data is deleted, and the tax records stay for 10 years",
+   "ok": true,
+   "from": "tests-live-privacy/live.xml"
+  }
+ ]
+}

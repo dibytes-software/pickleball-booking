@@ -1,0 +1,39 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-4",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-4] with \"ana@\" as the email nothing is held, and the field says what to fix",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "unit",
+   "name": "[FR-4] a name, an email and a mobile number are taken as people type them",
+   "ok": true,
+   "from": "tests-pages/pages.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::fr_4_a_wrong_field_holds_nothing",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-4] \"How we use your details\" leads right to that part",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-details] [FR-4] labels stay, phones show the right keyboard, and a wrong entry is explained where it stands",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

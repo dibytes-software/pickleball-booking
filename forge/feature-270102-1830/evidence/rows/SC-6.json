@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "SC-6",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-6] fixing a mistake: a wrong approval is reversed and the log keeps both; the invoice stays, with a credit memo and a new number; a refund has amount, date and reference number; a walk-in by mistake is reversed and rejected, and its hour is free again",
+   "ok": true,
+   "from": "tests-live-books/live.xml"
+  }
+ ]
+}

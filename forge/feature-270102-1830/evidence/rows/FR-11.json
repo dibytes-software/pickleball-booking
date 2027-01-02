@@ -1,0 +1,27 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-11",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-11] proof after the 15 minutes: the free court is hers again and waits since 7:17 PM; Leo keeps what he holds, and after play has started it is too late; both go on To settle",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::proofs::fr_11_two_late_proofs_at_the_same_moment",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-7] [FR-11] at 0:00 the page says that the hold ran out, keeps what was typed and still takes proof",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-52",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-52] with the session of a clerk every action of the owner is called directly: each is refused, and nothing changes",
+   "ok": true,
+   "from": "tests-live-access/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::rights::fr_52_a_clerk_is_refused_every_action_of_the_owner",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

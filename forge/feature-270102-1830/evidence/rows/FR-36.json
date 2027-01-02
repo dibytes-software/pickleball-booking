@@ -1,0 +1,27 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-36",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-36] invoice 42 has a wrong company name: a credit memo cancels it and invoice 43 has the right one; nobody can change or delete invoice 42, neither the owner in the app nor the app's own database login",
+   "ok": true,
+   "from": "tests-live-books/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::tests::fr_36_nobody_changes_or_deletes_an_issued_invoice",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::tests::fr_36_the_saved_file_of_an_invoice_stays_as_it_is",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

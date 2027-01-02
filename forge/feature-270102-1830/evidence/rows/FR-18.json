@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-18",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-18] ₱300.00 of ₱400.00 is refused; with ₱400.00 Ana's page says \"Court 2 is yours\", the second email leaves, and the log names Ben and the time",
+   "ok": true,
+   "from": "tests-live-queue/live.xml"
+  }
+ ]
+}

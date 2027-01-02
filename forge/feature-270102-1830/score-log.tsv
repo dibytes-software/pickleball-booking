@@ -1,0 +1,4 @@
+2027-01-02T10:45:42Z	pass-rate(strict)	build-results.tsv	844ac8f04a3e30ae	PASS_RATE: 0.50
+2027-01-02T10:47:13Z	coverage	build-results.tsv	844ac8f04a3e30ae	REQ_COVERAGE: 0.98 DESIGN_COVERAGE: 1.00 DATA_COVERAGE: 1.00
+2027-01-02T11:06:21Z	pass-rate(strict)	build-results.tsv	6dca766512e10d0c	PASS_RATE: 0.50
+2027-01-02T11:08:22Z	coverage	build-results.tsv	6dca766512e10d0c	REQ_COVERAGE: 1.00 DESIGN_COVERAGE: 1.00 DATA_COVERAGE: 1.00

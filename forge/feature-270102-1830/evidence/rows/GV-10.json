@@ -1,0 +1,27 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "GV-10",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "people::settings::tests::changes::gv_10_a_new_price_does_not_touch_a_hold",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::gv_10_price_change",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "pure",
+   "name": "gv_10_price_change",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

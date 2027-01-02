@@ -1,0 +1,39 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "NFR-16",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "unit",
+   "name": "[NFR-16] nothing is kept in the cache, and the link goes in a header",
+   "ok": true,
+   "from": "tests-pages/pages.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::rights::nfr_16_a_new_password_is_due_before_anything_else",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::rights::nfr_16_only_those_allowed_get_past_the_guard",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::private::threat_other_booking_opens_for_nobody",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::rights::nfr_16_every_address_has_the_right_that_the_table_gives_it",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

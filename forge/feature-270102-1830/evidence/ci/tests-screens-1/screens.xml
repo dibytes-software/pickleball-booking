@@ -1,0 +1,466 @@
+<testsuites id="" name="" tests="225" failures="0" skipped="0" errors="0" time="96.50822600000001">
+<testsuite name="about.screens.spec.ts" timestamp="2027-01-02T10:49:04.052Z" hostname="pages" tests="12" failures="0" skipped="0" time="26.381" errors="0">
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-360" classname="about.screens.spec.ts" time="2.754">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-768" classname="about.screens.spec.ts" time="2.787">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-1280" classname="about.screens.spec.ts" time="2.591">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-closed-on-monday-numbered-certificate-360" classname="about.screens.spec.ts" time="2.38">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-closed-on-monday-numbered-certificate-768" classname="about.screens.spec.ts" time="2.242">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-closed-on-monday-numbered-certificate-1280" classname="about.screens.spec.ts" time="2.37">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-loading-360" classname="about.screens.spec.ts" time="1.293">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-loading-768" classname="about.screens.spec.ts" time="1.257">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-loading-1280" classname="about.screens.spec.ts" time="1.063">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-no-connection-360" classname="about.screens.spec.ts" time="2.402">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-no-connection-768" classname="about.screens.spec.ts" time="2.584">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] about-no-connection-1280" classname="about.screens.spec.ts" time="2.658">
+</testcase>
+</testsuite>
+<testsuite name="about.spec.ts" timestamp="2027-01-02T10:49:04.052Z" hostname="pages" tests="3" failures="0" skipped="0" time="1.187" errors="0">
+<testcase name="[FR-47] one tap from the first page: name, address, phone, email, prices, certificate, complaints and privacy" classname="about.spec.ts" time="0.357">
+</testcase>
+<testcase name="days in a row with the same hours are one line, and &quot;See free courts&quot; leads to the first page" classname="about.spec.ts" time="0.253">
+</testcase>
+<testcase name="[FR-4] &quot;How we use your details&quot; leads right to that part" classname="about.spec.ts" time="0.577">
+</testcase>
+</testsuite>
+<testsuite name="book.screens.spec.ts" timestamp="2027-01-02T10:49:04.052Z" hostname="pages" tests="33" failures="0" skipped="0" time="59.135" errors="0">
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-360" classname="book.screens.spec.ts" time="1.684">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-768" classname="book.screens.spec.ts" time="1.789">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-1280" classname="book.screens.spec.ts" time="1.992">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-discount-360" classname="book.screens.spec.ts" time="1.75">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-discount-768" classname="book.screens.spec.ts" time="1.871">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-discount-1280" classname="book.screens.spec.ts" time="2.18">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-company-360" classname="book.screens.spec.ts" time="1.724">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-company-768" classname="book.screens.spec.ts" time="1.716">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-company-1280" classname="book.screens.spec.ts" time="2.079">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-loading-360" classname="book.screens.spec.ts" time="1.203">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-loading-768" classname="book.screens.spec.ts" time="1.313">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-loading-1280" classname="book.screens.spec.ts" time="1.359">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-wrong-360" classname="book.screens.spec.ts" time="1.645">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-wrong-768" classname="book.screens.spec.ts" time="1.934">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-wrong-1280" classname="book.screens.spec.ts" time="2.178">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-holding-360" classname="book.screens.spec.ts" time="1.685">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-holding-768" classname="book.screens.spec.ts" time="1.941">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-holding-1280" classname="book.screens.spec.ts" time="2.203">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-taken-360" classname="book.screens.spec.ts" time="1.675">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-taken-768" classname="book.screens.spec.ts" time="1.992">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-taken-1280" classname="book.screens.spec.ts" time="2.102">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-all-taken-360" classname="book.screens.spec.ts" time="1.674">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-all-taken-768" classname="book.screens.spec.ts" time="1.915">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-all-taken-1280" classname="book.screens.spec.ts" time="1.98">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-two-holds-360" classname="book.screens.spec.ts" time="1.775">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-two-holds-768" classname="book.screens.spec.ts" time="1.848">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-two-holds-1280" classname="book.screens.spec.ts" time="2.148">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-no-connection-360" classname="book.screens.spec.ts" time="1.764">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-no-connection-768" classname="book.screens.spec.ts" time="1.728">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-no-connection-1280" classname="book.screens.spec.ts" time="2.172">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-nothing-chosen-360" classname="book.screens.spec.ts" time="1.254">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-nothing-chosen-768" classname="book.screens.spec.ts" time="1.287">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] book-nothing-chosen-1280" classname="book.screens.spec.ts" time="1.575">
+</testcase>
+</testsuite>
+<testsuite name="book.spec.ts" timestamp="2027-01-02T10:49:04.052Z" hostname="pages" tests="9" failures="0" skipped="0" time="8.987" errors="0">
+<testcase name="[screen-details] [FR-4] labels stay, phones show the right keyboard, and a wrong entry is explained where it stands" classname="book.spec.ts" time="0.842">
+</testcase>
+<testcase name="[screen-details] the fields of a card and of a company keep their labels too, with the right keyboard" classname="book.spec.ts" time="1.06">
+</testcase>
+<testcase name="[screen-details] what the server finds wrong stands under the field too" classname="book.spec.ts" time="0.878">
+</testcase>
+<testcase name="[FR-3] the total of 3 to 5 PM stands at the top, the refund rule right above the button" classname="book.spec.ts" time="0.766">
+</testcase>
+<testcase name="[FR-13] a senior pays ₱285.71 and an athlete ₱320.00, with the ID number" classname="book.spec.ts" time="1.185">
+</testcase>
+<testcase name="[FR-14] a company needs its TIN, and has no discount beside it" classname="book.spec.ts" time="1.213">
+</testcase>
+<testcase name="[FR-5] two taps send the same key, and the link never stands in a query" classname="book.spec.ts" time="0.944">
+</testcase>
+<testcase name="[FR-5] after a lost connection the same form goes out with the same key, a changed one with a new key" classname="book.spec.ts" time="1.034">
+</testcase>
+<testcase name="[FR-6] whoever was slower is offered another court for the same hour, and nothing typed is lost" classname="book.spec.ts" time="1.065">
+</testcase>
+</testsuite>
+<testsuite name="booking.screens.spec.ts" timestamp="2027-01-02T10:49:04.052Z" hostname="pages" tests="57" failures="0" skipped="0" time="89.741" errors="0">
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-360" classname="booking.screens.spec.ts" time="1.606">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-768" classname="booking.screens.spec.ts" time="1.788">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-1280" classname="booking.screens.spec.ts" time="1.999">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-bank-360" classname="booking.screens.spec.ts" time="1.74">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-bank-768" classname="booking.screens.spec.ts" time="1.598">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-bank-1280" classname="booking.screens.spec.ts" time="2.1">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-wrong-360" classname="booking.screens.spec.ts" time="1.706">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-wrong-768" classname="booking.screens.spec.ts" time="1.817">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-wrong-1280" classname="booking.screens.spec.ts" time="1.998">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-sending-360" classname="booking.screens.spec.ts" time="1.912">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-sending-768" classname="booking.screens.spec.ts" time="1.879">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-sending-1280" classname="booking.screens.spec.ts" time="2.016">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-no-connection-360" classname="booking.screens.spec.ts" time="1.706">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-no-connection-768" classname="booking.screens.spec.ts" time="1.937">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-pay-no-connection-1280" classname="booking.screens.spec.ts" time="1.951">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-ran-out-360" classname="booking.screens.spec.ts" time="1.555">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-ran-out-768" classname="booking.screens.spec.ts" time="1.436">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-ran-out-1280" classname="booking.screens.spec.ts" time="1.738">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-hold-closed-360" classname="booking.screens.spec.ts" time="1.264">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-hold-closed-768" classname="booking.screens.spec.ts" time="1.4">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-hold-closed-1280" classname="booking.screens.spec.ts" time="1.498">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-to-check-360" classname="booking.screens.spec.ts" time="1.254">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-to-check-768" classname="booking.screens.spec.ts" time="1.46">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-to-check-1280" classname="booking.screens.spec.ts" time="1.56">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-confirmed-360" classname="booking.screens.spec.ts" time="1.48">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-confirmed-768" classname="booking.screens.spec.ts" time="1.581">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-confirmed-1280" classname="booking.screens.spec.ts" time="1.705">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-confirmed-receipt-360" classname="booking.screens.spec.ts" time="1.342">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-confirmed-receipt-768" classname="booking.screens.spec.ts" time="1.695">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-confirmed-receipt-1280" classname="booking.screens.spec.ts" time="1.768">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-rejected-360" classname="booking.screens.spec.ts" time="1.261">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-rejected-768" classname="booking.screens.spec.ts" time="1.405">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-rejected-1280" classname="booking.screens.spec.ts" time="1.504">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-no-court-360" classname="booking.screens.spec.ts" time="1.261">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-no-court-768" classname="booking.screens.spec.ts" time="1.424">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-no-court-1280" classname="booking.screens.spec.ts" time="1.575">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-closed-360" classname="booking.screens.spec.ts" time="1.258">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-closed-768" classname="booking.screens.spec.ts" time="1.395">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-closed-1280" classname="booking.screens.spec.ts" time="1.415">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-refunded-360" classname="booking.screens.spec.ts" time="1.322">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-refunded-768" classname="booking.screens.spec.ts" time="1.404">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-refunded-1280" classname="booking.screens.spec.ts" time="1.479">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-loading-360" classname="booking.screens.spec.ts" time="1.214">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-loading-768" classname="booking.screens.spec.ts" time="1.317">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-loading-1280" classname="booking.screens.spec.ts" time="1.275">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-not-loaded-360" classname="booking.screens.spec.ts" time="2.327">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-not-loaded-768" classname="booking.screens.spec.ts" time="2.614">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-not-loaded-1280" classname="booking.screens.spec.ts" time="2.564">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-wrong-link-360" classname="booking.screens.spec.ts" time="0.506">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-wrong-link-768" classname="booking.screens.spec.ts" time="0.731">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-wrong-link-1280" classname="booking.screens.spec.ts" time="1.499">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-replaced-link-360" classname="booking.screens.spec.ts" time="1.305">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-replaced-link-768" classname="booking.screens.spec.ts" time="1.358">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-replaced-link-1280" classname="booking.screens.spec.ts" time="1.485">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-no-link-360" classname="booking.screens.spec.ts" time="1.225">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-no-link-768" classname="booking.screens.spec.ts" time="1.383">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] booking-no-link-1280" classname="booking.screens.spec.ts" time="1.746">
+</testcase>
+</testsuite>
+<testsuite name="booking.spec.ts" timestamp="2027-01-02T10:49:04.052Z" hostname="pages" tests="16" failures="0" skipped="0" time="15.577" errors="0">
+<testcase name="[screen-pay] at 360 pixels the time left, the amount and the account number are visible together" classname="booking.spec.ts" time="0.561">
+</testcase>
+<testcase name="[screen-pay] the account number stays on one line at 320 pixels too, and Copy stands under it only there" classname="booking.spec.ts" time="0.636">
+</testcase>
+<testcase name="[screen-pay] [FR-9] Copy puts 400.00 on the clipboard and says so for 2 seconds, also to a screen reader" classname="booking.spec.ts" time="1.077">
+</testcase>
+<testcase name="[FR-9] the payment QR code can be saved as a picture" classname="booking.spec.ts" time="0.568">
+</testcase>
+<testcase name="[screen-pay] the countdown runs on the time of the server and is not read out every second" classname="booking.spec.ts" time="0.592">
+</testcase>
+<testcase name="[FR-10] after a lost connection &quot;Send proof&quot; goes out again with the same key, and the clock stops when it has arrived" classname="booking.spec.ts" time="1.104">
+</testcase>
+<testcase name="[FR-10] a file that is no picture is explained at once and nothing is sent" classname="booking.spec.ts" time="0.965">
+</testcase>
+<testcase name="[FR-7] [FR-11] at 0:00 the page says that the hold ran out, keeps what was typed and still takes proof" classname="booking.spec.ts" time="0.927">
+</testcase>
+<testcase name="[screen-pay] [FR-12] when the clerk approves, the page says so within 10 seconds, without a reload" classname="booking.spec.ts" time="0.806">
+</testcase>
+<testcase name="[FR-12] the private link goes to the server in a header only, and &quot;My booking&quot; finds the way back" classname="booking.spec.ts" time="0.876">
+</testcase>
+<testcase name="whoever loses the tab before the proof finds the booking in a new one; after the proof nothing is left" classname="booking.spec.ts" time="1.933">
+</testcase>
+<testcase name="a hold that has run out leaves no link behind, whichever page is open" classname="booking.spec.ts" time="1.005">
+</testcase>
+<testcase name="[FR-12] an invoice that is refused says so and goes on saying it, and the next press saves it" classname="booking.spec.ts" time="0.903">
+</testcase>
+<testcase name="[FR-12] an invoice that is lost on the way says so and goes on saying it, and the next press saves it" classname="booking.spec.ts" time="2.182">
+</testcase>
+<testcase name="[venue-photo] no photo is loaded on /book and /booking" classname="booking.spec.ts" time="0.979">
+</testcase>
+<testcase name="[FR-12] a wrong link shows nothing and is forgotten" classname="booking.spec.ts" time="0.463">
+</testcase>
+</testsuite>
+<testsuite name="bookings.screens.spec.ts" timestamp="2027-01-02T10:49:04.052Z" hostname="pages" tests="95" failures="0" skipped="0" time="174.794" errors="0">
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-360" classname="bookings.screens.spec.ts" time="1.184">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-768" classname="bookings.screens.spec.ts" time="1.337">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-1280" classname="bookings.screens.spec.ts" time="1.646">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-found-360" classname="bookings.screens.spec.ts" time="1.502">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-found-768" classname="bookings.screens.spec.ts" time="1.778">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-found-1280" classname="bookings.screens.spec.ts" time="1.843">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-many-360" classname="bookings.screens.spec.ts" time="3.046">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-many-768" classname="bookings.screens.spec.ts" time="2.957">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-many-1280" classname="bookings.screens.spec.ts" time="2.943">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-nothing-found-360" classname="bookings.screens.spec.ts" time="1.33">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-nothing-found-768" classname="bookings.screens.spec.ts" time="1.63">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-nothing-found-1280" classname="bookings.screens.spec.ts" time="1.672">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-empty-day-360" classname="bookings.screens.spec.ts" time="1.364">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-empty-day-768" classname="bookings.screens.spec.ts" time="1.461">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-empty-day-1280" classname="bookings.screens.spec.ts" time="1.585">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-loading-360" classname="bookings.screens.spec.ts" time="1.428">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-loading-768" classname="bookings.screens.spec.ts" time="1.444">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-loading-1280" classname="bookings.screens.spec.ts" time="1.274">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-not-loaded-360" classname="bookings.screens.spec.ts" time="2.29">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-not-loaded-768" classname="bookings.screens.spec.ts" time="2.643">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-not-loaded-1280" classname="bookings.screens.spec.ts" time="2.892">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-no-connection-360" classname="bookings.screens.spec.ts" time="0.653">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-no-connection-768" classname="bookings.screens.spec.ts" time="1.216">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] bookings-no-connection-1280" classname="bookings.screens.spec.ts" time="1.917">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-360" classname="bookings.screens.spec.ts" time="2.131">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-768" classname="bookings.screens.spec.ts" time="1.89">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-1280" classname="bookings.screens.spec.ts" time="2.027">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-owner-360" classname="bookings.screens.spec.ts" time="1.818">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-owner-768" classname="bookings.screens.spec.ts" time="1.879">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-owner-1280" classname="bookings.screens.spec.ts" time="2.098">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-to-check-360" classname="bookings.screens.spec.ts" time="1.728">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-to-check-768" classname="bookings.screens.spec.ts" time="1.84">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-to-check-1280" classname="bookings.screens.spec.ts" time="1.797">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-checked-in-360" classname="bookings.screens.spec.ts" time="1.848">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-checked-in-768" classname="bookings.screens.spec.ts" time="2.033">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-checked-in-1280" classname="bookings.screens.spec.ts" time="2.031">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-did-not-come-360" classname="bookings.screens.spec.ts" time="1.73">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-did-not-come-768" classname="bookings.screens.spec.ts" time="1.889">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-did-not-come-1280" classname="bookings.screens.spec.ts" time="1.919">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-paper-missing-360" classname="bookings.screens.spec.ts" time="1.727">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-paper-missing-768" classname="bookings.screens.spec.ts" time="1.913">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-paper-missing-1280" classname="bookings.screens.spec.ts" time="2.064">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-to-settle-360" classname="bookings.screens.spec.ts" time="1.628">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-to-settle-768" classname="bookings.screens.spec.ts" time="1.911">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-to-settle-1280" classname="bookings.screens.spec.ts" time="1.867">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-refunded-360" classname="bookings.screens.spec.ts" time="1.833">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-refunded-768" classname="bookings.screens.spec.ts" time="1.895">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-refunded-1280" classname="bookings.screens.spec.ts" time="1.954">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-rejected-360" classname="bookings.screens.spec.ts" time="1.874">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-rejected-768" classname="bookings.screens.spec.ts" time="1.67">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-rejected-1280" classname="bookings.screens.spec.ts" time="1.966">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-held-360" classname="bookings.screens.spec.ts" time="1.545">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-held-768" classname="bookings.screens.spec.ts" time="1.627">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-held-1280" classname="bookings.screens.spec.ts" time="1.8">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-loading-360" classname="bookings.screens.spec.ts" time="1.349">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-loading-768" classname="bookings.screens.spec.ts" time="1.451">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-loading-1280" classname="bookings.screens.spec.ts" time="1.277">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-not-loaded-360" classname="bookings.screens.spec.ts" time="2.214">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-not-loaded-768" classname="bookings.screens.spec.ts" time="2.707">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-not-loaded-1280" classname="bookings.screens.spec.ts" time="2.634">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-not-found-360" classname="bookings.screens.spec.ts" time="0.575">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-not-found-768" classname="bookings.screens.spec.ts" time="0.925">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-not-found-1280" classname="bookings.screens.spec.ts" time="1.618">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-no-connection-360" classname="bookings.screens.spec.ts" time="1.87">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-no-connection-768" classname="bookings.screens.spec.ts" time="1.928">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-no-connection-1280" classname="bookings.screens.spec.ts" time="2.086">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-move-360" classname="bookings.screens.spec.ts" time="1.678">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-move-768" classname="bookings.screens.spec.ts" time="1.758">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-move-1280" classname="bookings.screens.spec.ts" time="2.233">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-move-taken-360" classname="bookings.screens.spec.ts" time="1.903">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-move-taken-768" classname="bookings.screens.spec.ts" time="1.893">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-move-taken-1280" classname="bookings.screens.spec.ts" time="2.478">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-moved-360" classname="bookings.screens.spec.ts" time="1.985">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-moved-768" classname="bookings.screens.spec.ts" time="2.168">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-moved-1280" classname="bookings.screens.spec.ts" time="2.418">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-refund-wrong-360" classname="bookings.screens.spec.ts" time="1.841">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-refund-wrong-768" classname="bookings.screens.spec.ts" time="1.927">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-refund-wrong-1280" classname="bookings.screens.spec.ts" time="2.494">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-refund-too-much-360" classname="bookings.screens.spec.ts" time="2.04">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-refund-too-much-768" classname="bookings.screens.spec.ts" time="2.078">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-refund-too-much-1280" classname="bookings.screens.spec.ts" time="2.403">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-contact-360" classname="bookings.screens.spec.ts" time="1.485">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-contact-768" classname="bookings.screens.spec.ts" time="1.64">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-contact-1280" classname="bookings.screens.spec.ts" time="2.18">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-reverse-360" classname="bookings.screens.spec.ts" time="1.508">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-reverse-768" classname="bookings.screens.spec.ts" time="1.584">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-reverse-1280" classname="bookings.screens.spec.ts" time="2.187">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-correct-invoice-360" classname="bookings.screens.spec.ts" time="1.586">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-correct-invoice-768" classname="bookings.screens.spec.ts" time="1.775">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-correct-invoice-1280" classname="bookings.screens.spec.ts" time="2.155">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-paper-number-360" classname="bookings.screens.spec.ts" time="1.351">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-paper-number-768" classname="bookings.screens.spec.ts" time="1.764">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] record-paper-number-1280" classname="bookings.screens.spec.ts" time="1.966">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] to-settle-360" classname="bookings.screens.spec.ts" time="1.32">
+</testcase>
+<testcase name="[design-conformance] [design-floor] [design-motion] [NFR-12] [NFR-13] [NFR-15] to-settle-768" classname="bookings.screens.spec.ts" time="1.395">
+</testcase>
+</testsuite>
+</testsuites>

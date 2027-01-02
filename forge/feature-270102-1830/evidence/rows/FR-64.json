@@ -1,0 +1,45 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-64",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-64, FR-65] the owner adds a venue on a page: within seconds it starts empty at its own address, without a restart, its owner gets in with the link, and the first venue keeps its bookings",
+   "ok": true,
+   "from": "tests-live-venues/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "venues::tests::fr_64_connections_are_shared_out",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "venues::tests::fr_64_the_owner_adds_a_venue_on_a_page",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "venues::tests::fr_64_a_new_venue_opens_while_the_program_runs",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "venues::tests::fr_64_an_address_is_a_name_or_a_whole_address",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "venues::tests::fr_64_every_venue_and_every_place_gets_every_table",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

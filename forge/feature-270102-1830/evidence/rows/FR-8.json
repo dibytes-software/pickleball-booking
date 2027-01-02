@@ -1,0 +1,51 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-8",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-8] a third unpaid hold with the same email or mobile number is refused and says why; after proof for one it works",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[FR-8] with 8 court hours that wait for a clerk, one more for the same person is refused, and the page says to wait or to ask at the desk",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::fr_8_open_hours_also_hold_at_the_same_moment",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::fr_8_late_proofs_are_no_way_around_the_open_hours",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::fr_8_eight_open_hours_for_one_person",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::fr_8_twenty_four_open_hours_for_one_connection",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::fr_8_limits_also_hold_at_the_same_moment",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+<testsuites id="" name="" tests="2" failures="0" skipped="0" errors="0" time="18.880778999999997">
+<testsuite name="venues-two.spec.ts" timestamp="2027-01-02T10:50:28.285Z" hostname="" tests="2" failures="0" skipped="0" time="18.194" errors="0">
+<testcase name="[FR-64, FR-65] the owner adds a venue on a page: within seconds it starts empty at its own address, without a restart, its owner gets in with the link, and the first venue keeps its bookings" classname="venues-two.spec.ts" time="8.224">
+</testcase>
+<testcase name="[FR-63, NFR-32] the same hour is sold at two venues: each has its own queue, sign-in, papers, emails and copies, and a private link of one opens nothing at the other" classname="venues-two.spec.ts" time="9.97">
+</testcase>
+</testsuite>
+</testsuites>

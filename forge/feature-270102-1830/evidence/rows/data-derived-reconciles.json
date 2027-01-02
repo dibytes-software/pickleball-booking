@@ -1,0 +1,105 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "data-derived-reconciles",
+ "dimension": "data",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "data_derived_reconciles_every_copy_agrees_with_the_database",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_derived_reconciles_a_changed_tax_archive_is_found",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_derived_reconciles_a_damaged_copy_is_found",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_derived_reconciles_emails_and_files_within_60_seconds",
+   "ok": true,
+   "from": "tests-load-short/plans.txt"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::data_derived_reconciles_a_damaged_invoice_file_and_a_missing_email_are_found",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::data_derived_reconciles_the_limits_of_the_alarm",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::data_derived_reconciles_a_copy_agrees_and_a_damaged_one_is_found",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::data_derived_reconciles_the_night_and_the_month_are_at_most_a_round_late",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::data_derived_reconciles_the_hourly_copy_is_never_older_than_an_hour",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "script",
+   "name": "data_derived_reconciles_verdict_on_emails",
+   "ok": true,
+   "from": "tests-verdicts/verdicts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_derived_reconciles_verdict_on_document_files",
+   "ok": true,
+   "from": "tests-verdicts/verdicts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_derived_reconciles_verdict_on_hourly_copy",
+   "ok": true,
+   "from": "tests-verdicts/verdicts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_derived_reconciles_verdict_on_nightly_copy",
+   "ok": true,
+   "from": "tests-verdicts/verdicts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_derived_reconciles_verdict_on_tax_archive",
+   "ok": true,
+   "from": "tests-verdicts/verdicts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_derived_reconciles_verdict_on_the_books_in_the_hourly_copy",
+   "ok": true,
+   "from": "tests-verdicts/verdicts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_derived_reconciles_verdict_on_the_books_in_the_nightly_copy",
+   "ok": true,
+   "from": "tests-verdicts/verdicts.txt"
+  }
+ ]
+}

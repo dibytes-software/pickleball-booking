@@ -1,0 +1,5 @@
+100 rounds of 64: all answers after 74 ms (middle round), 199 ms (slowest)
+test data_no_lost_update_one_of_64_gets_the_hour_in_100_rounds ... ok
+test data_no_lost_update_no_hold_is_lost ... ok
+test data_no_lost_update_no_hour_has_two_bookings ... ok
+test data_no_lost_update_nothing_is_left_of_the_others ... ok

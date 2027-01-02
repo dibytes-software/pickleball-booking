@@ -1,0 +1,14 @@
+<testsuites id="" name="" tests="5" failures="0" skipped="0" errors="0" time="85.909228">
+<testsuite name="door-check-in.spec.ts" timestamp="2027-01-02T10:50:22.663Z" hostname="" tests="5" failures="0" skipped="0" time="85.187" errors="0">
+<testcase name="[FR-29] &quot;Did not come&quot; is refused at 6:59 PM; at 7:20 PM Ben&apos;s name and the time are noted, money and invoice stay as they are, and he can undo it" classname="door-check-in.spec.ts" time="3.158">
+</testcase>
+<testcase name="[SC-5, FR-25, FR-26] at the door: Ana&apos;s code is good once and can be undone; without a camera her booking code or her name do the same; a wrong day, a replaced code and a payment not approved each say so; a senior has to show the senior citizen card or pays ₱114.29 for a new invoice" classname="door-check-in.spec.ts" time="39.569">
+</testcase>
+<testcase name="[FR-28] Ben corrects the address of a paid booking: the old private link says that it was replaced and shows no address, the new one is in an email to the right address, and only the new QR code checks in" classname="door-check-in.spec.ts" time="18.967">
+</testcase>
+<testcase name="[FR-17] the transfer that paid for Ramon is shown again: a walk-in with its number is refused until Ben writes why, and so is the difference when Ramon has no card" classname="door-check-in.spec.ts" time="11.642">
+</testcase>
+<testcase name="[FR-26] Ramon got ₱50.00 back as goodwill and has no card: he pays the ₱114.29 of his discount and keeps the ₱50.00; a credit memo over ₱235.71 cancels what is left of the first invoice, and the new one is over ₱350.00" classname="door-check-in.spec.ts" time="11.851">
+</testcase>
+</testsuite>
+</testsuites>

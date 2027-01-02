@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-39",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-39, GV-43] on 4 March a sale of 3 March with paper invoice 000124 gets an invoice that cites it; an hour that belongs to somebody else is refused",
+   "ok": true,
+   "from": "tests-live-papers/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::walk_in::fr_39_a_sale_from_the_outage_is_typed_in_later",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}
