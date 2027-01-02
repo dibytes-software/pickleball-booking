@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.0](https://github.com/Jss-on/pickleball-booking/compare/v1.0.6...v1.1.0) (2027-01-02)
+
+### Features
+
+* one installation serves many venues ([#177](https://github.com/Jss-on/pickleball-booking/issues/177)) ([00db670](https://github.com/Jss-on/pickleball-booking/commit/00db6705955c56eec12ca3b3c32a03fabd1552ba)), closes [#176](https://github.com/Jss-on/pickleball-booking/issues/176)
+
 ## [1.0.6](https://github.com/dibytes-software/pickleball-booking/compare/v1.0.5...v1.0.6) (2026-12-31)
 
 ### Bug Fixes
