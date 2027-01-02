@@ -522,9 +522,9 @@ async fn nfr_32_made_up_addresses_end_the_emails_that_strangers_cause_and_no_oth
     ] {
         let hour = format!("{day} 19:00");
         let booking = booked(&kit, "rejected", "Ana Cruz", 2, &[&hour]).await;
-        let id = queued(&kit, letter("checking", booking)).await;
-        sqlx::query("update email set state = $2, next_try_at = null where id = $1")
-            .bind(id)
+        queued(&kit, letter("checking", booking)).await;
+        sqlx::query("update email set state = $2, next_try_at = null where booking_id = $1")
+            .bind(booking)
             .bind(first)
             .execute(&kit.admin)
             .await
