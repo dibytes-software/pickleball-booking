@@ -2,7 +2,7 @@
 
 For the owner, in plain words, the newest version on top. Read it before you press "Put live". A version that needs new papers first says **File with the BIR first**; then go to [docs/BIR-FILING.md](docs/BIR-FILING.md#before-a-major-change) and wait with it.
 
-## v1.3.1, not live yet
+## v1.3.2, not live yet
 
 **File with the BIR first:** nothing beyond the filings named below.
 
