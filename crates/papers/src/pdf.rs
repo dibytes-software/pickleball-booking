@@ -66,12 +66,12 @@ pub fn drawn(paper: &Paper) -> Result<(Vec<u8>, bool), PaperError> {
         timestamp: made_at(paper),
         ..Default::default()
     };
+    let file = typst_pdf::pdf(&page, &options);
+    let file = file.map_err(|e| PaperError::Layout(format!("{e:?}")))?;
     let gap = page
         .pages()
         .iter()
         .any(|page| runs(&page.frame).into_iter().any(has_gap));
-    let file = typst_pdf::pdf(&page, &options);
-    let file = file.map_err(|e| PaperError::Layout(format!("{e:?}")))?;
     Ok((file, gap))
 }
 
