@@ -536,7 +536,7 @@ async fn threat_guess_password_the_lock_does_not_tell_who_works_here(db: PgPool)
 #[sqlx::test(migrations = "../../migrations")]
 async fn threat_guess_password_old_tries_are_forgotten_for_everybody(db: PgPool) {
     let (kit, _) = staffed(db).await;
-    let wrong = "wrong wrong wrong";
+    let wrong = NEW; // Ben has another one
     let both = ["ben@example.com", "nobody@example.com"];
     for _ in 0..4 {
         for email in both {
