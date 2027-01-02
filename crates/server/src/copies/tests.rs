@@ -829,6 +829,7 @@ async fn fr_62_the_owner_downloads_everything(db: PgPool) {
          insert into venue_place values ('venue_7', true);
          insert into copy_made values ('hourly', 'x', 'x', 1, 'x', '{\"of a neighbour\": 1}', '2027-03-01 09:00+08');
          update staff set password_hash = 'made-up-hash';
+         update booking set old_links = array[decode('0f0e0d0c0b0a09080706050403020100', 'hex')];
          insert into email (id, kind, state, created_at, data) values (gen_random_uuid(), 'set_password', 'sent',
            '2027-03-01 09:00+08', '{\"purpose\": \"invite\", \"link\": \"https://made.up/password\"}')",
     )
@@ -855,9 +856,10 @@ async fn fr_62_the_owner_downloads_everything(db: PgPool) {
     };
     let dump = String::from_utf8(read("database.sql")).expect("text");
     assert!(dump.contains("=1+1"), "the bookings are in it");
-    // Ana's private link, a password, and the link with which somebody sets one.
+    // Ana's private link and the one before it, a password, and the link with which somebody sets one.
     let opens = [
         "000102030405060708090a0b0c0d0e0f",
+        "0f0e0d0c0b0a09080706050403020100",
         "made-up-hash",
         "made.up/password",
     ];
@@ -1070,7 +1072,6 @@ async fn nfr_32_the_rules_of_the_storage_reach_the_copies_of_every_venue(db: PgP
             let typed = format!("`{example}{kind}/`");
             assert!(runbook.contains(&typed), "{typed} is not in the runbook");
         }
-        assert!(runbook.contains(&format!("`{example}download/`")));
     }
 }
 

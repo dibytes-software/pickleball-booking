@@ -125,6 +125,7 @@ async fn app(settings: Settings, address: Option<String>) -> Result<App, Box<dyn
 
 async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
     observe::logs::start();
+    settings.downloads()?;
     let port = settings.port;
     let (stop, stopped) = watch::channel(false);
     let (websites, work) = venues::run(settings, stopped).await?;

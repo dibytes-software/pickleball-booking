@@ -51,6 +51,15 @@ pub struct Settings {
     pub copy_key_id: String,
     #[arg(long, env, hide_env_values = true, value_parser = Filled::new())]
     pub copy_key_secret: String,
+    /// A bucket of its own at the same storage, from which an owner fetches "Download everything". That file is not
+    /// sealed. Without this bucket the app sends it itself.
+    #[arg(long, env)]
+    pub download_bucket: Option<String>,
+    /// A key for that bucket only.
+    #[arg(long, env)]
+    pub download_key_id: Option<String>,
+    #[arg(long, env, hide_env_values = true)]
+    pub download_key_secret: Option<String>,
     /// Closes the copies: age1pq1… The key that opens them stays with the owner and never comes here.
     #[arg(long, env)]
     pub copy_public_key: age::pq::Recipient,
@@ -85,6 +94,28 @@ fn long_enough(code: &str) -> Result<String, &'static str> {
 }
 
 impl Settings {
+    /// Bucket, key and secret for downloads. None when nothing is set; an empty one is none. Never the bucket of the
+    /// copies: the key of the computer in the Philippines opens all of that one.
+    pub fn downloads(&self) -> Result<Option<[&str; 3]>, &'static str> {
+        let own = [
+            &self.download_bucket,
+            &self.download_key_id,
+            &self.download_key_secret,
+        ]
+        .map(|value| value.as_deref().unwrap_or_default().trim());
+        if own == [""; 3] {
+            Ok(None)
+        } else if own.contains(&"") {
+            Err(
+                "DOWNLOAD_BUCKET, DOWNLOAD_KEY_ID and DOWNLOAD_KEY_SECRET belong together: set all of them or none",
+            )
+        } else if own[0] == self.copy_bucket.trim() {
+            Err("DOWNLOAD_BUCKET has to be another bucket than COPY_BUCKET")
+        } else {
+            Ok(Some(own))
+        }
+    }
+
     /// How many times higher the limits per connection are than the rules say: once, except on the test copy and in
     /// the program that is built for browser tests.
     pub fn limits_times(&self) -> u32 {

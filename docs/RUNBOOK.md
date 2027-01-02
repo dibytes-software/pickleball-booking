@@ -81,10 +81,15 @@ The test copy and the live site may use the same public key.
 
 1. Cloudflare, **R2 Object Storage**, **Create bucket**. Name: `pickleball-live` or `pickleball-test`. Location: Asia-Pacific.
 2. In the bucket, **Settings**, **Bucket lock rules**, add one: prefix `tax_archive/`, keep for 3650 days. Now nobody can change or delete a tax archive, you included.
-3. In the same place, **Object lifecycle rules**, add three: delete `hourly/` after 3 days, `nightly/` after 16 days, and `download/` after 1 day. The app deletes them earlier itself; this is for the case that it cannot.
+3. In the same place, **Object lifecycle rules**, add two: delete `hourly/` after 3 days, and `nightly/` after 16 days. The app deletes them earlier itself; this is for the case that it cannot.
 4. **Manage API tokens**, make two, each for this one bucket only:
    - `app`: Object Read & Write. Note the access key, the secret and the S3 address.
    - `manila`: Object Read only. For the computer in the Philippines.
+5. Only when **Download everything** breaks off, which happens when it takes longer than 15 minutes: a bucket for downloads. The file in it is not encrypted, so it gets a bucket and a key of its own.
+   - **Create bucket**, named `pickleball-live-downloads` or `pickleball-test-downloads`. Location: Asia-Pacific. Leave public access off.
+   - **Settings**, **Object lifecycle rules**, add one without a prefix: delete after 1 day. It counts for every venue. The app deletes each file itself after 4 to 5 hours; this is for the case that it cannot.
+   - **Manage API tokens**, make one more for this bucket only: `downloads`, Object Read & Write. Never let `manila` or `app` open this bucket.
+   - Enter all three values in part G. The app does not start if this is the bucket of the copies.
 
 ### D. The watcher
 
@@ -148,6 +153,7 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 | `SETUP_CODE` | Made up like `METRICS_TOKEN`. You type it in part H, so do not seal it. Afterwards you take it out again |
 | `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `MAIL_FROM` | From part E |
 | `COPY_ENDPOINT`, `COPY_BUCKET`, `COPY_KEY_ID`, `COPY_KEY_SECRET` | From part C, token `app` |
+| `DOWNLOAD_BUCKET`, `DOWNLOAD_KEY_ID`, `DOWNLOAD_KEY_SECRET` | Only with a bucket for downloads: from part C, step 5, token `downloads`. All three or none |
 | `COPY_PUBLIC_KEY` | From part B |
 | `WATCH_HOURLY_COPY_URL`, `WATCH_NIGHTLY_CHECK_URL`, `WATCH_EMAILS_URL` | From part D |
 | `TEST_COPY`, `MAIL_ONLY_TO` | Not set: every email goes to the address that was typed in, also from the test copy. With `true` and an address, all emails of that environment go there instead. |
@@ -317,6 +323,7 @@ Always in this order: make the new one, enter it at Railway under **Variables**,
 | `RESEND_WEBHOOK_SECRET` | Resend, **Webhooks**, make a new one for the same address | That email turns to "delivered" in the booking | Delete the old webhook |
 | `METRICS_TOKEN` | Made up | `/metrics` refuses the old one | At once |
 | `COPY_KEY_ID` and `COPY_KEY_SECRET` | Cloudflare, R2, **Manage API tokens** | Within the next hour `hourly-copy` is green | Delete the old token |
+| `DOWNLOAD_KEY_ID` and `DOWNLOAD_KEY_SECRET`, if they are set | Cloudflare, R2, **Manage API tokens** | After **Download everything** the log does not say "a download did not get there" | Delete the old token |
 | Key of the computer in the Philippines | The same page, read only. Enter it with `rclone config` | Run `fetch-nightly.ps1` | Delete the old token |
 | `RELEASE_KEY` at GitHub | `bash ops/repository-rules.sh new-key`, see [part 12](#12-the-rules-at-github) | The next change reaches the test copy | The script deletes the old one |
 | `WATCH_…` addresses | Healthchecks.io, make the check again | The check turns green | Delete the old check |
@@ -373,7 +380,7 @@ The only owner, without phone and codes:
 
 1. Block all courts from the last day on, and settle every open booking under **To settle**.
 2. **Settings**, **Personal data**, **Download everything**. It asks for the code from your authenticator app. It is one file with the whole database, spreadsheets and every invoice. The download begins after some minutes. Open it, and look at the last invoice. `READ-ME.txt` in it says how to load the database into an empty PostgreSQL 18. It holds the names and contacts of all players, so keep it like `copies-key.txt`. Links and passwords are not in it.
-   - **The download breaks off.** After five years the file has about 6.5 GB. It comes from the storage at Cloudflare, where it may take hours, through a link that works for one hour. Within that hour, press **Resume** in the list of downloads of your browser. Later, start again. If the log of service `app` says "a download did not get there", the storage did not take the file, and it came from Railway. Railway ends every download after 15 minutes: [repair the storage](#6-replace-a-secret) first. The newest nightly copy and the folder `tax_archive` on the computer in the Philippines hold the same, except the pictures of payments.
+   - **The download breaks off.** Railway ends every download after 15 minutes. After five years the file has about 6.5 GB. Make [a bucket for downloads](#c-the-storage-outside-railway), step 5: then the file comes from Cloudflare, where it may take hours, through a link that works for one hour. Within that hour, press **Resume** in the list of downloads of your browser. Later, start again. If the log of service `app` says "a download did not get there", Cloudflare did not have the whole file 4 minutes after the start, and it came from Railway. For 6.5 GB that needs about 27 MB a second. How fast Railway really sends to Cloudflare has not been measured yet, because no storage is connected: look at it with the first large file. The newest nightly copy and the folder `tax_archive` on the computer in the Philippines hold the same, except the pictures of payments.
    - **The page says "PDFs still missing".** Wait a few minutes. If it goes on saying so, the program cannot draw an invoice. The log of service `app` names it in the line "this paper has no file", and that is for the person who changes the code.
 3. Copy the folder `tax_archive` and `copies-key.txt` to two disks. Keep them **10 years after the year of the last sale**, in the Philippines.
 4. Tell your accountant. The BIR certificate, permit and unused invoice numbers have to be cancelled.
@@ -429,14 +436,13 @@ One installation serves many venues. Each has its own address and its own databa
 1. Sign in at your own address and open **Venues**. It is under **Settings** too. Type a name for the address, such as `north` for `https://north.example.ph`, and the name and email of its owner. The address cannot be changed later, so look at it twice. Do you set up the venue for them? Then type your own name and email.
 2. Press **Add this venue**. It asks for the code from your authenticator app. Only for the very first one it does not, as long as your own venue is not open. The link for the owner is shown once. Copy it, or open it yourself. It is valid for 3 days. Is it lost? **New link** beside that venue makes another, as long as nobody has used it.
 3. The venue opens within seconds, and nothing has to be restarted. Whoever opens the link chooses a password, and the page **Set up** leads through the rest. Until that is done, the address says that the venue is being set up.
-4. Cloudflare, the bucket of this environment, **Settings**. The rules of [2 C](#c-the-storage-outside-railway) count only for the first venue, because they go by the beginning of a name. Add the same four for this one, with the name that **Venues** shows behind "In the copies", before the first day of the next month:
+4. Cloudflare, the bucket of this environment, **Settings**. The rules of [2 C](#c-the-storage-outside-railway) count only for the first venue, because they go by the beginning of a name. Add the same three for this one, with the name that **Venues** shows behind "In the copies", before the first day of the next month:
 
    | Rule | Prefix | Time |
    |---|---|---|
    | Bucket lock | `venue_1a2b3c4d5e/tax_archive/` | keep for 3650 days |
    | Object lifecycle | `venue_1a2b3c4d5e/hourly/` | delete after 3 days |
    | Object lifecycle | `venue_1a2b3c4d5e/nightly/` | delete after 16 days |
-   | Object lifecycle | `venue_1a2b3c4d5e/download/` | delete after 1 day |
 5. UptimeRobot: a monitor for `https://north.example.ph/readyz`, as in [2 D](#d-the-watcher).
 6. The next morning: the folder `venue_…` is on the computer in the Philippines too. `fetch-nightly.ps1` finds it by itself. It has to be the one from version 1.1.0 or newer.
 

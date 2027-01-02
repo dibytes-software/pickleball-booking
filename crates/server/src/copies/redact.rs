@@ -3,18 +3,21 @@
 
 use std::io::{self, Write};
 
-/// Table, column, and what stands there instead. NULL is `\N` in the text of pg_dump.
-const PRIVATE: [(&str, &str, &[u8]); 3] = [
-    ("booking", "link_secret", br"\N"),
-    ("staff", "password_hash", br"\N"),
-    ("email", "data", NO_DATA),
-];
-const NO_DATA: &[u8] = b"{}";
-/// Only the emails that bring a link for staff hold one in their data. The others say why, and keep it.
-const LINK: &[u8] = br#""link""#;
+/// What stands there instead, and the word without which a value may stay. NULL is `\N` in the text of pg_dump.
+type Instead = (&'static [u8], Option<&'static [u8]>);
 
-/// The columns of a table that go, by their place in a row, and what stands there instead.
-type Gone = Vec<(usize, &'static [u8])>;
+/// Table and column.
+const PRIVATE: [(&str, &str, Instead); 4] = [
+    ("booking", "link_secret", (br"\N", None)),
+    // Links that were replaced. They open nothing any more, but nobody needs them.
+    ("booking", "old_links", (b"{}", None)),
+    ("staff", "password_hash", (br"\N", None)),
+    // Only the emails that bring a link for staff hold one in their data. The others say why, and keep it.
+    ("email", "data", (b"{}", Some(br#""link""#))),
+];
+
+/// The columns of a table that go, by their place in a row.
+type Gone = Vec<(usize, Instead)>;
 
 /// Takes the text of `pg_dump --format=plain` and passes it on without them.
 pub struct Redacted<W> {
@@ -93,9 +96,9 @@ fn table_begins(line: &[u8]) -> Option<Gone> {
 fn without(row: &[u8], gone: &Gone) -> Vec<u8> {
     let row = row.strip_suffix(b"\n").unwrap_or(row);
     let mut values: Vec<&[u8]> = row.split(|byte| *byte == b'\t').collect();
-    for &(at, instead) in gone {
+    for &(at, (instead, only_with)) in gone {
         if let Some(value) = values.get_mut(at)
-            && (instead != NO_DATA || value.windows(LINK.len()).any(|part| part == LINK))
+            && only_with.is_none_or(|word| value.windows(word.len()).any(|part| part == word))
         {
             *value = instead;
         }
@@ -113,9 +116,9 @@ mod tests {
     #[test]
     fn fr_62_what_lets_somebody_in_goes_and_everything_else_stays() {
         let before = r#"-- a booking
-COPY public.booking (id, link_secret, name) FROM stdin;
-1	\\x0102	Ana\tCruz
-2	\N	COPY public.staff (password_hash) FROM stdin;
+COPY public.booking (id, link_secret, name, old_links) FROM stdin;
+1	\\x0102	Ana\tCruz	{"\\\\x0304","\\\\x0506"}
+2	\N	COPY public.staff (password_hash) FROM stdin;	{}
 \.
 COPY public.staff (name, password_hash) FROM stdin;
 Ben	made-up-hash
@@ -130,6 +133,7 @@ COPY public.court (name, password_hash) FROM stdin;
 select 1;"#;
         let after = before
             .replace(r"\\x0102", r"\N")
+            .replace(r#"{"\\\\x0304","\\\\x0506"}"#, "{}")
             .replace("made-up-hash", r"\N")
             .replace(r#"{"link": "https://made.up", "purpose": "invite"}"#, "{}");
         for size in [1, 7, 10_000] {

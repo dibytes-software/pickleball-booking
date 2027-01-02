@@ -9,13 +9,15 @@ source ops/test/drill-kit.sh
 
 # ---- a storage of our own, the owner's key, 200 sales, and the app
 COPY_ENDPOINT=http://localhost:9000 COPY_BUCKET=pickleball COPY_KEY_ID=madeup COPY_KEY_SECRET=madeupmadeup
+DOWNLOAD_BUCKET=pickleball-downloads DOWNLOAD_KEY_ID=$COPY_KEY_ID DOWNLOAD_KEY_SECRET=$COPY_KEY_SECRET
 docker run -d --name storage -p 9000:9000 -e RUSTFS_ACCESS_KEY=$COPY_KEY_ID -e RUSTFS_SECRET_KEY=$COPY_KEY_SECRET $RUSTFS > /dev/null
 export RCLONE_CONFIG=/dev/null RCLONE_CONFIG_COPIES_TYPE=s3 RCLONE_CONFIG_COPIES_PROVIDER=Other RCLONE_CONFIG_COPIES_ENDPOINT=$COPY_ENDPOINT
 export RCLONE_CONFIG_COPIES_ACCESS_KEY_ID=$COPY_KEY_ID RCLONE_CONFIG_COPIES_SECRET_ACCESS_KEY=$COPY_KEY_SECRET
 for _ in $(seq 60); do rclone mkdir copies:pickleball 2> /dev/null && break; sleep 1; done
+rclone mkdir "copies:$DOWNLOAD_BUCKET"
 age-keygen -pq -o "$tmp/key" 2> /dev/null
 COPY_PUBLIC_KEY=$(age-keygen -y "$tmp/key")
-export COPY_ENDPOINT COPY_BUCKET COPY_KEY_ID COPY_KEY_SECRET COPY_PUBLIC_KEY
+export COPY_ENDPOINT COPY_BUCKET COPY_KEY_ID COPY_KEY_SECRET COPY_PUBLIC_KEY DOWNLOAD_BUCKET DOWNLOAD_KEY_ID DOWNLOAD_KEY_SECRET
 open_the_venue || exit 1
 
 all_copied() { [ "$(ask "select count(*) from copy_made where (kind, period) in (('nightly', '$today'), ('tax_archive', '$month'))")" = 2 ]; }
@@ -54,7 +56,8 @@ download_comes_from_the_storage() {
     -H 'second-step: MADEUPFORTHELOAD' | grep -oiE '__Host-everything=[^;]+')
   answer=$(curl -sSf "$PUBLIC_URL/api/staff/downloads/everything.zip" -o /dev/null -w '%{http_code} %{redirect_url}' -H "cookie: $session; $pass")
   link=${answer#303 }
-  [[ $link == "$COPY_ENDPOINT/$COPY_BUCKET/download/"* ]]
+  [[ $link == "$COPY_ENDPOINT/$DOWNLOAD_BUCKET/download/"* ]]
+  [ -z "$(rclone lsf "copies:$COPY_BUCKET" | grep download)" ] # there a second key reads everything
   curl -sSf -r 0-9999 "$link" -o "$tmp/everything.zip"
   curl -sSf -C - "$link" -o "$tmp/everything.zip" -D "$tmp/said"
   grep -i '^content-disposition: attachment; filename="everything-' "$tmp/said"

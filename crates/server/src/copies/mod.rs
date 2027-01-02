@@ -112,12 +112,14 @@ async fn due(app: &App) -> Result<(), Problem> {
     let now = rules::local(app.clock.now());
     let store = Store::open(app)?;
     if !made_lately(app, HOURLY_AFTER).await? {
+        // First, and on its own: these files are not sealed, so they go also while no copy can be made.
+        if let Ok(Some(downloads)) = Store::downloads(app) {
+            let first_kept = minute(now - DOWNLOAD_HOURS.hours());
+            let _in_the_log = downloads.forget(app, DOWNLOAD, &first_kept).await;
+        }
         tables(app, &store, HOURLY, &minute(now)).await?;
         store
             .forget(app, HOURLY, &minute(now - KEPT_HOURS.hours()))
-            .await?;
-        store
-            .forget(app, DOWNLOAD, &minute(now - DOWNLOAD_HOURS.hours()))
             .await?;
         // One signal stands for all venues, so it stays away while one of them has no copy.
         let mut all = true;

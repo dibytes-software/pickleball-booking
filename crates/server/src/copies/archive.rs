@@ -1,7 +1,8 @@
 //! ZIP files for people: the tax archive of one month, and the download of everything (FR-62).
 
+use std::fs::File;
 use std::io::{self, Seek, Write};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use axum::Extension;
 use axum::body::{Body, Bytes};
@@ -14,13 +15,13 @@ use jiff::ToSpan;
 use jiff::civil::Date;
 use sqlx::PgConnection;
 use tokio::io::AsyncReadExt;
-use tokio::sync::OwnedMutexGuard;
+use tokio::sync::{OwnedMutexGuard, watch};
 use zip::write::{SimpleFileOptions, StreamWriter};
 use zip::{CompressionMethod, ZipWriter};
 
 use super::redact::Redacted;
 use super::seal::{self, Sealing};
-use super::store::{Store, Tables};
+use super::store::{Growing, Store, Tables};
 use super::{KEPT_YEARS, TAX_ARCHIVE, apart, copy_out, count, minute, pass};
 use crate::activity::{self, By, Entry};
 use crate::auth::Me;
@@ -51,7 +52,7 @@ pub const NOT_IN_DOWNLOADS: [&str; 8] = [
 ];
 const PIECE: usize = 64 * 1024;
 /// A request ends after 5 minutes without an answer, here and at Railway. By then the file is on its way one way or the
-/// other.
+/// other. This counts from the first byte that is packed, because the file is sent while it is being written.
 const LENT_WITHIN: Duration = Duration::from_secs(4 * 60);
 
 /// The first closed month without an archive, as its first day. A month waits until all its files are made. One from
@@ -207,8 +208,9 @@ async fn invoices<W: Write + Send>(
 /// GET /api/staff/downloads/everything.zip
 ///
 /// After five years the file has 6.5 GB (load.yml measures it). Railway ends every answer after 15 minutes, and a browser
-/// does not go on by itself when that happens. So the file goes to the storage of the copies, where nothing ends it, and
-/// the answer is a link that works for an hour. Only when the storage does not take it does it come from here.
+/// does not go on by itself when that happens. So the file goes to a bucket of its own beside the copies, where nothing
+/// ends it, and the answer is a link that works for an hour. Without that bucket, or when it does not take the file in
+/// time, the file comes from here.
 pub async fn everything(
     State(app): State<App>,
     Extension(me): Extension<Me>,
@@ -221,53 +223,26 @@ pub async fn everything(
 }
 
 async fn made(app: App, me: Me, one: OwnedMutexGuard<()>) -> Result<Response, Problem> {
-    let begun = Instant::now();
-    let mut tx = app
-        .db
-        .begin_with("begin isolation level repeatable read")
-        .await?;
-    let snapshot = sqlx::query_scalar!(r#"select pg_export_snapshot() as "name!""#)
-        .fetch_one(&mut *tx)
-        .await?;
-    let mut zip = ZipWriter::new_stream(tempfile::tempfile()?);
-    zip.start_file("READ-ME.txt", packed())?;
-    zip.write_all(include_bytes!("read-me.txt"))?;
-    // Pictures are written as digits, twice their size. Level 2 is the quickest that makes up for it: level 1 does not
-    // fit its codes to what comes.
-    zip.start_file(
-        "database.sql",
-        packed().compression_level(Some(2)).large_file(true),
-    )?;
-    let mut text = Redacted::new(&mut zip);
-    seal::dump(
-        &app,
-        &snapshot,
-        &seal::AS_TEXT,
-        &NOT_IN_DOWNLOADS,
-        &mut text,
-    )
-    .await?;
-    text.finish()?;
-    let always = (Date::constant(1, 1, 1), Date::MAX);
-    invoices(&app, &mut tx, always, &mut zip).await?;
-    let (from, to) = all_days(&mut tx, rules::day_of(app.clock.now())).await?;
-    tx.rollback().await?;
-    // The same files as the downloads for the bookkeeper. They are read a moment later than the copy above.
-    for list in List::ALL {
-        zip.start_file(format!("spreadsheets/{}.csv", list.name()), packed())?;
-        write_list(&app, list, from, to, &mut zip).await?;
-    }
-    let mut file = zip.finish()?.into_inner();
-    let bytes = file.stream_position()?;
-    file.rewind()?;
-    noted(&app, &me).await?;
     let now = rules::local(app.clock.now());
     let name = format!("everything-{}.zip", now.date());
-    let left = LENT_WITHIN.saturating_sub(begun.elapsed());
+    let file = tempfile::NamedTempFile::new()?;
+    let (grown, whole) = watch::channel(false);
+    let from = Growing {
+        file: file.reopen()?,
+        whole,
+    };
+    // Its name is gone now, so nothing stays on the disk when the program stops.
+    let into = Told(file.into_file(), grown);
+    let (file, lent) = tokio::join!(
+        all_into(&app, &me, into),
+        Store::lend(&app, (&minute(now), &name), from, LENT_WITHIN)
+    );
+    let mut file = file?;
     // What went wrong there is in the log already. The owner gets the file all the same.
-    if let Ok(Some(link)) = Store::lend(&app, (&minute(now), &name), &mut file, left).await {
+    if let Ok(Some(link)) = lent {
         return Ok((StatusCode::SEE_OTHER, [(header::LOCATION, link)]).into_response());
     }
+    let bytes = file.stream_position()?;
     file.rewind()?;
     let headers = [
         (header::CONTENT_TYPE, "application/zip".to_owned()),
@@ -278,6 +253,57 @@ async fn made(app: App, me: Me, one: OwnedMutexGuard<()>) -> Result<Response, Pr
         ),
     ];
     Ok((headers, Body::from_stream(pieces(file, one))).into_response())
+}
+
+/// A file that tells whoever reads it meanwhile that it has grown.
+struct Told(File, watch::Sender<bool>);
+
+impl Write for Told {
+    fn write(&mut self, piece: &[u8]) -> io::Result<usize> {
+        let written = self.0.write(piece)?;
+        self.1.send_replace(false);
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.0.flush()
+    }
+}
+
+/// Packs everything, notes it in the log, and only then says that the file is whole.
+async fn all_into(app: &App, me: &Me, into: Told) -> Result<File, Problem> {
+    let mut tx = app
+        .db
+        .begin_with("begin isolation level repeatable read")
+        .await?;
+    let snapshot = sqlx::query_scalar!(r#"select pg_export_snapshot() as "name!""#)
+        .fetch_one(&mut *tx)
+        .await?;
+    let mut zip = ZipWriter::new_stream(into);
+    zip.start_file("READ-ME.txt", packed())?;
+    zip.write_all(include_bytes!("read-me.txt"))?;
+    // Pictures are written as digits, twice their size. Level 2 is the quickest that makes up for it: level 1 does not
+    // fit its codes to what comes.
+    zip.start_file(
+        "database.sql",
+        packed().compression_level(Some(2)).large_file(true),
+    )?;
+    let mut text = Redacted::new(&mut zip);
+    seal::dump(app, &snapshot, &seal::AS_TEXT, &NOT_IN_DOWNLOADS, &mut text).await?;
+    text.finish()?;
+    let always = (Date::constant(1, 1, 1), Date::MAX);
+    invoices(app, &mut tx, always, &mut zip).await?;
+    let (from, to) = all_days(&mut tx, rules::day_of(app.clock.now())).await?;
+    tx.rollback().await?;
+    // The same files as the downloads for the bookkeeper. They are read a moment later than the copy above.
+    for list in List::ALL {
+        zip.start_file(format!("spreadsheets/{}.csv", list.name()), packed())?;
+        write_list(app, list, from, to, &mut zip).await?;
+    }
+    let Told(file, grown) = zip.finish()?.into_inner();
+    noted(app, me).await?;
+    grown.send_replace(true);
+    Ok(file)
 }
 
 /// From the first to the last day that any list has a row for.
@@ -312,7 +338,7 @@ async fn noted(app: &App, me: &Me) -> Result<(), Problem> {
 
 /// `one` is let go with the last byte, or when the browser breaks off.
 fn pieces(
-    file: std::fs::File,
+    file: File,
     one: OwnedMutexGuard<()>,
 ) -> impl futures_util::Stream<Item = io::Result<Bytes>> {
     let file = (tokio::fs::File::from_std(file), one);

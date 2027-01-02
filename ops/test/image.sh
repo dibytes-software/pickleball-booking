@@ -41,6 +41,9 @@ names_each_missing_setting() {
   for without in "${!settings[@]}"; do refuses "<$without>" serve --rm; done
 }
 test_copy_needs_the_owners_address() { refuses '<MAIL_ONLY_TO>' serve --rm -e TEST_COPY=true; }
+downloads_lie_apart_from_the_copies() {
+  refuses 'another bucket than COPY_BUCKET' serve --rm -e DOWNLOAD_BUCKET=made-up -e DOWNLOAD_KEY_ID=made-up -e DOWNLOAD_KEY_SECRET=made-up
+}
 example_explains_every_setting() {
   { app pickleball-booking serve --help; app pickleball-booking migrate --help; } |
     grep -oE '\[env: [A-Z_]+' | sed 's/.* //' | sort -u > "$tmp/asked"
@@ -94,6 +97,7 @@ no_clock_for_tests() {
 
 check configuration_does_not_start_without_a_required_setting names_each_missing_setting
 check configuration_test_copy_needs_the_owners_address test_copy_needs_the_owners_address
+check configuration_downloads_lie_apart_from_the_copies downloads_lie_apart_from_the_copies
 check configuration_example_explains_every_setting example_explains_every_setting
 check configuration_no_secret_in_the_built_app no_secret_inside
 check image_is_not_root_and_has_no_tools not_root_and_without_tools

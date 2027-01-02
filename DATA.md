@@ -85,7 +85,7 @@ retention:
     discount_id_number: { purpose: "the BIR asks for it with every 20% discount", retention: "10 years after the year of the sale" }
     company_details: { purpose: "invoice in a company's name", retention: "10 years after the year of the sale" }
     staff_email_and_password_hash: { purpose: "sign-in", retention: "6 months after the account is switched off; the name stays in the log" }
-  deletion: { sla_days: 30, covers_derived: true, path: "owner page Personal data: one transaction clears the rows at once; copies age out after 4 hours (a download of everything), 2 days (hourly), 14 nights (Philippines), 27 days (Railway weekly backup) and 30 days (Resend)" }
+  deletion: { sla_days: 30, covers_derived: true, path: "owner page Personal data: one transaction clears the rows at once; copies age out after 5 hours (a download of everything, if a bucket for it is set up), 2 days (hourly), 14 nights (Philippines), 27 days (Railway weekly backup) and 30 days (Resend)" }
   minimization: "no player accounts, no birth dates, no photos of ID cards, no wallet or card passwords; contact details are shortened in the log; internet addresses stay in memory for the limits and are never written down"
 ---
 # Data record: court booking for one venue, and for each further one
@@ -130,7 +130,7 @@ Both lists are in the copies of the first venue, because a restore needs them. T
 3. Every 55 minutes, so that the newest is never older than an hour, the app writes a copy without pictures and files, encrypts it with a public key, and puts it at Cloudflare R2. The key that opens it is with the owner, never on Railway.
 4. Every night the same happens with everything except payment pictures; invoice files of months that are already in the archive are left out. The computer in the Philippines fetches the copy and reports to the watcher.
 5. After the end of a month the app writes the tax archive of that month once. It is never written again.
-6. When an owner presses "Download everything", the app puts that one file at Cloudflare R2 too, and the browser fetches it there with a link that works for an hour. It is not encrypted with the owner's key, because a browser has to open it. The app deletes it after 4 hours, together with the next hourly copy. Private links, password hashes and sign-ins are not in it.
+6. When an owner presses "Download everything", the app sends that one file itself. Only if a bucket for downloads is set up does the file go there, and the browser fetches it with a link that works for an hour. It is not encrypted with the owner's key, because a browser has to open it. So that bucket is never the one of the copies, and has a key of its own. The app deletes the file after 4 to 5 hours, also when no copy can be made, and a rule at Cloudflare after 1 day. Private links, password hashes and sign-ins are not in it.
 
 ## Consistency and transactions
 

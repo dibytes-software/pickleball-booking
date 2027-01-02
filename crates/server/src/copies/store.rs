@@ -1,7 +1,8 @@
 //! The place outside Railway where copies lie: one folder for each copy, such as `hourly/2027-03-03T1705`. Those of the
 //! first venue lie at the top, those of each other venue in a folder with its name.
 //! In it are encrypted files and `about.json`, which is not encrypted, says what the files hold, and comes last.
-//! A folder without it is a copy that was cut off. Only `download/` is different: a file that an owner fetches from there.
+//! A folder without it is a copy that was cut off.
+//! Downloads for an owner, which are not encrypted, lie in a bucket of their own.
 
 use std::collections::BTreeMap;
 use std::fs::File;
@@ -22,6 +23,7 @@ use object_store::{Attribute, Attributes, ObjectStore, ObjectStoreExt, PutMode};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
+use tokio::sync::watch;
 
 use super::seal::{Sealed, hex};
 use crate::config::Settings;
@@ -81,14 +83,26 @@ pub struct Listed {
 
 pub struct Store(Arc<dyn ObjectStore>);
 
-async fn send(file: &mut File, there: &mut BufWriter) -> std::io::Result<()> {
+/// A file that grows at its end, as somebody sees it who reads it meanwhile. `whole` changes with every piece and says
+/// true after the last one. When its other end is gone before that, the file never becomes whole.
+pub struct Growing {
+    pub file: File,
+    pub whole: watch::Receiver<bool>,
+}
+
+async fn send(mut from: Growing, there: &mut BufWriter) -> std::io::Result<()> {
     let mut piece = vec![0; PIECE];
     loop {
-        let read = file.read(&mut piece)?;
-        if read == 0 {
+        let whole = *from.whole.borrow_and_update();
+        let read = from.file.read(&mut piece)?;
+        if read > 0 {
+            there.write_all(&piece[..read]).await?;
+        } else if whole {
             return there.shutdown().await;
+        } else {
+            let given_up = |_| std::io::ErrorKind::UnexpectedEof;
+            from.whole.changed().await.map_err(given_up)?;
         }
-        there.write_all(&piece[..read]).await?;
     }
 }
 
@@ -113,44 +127,57 @@ impl From<object_store::Error> for Problem {
 impl Store {
     /// Gives a venue only what is its own.
     pub fn open(app: &App) -> Result<Self, Problem> {
-        let all = Self::all(&app.settings)?;
+        let of = &app.settings;
+        Self::at(app, [&of.copy_bucket, &of.copy_key_id, &of.copy_key_secret])
+    }
+
+    /// Where downloads for an owner lie. None without a bucket for them.
+    pub fn downloads(app: &App) -> Result<Option<Self>, Problem> {
+        let own = app.settings.downloads().map_err(Problem::broken)?;
+        own.map(|own| Self::at(app, own)).transpose()
+    }
+
+    fn at(app: &App, own: [&str; 3]) -> Result<Self, Problem> {
+        let all = Self::all(&app.settings, own)?;
         if app.name.is_empty() {
             return Ok(Self(all));
         }
         Ok(Self(Arc::new(PrefixStore::new(all, &*app.name))))
     }
 
-    fn all(settings: &Settings) -> Result<Arc<dyn ObjectStore>, Problem> {
+    fn all(settings: &Settings, own: [&str; 3]) -> Result<Arc<dyn ObjectStore>, Problem> {
         if let Some(folder) = settings.copy_endpoint.strip_prefix("file://") {
             return Ok(Arc::new(LocalFileSystem::new_with_prefix(folder)?));
         }
-        Ok(Arc::new(Self::bucket(settings)?))
+        Ok(Arc::new(Self::bucket(settings, own)?))
     }
 
-    fn bucket(settings: &Settings) -> Result<AmazonS3, Problem> {
+    fn bucket(settings: &Settings, [name, id, secret]: [&str; 3]) -> Result<AmazonS3, Problem> {
         let bucket = AmazonS3Builder::new()
             .with_endpoint(&settings.copy_endpoint)
-            .with_bucket_name(&settings.copy_bucket)
+            .with_bucket_name(name)
             .with_region("auto")
-            .with_access_key_id(&settings.copy_key_id)
-            .with_secret_access_key(&settings.copy_key_secret)
+            .with_access_key_id(id)
+            .with_secret_access_key(secret)
             // Only a test on one computer has an address without encryption.
             .with_allow_http(settings.copy_endpoint.starts_with("http://"))
             .build()?;
         Ok(bucket)
     }
 
-    /// Puts a download for an owner there, and gives the link from which a browser fetches it. None when the storage is
-    /// a folder on this computer, as in tests: no link leads there.
+    /// Puts a download for an owner there while it is still being written, and gives the link from which a browser fetches
+    /// it. None without a bucket for downloads, or when the storage is a folder on this computer: no link leads there.
     pub async fn lend(
         app: &App,
         (period, name): (&str, &str),
-        file: &mut File,
+        from: Growing,
         within: Duration,
     ) -> Result<Option<String>, Problem> {
-        if app.settings.copy_endpoint.starts_with("file://") {
+        let own = app.settings.downloads().map_err(Problem::broken)?;
+        let Some(own) = own.filter(|_| !app.settings.copy_endpoint.starts_with("file://")) else {
             return Ok(None);
-        }
+        };
+        let store = Self::at(app, own)?.0;
         let to = Path::from(format!("{}/{period}/{name}", super::DOWNLOAD));
         let about = Attributes::from_iter([
             (Attribute::ContentType, "application/zip".to_owned()),
@@ -159,18 +186,23 @@ impl Store {
                 format!("attachment; filename=\"{name}\""),
             ),
         ]);
-        let mut there = BufWriter::new(Self::open(app)?.0, to.clone()).with_attributes(about);
-        let sent = tokio::time::timeout(within, send(file, &mut there)).await;
+        let mut there = BufWriter::new(store.clone(), to.clone()).with_attributes(about);
+        let sent = tokio::time::timeout(within, send(from, &mut there)).await;
         if !matches!(sent, Ok(Ok(()))) {
             // Nobody waits for this, and a storage that is away would take minutes. R2 deletes parts itself after a week.
-            tokio::spawn(async move { there.abort().await });
+            // What is being finished cannot be stopped any more: it ends first, and then the file goes.
+            tokio::spawn(async move {
+                let _ = there.abort().await;
+                let _ = there.shutdown().await;
+                store.delete(&to).await.map_err(Problem::from)
+            });
             return Err(Problem::broken("storage: a download did not get there"));
         }
         let to = match &*app.name {
             "" => to,
             venue => Path::from(format!("{venue}/{to}")),
         };
-        let bucket = Self::bucket(&app.settings)?;
+        let bucket = Self::bucket(&app.settings, own)?;
         let link = bucket.signed_url(Method::GET, &to, LINK_OPENS).await?;
         Ok(Some(link.into()))
     }
