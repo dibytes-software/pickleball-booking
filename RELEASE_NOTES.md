@@ -11,6 +11,7 @@ One installation can now serve many venues.
 - **Your venue stays as it is:** same address, same bookings, same people, same numbers.
 - **Each further venue has its own** web address, courts, hours, prices, staff, bookings, payment accounts, BIR details, invoice numbers, log, emails and copies. No venue can see or change anything of another. Each one's data lies in a database of its own.
 - **You add a venue with one command.** The steps are in the [runbook, part 11](docs/RUNBOOK.md#11-more-than-one-venue), together with restoring one venue alone and saying goodbye to one.
+- **From the second venue on,** only the addresses you have entered answer. Any other one says "There is no venue at this address."
 - **What it does not do:** venues do not sign up or pay you by themselves, and no page shows numbers over all venues.
 
 ## v1.0.6, not live yet

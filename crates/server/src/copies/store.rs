@@ -51,6 +51,9 @@ pub struct About {
     pub format: u32,
     pub kind: String,
     pub period: String,
+    /// The address of its venue, so that nobody restores one venue over another. Copies from before 1.1.0 have none.
+    #[serde(default)]
+    pub venue: String,
     pub made_at: jiff::Timestamp,
     /// The version of the app that made it.
     pub version: String,
@@ -139,6 +142,7 @@ impl Store {
             format: FORMAT,
             kind: kind.into(),
             period: period.into(),
+            venue: app.settings.public_url.clone(),
             made_at: app.clock.now(),
             version: env!("CARGO_PKG_VERSION").into(),
             tables,

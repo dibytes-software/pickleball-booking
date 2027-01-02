@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use axum::extract::State;
 use axum::http::{HeaderMap, Method, StatusCode, header};
+use futures_util::future::join_all;
 use jiff_sqlx::ToSqlx;
 use subtle::ConstantTimeEq;
 
@@ -60,47 +61,70 @@ async fn metrics(State(app): State<App>, headers: HeaderMap) -> Result<String, P
     ) {
         return Err(Problem::not_found());
     }
-    let measured = tokio::time::timeout(PATIENCE, measure(&app)).await;
-    let answers = matches!(measured, Ok(Ok(())));
+    let answers = measure(&app).await;
     ::metrics::gauge!("database_answers").set(f64::from(u8::from(answers)));
     Ok(counters::handle().render())
 }
 
-/// What only the databases know: things that wait, and the age of each copy. What waits is counted over all venues, and
-/// of everything that grows old the oldest counts.
-async fn measure(app: &App) -> Result<(), Problem> {
-    let (mut payments, mut emails, mut oldest_email) = (0, 0, 0.0_f64);
-    let mut ages = BTreeMap::<String, f64>::new();
-    for venue in app.all() {
-        let now = venue.clock.now();
-        let waiting = sqlx::query!(
-            r#"select (select count(*) from booking where state = 'to_check') as "payments!",
-                 (select count(*) from email where state = 'waiting') as "emails!",
-                 coalesce((select extract(epoch from $1 - min(created_at))::float8 from email where state = 'waiting'), 0)
-                   as "oldest_email!""#,
-            now.to_sqlx()
-        )
-        .fetch_one(&venue.db)
-        .await?;
-        payments += waiting.payments;
-        emails += waiting.emails;
-        oldest_email = oldest_email.max(waiting.oldest_email);
-        let copies = sqlx::query!(
-            r#"select kind, extract(epoch from $1 - max(made_at))::float8 as "age!" from copy_made group by kind"#,
-            now.to_sqlx()
-        );
-        for copy in copies.fetch_all(&venue.db).await? {
-            let age = ages.entry(copy.kind).or_insert(copy.age);
-            *age = age.max(copy.age);
-        }
+/// What only the database of a venue knows: things that wait, and the age of each kind of copy.
+struct Waiting {
+    payments: i64,
+    emails: i64,
+    oldest_email: f64,
+    copies: Vec<(String, f64)>,
+}
+
+/// What waits is counted over all venues, and of everything that grows old the oldest counts. False: a database has not
+/// answered. Then the others count alone.
+async fn measure(app: &App) -> bool {
+    let asked = app.all().iter();
+    let asked = asked.map(|venue| tokio::time::timeout(PATIENCE, waiting(venue)));
+    let told = join_all(asked).await.into_iter().flatten().flatten();
+    let told: Vec<Waiting> = told.collect();
+    if !told.is_empty() {
+        let payments: i64 = told.iter().map(|venue| venue.payments).sum();
+        let emails: i64 = told.iter().map(|venue| venue.emails).sum();
+        let oldest = told.iter().map(|venue| venue.oldest_email);
+        ::metrics::gauge!("payments_waiting").set(payments as f64);
+        ::metrics::gauge!("emails_waiting").set(emails as f64);
+        ::metrics::gauge!("email_oldest_waiting_seconds").set(oldest.fold(0.0, f64::max));
     }
-    ::metrics::gauge!("payments_waiting").set(payments as f64);
-    ::metrics::gauge!("emails_waiting").set(emails as f64);
-    ::metrics::gauge!("email_oldest_waiting_seconds").set(oldest_email);
+    let mut ages = BTreeMap::<&str, f64>::new();
+    for (kind, its_age) in told.iter().flat_map(|venue| &venue.copies) {
+        let age = ages.entry(kind).or_insert(*its_age);
+        *age = age.max(*its_age);
+    }
     for (copy, age) in ages {
-        ::metrics::gauge!("copy_age_seconds", "copy" => copy).set(age);
+        ::metrics::gauge!("copy_age_seconds", "copy" => copy.to_owned()).set(age);
     }
-    Ok(())
+    told.len() == app.all().len()
+}
+
+async fn waiting(venue: &App) -> sqlx::Result<Waiting> {
+    let now = venue.clock.now();
+    let waiting = sqlx::query!(
+        r#"select (select count(*) from booking where state = 'to_check') as "payments!",
+             (select count(*) from email where state = 'waiting') as "emails!",
+             coalesce((select extract(epoch from $1 - min(created_at))::float8 from email where state = 'waiting'), 0)
+               as "oldest_email!""#,
+        now.to_sqlx()
+    )
+    .fetch_one(&venue.db)
+    .await?;
+    let copies = sqlx::query!(
+        r#"select kind, extract(epoch from $1 - max(made_at))::float8 as "age!" from copy_made group by kind"#,
+        now.to_sqlx()
+    );
+    let copies = copies.fetch_all(&venue.db).await?;
+    Ok(Waiting {
+        payments: waiting.payments,
+        emails: waiting.emails,
+        oldest_email: waiting.oldest_email,
+        copies: copies
+            .into_iter()
+            .map(|copy| (copy.kind, copy.age))
+            .collect(),
+    })
 }
 
 /// Every minute: compares the clocks, and keeps the memory of the counters small.

@@ -14,6 +14,7 @@ use super::seal::hex;
 use super::store::{Store, Tables};
 use super::{HOURLY, NIGHTLY, TAX_ARCHIVE, count};
 use crate::observe::watcher;
+use crate::people::access;
 use crate::{App, Problem};
 
 #[derive(Debug, Clone, Copy, PartialEq, clap::ValueEnum)]
@@ -249,7 +250,10 @@ pub async fn nightly(app: &App, today: Date) -> Result<(), Problem> {
     let mut result = serde_json::Map::new();
     let log = log(app).await?;
     result.insert("activity_log".into(), json!({ "wrong": log }));
-    let mut right = log == 0;
+    // Secrets that do not open stop the start of the first venue. At another one only this tells of them.
+    let opens = access::check_settings(app).await.is_ok();
+    result.insert("secrets".into(), json!({ "wrong": u8::from(!opens) }));
+    let mut right = log == 0 && opens;
     for what in ALL {
         let compared = compare(app, what).await?;
         right &= compared.is_right();
@@ -274,8 +278,10 @@ pub async fn nightly(app: &App, today: Date) -> Result<(), Problem> {
     .await?;
     // One signal stands for all venues. Trouble is told at once, "all right" by the venue that is looked at last.
     let mut all = right;
-    for venue in app.all() {
-        all &= was_right(venue, &period).await.unwrap_or(false);
+    if right {
+        for venue in app.all() {
+            all &= was_right(venue, &period).await.unwrap_or(false);
+        }
     }
     if all || !right {
         watcher::tell(app, &app.settings.watch_nightly_check_url, right).await;

@@ -1,6 +1,7 @@
 //! The words, the look and the rules of the emails, as a person gets them.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use axum::http::StatusCode;
 use base64::Engine;
@@ -12,7 +13,9 @@ use uuid::Uuid;
 use super::look::escaped;
 use super::testing::{Fake, Kind, Sent, approve, booked, files, letter, queued};
 use super::{Letter, oldest_waiting, send_due};
+use crate::people::access::Limits;
 use crate::testkit::{As, Kit, manila, written_in};
+use crate::venues::tests::{Two, twins};
 
 async fn sql(kit: &Kit, sql: &'static str) {
     sqlx::raw_sql(sql).execute(&kit.admin).await.expect(sql);
@@ -436,6 +439,36 @@ fn password(person: i32, purpose: &str) -> Letter<'static> {
         data: json!({"purpose": purpose, "link": link}),
         ..Default::default()
     }
+}
+
+/// All venues send through one account at Resend. One that has sent its share of the day waits, the others do not, and
+/// its own staff still get their links.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_32_one_venue_cannot_use_up_the_emails_of_the_others(db: PgPool) {
+    let (mut first, mut second) = twins(db).await;
+    let (at_first, at_second) = (
+        Fake::start(&mut first).await,
+        Fake::start(&mut second).await,
+    );
+    for kit in [&first, &second] {
+        kit.at("2027-03-02 17:00");
+        let booking = booked(kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        queued(kit, letter("checking", booking)).await;
+    }
+    queued(&second, password(1, "reset")).await;
+    let second = second.with(|app| app.limits = Arc::new(Limits::new(&app.clock, 1)));
+    while second.app.limits.email() {}
+    let two = Two::of(first, second);
+    send_all(&two.first).await;
+    send_all(&two.second).await;
+    assert_eq!(at_first.sent().len(), 1);
+    let sent = at_second.sent();
+    assert_eq!(sent.len(), 1, "only the link");
+    assert_eq!(sent[0].body["to"], json!(["ben@example.com"]));
+
+    two.second.at("2027-03-03 17:00");
+    send_all(&two.second).await;
+    assert_eq!(at_second.sent().len(), 2);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

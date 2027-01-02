@@ -47,6 +47,7 @@ pub struct Due {
     pub newer: bool,
     /// It is for a member of staff who was switched off.
     pub switched_off: bool,
+    pub to_player: bool,
 }
 
 pub struct Mail {

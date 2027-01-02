@@ -37,8 +37,8 @@ Each venue has a PostgreSQL database of its own, with the same tables. The first
 - At start the program makes one `App` for each venue: its own connections, its own address, the same settings otherwise. Handlers, jobs, emails and copies get one `App` and cannot see another.
 - `venues.rs` looks at the host a browser asked for and hands the request to the website of that venue. Any other host gets "There is no venue at this address." Only `/healthz`, `/readyz`, `/metrics` and `/hooks/resend` answer everywhere, because the host, the watcher and Resend know one address.
 - One signal to the watcher stands for all venues. "All is well" is told only when it is true for each of them.
-- The copies of the other venues lie in a folder with the name of their database, those of the first one at the top.
-- Emails leave from one mailbox. Those of the other venues carry their own name, and a tag that brings the delivery report back to the right database.
+- The copies of the other venues lie in a folder with the name of their database, those of the first one at the top. Each copy says in `about.json` whose it is.
+- Emails leave from one mailbox. Those of the other venues carry their own name with their address behind it, and a tag that brings the delivery report back to the right database.
 
 ## What happens on a change
 

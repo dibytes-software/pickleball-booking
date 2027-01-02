@@ -207,6 +207,13 @@ async fn nfr_32_the_address_decides_which_venue_answers(db: PgPool) {
         (status, &body["code"]),
         (StatusCode::FORBIDDEN, &json!("not_allowed"))
     );
+
+    // As long as there is one venue, every address that leads here shows it, as before there could be others.
+    let alone = websites(std::slice::from_ref(&two.first.app));
+    let request = Request::get("/api/venue").header(header::HOST, "elsewhere.example");
+    let request = request.body(Body::empty()).expect("request");
+    let answer = alone.oneshot(request).await.expect("answer");
+    assert_eq!(answer.status(), StatusCode::OK);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -222,10 +229,13 @@ async fn fr_64_a_venue_is_added_once_and_gets_every_later_table(db: PgPool) {
     add(&owner, &first, &twin).await.expect("a third venue");
     let too_near = address.replacen("https://", "https://a-", 1);
     let too_long = format!("https://{}.example", "a".repeat(60));
+    let plain = new_address().replace("https:", "http:");
     for refused in [
         &too_near,
         &too_long,
         &first,
+        &first.replace("https:", "http:"),
+        &plain,
         "courts-2.example",
         "https://courts-2.example/",
         "https://courts-2.example/north",
@@ -236,20 +246,36 @@ async fn fr_64_a_venue_is_added_once_and_gets_every_later_table(db: PgPool) {
     }
     assert_eq!(kit.count("select count(*) from other_venue").await, 2);
 
-    // Adding was cut off before there was a database. The next start of a new version finishes it.
-    let cut_off = format!("venue_{}", Uuid::new_v4().simple());
+    // One database is away, and the tables of another cannot be changed. Nobody makes an empty one in place of the first,
+    // and the others get their tables all the same.
+    let (away, its_address) = (format!("venue_{}", Uuid::new_v4().simple()), new_address());
     sqlx::query("insert into other_venue (database, address) values ($1, $2)")
-        .bind(&cut_off)
-        .bind(new_address())
+        .bind(&away)
+        .bind(&its_address)
         .execute(&kit.admin)
         .await
         .expect("a line");
-    migrate(&owner).await.expect("tables");
-    for database in [name, cut_off] {
+    let at = |database: &str| {
         let login = kit.admin.connect_options().as_ref().clone();
-        let mut its = PgConnection::connect_with(&login.database(&database))
-            .await
-            .expect("its database");
+        let login = login.database(database);
+        async move { PgConnection::connect_with(&login).await }
+    };
+    assert_eq!(migrate(&owner).await.expect("tables"), [""; 0]);
+    assert!(at(&away).await.is_err(), "an empty database in its place");
+    let forget = "update _sqlx_migrations set checksum = '' where version = 1";
+    let mut its = at(&name).await.expect("its database");
+    sqlx::query(forget).execute(&mut its).await.expect("broken");
+    let trouble = migrate(&owner).await.expect("the others");
+    assert!(
+        trouble.len() == 1 && trouble[0].starts_with(&name),
+        "{trouble:?}"
+    );
+
+    // Only adding it makes it, also when that was cut off.
+    let made = add(&owner, &first, &its_address).await.expect("finished");
+    assert_eq!(made, away);
+    for database in [name.clone(), away] {
+        let mut its = at(&database).await.expect("its database");
         let changes: i64 =
             sqlx::query_scalar("select count(*) from _sqlx_migrations where success")
                 .fetch_one(&mut its)
@@ -267,6 +293,17 @@ async fn fr_64_a_venue_is_added_once_and_gets_every_later_table(db: PgPool) {
             .expect("staff");
         assert_eq!(rows, 0, "{database}");
     }
+
+    // A venue has left, and its database is still there. Another address of the same name must not get it.
+    sqlx::query("delete from other_venue where address = $1")
+        .bind(&address)
+        .execute(&kit.admin)
+        .await
+        .expect("left");
+    let alike = address.replace(".example", "-example");
+    let refused = add(&owner, &first, &alike).await.expect_err("its data");
+    assert!(refused.to_string().contains(&name), "{refused}");
+    assert_eq!(kit.count("select count(*) from other_venue").await, 2);
 }
 
 /// The list says who is served where. Nothing that a browser can reach may change it.

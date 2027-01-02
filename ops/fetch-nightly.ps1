@@ -88,7 +88,13 @@ try {
 } catch { $trouble += "$_" }
 try { Update-Venue $my.storage $my.folder } catch { $trouble += "$_" }
 foreach ($venue in $others) {
-    try { Update-Venue "$($my.storage)/$venue" (Join-Path $my.folder $venue) } catch { $trouble += "${venue}: $_" }
+    $from = "$($my.storage)/$venue"
+    $to = Join-Path $my.folder $venue
+    try {
+        # Of a venue that has left, only the locked tax archives are still there: docs/RUNBOOK.md, part 11 D.
+        if (-not (Test-Path $to) -and @(Get-Folders $from) -notcontains 'nightly') { continue }
+        Update-Venue $from $to
+    } catch { $trouble += "${venue}: $_" }
 }
 if ($trouble) {
     $address = "$($my.watcher)/fail"

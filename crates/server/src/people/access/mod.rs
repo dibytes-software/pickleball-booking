@@ -96,7 +96,7 @@ pub async fn check_settings(app: &App) -> Result<(), Box<dyn std::error::Error>>
             "PUBLIC_URL has to look like https://courts.example, without a slash at the end".into(),
         );
     }
-    codes::check_key(&app.db, &app.settings).await
+    codes::check_key(app).await
 }
 
 /// "Changes to where players pay and who works here" go to every active owner by email. Call this for payment

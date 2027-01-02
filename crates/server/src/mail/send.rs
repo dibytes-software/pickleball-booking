@@ -20,17 +20,18 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::letters::{self, Due, File, Mail};
-use crate::{App, Problem};
+use crate::{App, Problem, venues};
 
 const GIVE_UP_AFTER: SignedDuration = SignedDuration::from_hours(3 * 24);
 /// Shorter than the first pause, so that a slow try is over before the next one begins.
 const PATIENCE: Duration = Duration::from_secs(20);
-/// Resend takes 10 requests a second from one team. The job runs once a second, one email after the other.
+/// Resend takes 10 requests a second from one team, which is all venues together. The job of each runs once a second, one
+/// email after the other.
 const PER_RUN: usize = 8;
 
 /// The job: everything that is due, the oldest first.
 pub async fn send_due(app: &App) -> Result<(), Problem> {
-    for _ in 0..PER_RUN {
+    for _ in 0..(PER_RUN / app.all().len()).max(1) {
         if !send_next(app).await? {
             break;
         }
@@ -44,6 +45,14 @@ async fn send_next(app: &App) -> Result<bool, Problem> {
     let Some(due) = claim(app, now).await? else {
         return Ok(false);
     };
+    if due.to_player && !app.limits.email() {
+        tracing::warn!(
+            kind = due.kind,
+            "email waits, this venue has sent its share of today"
+        );
+        wait(app, &due, None).await?;
+        return Ok(true);
+    }
     let written = {
         let mut db = app.db.acquire().await?;
         letters::write(app, &mut db, now, &due).await
@@ -99,7 +108,8 @@ async fn claim(app: &App, now: Timestamp) -> sqlx::Result<Option<Due>> {
                and n.kind = e.kind and n.staff_id is not distinct from e.staff_id
                and (n.created_at, n.id) > (e.created_at, e.id)
                and (e.document_id is null or n.document_id <> e.document_id)) as "newer!",
-             exists (select from staff s where s.id = e.staff_id and s.switched_off_at is not null) as "switched_off!""#,
+             exists (select from staff s where s.id = e.staff_id and s.switched_off_at is not null) as "switched_off!",
+             e.booking_id is not null and e.staff_id is null as "to_player!""#,
         now.to_sqlx(),
         (now - GIVE_UP_AFTER).to_sqlx(),
     )
@@ -116,6 +126,7 @@ async fn claim(app: &App, now: Timestamp) -> sqlx::Result<Option<Due>> {
         next_try_at: r.next_try_at.to_jiff(),
         newer: r.newer,
         switched_off: r.switched_off,
+        to_player: r.to_player,
     }))
 }
 
@@ -235,7 +246,8 @@ async fn hand_over(app: &App, due: &Due, mail: &Mail) -> Answer {
 }
 
 /// The first venue writes as MAIL_FROM says. Every other one writes from the same mailbox, the only one that Resend lets us
-/// use, under its own name. Only signs that cannot end that name or start an address stay in it.
+/// use, under its own name. Only signs that cannot end that name or start an address stay in it. Its owner types that
+/// name, and could type the one of another venue, so the address stands behind it: nobody there can change that.
 fn from(app: &App, venue: &str) -> String {
     let set = &app.settings.mail_from;
     if app.name.is_empty() {
@@ -245,7 +257,8 @@ fn from(app: &App, venue: &str) -> String {
     let mailbox = mailbox.trim_end_matches('>').trim();
     let fits = |c: &char| c.is_alphanumeric() || " .,'&-".contains(*c);
     let name: String = venue.chars().filter(fits).collect();
-    format!("\"{}\" <{mailbox}>", name.trim())
+    let at = venues::host(&app.settings.public_url);
+    format!("\"{}, {at}\" <{mailbox}>", name.trim())
 }
 
 fn attachment(file: &File) -> Value {

@@ -51,6 +51,7 @@ fn jobs() -> Vec<Job> {
 fn jobs_for_all() -> Vec<Job> {
     vec![
         job!(120, crate::observe::watcher::emails),
+        job!(120, crate::copies::late),
         job!(60, crate::observe::compare_clocks),
     ]
 }

@@ -1170,20 +1170,20 @@ One accepted risk: from a senior, staff take only the senior citizen card (A-120
 
 | Kind | Must | Should | Said by the owner | From rules and similar venues | Proposed and accepted |
 |---|---|---|---|---|---|
-| Functional | 56 | 6 | 20 | 13 | 29 |
-| Non-functional | 30 | 1 | 9 | 3 | 19 |
-| Together | 86 | 7 | 29 | 16 | 48 |
+| Functional | 58 | 6 | 21 | 13 | 30 |
+| Non-functional | 31 | 1 | 10 | 3 | 19 |
+| Together | 89 | 7 | 31 | 16 | 49 |
 
 A requirement can belong to more than one group of build tests:
 
 | Group of build tests | Functional | Non-functional | Examples |
 |---|---|---|---|
 | logic | 38 | 0 | 57 |
-| functional | 62 | 0 |  |
+| functional | 64 | 0 |  |
 | ux | 10 | 5 |  |
 | devops | 0 | 6 |  |
 | monitoring | 0 | 4 |  |
-| hardening | 10 | 10 |  |
+| hardening | 10 | 11 |  |
 | data | 0 | 10 |  |
 
 ### From scenario to requirement

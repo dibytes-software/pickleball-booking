@@ -107,9 +107,18 @@ async fn main() -> Result<(), Box<dyn Error>> {
             database_url,
         } => migrate(&database_owner_url, &database_url).await,
         What::AfterRestore { seen, settings } => {
+            let chosen = venue.is_some();
             let app = app(*settings, venue).await?;
+            let at = |app: &App| app.settings.public_url.clone();
+            if !chosen && app.all().len() > 1 {
+                // Skipped numbers cannot be taken back, so nobody is guessed here.
+                let all: Vec<String> = app.all().iter().map(at).collect();
+                return Err(
+                    format!("Which venue? Add --venue and one of: {}", all.join(" ")).into(),
+                );
+            }
             let done = restored::after_restore(&app, &seen).await;
-            println!("{}", done.map_err(|problem| problem.message)?);
+            println!("{}\n{}", at(&app), done.map_err(|problem| problem.message)?);
             Ok(())
         }
         What::Check {
@@ -197,7 +206,7 @@ async fn asked_to_stop() {
 }
 
 async fn migrate(owner_url: &str, app_url: &str) -> Result<(), Box<dyn Error>> {
-    venues::migrate(owner_url).await?;
+    let trouble = venues::migrate(owner_url).await?;
     let mut db = <sqlx::PgConnection as sqlx::Connection>::connect(owner_url).await?;
     let url = reqwest::Url::parse(app_url)?;
     let password = url
@@ -208,6 +217,9 @@ async fn migrate(owner_url: &str, app_url: &str) -> Result<(), Box<dyn Error>> {
     sqlx::raw_sql(sqlx::AssertSqlSafe(set_password(password)))
         .execute(&mut db)
         .await?;
+    if !trouble.is_empty() {
+        return Err(trouble.join("\n").into());
+    }
     println!("The tables are up to date.");
     Ok(())
 }

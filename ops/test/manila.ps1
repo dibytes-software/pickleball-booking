@@ -146,6 +146,8 @@ function Test-OtherVenues {
         if (-not (Test-Path (Join-Path $kept "venue_second_example\$copy\abc-tables.dump.age"))) { throw "$copy of the second venue is not here" }
     }
 
+    # A third one has left. Only its tax archive is still in the storage, because that is locked.
+    New-Copy (Join-Path $outside 'pickleball-live\venue_gone_example\tax_archive\2027-02')
     New-Copy (Join-Path $late "nightly\$lastNight")
     & powershell -NoProfile -ExecutionPolicy Bypass -File $script
     if ($LASTEXITCODE -ne 0) { throw 'every night is there, and it was not done' }
@@ -155,7 +157,7 @@ function Test-OtherVenues {
     Remove-Item -Recurse (Join-Path $kept "venue_a_late_example\nightly\$lastNight")
     & powershell -NoProfile -ExecutionPolicy Bypass -File $script
     if ($LASTEXITCODE -eq 0) { throw 'nobody hears that the copies of a venue are gone' }
-    Remove-Item -Recurse $good, (Join-Path $kept 'venue_*')
+    Remove-Item -Recurse (Join-Path $outside 'pickleball-live\venue_*'), (Join-Path $kept 'venue_*')
 }
 
 # Somebody has the key of the storage and puts the night of tomorrow there today. Tomorrow the app writes the real one over

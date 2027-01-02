@@ -193,14 +193,17 @@ async fn fr_63_signals_and_counters_speak_for_every_venue(db: PgPool) {
     watcher::emails(&two.first.app).await.expect("looked");
     assert_eq!(heard(&told), ["/emails/fail"]);
 
-    super::measure(&two.first.app).await.expect("measured");
+    assert!(super::measure(&two.first.app).await);
     let text = super::counters::handle().render();
     for counter in ["emails_waiting 2", "email_oldest_waiting_seconds 2400"] {
         assert!(text.contains(counter), "{counter} is missing in\n{text}");
     }
 
-    // The database of one venue is away: no signal, and the watcher misses it.
+    // The database of one venue is away: no signal, and the watcher misses it. The counters go on with the others.
     two.second.app.db.close().await;
+    assert!(!super::measure(&two.first.app).await);
+    let text = super::counters::handle().render();
+    assert!(text.contains("emails_waiting 1"), "{text}");
     assert!(watcher::emails(&two.first.app).await.is_err());
     assert_eq!(heard(&told), [""; 0]);
 }

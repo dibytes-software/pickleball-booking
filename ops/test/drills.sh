@@ -162,7 +162,7 @@ start_again() {
   wait_for eval "! kill -0 $old 2> /dev/null"
   bash ops/test/start-app.sh "$program" "$out"
 }
-# The commands of "C. Restore one venue", as the owner types them. The other venue answers all the time and keeps its books.
+# The commands of "C. Restore one venue", as the owner types them. The other venue keeps its books.
 one_venue_comes_back_alone() {
   local at=http://north.localhost:$PORT venue its hour commands
   "$program" add-venue --address "$at" --name Dana --email dana@example.com | grep "$at/staff/password"
@@ -172,18 +172,21 @@ one_venue_comes_back_alone() {
   copied() { [ "$(psql "$its" -At -c "select count(*) from copy_made where kind = 'hourly'")" -ge 1 ]; }
   wait_for copied
   hour=$(rclone lsf "copies:pickleball/$venue/hourly" --dirs-only | sort | tail -1)
-  rclone copy "copies:pickleball/$venue/hourly/$hour" "$tmp/one-venue"
   psql "$its" -qc "update staff set name = 'Lost' where name = 'Dana'"
   books booking "$out/books-before.tsv"
-  commands=$(node ops/test/runbook.mjs "C. Restore one venue" bash 'postgresql://…/railway' "$DATABASE_OWNER_URL" \
+  commands=$(node ops/test/runbook.mjs "C. Restore one venue" bash copies:pickleball-live copies:pickleball 2027-03-03T1905 "$hour" \
     'postgresql://…' "${DATABASE_OWNER_URL%/*}" venue_north_example_ph "$venue" before_north_example_ph before_north \
     '~/copy' "$tmp/one-venue" /path/to/copies-key.txt "$tmp/key")
-  bash -euo pipefail -c "$commands"
+  bash -euo pipefail -c "$commands" > "$tmp/one-venue.txt"
+  cat "$tmp/one-venue.txt"
+  grep -F "venue: $at" "$tmp/one-venue.txt" # the copy says whose it is
   curl -sf "$PUBLIC_URL/readyz" | grep '^ready'
   start_again
   [ "$(psql "$its" -At -c 'select name from staff')" = Dana ]
   [ "$(ask "select datallowconn from pg_database where datname = 'before_north'")" = f ] # kept, and nobody gets in
   curl -sf -H "host: ${at#http://}" "$PUBLIC_URL/api/venue" > /dev/null
+  refuses 'Which venue' "$program" after-restore --last-invoice 0 --last-credit-memo 0
+  "$program" after-restore --venue "$at" --last-invoice 0 --last-credit-memo 0 | grep -Fx "$at"
   books booking "$out/books-after.tsv"
   diff "$out/books-before.tsv" "$out/books-after.tsv"
 }

@@ -212,10 +212,10 @@ mod tests {
         let sent = fake.sent();
         assert_eq!(sent.len(), 1, "only its own email");
         let body = &sent[0].body;
-        assert_eq!(
-            body["from"],
-            "\"North xy.example, & Co. ñ\" <courts@example.com>"
-        );
+        // Its owner may call it like another venue. The address behind the name cannot be chosen.
+        let at = crate::venues::host(&two.second.app.settings.public_url);
+        let from = format!("\"North xy.example, & Co. ñ, {at}\" <courts@example.com>");
+        assert_eq!(body["from"], from);
         assert_eq!(body["reply_to"], "desk@second.example");
         let its = json!({"name": "venue", "value": &*two.second.app.name});
         let tags = body["tags"].as_array().expect("tags");

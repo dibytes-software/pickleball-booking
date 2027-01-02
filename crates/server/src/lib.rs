@@ -53,6 +53,8 @@ pub struct App {
     pub players: public::Shared,
     /// Every document issued before this day was looked at by `sales::make_files`.
     pub files_since: Arc<Mutex<Date>>,
+    /// Held by the download of everything that is running.
+    pub everything: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl App {
@@ -70,6 +72,7 @@ impl App {
             limits: Arc::new(limits),
             players: public::Shared::default(),
             files_since: Arc::new(Mutex::new(date(2000, 1, 1))),
+            everything: Arc::default(),
         }
     }
 

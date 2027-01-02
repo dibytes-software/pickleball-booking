@@ -27,9 +27,12 @@ The address decides which venue answers, not a part of the path such as `/north/
 
 - Good: a mistake in one query can show a person too much of their own venue, never of another.
 - Good: one venue can be restored, moved to another server or handed over by itself.
-- Bad: each venue keeps up to 8 connections or more. PostgreSQL takes 100. About 5 venues fit as it is set up now, about 12 if nothing is updated at the same time. After that `max_connections` has to go up. ([#176](https://github.com/Jss-on/pickleball-booking/issues/176))
+- Bad: each venue keeps up to 8 connections or more. PostgreSQL takes 100. About 5 venues fit as it is set up now, about 10 if nothing is updated at the same time. After that `max_connections` has to go up. ([#176](https://github.com/Jss-on/pickleball-booking/issues/176))
 - Bad: questions over all venues, such as the total of a chain, have to be asked at each one.
-- Risk: what is shared is shared by all: one program, one mail address, one key for the copies, one `SECRET_KEY`. Everything that is signed with that key has to name its venue.
+- Risk: what is shared is shared by all: one program, one mail address, one key for the copies, one `SECRET_KEY`. Everything that is signed or sealed with that key has to name its venue.
+- Risk, accepted: the app has one database login, `booking_app`, with the same rights at every venue. The program never mixes them, but whoever takes over the running program has them all. A login for each would not help, because the program would hold all of those too.
+- Risk, accepted: limits for signing in and for payment proofs count at each venue, so somebody can use up the share of several. The slow parts, such as checking a password, share one queue. Each venue may send 1000 emails a day to players, so one cannot use up the account at Resend. But all share its good name: if many people mark the emails of one venue as unwanted, those of the others may suffer.
+- Who asks for an unknown address gets "There is no venue at this address" only from the second venue on. An only venue answers at every address, as before.
 
 ## When to look at it again
 

@@ -13,6 +13,7 @@ use jiff::ToSpan;
 use jiff::civil::Date;
 use sqlx::PgConnection;
 use tokio::io::AsyncReadExt;
+use tokio::sync::OwnedMutexGuard;
 use zip::write::{SimpleFileOptions, StreamWriter};
 use zip::{CompressionMethod, ZipWriter};
 
@@ -33,14 +34,16 @@ impl From<zip::result::ZipError> for Problem {
 type Zip<W> = ZipWriter<StreamWriter<W>>;
 
 /// Without their rows in the download of everything. The first four would let somebody in as staff. The papers are in it
-/// as files, and twice they would make up half of it. The last one names the other venues of this installation.
-const NOT_IN_DOWNLOADS: [&str; 6] = [
+/// as files, and twice they would make up half of it. The last two tell of the other venues of this installation: who
+/// they are, and in the counts of each copy how many.
+const NOT_IN_DOWNLOADS: [&str; 7] = [
     "session",
     "staff_link",
     "backup_code",
     "request",
     "document_file",
     "other_venue",
+    "copy_made",
 ];
 const PIECE: usize = 64 * 1024;
 
@@ -199,6 +202,7 @@ pub async fn everything(
     headers: HeaderMap,
 ) -> Result<Response, Problem> {
     pass::check(&app, &me, &headers)?;
+    let one = pass::only_one(&app)?;
     let mut tx = app
         .db
         .begin_with("begin isolation level repeatable read")
@@ -234,7 +238,7 @@ pub async fn everything(
             format!("attachment; filename=\"everything-{day}.zip\""),
         ),
     ];
-    Ok((headers, Body::from_stream(pieces(file))).into_response())
+    Ok((headers, Body::from_stream(pieces(file, one))).into_response())
 }
 
 /// From the first to the last day that any list has a row for.
@@ -267,13 +271,18 @@ async fn noted(app: &App, me: &Me) -> Result<(), Problem> {
     Ok(tx.commit().await?)
 }
 
-fn pieces(file: std::fs::File) -> impl futures_util::Stream<Item = io::Result<Bytes>> {
-    try_unfold(tokio::fs::File::from_std(file), |mut file| async move {
+/// `one` is let go with the last byte, or when the browser breaks off.
+fn pieces(
+    file: std::fs::File,
+    one: OwnedMutexGuard<()>,
+) -> impl futures_util::Stream<Item = io::Result<Bytes>> {
+    let file = (tokio::fs::File::from_std(file), one);
+    try_unfold(file, |(mut file, one)| async move {
         let mut piece = Vec::with_capacity(PIECE);
         let read = (&mut file)
             .take(PIECE as u64)
             .read_to_end(&mut piece)
             .await?;
-        Ok((read > 0).then(|| (Bytes::from(piece), file)))
+        Ok((read > 0).then(|| (Bytes::from(piece), (file, one))))
     })
 }
