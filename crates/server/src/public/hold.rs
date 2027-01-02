@@ -65,13 +65,19 @@ impl Who {
 
 /// Where a booking came from is forgotten as soon as nothing about it waits any more.
 pub async fn forget_connections(app: &App) -> Result<(), Problem> {
+    // If a late proof brings a booking back at this moment, this fails, and the next round looks again. Otherwise it would
+    // wait for the proof and then go by what it has read before.
+    let mut tx = (app.db)
+        .begin_with("begin isolation level repeatable read")
+        .await?;
     sqlx::query!(
         "delete from booking_connection c using booking b
          where b.id = c.booking_id and b.state not in ('held', 'to_check') and not exists (
            select from to_settle t where t.booking_id = b.id and t.why = 'slot_gone' and t.closed_at is null)"
     )
-    .execute(&app.db)
+    .execute(&mut *tx)
     .await?;
+    tx.commit().await?;
     Ok(())
 }
 

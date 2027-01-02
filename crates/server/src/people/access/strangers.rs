@@ -17,8 +17,12 @@ pub async fn take_try(app: &App, email: &str, now: Timestamp) -> Result<i16, Pro
         .iter()
         .take(7)
         .fold(0_i64, |n, b| n << 8 | i64::from(*b));
+    // Behind a lock nothing may be written, as with the staff, or the time that the disk needs would tell them apart. The
+    // conflict below would lock the row for that.
     sqlx::query_scalar!(
-        "insert into unknown_sign_in as u (who, tries, last_at, follows) values ($1, 1, $2, $3)
+        "insert into unknown_sign_in as u (who, tries, last_at, follows)
+         select $1::bytea, 1, $2::timestamptz, $3::bigint
+         where not exists (select from unknown_sign_in where who = $1 and tries >= $4 and last_at > $5)
          on conflict (who) do update set last_at = $2,
            tries = case when u.tries >= $4 or u.last_at <= $6 then 1 else u.tries + 1 end
          where u.tries < $4 or u.last_at <= $5 returning u.tries",

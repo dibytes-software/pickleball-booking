@@ -67,8 +67,12 @@ pub fn routes(routes: Routes) -> Routes {
         )
 }
 
+/// One venue after the other. They are all due at the same minute, and each needs several connections for its copy.
+static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Every minute: makes what is due, one after the other.
 pub async fn make(app: &App) -> Result<(), Problem> {
+    let _one = ONE.lock().await;
     // During an update two copies of the app run side by side. Only one of them does this.
     let mut one = app.db.begin().await?;
     let mine =

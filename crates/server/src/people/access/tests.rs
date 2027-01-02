@@ -496,6 +496,12 @@ async fn threat_guess_password_the_lock_does_not_tell_who_works_here(db: PgPool)
     for n in 100..200 {
         assert_eq!(stranger(n).await, Some(5));
     }
+    // Behind a lock nothing is written, as with Mia: a disk that has to write answers later.
+    let rows = "select string_agg(concat(ctid, xmax), ' ' order by who) from unknown_sign_in";
+    let rows = async || sqlx::query_scalar(rows).fetch_one(&kit.admin).await;
+    let before: String = rows().await.expect("rows");
+    assert_eq!(stranger(150).await, None);
+    assert_eq!(rows().await.ok(), Some(before));
     kit.at("2027-03-01 09:05:00");
     ben(&kit).await;
     assert_eq!(sign_in(&kit, "ben@example.com", wrong, "").await.0, WHO);
@@ -519,7 +525,7 @@ async fn threat_guess_password_the_lock_does_not_tell_who_works_here(db: PgPool)
     forgot(&kit, "mia@example.com").await;
     let link = mailed(&kit, "mia@example.com").await;
     let (status, _) = with_link(&kit, Method::POST, &link, json!({"password": NEW})).await;
-    assert_eq!(status, DONE);
+    assert_eq!(status, OK);
     for n in 100..200 {
         open += i32::from(stranger(n).await.is_some());
     }

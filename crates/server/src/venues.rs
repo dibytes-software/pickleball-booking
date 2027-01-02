@@ -182,8 +182,8 @@ fn at_once(connections: i64, venues: usize) -> u32 {
     u32::try_from(share).unwrap_or(0).clamp(4, 20)
 }
 
-/// For so many venues there is room. One where nothing happens keeps 1 or 2 connections for its jobs, and during an
-/// update twice as many.
+/// For so many venues there is room. One where nothing happens keeps one connection for its jobs, and during an update
+/// two. The third is for visitors.
 fn room(connections: i64) -> i64 {
     connections / 3
 }
@@ -193,7 +193,7 @@ fn room(connections: i64) -> i64 {
 fn pool(most: u32) -> PgPoolOptions {
     PgPoolOptions::new()
         .max_connections(most)
-        .max_lifetime(Duration::from_secs(60))
+        .max_lifetime(Duration::from_secs(20))
 }
 
 /// Each of them knows all of them.

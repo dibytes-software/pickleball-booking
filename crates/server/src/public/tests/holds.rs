@@ -569,6 +569,29 @@ async fn nfr_19_a_connection_is_known_only_while_something_waits(db: PgPool) {
         .expect("settled");
     forget().await.expect("the job");
     assert_eq!(kit.count(known).await, 1);
+
+    // The hold of player 30 runs out, and a late proof arrives in the same moment as the job.
+    kit.at("2027-03-01 09:31:00");
+    crate::bookings::sweep(&kit.app).await.expect("sweep");
+    let mut proof = kit.admin.begin().await.expect("begin");
+    for step in [
+        "update booking set state = 'to_check' where state = 'ran_out' and name = 'Player 30'",
+        "update booking_connection set connection = connection",
+    ] {
+        sqlx::query(step).execute(&mut *proof).await.expect(step);
+    }
+    let waits = "select count(*) from pg_stat_activity
+                 where datname = current_database() and wait_event_type = 'Lock'";
+    let arrives = async {
+        while kit.count(waits).await == 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        proof.commit().await.expect("proof");
+    };
+    let (job, ()) = tokio::join!(forget(), arrives);
+    assert!(job.is_err(), "it comes again in a minute");
+    forget().await.expect("the job");
+    assert_eq!(kit.count(known).await, 1);
 }
 
 /// Everybody together leaves a quarter of each day to those who come later. 5 courts for 17 hours are 85 court hours, so

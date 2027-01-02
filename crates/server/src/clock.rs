@@ -13,6 +13,9 @@ static START: LazyLock<Instant> = LazyLock::new(Instant::now);
 pub struct Clock {
     #[cfg(any(test, feature = "test-clock"))]
     set: std::sync::Arc<std::sync::Mutex<Option<Set>>>,
+    /// The latest moment that a set clock has shown, in milliseconds.
+    #[cfg(any(test, feature = "test-clock"))]
+    latest: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl Default for Clock {
@@ -20,6 +23,8 @@ impl Default for Clock {
         Self {
             #[cfg(any(test, feature = "test-clock"))]
             set: std::sync::Arc::new(std::sync::Mutex::new(Set::from_environment())),
+            #[cfg(any(test, feature = "test-clock"))]
+            latest: std::sync::Arc::default(),
         }
     }
 }
@@ -58,11 +63,13 @@ impl Clock {
     }
 
     /// Time that only ever goes on, for measuring how long ago something was. The time of day can be set ahead and back
-    /// at the host; this one does not notice. A clock that a test has set goes by what the test says.
+    /// at the host; this one does not notice. In a clock that a test has set it goes on when the test lets time pass.
     pub fn running(&self) -> Duration {
         #[cfg(any(test, feature = "test-clock"))]
         if self.set.lock().expect("clock").is_some() {
-            return Duration::from_millis(self.now().as_millisecond().unsigned_abs());
+            let now = self.now().as_millisecond().unsigned_abs();
+            let before = (self.latest).fetch_max(now, std::sync::atomic::Ordering::SeqCst);
+            return Duration::from_millis(now.max(before));
         }
         START.elapsed()
     }

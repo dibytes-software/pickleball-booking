@@ -80,16 +80,16 @@ pub async fn send(
     // Two late proofs for the same hour would otherwise each lock their own booking and then wait for the other's.
     bookings::sweep(&app).await?;
     let mut tx = app.db.begin().await?;
+    let body = json!({"method": proof.method, "reference_number": proof.reference.value,
+        "picture": auth::as_text(&proof.picture.sha256)});
+    if let Some(answer) = once.before(&mut tx, app.clock.now(), &body).await? {
+        return Ok(Json(answer));
+    }
     let (who, day) = who(&app, &headers, &mut tx, id).await?;
     take_turns(&mut tx, &who, day).await?;
     let held = lock(&mut tx, id).await?;
     // The clock counts from here, because someone else may have had the booking until now.
     let now = app.clock.now();
-    let body = json!({"method": proof.method, "reference_number": proof.reference.value,
-        "picture": auth::as_text(&proof.picture.sha256)});
-    if let Some(answer) = once.before(&mut tx, now, &body).await? {
-        return Ok(Json(answer));
-    }
     if !matches!(held.state.as_str(), "held" | "ran_out") {
         let message = "We already have your proof for this booking.";
         return Err(Problem::conflict("already_sent", message));

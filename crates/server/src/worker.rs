@@ -3,10 +3,11 @@
 
 use std::panic::AssertUnwindSafe;
 use std::pin::Pin;
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::FutureExt;
-use tokio::sync::watch;
+use tokio::sync::{Semaphore, watch};
 use tokio::task::JoinSet;
 use tracing::Instrument;
 
@@ -22,9 +23,9 @@ type Job = (&'static str, Duration, Run);
 /// nobody lets go would stop a job for good. The clean-up counts on it: a run that is older has died.
 const LONGEST_ROUND: Duration = Duration::from_secs(600);
 
-/// The jobs of a venue begin one after the other. All at once they would take as many connections as the venue may
-/// have, and with many venues there are not that many.
-const APART: Duration = Duration::from_millis(100);
+/// So long a round waits for the one before it. Where little happens a round takes milliseconds, so the jobs of a quiet
+/// venue never overlap and need one connection between them. A round that takes longer holds up nobody.
+const MOMENT: Duration = Duration::from_millis(300);
 
 macro_rules! job {
     ($seconds:literal, $f:path) => {
@@ -66,9 +67,10 @@ pub fn start(apps: &[App], stop: &watch::Receiver<bool>) -> JoinSet<()> {
     let mut set = JoinSet::new();
     for (n, app) in apps.iter().enumerate() {
         let for_all = jobs_for_all().into_iter().filter(|_| n == 0);
-        for (wait, job) in (0..).zip(jobs().into_iter().chain(for_all)) {
+        let turns = Arc::new(Semaphore::new(1));
+        for job in jobs().into_iter().chain(for_all) {
             let span = tracing::info_span!("job", venue = logs::other(&app.name));
-            let job = repeat(app.clone(), stop.clone(), APART * wait, job);
+            let job = repeat(app.clone(), stop.clone(), turns.clone(), job);
             set.spawn(job.instrument(span));
         }
     }
@@ -78,19 +80,17 @@ pub fn start(apps: &[App], stop: &watch::Receiver<bool>) -> JoinSet<()> {
 async fn repeat(
     app: App,
     mut stop: watch::Receiver<bool>,
-    mut wait: Duration,
+    turns: Arc<Semaphore>,
     (name, pause, run): Job,
 ) {
-    loop {
+    while !*stop.borrow() {
+        let turn = tokio::time::timeout(MOMENT, turns.acquire()).await;
+        round(name, run(app.clone()), LONGEST_ROUND).await;
+        drop(turn);
         tokio::select! {
-            _ = tokio::time::sleep(wait) => {}
+            _ = tokio::time::sleep(pause) => {}
             _ = stop.changed() => {}
         }
-        if *stop.borrow() {
-            return;
-        }
-        round(name, run(app.clone()), LONGEST_ROUND).await;
-        wait = pause;
     }
 }
 
@@ -128,7 +128,9 @@ mod tests {
     async fn after_a_panic_the_next_round_comes_as_usual(db: PgPool) {
         let kit = Kit::empty(db).await;
         let (stop, stopped) = watch::channel(false);
-        let job = repeat(kit.app.clone(), stopped, APART, job!(0, breaks_once));
+        // Somebody else has the turn and never gives it back.
+        let turns = Arc::new(Semaphore::new(0));
+        let job = repeat(kit.app.clone(), stopped, turns, job!(0, breaks_once));
         let job = tokio::spawn(job);
         let second = async {
             while ROUNDS.load(Ordering::SeqCst) < 2 {

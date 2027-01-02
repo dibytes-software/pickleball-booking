@@ -174,12 +174,15 @@ async fn fr_44_a_court_with_coming_bookings_stays_on(db: PgPool) {
 async fn fr_44_a_court_that_is_closed_at_the_same_moment_is_not_booked(db: PgPool) {
     let kit = Kit::venue(db).await;
     let mut form = kit.ana(&["2027-03-03 21:00"]);
+    form["court_id"] = json!(1);
+    let (status, held) = kit.post("/api/bookings", &As::Player, form.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{held}");
+    // Court 1 is taken, so the next one goes to court 2, and that is being closed as `put_court` does it.
     form["court_id"] = Value::Null;
-    // As `put_court` does it.
     let mut closing = kit.admin.begin().await.expect("begin");
     for step in [
-        "select from court where id = 1 for update",
-        "update court set active = false where id = 1",
+        "select from court where id = 2 for update",
+        "update court set active = false where id = 2",
     ] {
         sqlx::query(step).execute(&mut *closing).await.expect(step);
     }
@@ -193,9 +196,9 @@ async fn fr_44_a_court_that_is_closed_at_the_same_moment_is_not_booked(db: PgPoo
     };
     let ((status, held), ()) = tokio::join!(kit.post("/api/bookings", &As::Player, form), closed);
     assert_eq!(status, StatusCode::OK, "{held}");
-    assert_eq!(held["booking"]["slot"]["court_id"], 2);
+    assert_eq!(held["booking"]["slot"]["court_id"], 3);
     assert_eq!(
-        kit.count("select count(*) from court_hour where court_id = 1")
+        kit.count("select count(*) from court_hour where court_id = 2")
             .await,
         0
     );

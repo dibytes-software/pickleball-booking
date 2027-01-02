@@ -192,12 +192,8 @@ one_venue_comes_back_alone() {
 }
 # Without PLACES there is room for as many venues as the database has connections for. An update is the tightest moment,
 # because two copies of the app run side by side.
-serves_all() {
-  local at
-  for at in $(ask "select address from other_venue"); do
-    curl -sf --max-time 5 -H "host: ${at#http://}" "http://localhost:$1/readyz" > /dev/null || return 1
-  done
-}
+# All of them at the same moment.
+serves_all() { ask "select substr(address, 8) from other_venue" | xargs -P 30 -I{} curl -sf --max-time 5 -o /dev/null -H 'host: {}' "http://localhost:$1/readyz"; }
 thirty_venues_fit() {
   local n=0 round second now most=0
   for round in 1 2 3 4; do
@@ -212,18 +208,19 @@ thirty_venues_fit() {
   env -u DATABASE_OWNER_URL PORT=$((PORT + 1)) "$program" serve > "$out/second.log" 2>&1 &
   second=$!
   wait_for serves_all $((PORT + 1))
-  for _ in $(seq 70); do
+  # Everybody visits every venue once a second, while each venue makes its first copies.
+  for _ in $(seq 60); do
+    serves_all "$PORT"
+    serves_all $((PORT + 1))
     now=$(ask "select count(*) from pg_stat_activity where usename = 'booking_app'")
     [ "$now" -le "$most" ] || most=$now
     sleep 1
   done
-  echo "two copies of the app with 30 venues each: $most connections at most, $now after $SECONDS s"
-  grep -h 'too many' "$out/app.log" "$out/second.log" | tail -3 || true
-  serves_all "$PORT"
-  serves_all $((PORT + 1))
+  echo "two copies of the app with 30 venues each: $most connections at most, $now at the end"
   kill $second
   wait $second || true
-  [ "$now" -le 90 ]
+  ! grep -hm 3 'too many' "$out/app.log" "$out/second.log" || return 1
+  [ "$now" -le 80 ]
 }
 
 check data_derived_reconciles_every_copy_agrees_with_the_database checks_agree
