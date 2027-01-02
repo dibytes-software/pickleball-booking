@@ -379,6 +379,21 @@ fn text_of_players_is_never_read_as_markup() {
     assert!(text.contains(&paper.buyer.name), "{text}");
 }
 
+/// To look at; that no letter is missing is a test in pdf.rs.
+fn names() -> Paper {
+    let mut paper = company();
+    paper.buyer.name = "王秀英 山田さくら 김민준 Ana 🎾😀".into();
+    let company = paper.buyer.company.as_mut().unwrap();
+    company.name = "Γιώργος Дмитрий محمد أحمد דוד לוי สมชาย ใจดี प्रिया शर्मा".into();
+    company.address = "রহিম தமிழ் తెలుగు ગુજરાતી ខ្មែរ ລາວ မြန်မာ ქართული አማርኛ".into();
+    paper
+}
+
+#[test]
+fn names_in_other_alphabets_can_be_copied_from_the_pdf() {
+    assert_shows(&names(), &["王秀英 山田さくら 김민준 Ana", "Дмитрий"]);
+}
+
 #[test]
 fn papers_that_would_be_wrong_are_refused() {
     let wrong = |change: fn(&mut Paper)| {
@@ -436,6 +451,7 @@ fn every_paper_is_one_small_page_and_always_the_same_bytes() {
         ("sample", sample()),
         ("outage", outage()),
         ("full", full),
+        ("names", names()),
     ];
     for (name, paper) in papers {
         let file = pdf(&paper).unwrap();

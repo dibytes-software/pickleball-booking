@@ -9,11 +9,34 @@ use typst_pdf::{PdfOptions, Timestamp};
 
 use crate::{Money, Paper, PaperError, PaperKind};
 
-/// Montserrat and Newsreader, cut from the variable fonts at github.com/google/fonts. Both hold the ₱.
-static FONTS: [&[u8]; 3] = [
+/// Montserrat and Newsreader, cut from the variable fonts at github.com/google/fonts. Both hold the ₱. The others are
+/// only asked for letters that these two do not have, because people write their names in any alphabet: Droid has the
+/// Chinese and Japanese ones, Nanum the Korean ones, and cut-noto.py makes the rest.
+static FONTS: [&[u8]; 24] = [
     include_bytes!("../fonts/Montserrat-Regular.ttf"),
     include_bytes!("../fonts/Montserrat-SemiBold.ttf"),
     include_bytes!("../fonts/Newsreader-Medium.ttf"),
+    include_bytes!("../fonts/DroidSansFallback-Full.ttf"),
+    include_bytes!("../fonts/NanumGothic-Regular.ttf"),
+    include_bytes!("../fonts/Noto-Arabic.ttf"),
+    include_bytes!("../fonts/Noto-Armenian.ttf"),
+    include_bytes!("../fonts/Noto-Bengali.ttf"),
+    include_bytes!("../fonts/Noto-Emoji.ttf"),
+    include_bytes!("../fonts/Noto-Ethiopic.ttf"),
+    include_bytes!("../fonts/Noto-Georgian.ttf"),
+    include_bytes!("../fonts/Noto-Gujarati.ttf"),
+    include_bytes!("../fonts/Noto-Gurmukhi.ttf"),
+    include_bytes!("../fonts/Noto-Hebrew.ttf"),
+    include_bytes!("../fonts/Noto-Kannada.ttf"),
+    include_bytes!("../fonts/Noto-Khmer.ttf"),
+    include_bytes!("../fonts/Noto-Lao.ttf"),
+    include_bytes!("../fonts/Noto-Malayalam.ttf"),
+    include_bytes!("../fonts/Noto-Myanmar.ttf"),
+    include_bytes!("../fonts/Noto-Sans.ttf"),
+    include_bytes!("../fonts/Noto-Sinhala.ttf"),
+    include_bytes!("../fonts/Noto-Tamil.ttf"),
+    include_bytes!("../fonts/Noto-Telugu.ttf"),
+    include_bytes!("../fonts/Noto-Thai.ttf"),
 ];
 
 static ENGINE: LazyLock<TypstEngine<TypstTemplateMainFile>> = LazyLock::new(|| {
@@ -226,4 +249,71 @@ fn approvals(paper: &Paper) -> Option<Vec<String>> {
             format!("Permit number {}.", a.permit),
         ]
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use typst::layout::{Frame, FrameItem};
+    use typst::text::TextItem;
+
+    use super::*;
+
+    fn runs(frame: &Frame) -> Vec<&TextItem> {
+        let items = frame.items().flat_map(|(_, item)| match item {
+            FrameItem::Group(group) => runs(&group.frame),
+            FrameItem::Text(text) => vec![text],
+            _ => Vec::new(),
+        });
+        items.collect()
+    }
+
+    /// The fonts of a page with this name on it, and the texts in which a letter has no shape.
+    fn fonts_and_gaps(name: &str) -> (Vec<String>, Vec<String>) {
+        let paper = json!({
+            "title": "Invoice", "kind": "Invoice", "number": null, "date": "", "warning": null, "reprint": false,
+            "sample": false, "lines": [], "amounts": [["VAT", "₱1"], ["Price", "₱2"]], "total": "₱3", "details": [],
+            "seller": {"registered_name": "", "trade_name": name, "tin": "", "address": ""},
+            "notes": [{"title": name, "rows": [name]}], "approvals": null,
+        });
+        let inputs = Dict::from_iter([("paper".into(), paper.to_string().into_value())]);
+        let page = ENGINE.compile_with_input(inputs).output.expect("a page");
+        typst_pdf::pdf(&page, &PdfOptions::default()).expect("a file");
+        let runs = runs(&page.pages()[0].frame);
+        let font = |run: &&TextItem| run.font.font().info().family.to_string();
+        let gap = |run: &&&TextItem| run.glyphs.iter().any(|glyph| glyph.id == 0);
+        let mut fonts: Vec<_> = runs.iter().map(font).collect();
+        fonts.sort();
+        fonts.dedup();
+        let gaps = runs.iter().filter(gap).map(|run| run.text.to_string());
+        (fonts, gaps.collect())
+    }
+
+    #[test]
+    fn a_name_in_any_alphabet_has_all_its_letters() {
+        for name in [
+            "王秀英 陳大文 歐陽娜娜",
+            "山田太郎 さくら カタカナ 髙橋",
+            "김민준 이서연 뷁",
+            "Ana 🎾🏓 😀 ❤️ 👍🏽 👨‍👩‍👧 🇵🇭",
+            "Γιώργος Дмитрий Nguyễn Thị Hằng",
+            "محمد أحمد",
+            "דוד לוי",
+            "สมชาย ใจดี",
+            "प्रिया शर्मा",
+            "রহিম தமிழ் తెలుగు ગુજરાતી ਗੁਰਪ੍ਰੀਤ ಕನ್ನಡ മലയാളം",
+            "සිංහල ខ្មែរ ລາວ မြန်မာ ქართული Հայերեն አማርኛ",
+        ] {
+            let gaps = fonts_and_gaps(name).1;
+            assert!(gaps.is_empty(), "{name}: no shape in {gaps:?}");
+        }
+        // So this test would see one.
+        assert!(!fonts_and_gaps("\u{13000}").1.is_empty(), "a hieroglyph");
+    }
+
+    #[test]
+    fn latin_letters_keep_the_two_fonts_of_the_design() {
+        let (fonts, gaps) = fonts_and_gaps("Ana Peña & Søn, ₱400.00 – “Łódź”");
+        assert_eq!(fonts, ["Montserrat", "Newsreader"]);
+        assert!(gaps.is_empty(), "{gaps:?}");
+    }
 }
