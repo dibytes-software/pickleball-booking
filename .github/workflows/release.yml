@@ -19,12 +19,14 @@ jobs:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    environment: release # the key that may push to main, for jobs from main alone
     steps:
       # The commit CI tested; semantic-release skips it when the branch has moved on, and the newer run releases.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
+          ssh-key: ${{ secrets.RELEASE_KEY }}
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 24
