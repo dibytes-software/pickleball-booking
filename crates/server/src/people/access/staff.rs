@@ -9,7 +9,7 @@ use jiff_sqlx::ToSqlx;
 use rules::input::{self, Keyed};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use sqlx::PgConnection;
+use sqlx::{PgConnection, PgExecutor};
 
 use super::links::{Purpose, end_access, new_link, send_link};
 use super::tell_owners;
@@ -197,6 +197,11 @@ struct Owner {
     ready: bool,
 }
 
+/// Refuses whoever is no owner any more, and keeps the list of owners as it is until the transaction ends.
+pub async fn must_be_owner(db: &mut PgConnection, me: &Me) -> Result<(), Problem> {
+    owners(db, me).await.map(|_| ())
+}
+
 /// All owners, locked first: two of them cannot switch each other off at the same moment. Whoever was switched off
 /// while this request was on its way is no owner any more, and is refused.
 async fn owners(db: &mut PgConnection, me: &Me) -> Result<Vec<Owner>, Problem> {
@@ -280,49 +285,79 @@ async fn finish(
     once.after(db, &answer).await
 }
 
-/// The first owner of an empty system. Answers the invitation link, which is shown once and never saved. Run again
-/// with the same email it makes a new link, as long as that owner has not set a password yet.
-pub async fn first_owner(app: &App, name: &str, email: &str) -> Result<String, Problem> {
-    let form = StaffRequest {
+/// Can anybody sign in as owner here?
+pub async fn has_owner(db: impl PgExecutor<'_>) -> sqlx::Result<bool> {
+    sqlx::query_scalar!(
+        "select exists (select from staff where role = 'owner' and password_hash is not null) as \"has!\""
+    )
+    .fetch_one(db)
+    .await
+}
+
+/// The cleaned name and email of a first owner, or a sentence for each wrong field.
+pub fn read_owner(name: &str, email: &str) -> Result<(String, Keyed), Problem> {
+    read(&StaffRequest {
         name: name.to_owned(),
         email: email.to_owned(),
         role: "owner".to_owned(),
         active: true,
-    };
+    })
+}
+
+/// The first owner of an empty venue. Answers the invitation link, which is shown once and never saved. As long as that
+/// owner has not set a password, the same again makes a new link, also for another name or email: the first one may have
+/// been typed wrong.
+pub async fn first_owner(app: &App, name: &str, email: &str) -> Result<String, Problem> {
     let now = app.clock.now();
-    let (name, email) = read(&form)?;
+    let (name, email) = read_owner(name, email)?;
     let mut tx = app.db.begin().await?;
+    // Two at the same moment must not both find the venue empty.
+    sqlx::query!("select pg_advisory_xact_lock(hashtext('first_owner'))")
+        .execute(&mut *tx)
+        .await?;
     let owners = sqlx::query!(
-        "select id, email_key, password_hash is null as \"waits!\" from staff where role = 'owner' for update"
+        "select id, name, email, password_hash is null as \"waits!\" from staff where role = 'owner' for update"
     )
     .fetch_all(&mut *tx)
     .await?;
-    let id = match owners.as_slice() {
+    let is = json!({"name": name, "email": email.value, "role": "owner"});
+    let (id, action, old) = match owners.as_slice() {
         [] => {
             let id = insert(&mut tx, now, &name, &email, "owner").await?;
-            let entry = Entry {
-                by: By::System,
-                action: "staff.added",
-                booking: None,
-                old: None,
-                new: Some(json!({"name": name, "email": email.value, "role": "owner"})),
-                reason: None,
-            };
-            activity::write(&mut tx, now, entry).await?;
-            id
+            (id, "staff.added", None)
         }
-        [one] if one.waits && one.email_key.as_ref() == Some(&email.key) => {
+        [one] if one.waits => {
             sqlx::query!("delete from staff_link where staff_id = $1", one.id)
                 .execute(&mut *tx)
                 .await?;
-            one.id
+            sqlx::query!(
+                "update staff set name = $2, email = $3, email_key = $4 where id = $1",
+                one.id,
+                name,
+                email.value,
+                email.key
+            )
+            .execute(&mut *tx)
+            .await
+            .map_err(email_taken)?;
+            let was = json!({"name": one.name, "email": one.email, "role": "owner"});
+            (one.id, "staff.invited", Some(was).filter(|was| *was != is))
         }
         _ => {
             let message =
-                "There is an owner already. Owners add other people on the page Settings.";
+                "There is an owner already. Owners add other people under Settings, Staff.";
             return Err(Problem::conflict("owner_exists", message));
         }
     };
+    let entry = Entry {
+        by: By::System,
+        action,
+        booking: None,
+        old,
+        new: Some(is),
+        reason: None,
+    };
+    activity::write(&mut tx, now, entry).await?;
     let link = new_link(app, &mut tx, now, id, Purpose::Invite).await?;
     tx.commit().await?;
     Ok(link)

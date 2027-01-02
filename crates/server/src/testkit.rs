@@ -338,6 +338,7 @@ fn settings() -> Settings {
         test_copy: false,
         mail_only_to: None,
         metrics_token: "made-up".into(),
+        setup_code: Some("made-up-setup-code".into()),
         // Nothing is there. A test of the copies sets its own folder and key.
         copy_endpoint: "file:///made-up".into(),
         copy_bucket: "made-up".into(),

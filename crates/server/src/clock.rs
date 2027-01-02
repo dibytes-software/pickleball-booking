@@ -3,7 +3,7 @@
 use jiff::Timestamp;
 
 /// The server's clock. With the feature `test-clock`, tests can set it. TEST_CLOCK=<moment> does so from the start, also
-/// for the command `owner`, whose link would otherwise be made at the time of the computer.
+/// for commands, which would otherwise work at the time of the computer.
 #[derive(Clone)]
 pub struct Clock {
     #[cfg(any(test, feature = "test-clock"))]

@@ -76,6 +76,11 @@ impl App {
         }
     }
 
+    /// Its owners also run the installation, on the page "Venues".
+    pub fn is_first(&self) -> bool {
+        self.name.is_empty()
+    }
+
     /// Every venue of this installation, for what stands for all of them. Nothing of one may reach the pages, emails or
     /// copies of another.
     pub fn all(&self) -> &[App] {

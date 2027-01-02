@@ -824,6 +824,7 @@ async fn fr_62_the_owner_downloads_everything(db: PgPool) {
     sale(&kit, "2027-03-01").await;
     sqlx::raw_sql(
         "insert into other_venue values ('venue_neighbour', 'https://neighbour.example');
+         insert into venue_place values ('venue_7', true);
          insert into copy_made values ('hourly', 'x', 'x', 1, 'x', '{\"of a neighbour\": 1}', '2027-03-01 09:00+08')",
     )
     .execute(&kit.admin)

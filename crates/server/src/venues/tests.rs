@@ -5,10 +5,12 @@ use axum::http::Method;
 use axum::response::Response;
 use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};
-use sqlx::{ConnectOptions, PgPool};
+use sqlx::{ConnectOptions, Connection, PgConnection, PgPool};
 use uuid::Uuid;
 
+use super::page::whole;
 use super::*;
+use crate::activity::{self, By, Entry};
 use crate::auth;
 use crate::testkit::{As, Kit, manila};
 
@@ -21,11 +23,31 @@ fn new_address() -> String {
     format!("https://{}.example", Uuid::new_v4().simple())
 }
 
+/// Makes one place ready, as `migrate` does in front of each new version.
+async fn place(kit: &Kit) -> String {
+    let name = format!("venue_{}", Uuid::new_v4().simple());
+    sqlx::query("insert into venue_place (database) values ($1)")
+        .bind(&name)
+        .execute(&kit.admin)
+        .await
+        .expect("a line");
+    assert_eq!(migrate(&owner_url(kit), 1).await.expect("tables"), [""; 0]);
+    name
+}
+
+/// The websites of these venues, which stay as they are.
+fn websites(apps: &[App]) -> Router {
+    served(watch::channel(sites(apps)).1)
+}
+
 /// The test venue twice, each in a database of its own. They do not know of each other yet: that takes `Two::of`.
 pub(crate) async fn twins(db: PgPool) -> (Kit, Kit) {
     let first = Kit::venue(db).await;
     let address = new_address();
-    let name = add(&owner_url(&first), &first.app.settings.public_url, &address)
+    place(&first).await;
+    let name: String = sqlx::query_scalar("select open_venue($1)")
+        .bind(&address)
+        .fetch_one(&first.app.db)
         .await
         .expect("added");
     let login = first.admin.connect_options().as_ref().clone();
@@ -220,94 +242,296 @@ async fn nfr_32_the_address_decides_which_venue_answers(db: PgPool) {
     }
 }
 
-#[sqlx::test(migrations = "../../migrations")]
-async fn fr_64_a_venue_is_added_once_and_gets_every_later_table(db: PgPool) {
-    let kit = Kit::venue(db).await;
-    let (owner, first) = (owner_url(&kit), kit.app.settings.public_url.clone());
-    let address = new_address();
-    let name = add(&owner, &first, &address).await.expect("added");
-    assert_eq!(add(&owner, &first, &address).await.expect("again"), name);
+async fn in_database(kit: &Kit, database: &str) -> sqlx::Result<PgConnection> {
+    let login = kit.admin.connect_options().as_ref().clone();
+    PgConnection::connect_with(&login.database(database)).await
+}
 
-    // Two addresses that would share one database, the first venue, and what is no address.
-    let twin = address.replacen("https://", "https://a.", 1);
-    add(&owner, &first, &twin).await.expect("a third venue");
-    let too_near = address.replacen("https://", "https://a-", 1);
-    let too_long = format!("https://{}.example", "a".repeat(60));
-    let plain = new_address().replace("https:", "http:");
-    for refused in [
-        &too_near,
-        &too_long,
-        &first,
-        &first.replace("https:", "http:"),
-        &plain,
-        "courts-2.example",
-        "https://courts-2.example/",
-        "https://courts-2.example/north",
-        "https://",
-        "",
-    ] {
-        assert!(add(&owner, &first, refused).await.is_err(), "{refused}");
-    }
-    assert_eq!(kit.count("select count(*) from other_venue").await, 2);
-
-    // One database is away, and the tables of another cannot be changed. Nobody makes an empty one in place of the first,
-    // and the others get their tables all the same.
-    let (away, its_address) = (format!("venue_{}", Uuid::new_v4().simple()), new_address());
-    sqlx::query("insert into other_venue (database, address) values ($1, $2)")
-        .bind(&away)
-        .bind(&its_address)
+async fn run(kit: &Kit, sql: &'static str, database: &str) {
+    sqlx::query(sql)
+        .bind(database)
         .execute(&kit.admin)
         .await
-        .expect("a line");
-    let at = |database: &str| {
-        let login = kit.admin.connect_options().as_ref().clone();
-        let login = login.database(database);
-        async move { PgConnection::connect_with(&login).await }
-    };
-    assert_eq!(migrate(&owner).await.expect("tables"), [""; 0]);
-    assert!(at(&away).await.is_err(), "an empty database in its place");
-    let forget = "update _sqlx_migrations set checksum = '' where version = 1";
-    let mut its = at(&name).await.expect("its database");
-    sqlx::query(forget).execute(&mut its).await.expect("broken");
-    let trouble = migrate(&owner).await.expect("the others");
-    assert!(
-        trouble.len() == 1 && trouble[0].starts_with(&name),
-        "{trouble:?}"
-    );
+        .expect(sql);
+}
 
-    // Only adding it makes it, also when that was cut off.
-    let made = add(&owner, &first, &its_address).await.expect("finished");
-    assert_eq!(made, away);
-    for database in [name.clone(), away] {
-        let mut its = at(&database).await.expect("its database");
-        let changes: i64 =
-            sqlx::query_scalar("select count(*) from _sqlx_migrations where success")
-                .fetch_one(&mut its)
-                .await
-                .expect("changes");
-        assert_eq!(
-            changes,
-            crate::MIGRATIONS.iter().count() as i64,
-            "{database}"
-        );
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_64_every_venue_and_every_place_gets_every_table(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let owner = owner_url(&kit);
+    // The first venue and two places. A second run finds all of it there.
+    for _ in 0..2 {
+        assert_eq!(migrate(&owner, 3).await.expect("tables"), [""; 0]);
+        let ready = "select count(*) from venue_place where ready";
+        assert_eq!(kit.count(ready).await, 2);
+    }
+    let open = "select open_venue($1)";
+    let mut names: Vec<String> = Vec::new();
+    for _ in 0..2 {
+        let name = sqlx::query_scalar(open).bind(new_address());
+        names.push(name.fetch_one(&kit.app.db).await.expect("a place"));
+    }
+    let none = sqlx::query_scalar(open).bind(new_address());
+    let none: Option<String> = none.fetch_one(&kit.app.db).await.expect("an answer");
+    assert_eq!(none, None);
+    assert_eq!(kit.count("select count(*) from venue_place").await, 0);
+    assert_eq!(kit.count("select count(*) from other_venue").await, 2);
+    for name in &names {
+        let mut its = in_database(&kit, name).await.expect("its database");
+        let changes = "select count(*) from _sqlx_migrations where success";
+        let changes: i64 = sqlx::query_scalar(changes)
+            .fetch_one(&mut its)
+            .await
+            .expect("changes");
+        assert_eq!(changes, crate::MIGRATIONS.iter().count() as i64, "{name}");
         // Nobody works there and nothing is set, as on the first day of the first venue.
         let rows: i64 = sqlx::query_scalar("select count(*) from staff")
             .fetch_one(&mut its)
             .await
             .expect("staff");
-        assert_eq!(rows, 0, "{database}");
+        assert_eq!(rows, 0, "{name}");
     }
 
-    // A venue has left, and its database is still there. Another address of the same name must not get it.
-    sqlx::query("delete from other_venue where address = $1")
-        .bind(&address)
-        .execute(&kit.admin)
+    // The database of one venue is away, and the tables of another cannot be changed. Nobody makes an empty one in place
+    // of the first, and the places get their tables all the same.
+    let away = format!("venue_{}", Uuid::new_v4().simple());
+    let line = "insert into other_venue values ($1, 'https://away.example')";
+    run(&kit, line, &away).await;
+    let mut its = in_database(&kit, &names[0]).await.expect("its database");
+    sqlx::query("update _sqlx_migrations set checksum = '' where version = 1")
+        .execute(&mut its)
         .await
-        .expect("left");
-    let alike = address.replace(".example", "-example");
-    let refused = add(&owner, &first, &alike).await.expect_err("its data");
-    assert!(refused.to_string().contains(&name), "{refused}");
-    assert_eq!(kit.count("select count(*) from other_venue").await, 2);
+        .expect("broken");
+    let trouble = migrate(&owner, 5).await.expect("the others");
+    assert!(
+        trouble.len() == 1 && trouble[0].starts_with(&names[0]),
+        "{trouble:?}"
+    );
+    let empty = in_database(&kit, &away).await;
+    assert!(empty.is_err(), "an empty database in its place");
+    let ready = "select count(*) from venue_place where ready";
+    assert_eq!(kit.count(ready).await, 1);
+}
+
+/// The first venue was restored from a copy that is older than the newest venue. That one is still a place on its list.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_32_a_place_where_somebody_works_is_never_given_away(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let name = place(&kit).await;
+    let login = kit.admin.connect_options().as_ref().clone();
+    let its = PgPool::connect_with(login.database(&name)).await;
+    let its = Kit::venue(its.expect("its database")).await;
+    let worked = Entry {
+        by: By::System,
+        action: "test.done",
+        booking: None,
+        old: None,
+        new: None,
+        reason: None,
+    };
+    let mut db = its.app.db.acquire().await.expect("connection");
+    let now = its.app.clock.now();
+    activity::write(&mut db, now, worked).await.expect("a log");
+    assert_eq!(migrate(&owner_url(&kit), 1).await.expect("tables"), [""; 0]);
+    assert_eq!(kit.count("select count(*) from venue_place").await, 0);
+    let people = its.count("select count(*) from staff").await;
+    assert!(people > 0, "its data is gone");
+}
+
+/// The page "Venues": a name, an owner and a code, and the new venue has somebody who can set it up.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_64_the_owner_adds_a_venue_on_a_page(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let name = place(&kit).await;
+    let path = "/api/staff/venues";
+    let carla = kit.sign_in_with_codes("Carla").await;
+    let north = json!({"address": " North ", "name": "Dana", "email": "dana@example.com"});
+
+    // Every wrong field is named at once, and nothing is used up by it.
+    let wrong = json!({"address": "north courts", "name": "", "email": "dana"});
+    let (status, says) = kit.post(path, &carla, wrong).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    for field in ["address", "name", "email"] {
+        assert!(says["fields"][field].is_string(), "{field}: {says}");
+    }
+    let (status, added) = kit.post(path, &carla, north.clone()).await;
+    assert_eq!(status, StatusCode::OK, "{added}");
+    assert_eq!(added["address"], "https://north.courts.example");
+    let link = added["link"].as_str().expect("a link");
+    let its_page = "https://north.courts.example/staff/password#";
+    assert!(link.starts_with(its_page), "{link}");
+
+    // It is in the list at once. This program has not opened it yet: that takes `run`.
+    let (_, list) = kit.get(path, &carla).await;
+    let line = json!({
+        "address": "https://north.courts.example", "database": name, "trade_name": null, "state": "opening",
+    });
+    let expected = json!({"home": "courts.example", "places": 0, "venues": [line]});
+    assert_eq!(list, expected);
+    assert!(!list.to_string().contains("dana"), "{list}");
+
+    // Lost the link, or typed the name wrong: the same form again, and only the newest link counts.
+    let dora = json!({"address": "north", "name": "Dora", "email": "dora@example.com"});
+    let (status, again) = kit.post(path, &carla, dora).await;
+    assert_eq!(status, StatusCode::OK, "{again}");
+    assert_ne!(again["link"], added["link"]);
+    let mut its = in_database(&kit, &name).await.expect("its database");
+    let people: Vec<(String, String)> = sqlx::query_as("select name, role from staff")
+        .fetch_all(&mut its)
+        .await
+        .expect("its people");
+    assert_eq!(people, [("Dora".to_owned(), "owner".to_owned())]);
+    let links: i64 = sqlx::query_scalar("select count(*) from staff_link")
+        .fetch_one(&mut its)
+        .await
+        .expect("links");
+    assert_eq!(links, 1);
+
+    // No place is left for another one.
+    let south = json!({"address": "south", "name": "Dana", "email": "dana@example.com"});
+    let (status, says) = kit.post(path, &carla, south).await;
+    assert_eq!(
+        (status, &says["code"]),
+        (StatusCode::CONFLICT, &json!("no_place"))
+    );
+
+    // Its owner has come. From now on nobody gets in there from here.
+    sqlx::query("update staff set password_hash = 'x'")
+        .execute(&mut its)
+        .await
+        .expect("a password");
+    let (status, says) = kit.post(path, &carla, north).await;
+    assert_eq!(
+        (status, &says["code"]),
+        (StatusCode::CONFLICT, &json!("owner_exists"))
+    );
+
+    // The log and the emails to the owners say who did it, and never the link.
+    for did in [
+        "select count(*) from activity_log where who = 'Carla' and action = 'venues.added'",
+        "select count(*) from activity_log where who = 'Carla' and action = 'venues.invited'",
+    ] {
+        assert_eq!(kit.count(did).await, 1, "{did}");
+    }
+    let told = "select count(*) from email where kind = 'account_changed' and data::text like '%north.courts.example%'";
+    assert_eq!(kit.count(told).await, 2);
+    for kept in [
+        "select count(*) from activity_log t where t::text like '%password#%'",
+        "select count(*) from email t where t::text like '%password#%'",
+        "select count(*) from request t where t::text like '%password#%'",
+    ] {
+        assert_eq!(kit.count(kept).await, 0, "{kept}");
+    }
+}
+
+/// Owners of the other venues are owners only there.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_32_only_the_first_venue_has_the_page_for_venues(db: PgPool) {
+    let (first, second) = twins(db).await;
+    let two = Two::of(first, second);
+    let carla = two.second.sign_in_with_codes("Carla").await;
+    let form = json!({"address": "x", "name": "Dana", "email": "dana@example.com"});
+    for (method, body) in [(Method::GET, Value::Null), (Method::POST, form)] {
+        let path = "/api/staff/venues";
+        let answer = two.ask(&two.second, method, path, &carla, body).await;
+        assert_eq!(answer.status(), StatusCode::NOT_FOUND);
+    }
+    let first = json!({
+        "code": "made-up-setup-code", "name": "Dana", "email": "dana@example.com",
+    });
+    let path = "/api/staff/first";
+    let answer = two.ask(&two.second, Method::POST, path, &As::Player, first);
+    assert_eq!(answer.await.status(), StatusCode::BAD_REQUEST);
+    for (kit, home) in [(&two.first, true), (&two.second, false)] {
+        let carla = kit.sign_in("Carla").await;
+        for (path, who) in [("/api/venue", &As::Player), ("/api/staff/me", &carla)] {
+            let (_, says) = read(two.ask(kit, Method::GET, path, who, Value::Null).await).await;
+            assert_eq!(says["home"], home, "{path}");
+        }
+    }
+}
+
+#[test]
+fn fr_64_an_address_is_a_name_or_a_whole_address() {
+    let at_home = |typed: &str| whole("https://courts.example", typed);
+    for (typed, address) in [
+        ("north", "https://north.courts.example"),
+        (" North ", "https://north.courts.example"),
+        ("court-2", "https://court-2.courts.example"),
+        ("north.courts.example", "https://north.courts.example"),
+        ("https://play.example/", "https://play.example"),
+        ("http://play.example", "https://play.example"),
+    ] {
+        assert_eq!(at_home(typed).as_deref(), Ok(address), "{typed}");
+    }
+    let local = whole("http://localhost:8080", "north");
+    assert_eq!(local.as_deref(), Ok("http://north.localhost:8080"));
+    let long = "a".repeat(64);
+    for typed in [
+        "",
+        "courts.example",
+        "https://courts.example",
+        "north courts",
+        "-north",
+        "north-",
+        "north.",
+        "north_2",
+        "north/book",
+        "play.example/north",
+        "play.example:443",
+        "play.example:x",
+        "me@play.example",
+        "niño",
+        &long,
+    ] {
+        assert!(at_home(typed).is_err(), "{typed}");
+    }
+}
+
+/// What `serve` does: the new venue answers and the one that left is gone, without a restart, and work goes on.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_64_a_new_venue_opens_while_the_program_runs(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let name = place(&kit).await;
+    let url = reqwest::Url::parse(&owner_url(&kit)).expect("address");
+    let settings = Settings {
+        database_url: url.to_string(),
+        ..(*kit.app.settings).clone()
+    };
+    let (stop, stopped) = watch::channel(false);
+    let (web, work) = super::run(settings, stopped).await.expect("it runs");
+    let ready = |host: String| {
+        let request = Request::get(READY).header(header::HOST, host);
+        let request = request.body(Body::empty()).expect("request");
+        let web = web.clone();
+        async move { web.oneshot(request).await.expect("answer").status() }
+    };
+    let becomes = async |host: &str, status: StatusCode| {
+        for _ in 0..100 {
+            if ready(host.to_owned()).await == status {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        panic!("{host} never answered {status}");
+    };
+    let address = new_address();
+    becomes("courts.example", StatusCode::OK).await;
+    becomes(host(&address), StatusCode::NOT_FOUND).await;
+    let given: String = sqlx::query_scalar("select open_venue($1)")
+        .bind(&address)
+        .fetch_one(&kit.app.db)
+        .await
+        .expect("added");
+    assert_eq!(given, name);
+    becomes(host(&address), StatusCode::OK).await;
+    becomes("courts.example", StatusCode::OK).await;
+    run(&kit, "delete from other_venue where database = $1", &name).await;
+    becomes(host(&address), StatusCode::NOT_FOUND).await;
+    becomes("courts.example", StatusCode::OK).await;
+    stop.send_replace(true);
+    let stops = tokio::time::timeout(Duration::from_secs(20), work).await;
+    stops.expect("it stops").expect("without trouble");
 }
 
 /// The list says who is served where. Nothing that a browser can reach may change it.
@@ -319,6 +543,10 @@ async fn nfr_32_the_running_app_cannot_change_the_list_of_venues(db: PgPool) {
         "update other_venue set address = 'https://x.example'",
         "delete from other_venue",
         "truncate other_venue",
+        "insert into venue_place values ('venue_x', true)",
+        "update venue_place set ready = true",
+        "delete from venue_place",
+        "truncate venue_place",
     ] {
         let refused = sqlx::query(sql).execute(&kit.app.db).await;
         assert!(refused.is_err(), "{sql}");
@@ -327,6 +555,8 @@ async fn nfr_32_the_running_app_cannot_change_the_list_of_venues(db: PgPool) {
 
 #[test]
 fn fr_64_connections_are_shared_out() {
-    let shares = [1, 2, 4, 5, 12].map(connections);
-    assert_eq!(shares, [20, 20, 10, 8, 8]);
+    let shares = [1, 2, 4, 5, 10].map(connections);
+    assert_eq!(shares, [20, 20, 10, 8, 4]);
+    // While one generation takes over from the one before, or one version from another, both have theirs.
+    assert!((1..=10).all(|n| 2 * n * connections(n as usize) < 97));
 }

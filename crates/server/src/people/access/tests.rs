@@ -1013,11 +1013,19 @@ async fn the_first_owner_sets_up_the_empty_system(db: PgPool) {
             .0,
         GONE
     );
-    assert!(
-        first_owner(&kit.app, "Ben", "ben@example.com")
+    // The name or the email was typed wrong, and is put right.
+    let wrong = first_owner(&kit.app, "Karla", "karla@example.com").await;
+    let (wrong, right) = (wrong.expect("another owner"), link);
+    assert_eq!(
+        with_link(&kit, Method::GET, &token(&right), Value::Null)
             .await
-            .is_err()
+            .0,
+        GONE
     );
+    let link = first_owner(&kit.app, "Carla", "carla@example.com").await;
+    let link = link.expect("the right owner");
+    assert_ne!(link, wrong);
+    assert_eq!(kit.count("select count(*) from staff").await, 1);
     let (_, info) = with_link(&kit, Method::GET, &token(&link), Value::Null).await;
     let key = info["authenticator"]["key"].as_str().expect("a key");
     let secret = totp_rs::Secret::try_from_base32(key).expect("base32");
