@@ -227,17 +227,23 @@ async fn old_records(app: &App, day: Date) -> Result<Gone, Problem> {
     let mut gone = Gone::new();
     if due {
         // The database does this itself. It counts the ten years of a log entry from the day it is given, so it gets
-        // the first day of the year: then no entry goes before the invoice it belongs to.
-        // ponytail: one statement for a whole year of invoices, once a year from 2038 on. If it ever needs longer than
-        // the worker gives a round, let the function take a month at a time.
-        let purged = sqlx::query!(
-            r#"select documents as "documents!", log_entries as "log_entries!" from purge_tax_records($1)"#,
-            day.first_of_year().to_sqlx()
-        )
-        .fetch_one(&app.db)
-        .await?;
-        gone.insert("documents", purged.documents.unsigned_abs());
-        gone.insert("log_entries", purged.log_entries.unsigned_abs());
+        // the first day of the year: then no entry goes before the invoice it belongs to. Each call clears a month.
+        let (mut documents, mut log_entries) = (0, 0);
+        loop {
+            let purged = sqlx::query!(
+                r#"select documents as "documents!", log_entries as "log_entries!" from purge_tax_records($1)"#,
+                day.first_of_year().to_sqlx()
+            )
+            .fetch_one(&app.db)
+            .await?;
+            if purged.documents == 0 && purged.log_entries == 0 {
+                break;
+            }
+            documents += purged.documents.unsigned_abs();
+            log_entries += purged.log_entries.unsigned_abs();
+        }
+        gone.insert("documents", documents);
+        gone.insert("log_entries", log_entries);
     }
     gone.insert(
         "bookings_and_payments",

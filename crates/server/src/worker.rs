@@ -20,7 +20,7 @@ type Job = (&'static str, Duration, Run);
 
 /// No round needs this long. A question to the database has no limit of its own, so a lost connection or a lock that
 /// nobody lets go would stop a job for good. The clean-up counts on it: a run that is older has died.
-const LONGEST_ROUND: Duration = Duration::from_secs(600);
+pub const LONGEST_ROUND: Duration = Duration::from_secs(600);
 
 macro_rules! job {
     ($seconds:literal, $f:path) => {

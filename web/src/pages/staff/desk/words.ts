@@ -36,15 +36,20 @@ export const shortDate = (day: Day, now: number) => {
   return day < addDays(dayOf(now), -300) ? `${date} ${day.slice(0, 4)}` : date
 }
 
-/** One sentence for each earlier booking with the same number or picture. */
-export const reuse = (used: PaymentRecord['used_before'], now: number) =>
-  [...new Set(used.map(({ code }) => code))].map((code) => {
+/** What was used before, each once, and all earlier bookings with exactly that: one sentence. */
+export const reuse = (used: PaymentRecord['used_before'], now: number) => {
+  const bookings = [...new Set(used.map(({ code }) => code))].map((code) => {
     const same = used.filter((one) => one.code === code)
-    const things = same.map(({ what }) => (what === 'number' ? 'reference number' : 'picture'))
-    const names = [...new Set(things)].map((thing) => `this ${thing}`).join(' and ')
-    const verb = names.includes(' and ') ? 'were' : 'was'
-    return { code, sentence: `${names.replace('this', 'This')} ${verb} used on ${shortDate(same[0].day, now)}.` }
+    const has = (what: string) => same.some((one) => one.what === what)
+    const both = has('number') && has('picture')
+    const what = both ? 'This reference number and this picture were' : has('number') ? 'This reference number was' : 'This picture was'
+    return { code, what, on: shortDate(same[0].day, now) }
   })
+  return [...new Set(bookings.map(({ what }) => what))].map((what) => ({
+    what: `${what} used`,
+    bookings: bookings.filter((one) => one.what === what).map(({ code, on }) => ({ code, on })),
+  }))
+}
 
 /** What the clerk picks, and what the player then reads. The second column is RejectReason::sentence in crates/rules. */
 export const REJECT: Record<RejectReason, { pick: string; reads: string }> = {

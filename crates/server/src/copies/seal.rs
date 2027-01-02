@@ -2,11 +2,13 @@
 
 use std::fs::File;
 use std::io::{self, Read, Seek, Write};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use age::stream::StreamWriter;
 use sha2::{Digest, Sha256};
 use sqlx::ConnectOptions;
+use tokio::io::AsyncReadExt;
+use tokio::process::Command;
 
 use crate::{App, Problem};
 
@@ -15,6 +17,12 @@ impl From<io::Error> for Problem {
         Self::broken(&format!("file: {}", e.kind()))
     }
 }
+
+/// What `pg_restore` reads. Pictures do not get smaller by more work, and every pg_restore can read gzip.
+pub const PACKED: [&str; 2] = ["--format=custom", "--compress=gzip:1"];
+/// What `psql` reads, and a person too.
+pub const AS_TEXT: [&str; 3] = ["--format=plain", "--no-owner", "--no-privileges"];
+const PIECE: usize = 64 * 1024;
 
 /// A file under way. Write into it, then `finish`.
 pub struct Sealing(StreamWriter<Counted>);
@@ -83,44 +91,45 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// A standard PostgreSQL copy, as `pg_restore` reads it, of what the open transaction `snapshot` sees.
-/// The tables in `empty` are in it without their rows.
-pub async fn dump<W: Write + Send + 'static>(
+/// A copy by PostgreSQL's own program of what the open transaction `snapshot` sees. The tables in `empty` are in it
+/// without their rows. Whoever stops waiting for it stops the program too.
+pub async fn dump(
     app: &App,
     snapshot: &str,
+    format: &[&str],
     empty: &[&str],
-    mut into: W,
-) -> Result<W, Problem> {
-    let mut program = pg_dump(app);
-    program.args(["--format=custom", "--no-password", "--snapshot", snapshot]);
-    // Pictures do not get smaller by more work, and the owner waits for them. Every pg_restore can read gzip.
-    program.arg("--compress=gzip:1");
-    program.args(
-        empty
-            .iter()
-            .map(|table| format!("--exclude-table-data={table}")),
-    );
-    let work = move || {
-        let mut words = tempfile::tempfile()?;
-        let mut child = program
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(words.try_clone()?)
-            .spawn()?;
-        if let Some(mut out) = child.stdout.take() {
-            io::copy(&mut out, &mut into)?;
+    into: &mut (impl Write + Send),
+) -> Result<(), Problem> {
+    let mut words = tempfile::tempfile()?;
+    let without = empty
+        .iter()
+        .map(|table| format!("--exclude-table-data={table}"));
+    let mut child = pg_dump(app)
+        .args(["--no-password", "--snapshot", snapshot])
+        .args(format)
+        .args(without)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(words.try_clone()?)
+        .kill_on_drop(true)
+        .spawn()?;
+    if let Some(mut out) = child.stdout.take() {
+        let mut piece = vec![0; PIECE];
+        loop {
+            let read = out.read(&mut piece).await?;
+            if read == 0 {
+                break;
+            }
+            into.write_all(&piece[..read])?;
         }
-        if child.wait()?.success() {
-            return Ok(into);
-        }
-        words.rewind()?;
-        let mut why = String::new();
-        words.take(500).read_to_string(&mut why)?;
-        Err(io::Error::other(why))
-    };
-    let done = tokio::task::spawn_blocking(work).await;
-    done.map_err(|_| Problem::broken("copy: stopped"))?
-        .map_err(|e| Problem::broken(&format!("pg_dump: {e}")))
+    }
+    if child.wait().await?.success() {
+        return Ok(());
+    }
+    words.rewind()?;
+    let mut why = String::new();
+    words.take(500).read_to_string(&mut why)?;
+    Err(Problem::broken(&format!("pg_dump: {why}")))
 }
 
 /// Where the database is goes into the environment of the program, because everyone on a computer can read arguments.

@@ -1,6 +1,6 @@
 # Court booking for pickleball venues
 
-**Status:** approved by the owner in review revision 16, on 30 December 2026. Revision 17 of 31 December 2026 changes only the look (NFR-14). The owner chose it. The owner saw the new drawings and started the build on 31 December 2026 without asking for a change. Revision 18 holds six answers to questions from the build. The owner left them to Forge on 31 December 2026 ("Decide it for me") and can change each one. Revision 19 of 2 January 2027 makes room for several venues, because the owner asked for it ("make this multitenant"). How that works was decided for the owner (A-127 to A-131), who can change each point. In revision 20 of the same day the owner asked for pages instead of commands (A-129, A-132), and two details of that were decided for them (A-133, A-134). Revision 23 of the same day repairs the shortcuts of the first versions, because the owner asked for it ("fix all issues"). What that changes for players and venues was decided for the owner (A-135 to A-138).
+**Status:** approved by the owner in review revision 16, on 30 December 2026. Revision 17 of 31 December 2026 changes only the look (NFR-14). The owner chose it. The owner saw the new drawings and started the build on 31 December 2026 without asking for a change. Revision 18 holds six answers to questions from the build. The owner left them to Forge on 31 December 2026 ("Decide it for me") and can change each one. Revision 19 of 2 January 2027 makes room for several venues, because the owner asked for it ("make this multitenant"). How that works was decided for the owner (A-127 to A-131), who can change each point. In revision 20 of the same day the owner asked for pages instead of commands (A-129, A-132), and two details of that were decided for them (A-133, A-134). Revision 23 of the same day repairs the shortcuts of the first versions, because the owner asked for it ("fix all issues"). What that changes for players and venues was decided for the owner (A-135 to A-140).
 
 This document says what the app does, how well it does it and how each point is checked. The plain-language version, with every decision and who made it, is `client-review.md`. Names (Ana, Ben, Carla) and all prices are invented examples.
 
@@ -390,7 +390,7 @@ Each card says what the app does, how it is checked, how important it is, where 
 | ID | Requirement | Priority | Basis | Area | From |
 |---|---|---|---|---|---|
 | FR-56 | **Emails to players** The app sends the emails listed under "Emails the app sends". Replies go to the venue's own address. *Check:* given SC-1, when Ana sends proof and Ben approves, then she gets exactly two emails: "We are checking your payment" and "Court 2 is yours". | Must | stated | functional | A-12, A-30, A-38, A-112, SC-1, SC-15, US-2 |
-| FR-57 | **Emails wait and try again** An email stays in the app until the mail service has accepted it. The app tries for 3 days, then marks it as "not sent". The booking shows whether it is waiting, sent, delivered, not sent, or did not arrive. *Check:* given the mail service is down for 20 minutes, when it is back, then every waiting email goes out once and bookings kept working meanwhile. | Must | default-confirmed | functional | A-87, SC-3, SC-9, US-2 |
+| FR-57 | **Emails wait and try again** An email stays in the app until the mail service has accepted it. The app tries for 3 days, then marks it as "not sent". The booking shows whether it is waiting, sent, delivered, not sent, or did not arrive. Before a try that the mail service would not recognise as a second one, the app asks whether the email went out already. If its key may not read that, it sends. If there is no answer, the email waits at most 4 hours and is then sent. *Check:* given the mail service is down for 20 minutes, when it is back, then every waiting email goes out once and bookings kept working meanwhile. | Must | default-confirmed | functional | A-87, SC-3, SC-9, US-2 |
 | FR-58 | **Morning list** One hour before opening, all active staff get an email with that day's bookings: court, hours, name and booking code. *Check:* given opening at 6 AM, when it is 5 AM, then the email leaves with every booking of that day in order of time. | Must | default-confirmed | functional | A-83, A-112, SC-9, US-9 |
 
 ### Records
@@ -400,7 +400,7 @@ Each card says what the app does, how it is checked, how important it is, where 
 | FR-59 | **Everything is really saved** Bookings, payments, invoices, settings and the log are stored in the database and survive a restart and a new version. A new system contains no sample data. *Check:* given a booking made on screen, when the app restarts, then it is still there; given a new system, then every list is empty. | Must | stated | functional | A-9, A-36, SC-7, SC-9, US-9 |
 | FR-60 | **Correcting and deleting personal data on request** The owner finds a person by email or mobile number, sees what is stored, can correct it, and can delete everything that the tax rules do not require. *Check:* given Ana asks to be forgotten, when Carla confirms, then her email, mobile number and screenshots are gone at once and only the invoice data stays. | Must | derived-domain | functional | A-34, A-49, A-105, SC-11, SC-12, US-9 |
 | FR-61 | **Automatic clean-up** Every night the app deletes what has passed its time in the table "How long things are kept". *Check:* given an unpaid hold that ran out 31 days ago and a screenshot from 6 months and 1 day ago, when the clean-up runs, then both are gone and the picture's fingerprint stays (GV-57). | Must | stated | functional, logic | A-35, A-104, SC-12, US-9 |
-| FR-62 | **Leaving with all data** The owner can download everything: a standard PostgreSQL copy, spreadsheet files and every invoice as PDF. *Check:* given the full download, when it is loaded into an empty PostgreSQL 18, then bookings, payments and invoices have the same counts and totals. | Should | default-confirmed | functional | A-54, A-72, SC-12, US-9 |
+| FR-62 | **Leaving with all data** The owner can download everything: a standard PostgreSQL copy, spreadsheet files and every invoice as PDF. It holds no private link and no password. It is not encrypted, so it goes through the storage only if there is a bucket and a key for it alone. Then the link works for one hour, and the file is deleted after 4 to 5 hours. *Check:* given the full download, when it is loaded into an empty PostgreSQL 18, then bookings, payments and invoices have the same counts and totals. | Should | default-confirmed | functional | A-54, A-72, SC-12, US-9 |
 
 ### More than one venue
 
@@ -1367,6 +1367,8 @@ A requirement can belong to more than one group of build tests:
 | A-136 | FR-8, FR-11 |
 | A-137 | FR-64 |
 | A-138 | FR-8, NFR-19 |
+| A-139 | FR-57 |
+| A-140 | FR-62 |
 
 ## Provenance and checklist
 

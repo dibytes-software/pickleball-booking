@@ -1,25 +1,32 @@
 #!/usr/bin/env bash
-# FR-62 after five years, with files as large as real ones: "Download everything" has to be ready before the program and
-# Railway give up after 5 minutes, and every paper is in it once. Writes down how long it takes and how large it is.
-# usage, after start.sh, on the same computer: ops/load/everything.sh
+# After five years, with files as large as real ones: the worker has 10 minutes for a round of copies (NFR-8 to NFR-10),
+# "Download everything" (FR-62) has to be ready before the program and Railway give up after 5 minutes, and every paper is
+# in it once. Writes down how long each takes and how large it is.
+# usage, after REAL_FILES=1 start.sh, on the same computer: ops/load/everything.sh
 source "$(dirname "$0")/../test/check.sh"
 db=${DATABASE_OWNER_URL:-$DATABASE_URL}
 base=http://localhost:8080
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 
-# A paper has 34 KB (crates/papers draws them), a payment picture is planned with 200 KB. All have the same content, which
-# makes nothing smaller: papers are stored as they are, and a picture is longer than what the dump looks back.
-fill() {
-  psql "$db" -qX -v ON_ERROR_STOP=1 <<'SQL'
-set session_replication_role = replica; -- a saved paper cannot be changed otherwise
-set synchronous_commit = off;
-create temp table filler as select string_agg(sha512(n::text::bytea), ''::bytea order by n) as bytes from generate_series(1, 3200) n;
-update document_file set pdf = (select substr(bytes, 1, 34000) from filler);
-update screenshot set bytes = (select f.bytes from filler f);
-SQL
+real_size() {
   psql "$db" -XAt -c "select 'papers ' || (select count(*) from document_file) || ', pictures ' || (select count(*) from screenshot)
     || ', database ' || pg_size_pretty(pg_database_size(current_database()))"
+  [ "$(psql "$db" -XAt -c 'select pg_database_size(current_database()) > 3e9')" = t ]
+}
+# The copy of the hour, the copy of the night and the archive of last month, as the worker makes them one after the other.
+# It comes round every minute, so up to a minute of the whole time is waiting.
+copies_in_one_round() {
+  local due="(kind in ('hourly', 'nightly') or period = (select max(period) from copy_made where kind = 'tax_archive'))" begun=$SECONDS
+  local made="select count(*) from copy_made where object_name <> 'made up'"
+  psql "$db" -qX -v ON_ERROR_STOP=1 -c "delete from copy_made where $due"
+  until [ "$(psql "$db" -XAt -c "$made")" = 3 ]; do
+    [ $((SECONDS - begun)) -lt 660 ] || { echo "not made after 11 minutes"; return 1; }
+    sleep 1
+  done
+  { echo "hourly, nightly and tax archive after $((SECONDS - begun)) s"
+    psql "$db" -XAt -F ', ' -c "select kind, period, bytes || ' bytes', 'after the one before: ' || coalesce(made_at - lag(made_at) over (order by made_at), '0') from copy_made
+      where object_name <> 'made up' order by made_at"; } | tee results/copies-times.txt
 }
 sign_in() {
   psql "$db" -qX -v ON_ERROR_STOP=1 <<'SQL'
@@ -44,15 +51,15 @@ every_paper_once() {
   [ -z "$(uniq -d "$tmp/names")" ]
   [ "$(wc -l < "$tmp/names")" = "$(psql "$db" -XAt -c 'select count(*) from sales_document')" ]
   # In the copy of the database they are left out, or the file would be twice as large.
-  unzip -p "$tmp/everything.zip" database.dump > "$tmp/database.dump"
-  echo "$(stat -c %s "$tmp/database.dump") bytes of it are the database"
-  pg_restore --list "$tmp/database.dump" > "$tmp/contents"
-  grep -q 'TABLE DATA public sales_document ' "$tmp/contents"
-  ! grep 'TABLE DATA public document_file ' "$tmp/contents"
+  unzip -v "$tmp/everything.zip" database.sql
+  unzip -p "$tmp/everything.zip" database.sql | grep -a '^COPY public\.' > "$tmp/contents"
+  grep -q '^COPY public\.sales_document ' "$tmp/contents"
+  ! grep '^COPY public\.document_file ' "$tmp/contents"
 }
 
 df -h "$tmp" | tail -1
-time fill
+check load_after_five_years_the_files_have_their_real_size real_size
+check nfr_8_after_five_years_all_copies_are_made_in_one_round copies_in_one_round
 sign_in
 check fr_62_after_five_years_everything_is_ready_within_five_minutes ready_in_time
 check fr_62_after_five_years_every_paper_is_there_once every_paper_once

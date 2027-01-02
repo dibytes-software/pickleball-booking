@@ -5,7 +5,7 @@
 | Finding | What was done | Shown by |
 |---|---|---|
 | M1-rest. Several connections still take a whole day | Everybody together can have three quarters of a day's court hours waiting. So a whole day cannot be taken any more, but the online booking of one day can still be stopped from three connections. The last quarter is then for the desk | `nfr_19_many_connections_do_not_take_a_whole_day`, `gv_22_a_quarter_of_the_day_stays_free` |
-| M2-rest. "Download everything" holds private links that work | Issue 122. Links, password hashes and authenticator secrets are left out of that file. The encrypted copies for a restore keep them | See `crates/server/src/copies/tests/download.rs` |
+| M2-rest. "Download everything" holds private links that work | Issue 122. Links and password hashes are left out of that file. The secrets of the authenticator apps stay in it, encrypted with SECRET_KEY. The encrypted copies for a restore keep everything | See `crates/server/src/copies/tests/download.rs` |
 | M3. main, test-copy and live are not protected at GitHub | Issue 68. `ops/repository-rules.sh` sets the rules, and the release has a key of its own | Tried with the administrator's account: a push to `main`, a new branch `live` and new tags are refused |
 | L6. A few connections keep the one place for pictures busy | Four ordinary pictures and one large one are opened at a time, and each connection waits in a line of its own | `nfr_19_a_screenshot_does_not_wait_for_large_files_or_for_those_of_one_connection` |
 | L11. An address that is removed keeps its link | Pull request 173 | `fr_28_a_removed_address_gets_no_email_that_waited` |

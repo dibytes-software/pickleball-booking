@@ -103,5 +103,5 @@ test("[FR-61] the clean-up of the night: a hold that ran out 31 days ago and a s
   await paysOnline(visit, 'Mia Vega', '2028-03-01 19:00', { court: 2, picture })
   await carla.goto('/staff')
   await openPayment(carla, 'Mia Vega')
-  await expect(payment(carla)).toContainText('This picture was used on 31 Aug.')
+  await expect(payment(carla)).toContainText('This picture was used on 31 Aug')
 })

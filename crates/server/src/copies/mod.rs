@@ -7,6 +7,7 @@
 pub mod archive;
 pub mod check;
 mod pass;
+mod redact;
 pub mod restored;
 pub mod seal;
 mod store;
@@ -14,6 +15,7 @@ mod store;
 mod tests;
 
 use std::io::Write;
+use std::time::Duration;
 
 use axum::http::Method;
 use futures_util::TryStreamExt;
@@ -21,9 +23,11 @@ use jiff::civil::DateTime;
 use jiff::{SignedDuration, ToSpan};
 use jiff_sqlx::ToSqlx;
 use sqlx::PgConnection;
+use tracing::Instrument;
 
 use crate::observe::watcher;
 use crate::routes::{Routes, Who};
+use crate::worker::LONGEST_ROUND;
 use crate::{App, Problem};
 use seal::Sealing;
 use store::{LogEnd, Store, Table, Tables};
@@ -31,6 +35,8 @@ use store::{LogEnd, Store, Table, Tables};
 pub const HOURLY: &str = "hourly";
 pub const NIGHTLY: &str = "nightly";
 pub const TAX_ARCHIVE: &str = "tax_archive";
+/// Not a copy: a download of everything that an owner fetches from there.
+const DOWNLOAD: &str = "download";
 
 /// At most an hour of work may be missing (NFR-8). The rest of the hour is for the pause between two rounds, and for the
 /// time that making a copy takes.
@@ -42,6 +48,8 @@ const HOURLY_LATE: SignedDuration = SignedDuration::from_mins(90);
 /// After the clean-up of 3 AM, so that what was deleted is not in the copy.
 const NIGHT_ENDS: i8 = 4;
 const KEPT_HOURS: i64 = 48;
+/// Its link opens for an hour. Whoever begins in the last minute still needs time to fetch it.
+const DOWNLOAD_HOURS: i64 = 4;
 const KEPT_NIGHTS: i64 = 14;
 const KEPT_YEARS: i16 = 10;
 
@@ -72,7 +80,29 @@ static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 /// Every minute: makes what is due, one after the other.
 pub async fn make(app: &App) -> Result<(), Problem> {
-    let _one = ONE.lock().await;
+    let (app, one) = (app.clone(), ONE.lock().await);
+    let work = async move {
+        let _one = one;
+        round(&app).await
+    };
+    apart(LONGEST_ROUND, work).await
+}
+
+/// Does the work on a thread of its own, because packing and writing large files would hold up everybody else. Whoever
+/// waits for it may leave; the work goes on, but not for longer than this. Then it lets go of all it holds: the lock, its
+/// files, and pg_dump, which stops.
+async fn apart<T: Send + 'static>(
+    longest: Duration,
+    work: impl Future<Output = Result<T, Problem>> + Send + 'static,
+) -> Result<T, Problem> {
+    let runtime = tokio::runtime::Handle::current();
+    let work = tokio::time::timeout(longest, work).in_current_span();
+    let done = tokio::task::spawn_blocking(move || runtime.block_on(work)).await;
+    done.map_err(|_| Problem::broken("copies: stopped"))?
+        .map_err(|_| Problem::broken("copies: took too long"))?
+}
+
+async fn round(app: &App) -> Result<(), Problem> {
     // During an update two copies of the app run side by side. Only one of them does this.
     let mut one = app.db.begin().await?;
     let mine =
@@ -86,10 +116,14 @@ pub async fn make(app: &App) -> Result<(), Problem> {
 }
 
 async fn due(app: &App) -> Result<(), Problem> {
-    let now = jiff::tz::offset(8).to_datetime(app.clock.now());
-    let minute = |at: DateTime| at.strftime("%Y-%m-%dT%H%M").to_string();
+    let now = rules::local(app.clock.now());
     let store = Store::open(app)?;
     if !made_lately(app, HOURLY_AFTER).await? {
+        // First, and on its own: these files are not sealed, so they go also while no copy can be made.
+        if let Ok(Some(downloads)) = Store::downloads(app) {
+            let first_kept = minute(now - DOWNLOAD_HOURS.hours());
+            let _in_the_log = downloads.forget(app, DOWNLOAD, &first_kept).await;
+        }
         tables(app, &store, HOURLY, &minute(now)).await?;
         store
             .forget(app, HOURLY, &minute(now - KEPT_HOURS.hours()))
@@ -118,6 +152,11 @@ async fn due(app: &App) -> Result<(), Problem> {
         store.forget(app, TAX_ARCHIVE, &first_kept).await?;
     }
     check::nightly(app, today).await
+}
+
+/// Names of this kind sort by time.
+fn minute(at: DateTime) -> String {
+    at.strftime("%Y-%m-%dT%H%M").to_string()
 }
 
 /// Every two minutes, for all venues: is one of them without a copy for too long? The signal above stays away then. But
@@ -180,7 +219,8 @@ async fn tables(app: &App, store: &Store, kind: &str, period: &str) -> Result<()
     .fetch_optional(&mut *tx)
     .await?;
     let empty = ["screenshot", "document_file"];
-    let dump = seal::dump(app, &snapshot, &empty, Sealing::start(app)?).await?;
+    let mut dump = Sealing::start(app)?;
+    seal::dump(app, &snapshot, &seal::PACKED, &empty, &mut dump).await?;
     let mut files = vec![("tables.dump", dump.finish()?)];
     if kind == NIGHTLY {
         counts.insert("document_file".into(), files_count(&mut tx).await?);
@@ -224,7 +264,6 @@ async fn count(db: &mut PgConnection, sql: &str) -> Result<Table, Problem> {
 async fn copy_out(db: &mut PgConnection, sql: &str, into: &mut impl Write) -> Result<(), Problem> {
     let mut parts = db.copy_out_raw(sql).await?;
     while let Some(part) = parts.try_next().await? {
-        // ponytail: short writes to a local file on the shared thread; a thread of its own if copies pass 1 GB
         into.write_all(&part)?;
     }
     Ok(())

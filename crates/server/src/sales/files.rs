@@ -52,7 +52,7 @@ pub async fn make_files(app: &App) -> Result<(), Problem> {
         after = last.id;
         for document in waiting {
             // One that cannot be drawn must not hold up the others.
-            match draw(document.content, false).await {
+            match draw(document.id, document.content, false).await {
                 Ok(pdf) => save(app, document.id, &pdf).await?,
                 Err(_) => tracing::error!(document = %document.id, "this paper has no file"),
             }
@@ -88,22 +88,26 @@ pub async fn pdf(app: &App, document: Uuid, reprint: bool) -> Result<Vec<u8>, Pr
     .ok_or_else(Problem::not_found)?;
     match row.pdf {
         Some(pdf) => Ok(pdf),
-        None => draw(row.content, reprint).await,
+        None => draw(document, row.content, reprint).await,
     }
 }
 
 /// Laying out a page takes the processor for a while, so it stays away from the threads that answer requests.
-async fn draw(content: Value, reprint: bool) -> Result<Vec<u8>, Problem> {
+async fn draw(document: Uuid, content: Value, reprint: bool) -> Result<Vec<u8>, Problem> {
     let drawn = tokio::task::spawn_blocking(move || {
         let paper: Paper = serde_json::from_value(content).map_err(|_| "content".to_owned())?;
-        papers::pdf(&Paper { reprint, ..paper }).map_err(|e| match e {
+        papers::drawn(&Paper { reprint, ..paper }).map_err(|e| match e {
             // The words of the layout engine may quote the page.
             PaperError::Layout(_) => "layout".to_owned(),
             other => other.to_string(),
         })
     });
     let drawn = drawn.await.unwrap_or_else(|_| Err("panic".to_owned()));
-    drawn.map_err(|why| Problem::broken(&format!("paper: {why}")))
+    let (pdf, gap) = drawn.map_err(|why| Problem::broken(&format!("paper: {why}")))?;
+    if gap {
+        tracing::warn!(%document, "a letter on this paper has no shape in our fonts");
+    }
+    Ok(pdf)
 }
 
 /// A name for the file, such as "invoice-000042.pdf", "credit-memo-000001.pdf" or "payment-receipt.pdf".

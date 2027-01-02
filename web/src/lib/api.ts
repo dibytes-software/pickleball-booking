@@ -369,7 +369,7 @@ export type BlockHits = {
 /** POST /api/staff/blocks. 409 "hits_changed", data = BlockHits. Answers Block. */
 export type BlockRequest = BlockLookRequest & { reason: string; seen: string }
 /** PUT /api/staff/blocks/:id — shorter or fewer courts, never more. DELETE /api/staff/blocks/:id removes it. */
-/** GET /api/staff/blocks — running and coming ones: Page<Block> */
+/** GET /api/staff/blocks — running and coming ones: Page<Block>. GET /api/staff/blocks/:id is one of them, or 404. */
 export type Block = {
   id: Id
   court_ids: number[]

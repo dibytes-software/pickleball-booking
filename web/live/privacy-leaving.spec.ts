@@ -56,8 +56,8 @@ test('[SC-12] [FR-62] Carla downloads everything, and an empty PostgreSQL 18 has
   expect(textOf(readFileSync(`${folder}/files/invoice-000002.pdf`))).toContain('Leo Solis')
 
   // the database, with exactly the commands that the file itself names
-  const commands = readFileSync(`${folder}/READ-ME.txt`, 'utf8').match(/^ {2}(psql|pg_restore) .+$/gm) ?? []
-  expect(commands.at(-1)).toContain('pg_restore')
+  const commands = readFileSync(`${folder}/READ-ME.txt`, 'utf8').match(/^ {2}psql .+$/gm) ?? []
+  expect(commands).toHaveLength(1)
   await answers(EMPTY)
   execFileSync('bash', ['-ec', commands.join('\n').replaceAll('<address of the database>', EMPTY)], { cwd: folder })
   const books = sql(BOOKS)
@@ -71,6 +71,9 @@ test('[SC-12] [FR-62] Carla downloads everything, and an empty PostgreSQL 18 has
   ])
   expect(sql(BOOKS, EMPTY)).toBe(books)
   expect(sql('select count(*) from document_file', EMPTY)).toBe('0') // the PDFs lie in files/ already
+  const opens = 'select count(link_secret) + (select count(password_hash) from staff) from booking'
+  expect(Number(sql(opens))).toBeGreaterThan(1)
+  expect(sql(opens, EMPTY)).toBe('0') // whoever finds this file gets in nowhere
 
   // six months after the last game: nobody can be reached or found any more, and no private link works
   await cleanUp('2028-02-17')

@@ -23,9 +23,18 @@ export const peso = (money: Money) => {
 /** "₱400", only for hour pieces and totals of whole pesos before anything is paid. */
 export const shortPeso = (money: Money) => peso(money).replace(/\.00$/, '')
 
-// ---- days and hours: Manila has had no summer time since 1990, so it is always eight hours ahead
+// ---- days and hours: what the clocks in Manila show, which every browser knows
 
-const manila = (moment: Moment | number) => new Date((typeof moment === 'number' ? moment : Date.parse(moment)) + 8 * HOUR)
+const numeric = 'numeric'
+const clock = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Manila', hourCycle: 'h23', year: numeric, month: numeric, day: numeric, hour: numeric, minute: numeric, second: numeric,
+})
+/** That, as if it were UTC. */
+const manila = (moment: Moment | number) => {
+  const shown = clock.format(typeof moment === 'number' ? moment : Date.parse(moment)) // "3/6/2027, 19:00:00"
+  const [month, day, year, hour, minute, second] = shown.split(/\D+/).map(Number)
+  return new Date(Date.UTC(year, month - 1, day, hour, minute, second))
+}
 const onDay = (day: Day) => new Date(`${day}T00:00:00Z`)
 
 /** A day as an address or a file writes it, not "2027-03-1x" and not 31 February. */
@@ -41,8 +50,11 @@ export const weekday = (day: Day) => onDay(day).getUTCDay() || 7
 export const weekdayName = (day: Day) => WEEKDAYS[onDay(day).getUTCDay()]
 export const hourOf = (moment: Moment) => manila(moment).getUTCHours()
 /** The moment at which an hour of a day starts; 24 is midnight at its end. */
-export const momentOf = (day: Day, hour: number): Moment =>
-  new Date(onDay(day).getTime() + (hour - 8) * HOUR).toISOString().replace('.000Z', 'Z')
+export const momentOf = (day: Day, hour: number): Moment => {
+  const shown = onDay(day).getTime() + hour * HOUR
+  const near = shown - 8 * HOUR
+  return new Date(near + shown - manila(near).getTime()).toISOString().replace('.000Z', 'Z')
+}
 
 /** "Sat 6 Mar" */
 export const shortDay = (day: Day) => {

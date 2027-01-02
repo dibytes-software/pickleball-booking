@@ -86,6 +86,7 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "POST /api/staff/blocks/look",
             "GET /api/staff/blocks",
             "POST /api/staff/blocks",
+            "GET /api/staff/blocks/{}",
             "PUT /api/staff/blocks/{}",
             "DELETE /api/staff/blocks/{}",
             "POST /api/staff/check-in",

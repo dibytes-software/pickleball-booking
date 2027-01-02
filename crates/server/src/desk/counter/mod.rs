@@ -43,6 +43,7 @@ pub fn routes(routes: Routes) -> Routes {
         .on(Staff, POST, "/api/staff/blocks/look", blocks::look)
         .on(Staff, GET, "/api/staff/blocks", blocks::list)
         .on(Staff, POST, "/api/staff/blocks", blocks::make)
+        .on(Staff, GET, "/api/staff/blocks/{id}", blocks::one)
         .on(Staff, Method::PUT, "/api/staff/blocks/{id}", blocks::change)
         .on(
             Staff,

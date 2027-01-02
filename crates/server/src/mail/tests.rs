@@ -205,6 +205,12 @@ async fn a_missing_card_costs_the_same_in_the_email_and_at_the_door(db: PgPool) 
     let papers = record["documents"].as_array().expect("documents");
     assert_eq!(papers[papers.len() - 1]["total"], "285.71", "of 400.00");
     without_card(&kit, &fake, &ben, "Ramon", "114.29").await;
+    let sent = fake.sent();
+    let yours = |m: &&Sent| part(m, "subject").ends_with("yours");
+    let text = part(sent.iter().rfind(yours).expect("corrected"), "text");
+    for sum in ["Paid: ₱571.43", "Sent back: ₱285.72"] {
+        assert!(text.contains(sum), "{sum} in {text}");
+    }
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -321,6 +327,25 @@ async fn threat_text_as_code_in_emails(db: PgPool) {
     assert_eq!(holding.count(), 3 + 3, "shown as it was typed");
 }
 
+/// ₱500.00 came for ₱400.00, and half of the extra money went back. The other half is still on the To settle list.
+#[sqlx::test(migrations = "../../migrations")]
+async fn what_went_back_and_the_invoice_make_what_was_paid(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    kit.at("2027-03-02 17:00");
+    let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+    approve(&kit, booking).await;
+    sql(
+        &kit,
+        "update payment set amount_arrived = 500, refunded_total = 50",
+    )
+    .await;
+    send_all(&kit).await;
+    let sent = fake.sent();
+    let text = part(sent.last().expect("yours"), "text");
+    assert!(text.contains("Paid: ₱450.00\nSent back: ₱50.00"), "{text}");
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn data_derived_single_writer_emails(db: PgPool) {
     let mut kit = Kit::venue(db).await;
@@ -336,8 +361,10 @@ async fn data_derived_single_writer_emails(db: PgPool) {
     send_all(&kit).await;
     assert_eq!(fake.sent().len(), 2);
 
-    // Only one file knows the way to Resend, only one puts an email into the table, and only the worker sends.
-    assert_eq!(written_in("resend_api_key"), ["config.rs", "mail/send.rs"]);
+    // Only one file sends to Resend and one asks it, only one puts an email into the table, and only the worker sends.
+    let knowing = ["config.rs", "mail/ask.rs", "mail/send.rs"];
+    assert_eq!(written_in("resend_api_key"), knowing);
+    assert!(!include_str!("ask.rs").contains(".post("));
     assert_eq!(written_in("insert into email "), ["mail/mod.rs"]);
     let sending = ["mail/mod.rs", "mail/send.rs", "worker.rs"];
     assert_eq!(written_in("send_due"), sending);
@@ -631,14 +658,20 @@ async fn to_players(kit: &Kit) -> Vec<Named> {
     kit.permit(41).await;
     let booking = booked(kit, "to_check", "Ramon Diaz", 3, &[&hour()]).await;
     sqlx::query(
-        "update booking set discount_kind = 'senior', discount_id_number = 'S-1', before_vat = 357.14, discount = 71.43,
-           vat = 0, total = 285.71 where id = $1",
+        "with b as (update booking set discount_kind = 'senior', discount_id_number = 'S-1', before_vat = 357.14,
+           discount = 71.43, vat = 0, total = 285.71 where id = $1 returning id)
+         update payment set amount_due = 285.71 from b where booking_id = b.id",
     )
     .bind(booking)
     .execute(&kit.admin)
     .await
     .expect("senior");
     approve(kit, booking).await;
+    sql(
+        kit,
+        "update payment set refunded_total = 50 where amount_due = 285.71",
+    )
+    .await;
     all.push(("yours-senior", last(kit).await));
     let id = approved_then_closed(kit, &hour()).await;
     all.push(("yours-too-late", id));

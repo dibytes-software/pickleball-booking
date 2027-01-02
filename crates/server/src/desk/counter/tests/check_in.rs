@@ -2,6 +2,7 @@
 
 use super::blocks::{area, block};
 use super::*;
+use crate::mail::testing::{Fake, Sent, files, minutes};
 
 const SEVEN: &[&str] = &["2027-03-03 19:00"];
 
@@ -432,6 +433,38 @@ async fn fr_26_no_card_after_goodwill(db: PgPool) {
         line,
         "Part of the price of Court 1, Wed 3 March 2027, 7 to 8 PM"
     );
+}
+
+/// The same example in the emails: the invoice is over ₱350.00, and the email says why it is not over ₱400.00.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_26_the_email_with_the_new_invoice_says_what_went_back(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    kit.permit(41).await;
+    kit.at("2027-03-03 18:52:00");
+    let ben = kit.sign_in("Ben").await;
+    let senior = Some(DiscountKind::Senior);
+    let code = booked(&kit, "confirmed", "Ramon", 1, SEVEN, senior).await;
+    files(&kit).await;
+    minutes(&kit, "2027-03-03 18:52", 0..1).await;
+    send_back(&kit, &ben, &code, "50.00").await;
+    let of_350 = ["312.50", "37.50", "350.00"];
+    pays_the_discount_back(&kit, &ben, &code, "114.29", "235.71", of_350).await;
+    files(&kit).await;
+    minutes(&kit, "2027-03-03 18:52", 0..1).await;
+
+    let sent = fake.sent();
+    let yours = |m: &&Sent| m.body["subject"] == "Court 1 is yours";
+    let texts: Vec<_> = sent
+        .iter()
+        .filter(yours)
+        .map(|m| m.body["text"].as_str().expect("text"))
+        .collect();
+    let [first, new] = texts.as_slice() else {
+        panic!("{texts:?}")
+    };
+    assert!(first.contains("Paid: ₱285.71") && !first.contains("Sent back"));
+    assert!(new.contains("Paid: ₱400.00\nSent back: ₱50.00"), "{new}");
 }
 
 /// The money for the closed hour went back as well. What is left is one hour with goodwill.

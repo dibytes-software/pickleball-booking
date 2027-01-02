@@ -2,6 +2,7 @@
 // usage: node ops/test/stand-ins.mjs [port, 8025]
 //
 // Resend    POST /emails               keeps the email and answers {"id"}, as Resend does; 409 for a used key with another email
+//           GET  /emails               refused, as for a key with "Sending access"
 //           GET  /outbox?to=<address>  the emails so far, oldest first, as they were sent: subject, html, text, attachments
 //           POST /down, POST /up       from now on every email is refused with 503, or taken again
 // Watcher   any  /watch/<name>[/fail]  keeps the signal
@@ -50,6 +51,7 @@ const answer = async (request) => {
   const to = url.searchParams.get('to')
   switch (`${request.method} ${url.pathname}`) {
     case 'POST /emails': return take(request)
+    case 'GET /emails': return [401, { name: 'restricted_api_key', message: 'This API key is restricted to only send emails' }]
     case 'GET /outbox': return [200, outbox.filter((mail) => !to || mail.to.includes(to))]
     case 'GET /signals': return [200, signals]
     case 'POST /down': down = true; return [200, 'OK']

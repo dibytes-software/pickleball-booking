@@ -3,12 +3,17 @@
 -- crates/server/src/testkit.sql, as the owner of the tables. Everything is invented: first names of the handbook with
 -- family names made of syllables. Every rule of the tables is on while it runs; the log is chained by its own trigger.
 -- "Now" is 5 PM today in Manila, the busiest moment. Tonight is full, 100 payments and 100 entries of To settle wait.
--- ponytail: files and screenshots have a few bytes instead of 25 and 200 KB, so this takes 0.6 GB and not 3 GB. No list
--- reads them; load a real copy when the time of a backup matters.
+-- Papers and payment pictures have 64 bytes, because no list reads them: 0.6 GB in a minute. With REAL_FILES=1 (start.sh) a
+-- paper has 34 KB, as crates/papers draws them, and a picture the 200 KB that are planned: 6.7 GB in two minutes.
+-- All have the same content, which makes nothing smaller: papers are stored as they are, and a picture is longer
+-- than what gzip looks back.
 set synchronous_commit = off;
 set work_mem = '128MB';
 set timezone = 'Asia/Manila';
 select setseed(0.5) as seed \gset
+create temp table filler as
+  select picture, substr(picture, 1, 34000) as paper, sha256(substr(picture, 1, 34000)) as paper_hash
+  from (select string_agg(sha512(n::text::bytea), ''::bytea order by n) as picture from generate_series(1, 1 + 3199 * :real_files) n) f;
 select (now() at time zone 'Asia/Manila')::date as today \gset
 select :'today'::date + time '17:00' as five_pm \gset
 
@@ -138,7 +143,7 @@ insert into payment (id, booking_id, method, reference_number, reference_key, am
       from generate_series(1, 257) n, generate_series(1, case when n = 257 then 760 when n > 192 then 64 else 63 end) run group by n) p) pieces
   where state not in ('held', 'ran_out');
 insert into screenshot (payment_id, mime, bytes)
-  select payment, 'image/webp', 'a payment picture' from sold where channel = 'online' and state not in ('held', 'ran_out') and reachable;
+  select payment, 'image/webp', picture from sold, filler where channel = 'online' and state not in ('held', 'ran_out') and reachable;
 insert into to_settle (id, booking_id, payment_id, why, amount, created_at, closed_at, closed_by, closed_how)
   select pg_temp.id('9', i), booking, payment, 'closed_court', total, decided_at + interval '1 minute',
     case when state = 'refunded' then decided_at + interval '1 day' end, case when state = 'refunded' then 1 end, case when state = 'refunded' then 'refund' end
@@ -180,7 +185,7 @@ insert into refund (id, payment_id, to_settle_id, credit_memo_id, amount, method
     (decided_at + interval '1 day')::date, 'The court was closed', decided_at + interval '1 day', 1
   from papers where state = 'refunded' order by i;
 insert into document_file (document_id, pdf, sha256, made_at)
-  select d.id, d.id::text::bytea, sha256(d.id::text::bytea), d.issued_at from sales_document d order by d.id;
+  select d.id, paper, paper_hash, d.issued_at from sales_document d, filler order by d.id;
 
 -- ---- emails and the log
 

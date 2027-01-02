@@ -3,6 +3,7 @@
 *.webp binary
 *.png binary
 *.pdf binary
+*.ttf binary
 # pinned byte for byte by the acceptance plan
 /forge/** -text
 /evals/** -text

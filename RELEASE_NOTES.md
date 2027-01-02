@@ -14,6 +14,10 @@ Everything that was left for later in the first versions is done now. Most of it
 - **The limits stay after a restart,** and so do locks after wrong sign-ins with an email that nobody has.
 - **Payments open faster at the desk.** Each screenshot is compared with the earlier ones when it arrives, and not each time you open it.
 - **There is room for 61 venues** instead of 10. It was tried out with 30. 9 can be added between two deploys.
+- **Names in other alphabets stand on invoices:** Chinese, Japanese, Korean, Arabic, Thai and many more, and emoji. A few rare letters still have no shape. The app then writes a warning into its log.
+- **The email with a new invoice says what was sent back,** so that the amounts add up.
+- **The desk says everything about a reused proof in one sentence,** with all earlier bookings in it. Under "Paper numbers" you can show all missing numbers, not only the first 50.
+- **"Download everything" holds no private links and no passwords any more.** If you ever load it somewhere else, each member of staff sets a new password there. With a storage of its own for downloads, large files no longer break off after 15 minutes: [RUNBOOK](docs/RUNBOOK.md), part 2, C.
 
 ## v1.3.0, not live yet
 

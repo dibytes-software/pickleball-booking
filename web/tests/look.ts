@@ -121,7 +121,7 @@ function faults({ colors, avoid, touch }: { colors: string[]; avoid: string[]; t
   // "Sat 6 Mar, 7 to 8 PM" and "5:12 PM". SC-3 itself writes "used on 3 Dec".
   const short = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec'
   const long = 'january|february|march|april|june|july|august|september|october|november|december'
-  never('a date not like Sat 6 Mar', `(?<!\\b(?:sun|mon|tue|wed|thu|fri|sat) |used on )\\b\\d{1,2} (?:${short})\\b|\\b\\d{1,2}(?:st|nd|rd|th)? (?:${long})\\b|\\b(?:${short}|${long}) \\d{1,2}\\b|\\d{4}-\\d\\d-\\d\\d|\\d{1,2}/\\d{1,2}/\\d{2,4}`)
+  never('a date not like Sat 6 Mar', `(?<!\\b(?:sun|mon|tue|wed|thu|fri|sat) |used on |(?:,| and) on )\\b\\d{1,2} (?:${short})\\b|\\b\\d{1,2}(?:st|nd|rd|th)? (?:${long})\\b|\\b(?:${short}|${long}) \\d{1,2}\\b|\\d{4}-\\d\\d-\\d\\d|\\d{1,2}/\\d{1,2}/\\d{2,4}`)
   never('a time not like 5:12 PM', '\\d ?(?:[ap]m\\b|[ap]\\.m\\.)|\\d ?[AP]M ?- ?\\d', 'g')
   if (!document.querySelector('[role=timer]')) never('a time without AM or PM', '\\b\\d{1,2}:\\d\\d\\b(?! [AP]M)')
   for (const [sign] of text.matchAll(/.{0,20}(?:[!–—]|\p{Extended_Pictographic}).{0,10}/gu)) say(`sign that we do not use in "${sign}"`)
