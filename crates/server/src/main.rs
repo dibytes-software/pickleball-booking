@@ -32,10 +32,10 @@ enum What {
         /// The login that owns the tables. Only this command uses it.
         #[arg(long, env, hide_env_values = true)]
         database_owner_url: String,
-        /// For how many venues there shall be room, the first one counted in. For more than 10 the database has to take
-        /// more connections first.
-        #[arg(long, env, default_value_t = 10)]
-        places: u16,
+        /// For how many venues there shall be room, the first one counted in. Without it, for as many as the database
+        /// has connections for: 30 with the 100 that PostgreSQL takes unless it is told otherwise.
+        #[arg(long, env)]
+        places: Option<u16>,
         /// The app's own login. Its password is taken from here.
         #[arg(long, env, hide_env_values = true)]
         database_url: String,
@@ -152,7 +152,11 @@ async fn asked_to_stop() {
     let _ = tokio::signal::ctrl_c().await;
 }
 
-async fn migrate(owner_url: &str, places: u16, app_url: &str) -> Result<(), Box<dyn Error>> {
+async fn migrate(
+    owner_url: &str,
+    places: Option<u16>,
+    app_url: &str,
+) -> Result<(), Box<dyn Error>> {
     let trouble = venues::migrate(owner_url, places).await?;
     let mut db = <sqlx::PgConnection as sqlx::Connection>::connect(owner_url).await?;
     let url = reqwest::Url::parse(app_url)?;

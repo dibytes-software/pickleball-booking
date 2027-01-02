@@ -11,6 +11,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::{block, held, hold_from, link, player, refusal};
+use crate::public::picture_line::{LARGE, ORDINARY, line_of};
 use crate::testkit::{As, Kit};
 
 const NINE: &[&str] = &["2027-03-03 21:00"];
@@ -250,14 +251,13 @@ async fn a_proof_does_not_wait_forever_for_its_turn(db: PgPool) {
     let ana = link(&held(&kit, 1, 2, NINE).await);
     let body = form("gcash", REFERENCE, &screenshot(ImageFormat::Png));
     let once = Uuid::now_v7();
-    // Somebody else's picture is open, and there is only one place.
-    let place = kit.app.players.pictures.clone().try_acquire_owned();
-    let place = place.expect("the only place");
-    assert!(kit.app.players.pictures.try_acquire().is_err());
+    // Four other pictures are open, and there are no more places.
+    let places = ORDINARY.try_acquire_many(4).expect("all places");
+    assert!(ORDINARY.try_acquire().is_err());
     let busy = send(&kit, &ana, once, body.clone()).await;
     assert_eq!(refusal(&busy), (503, "busy"));
     assert_eq!(kit.count("select count(*) from payment").await, 0);
-    drop(place);
+    drop(places);
     let (status, booking) = send(&kit, &ana, once, body).await;
     assert_eq!(status, StatusCode::OK, "{booking}");
     assert_eq!(booking["state"], "to_check");
@@ -317,13 +317,42 @@ async fn nfr_18_only_pictures_are_taken_and_each_is_made_anew(db: PgPool) {
     assert!(!holds(b"Exif") && !holds(b"GPS") && !holds(b"14.5547"));
 }
 
+/// Large files and many files from somewhere else do not hold up a screenshot.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_19_a_screenshot_does_not_wait_for_large_files_or_for_those_of_one_connection(
+    db: PgPool,
+) {
+    let kit = Kit::venue(db).await;
+    let ana = link(&held(&kit, 1, 2, NINE).await);
+    let _large = LARGE.try_acquire().expect("the only place for a large one");
+    let other = Some([198, 51, 100, 9].into());
+    let _other = line_of(other).lock_owned().await;
+    // Ana's own next one waits for the one before.
+    let hers = Some([203, 0, 113, 7].into());
+    let first = line_of(hers).lock_owned().await;
+    assert_eq!(refusal(&prove(&kit, &ana).await), (503, "busy"));
+    drop(first);
+    let mut file = Cursor::new(Vec::new());
+    let sheet = GrayImage::new(4_000, 3_300);
+    sheet
+        .write_to(&mut file, ImageFormat::Png)
+        .expect("a picture");
+    let large = form("gcash", REFERENCE, file.get_ref());
+    let busy = send(&kit, &ana, Uuid::now_v7(), large).await;
+    assert_eq!(
+        refusal(&busy),
+        (503, "busy"),
+        "a large one has no place left"
+    );
+    assert_eq!(prove(&kit, &ana).await.0, StatusCode::OK);
+}
+
 /// Opening a picture costs the most. A proof with a wrong field, or with a file that is no picture, takes no turn.
 #[sqlx::test(migrations = "../../migrations")]
 async fn a_proof_that_is_refused_anyway_does_not_take_a_turn(db: PgPool) {
     let kit = Kit::venue(db).await;
     let ana = link(&held(&kit, 1, 2, NINE).await);
-    let place = kit.app.players.pictures.clone().try_acquire_owned();
-    let _place = place.expect("the only place");
+    let _places = ORDINARY.try_acquire_many(4).expect("all places");
     let picture = screenshot(ImageFormat::Png);
     for (body, wrong) in [
         (form("gcash", "12", &picture), "reference_number"),

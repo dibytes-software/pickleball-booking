@@ -211,6 +211,48 @@ one_venue_comes_back_alone() {
   books booking "$out/books-after.tsv"
   diff "$out/books-before.tsv" "$out/books-after.tsv"
 }
+# Without PLACES there is room for as many venues as the database has connections for. An update is the tightest moment,
+# because two copies of the app run side by side. Here it takes 250, which is enough for 30.
+# All of them at the same moment.
+serves_all() { ask "select substr(address, 8) from other_venue" | xargs -P 30 -I{} curl -sSf --max-time 5 -o /dev/null -H 'host: {}' "http://localhost:$1/readyz"; }
+# What the drill below stumbled over: the connections, and the last troubles of both copies.
+why_not() {
+  ask "select count(*), usename, state, left(query, 60) from pg_stat_activity group by 2, 3, 4 order by 1 desc limit 15" || true
+  grep -hE 'WARN|ERROR' "$out/app.log" "$out/second.log" | tail -12 | cut -c1-300 || true
+}
+thirty_venues_fit() {
+  local n=0 round second now most=0 late=0
+  trap '[ $? = 0 ] || why_not' EXIT
+  ask "alter system set max_connections = 250"
+  docker restart "$(docker ps -q --filter ancestor=postgres:18)" > /dev/null
+  wait_for ask "select 1" > /dev/null 2>&1
+  for round in 1 2 3 4; do
+    env -u PLACES "$program" migrate > /dev/null
+    PLACES=30 start_again # a deploy makes the places and starts the app anew
+    for _ in $(seq 9); do
+      n=$((n + 1))
+      ask "select open_venue('http://v$n.localhost:$PORT')" > /dev/null # the last round has one place only
+    done
+  done
+  [ "$(ask 'select count(*) from other_venue')" = 29 ]
+  wait_for serves_all "$PORT" 2> /dev/null
+  env -u DATABASE_OWNER_URL PORT=$((PORT + 1)) "$program" serve > "$out/second.log" 2>&1 &
+  second=$!
+  wait_for serves_all $((PORT + 1)) 2> /dev/null
+  # Everybody visits every venue once a second, while each venue makes its first copies.
+  for _ in $(seq 60); do
+    serves_all "$PORT" || late=$((late + 1))
+    serves_all $((PORT + 1)) || late=$((late + 1))
+    now=$(ask "select count(*) from pg_stat_activity where usename = 'booking_app'")
+    [ "$now" -le "$most" ] || most=$now
+    sleep 1
+  done
+  echo "two copies of the app with 30 venues each: $most connections at most, $now at the end, $late times somebody waited too long"
+  kill $second
+  wait $second || true
+  ! grep -hm 3 'too many' "$out/app.log" "$out/second.log" || return 1
+  [ "$most" -le 242 ] && [ "$late" = 0 ] # 8 for each venue, and each copy of the app makes one dump at a time
+}
 
 check data_derived_reconciles_every_copy_agrees_with_the_database checks_agree
 check fr_62_everything_comes_from_the_storage_and_goes_on_when_broken_off download_comes_from_the_storage
@@ -224,6 +266,7 @@ check "nfr_10_a_changed_tax_archive_is_reported_and_kept data_derived_reconciles
 check data_derived_reconciles_a_damaged_copy_is_found damaged_copy_is_found
 check threat_database_attack_the_login_of_the_app_cannot_destroy_records login_of_the_app_is_weak
 check "fr_63_one_venue_comes_back_alone nfr_32_one_venue_comes_back_alone" one_venue_comes_back_alone
+check fr_64_thirty_venues_fit_while_an_update_runs thirty_venues_fit
 check watch_2_without_an_hourly_copy_there_is_no_signal no_copy_no_signal
 close_the_venue
 docker rm -f storage > /dev/null

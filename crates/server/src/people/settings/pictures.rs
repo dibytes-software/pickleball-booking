@@ -4,7 +4,7 @@
 use axum::body::Bytes;
 use axum::extract::multipart::{MultipartError, MultipartRejection};
 use axum::extract::{Multipart, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::{Extension, Json};
 use jiff_sqlx::ToSqlx;
 use serde_json::json;
@@ -16,6 +16,7 @@ use super::venue::wrong;
 use super::{Answer, Change};
 use crate::auth::Me;
 use crate::once::Once;
+use crate::people::access::client_address;
 use crate::public::made_anew;
 use crate::{App, Problem};
 
@@ -30,6 +31,7 @@ const USES: [(&str, usize); 3] = [
 pub async fn add(
     State(app): State<App>,
     Extension(me): Extension<Me>,
+    headers: HeaderMap,
     once: Once,
     form: Result<Multipart, MultipartRejection>,
 ) -> Answer {
@@ -39,7 +41,7 @@ pub async fn add(
         *largest.ok_or_else(|| wrong("use", "Choose photo, certificate or account"))?;
     let same = json!({"use": picture_use, "picture": Sha256::digest(&bytes).to_vec()});
     let take = move |bytes: &[u8]| pictures::take_photo(bytes, largest);
-    let new = made_anew(&app, bytes, take).await?;
+    let new = made_anew(client_address(&app, &headers), bytes, take).await?;
     let new = new.map_err(|fix| wrong("picture", fix.to_string()))?;
 
     let (mut change, done) = Change::begin(&app, &me, once, &same).await?;

@@ -19,8 +19,8 @@ use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use futures_util::future::join_all;
-use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{PgExecutor, PgPool};
 use tokio::sync::watch;
 use tokio::task::{JoinHandle, JoinSet};
 use tower::ServiceExt;
@@ -58,21 +58,41 @@ pub async fn open(settings: Settings, clock: Clock) -> Result<Vec<App>, Failed> 
     let first = PgPoolOptions::new().max_connections(1);
     let first = first.connect_with(login.clone()).await?;
     let list = others(&first).await?;
+    let share = at_once(connections(&first).await?, all(&first).await?);
     first.close().await;
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()?;
-    let most = connections(1 + list.len());
-    let pool = PgPoolOptions::new().max_connections(most);
-    let mut apps = vec![App {
+    let pool = PgPoolOptions::new().max_connections(share);
+    let first = App {
         clock,
         ..App::new(pool.connect_lazy_with(login), settings, http)
-    }];
-    for (database, address) in &list {
-        apps.push(beside(&apps[0], database, address, most));
-    }
-    access::check_settings(&apps[0]).await?;
-    let checks = apps[1..].iter().map(|app| async move {
+    };
+    access::check_settings(&first).await?;
+    Ok(with_others(&[first], &list).await)
+}
+
+/// The first venue and the ones on this list. Those that are open already stay as they are, with their connections and
+/// what their limits have counted. Opened anew beside the ones of before, all of them would need twice as many
+/// connections for a while.
+async fn with_others(open: &[App], list: &[(String, String)]) -> Vec<App> {
+    let is = |app: &App, (database, address): &(String, String)| {
+        *app.name == **database && app.settings.public_url == *address
+    };
+    // Not with what it knew of the others, or one that has left would never be closed.
+    let alone = |app: &App| App {
+        venues: [].into(),
+        ..app.clone()
+    };
+    let venue = |venue: &(String, String)| match open.iter().find(|app| is(app, venue)) {
+        Some(app) => alone(app),
+        None => beside(&open[0], &venue.0, &venue.1),
+    };
+    let apps: Vec<App> = std::iter::once(alone(&open[0]))
+        .chain(list.iter().map(venue))
+        .collect();
+    let new = (apps.iter().skip(1)).filter(|app| !open.iter().any(|old| old.name == app.name));
+    let checks = new.map(|app| async move {
         // Trouble at one venue must not keep the others closed. Its own pages and jobs go on saying that it is broken.
         let checked = tokio::time::timeout(PATIENCE, access::check_settings(app)).await;
         if !matches!(checked, Ok(Ok(()))) {
@@ -83,7 +103,7 @@ pub async fn open(settings: Settings, clock: Clock) -> Result<Vec<App>, Failed> 
         }
     });
     join_all(checks).await;
-    Ok(together(apps))
+    together(apps)
 }
 
 /// Database and address of every venue but the first.
@@ -94,10 +114,17 @@ async fn others(first: &PgPool) -> sqlx::Result<Vec<(String, String)>> {
     Ok(list.into_iter().map(|v| (v.database, v.address)).collect())
 }
 
-/// Another venue of the same installation, with connections of its own.
-fn beside(first: &App, database: &str, address: &str, most: u32) -> App {
+/// How many venues there are, with the places where one can still be added before the next start.
+async fn all(first: &PgPool) -> sqlx::Result<i64> {
+    let all = "select 1 + (select count(*) from other_venue) + (select count(*) from venue_place)";
+    sqlx::query_scalar(all).fetch_one(first).await
+}
+
+/// Another venue of the same installation, with as many connections of its own as the first may have.
+fn beside(first: &App, database: &str, address: &str) -> App {
+    let share = first.db.options().get_max_connections();
+    let pool = PgPoolOptions::new().max_connections(share);
     let login = first.db.connect_options().as_ref().clone();
-    let pool = PgPoolOptions::new().max_connections(most);
     let settings = Settings {
         public_url: address.to_owned(),
         ..(*first.settings).clone()
@@ -114,13 +141,13 @@ fn beside(first: &App, database: &str, address: &str, most: u32) -> App {
 }
 
 /// Serves every venue and does its work, until `stop` turns true. A venue that is added is there within seconds, and one
-/// that has left is gone, without a restart: all of them are opened anew and take over, as at an update. Meanwhile the
-/// ones of before finish what they are doing.
+/// that has left is gone, without a restart. The jobs of all of them start anew, and those of before finish what they are
+/// doing, as at an update.
 pub async fn run(
     settings: Settings,
     mut stop: watch::Receiver<bool>,
 ) -> Result<(Router, JoinHandle<()>), Failed> {
-    let mut apps = open(settings.clone(), Clock::default()).await?;
+    let mut apps = open(settings, Clock::default()).await?;
     let (show, shown) = watch::channel(sites(&apps));
     let (mut end, ended) = watch::channel(false);
     let mut jobs = worker::start(&apps, &ended);
@@ -136,17 +163,11 @@ pub async fn run(
                 list = list => list,
             };
             // While the database is away nothing changes. /readyz says that it is.
-            if list.is_err() || list.is_ok_and(|list| same(&apps, &list)) {
+            let Ok(list) = list else { continue };
+            if same(&apps, &list) {
                 continue;
             }
-            let next = open(settings.clone(), apps[0].clock.clone()).await;
-            let next = match next.map_err(|e| e.to_string()) {
-                Ok(next) => next,
-                Err(why) => {
-                    tracing::error!(why, "the list of venues has changed, and they do not open");
-                    continue;
-                }
-            };
+            let next = with_others(&apps, &list).await;
             tracing::info!(venues = next.len(), "the list of venues has changed");
             let (next_end, ended) = watch::channel(false);
             let next_jobs = worker::start(&next, &ended);
@@ -170,11 +191,26 @@ fn same(apps: &[App], list: &[(String, String)]) -> bool {
             .map(|(database, address)| (&**database, &**address)))
 }
 
-/// How many connections each venue may use at once, so that a busy one leaves enough for the others. PostgreSQL takes
-/// 100, and during an update two copies of the app run side by side.
-/// ponytail: fits for 10 venues, as many as `migrate` makes room for. For more, raise max_connections in PostgreSQL.
-fn connections(venues: usize) -> u32 {
-    u32::try_from(40 / venues).unwrap_or(0).clamp(4, 20)
+/// How many connections PostgreSQL takes, without some for itself, for `migrate`, for the one `pg_dump` that makes a copy,
+/// and for a person who looks at it.
+async fn connections(db: impl PgExecutor<'_>) -> sqlx::Result<i64> {
+    let most = r#"select current_setting('max_connections')::bigint - 10 as "n!""#;
+    sqlx::query_scalar(most).fetch_one(db).await
+}
+
+/// The fewest connections that a venue works well with.
+const FEWEST: i64 = 4;
+
+/// How many of them each venue may use at once, so that all of them together never ask for more than there are. Half is for
+/// a second copy of the app, which runs beside the first during an update.
+fn at_once(connections: i64, venues: i64) -> u32 {
+    let share = (connections / 2 / venues).clamp(FEWEST, 20);
+    u32::try_from(share).unwrap_or(1)
+}
+
+/// For so many venues there is room.
+fn room(connections: i64) -> i64 {
+    connections / 2 / FEWEST
 }
 
 /// Each of them knows all of them.

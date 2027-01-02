@@ -1,7 +1,6 @@
 //! Proof arrives: "When proof arrives" in requirements.md.
 
 use std::collections::BTreeMap;
-use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::extract::multipart::{MultipartError, MultipartRejection};
@@ -9,6 +8,7 @@ use axum::extract::{Multipart, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::{Extension, Json};
 use jiff::Timestamp;
+use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
 use pictures::{Picture, PictureError};
 use rules::input::{self, Keyed};
@@ -18,24 +18,19 @@ use sqlx::PgConnection;
 use uuid::Uuid;
 
 use super::booking::player_booking;
-use super::hold::{Person, refuse_too_many_hours, take_turns};
+use super::hold::{Limit, Who, full, take_turns};
+use super::picture_line::made_anew;
 use crate::activity::{self, By, Entry};
 use crate::auth::{self, Linked};
-use crate::desk::payments::settle;
+use crate::desk::payments::{compare_picture, settle};
 use crate::error::check;
 use crate::mail::{self, Letter};
 use crate::once::Once;
-use crate::people::access::client_address;
+use crate::people::access::{Source, client_address};
 use crate::{App, Problem, bookings};
 
 /// The largest picture and a little for the other fields.
 pub const MAX_BODY: usize = pictures::MAX_BYTES + 64 * 1024;
-
-/// How long a proof waits for its turn to have the picture opened. A screenshot takes 0.7 seconds and the slowest file
-/// about 4, so the ten proofs that one connection may send at once are over before anybody else is turned away. The page
-/// waits 120 seconds, and the upload is part of that.
-/// ponytail: one line for everybody, a place in it for each connection if several of them ever block it together.
-const LONGEST_WAIT: Duration = Duration::from_secs(if cfg!(test) { 5 } else { 45 });
 
 /// The form as it was sent.
 #[derive(Default)]
@@ -58,9 +53,19 @@ struct Held {
     state: String,
     court: i32,
     starts_at: Timestamp,
+    hours: i64,
     hold_ends_at: Timestamp,
     total: Money,
     email: Option<String>,
+}
+
+#[derive(PartialEq, Eq)]
+enum Court {
+    /// The proof came in time.
+    Kept,
+    /// It came late, and the hours were still free.
+    TakenAgain,
+    Gone,
 }
 
 pub async fn send(
@@ -71,35 +76,41 @@ pub async fn send(
     form: Result<Multipart, MultipartRejection>,
 ) -> Result<Json<Value>, Problem> {
     let form = read(form.map_err(|_| unreadable())?).await?;
-    let proof = checked(&app, form).await?;
+    let proof = checked(client_address(&app, &headers), form).await?;
     // Two late proofs for the same hour would otherwise each lock their own booking and then wait for the other's.
     bookings::sweep(&app).await?;
-    let connection = client_address(&app, &headers);
     let mut tx = app.db.begin().await?;
-    let person = person(&mut tx, id).await?;
-    take_turns(&mut tx, &person, connection).await?;
+    let body = json!({"method": proof.method, "reference_number": proof.reference.value,
+        "picture": auth::as_text(&proof.picture.sha256)});
+    if let Some(answer) = once.before(&mut tx, app.clock.now(), &body).await? {
+        return Ok(Json(answer));
+    }
+    let (who, day) = who(&app, &headers, &mut tx, id).await?;
+    take_turns(&mut tx, &who, day).await?;
     let held = lock(&mut tx, id).await?;
     // The clock counts from here, because someone else may have had the booking until now.
     let now = app.clock.now();
-    let body = json!({"method": proof.method, "reference_number": proof.reference.value,
-        "picture": auth::as_text(&proof.picture.sha256)});
-    if let Some(answer) = once.before(&mut tx, now, &body).await? {
-        return Ok(Json(answer));
-    }
     if !matches!(held.state.as_str(), "held" | "ran_out") {
         let message = "We already have your proof for this booking.";
         return Err(Problem::conflict("already_sent", message));
     }
-    let taken_again = keeps_court(&mut tx, now, &held).await?;
-    if let Some(hours @ 1..) = taken_again {
-        // Like a new hold. Otherwise a hold that ran out would be a way around the limit.
-        refuse_too_many_hours(&app, &mut tx, now, &person, connection, hours).await?;
-        app.players
-            .holds
-            .add(connection, id, rules::hold_ends_at(now));
+    let mut court = keeps_court(&mut tx, now, &held).await?;
+    if court != Court::Kept {
+        // Like a new hold. Otherwise a hold that ran out would be a way around the limits.
+        let full = full(&app, &mut tx, now, &who, day, held.hours).await?;
+        if full.contains(&Limit::Connection) {
+            return Err(Limit::Connection.refusal());
+        }
+        who.answers_for(&mut tx, id).await?;
+        if !full.is_empty() {
+            // A stranger can use up the hours of a person or of a day. She may have paid, so her money has to come on
+            // the list "To settle", and the desk finds her a time.
+            bookings::free_hours(&mut tx, id).await?;
+            court = Court::Gone;
+        }
     }
-    let has_court = taken_again.is_some();
-    save(&mut tx, now, &held, &proof, has_court).await?;
+    let has_court = court != Court::Gone;
+    let payment = save(&mut tx, now, &held, &proof, has_court).await?;
     tell(&mut tx, now, &held, has_court).await?;
     let answer = player_booking(&mut tx, now, id).await?;
     let entry = Entry {
@@ -115,25 +126,40 @@ pub async fn send(
     activity::write(&mut tx, now, entry).await?;
     let answer = once.after(&mut tx, &answer).await?;
     tx.commit().await?;
+    // Only now, so that of two proofs at the same moment the second always sees the first, and nobody waits for a lock
+    // meanwhile. If it does not work out, the desk compares when it opens the payment.
+    let compared = async {
+        let mut db = app.db.acquire().await?;
+        compare_picture(&app, &mut db, payment).await
+    };
+    if let Err(why) = compared.await {
+        tracing::warn!(%why, "the picture of a payment is not compared yet");
+    }
     Ok(Json(answer))
 }
 
-async fn person(db: &mut PgConnection, id: Uuid) -> sqlx::Result<Person> {
+/// Whom the limits count, and the day of play.
+async fn who(
+    app: &App,
+    headers: &HeaderMap,
+    db: &mut PgConnection,
+    id: Uuid,
+) -> sqlx::Result<(Who, Date)> {
     let row = sqlx::query!(
-        "select email_key, mobile_key from booking where id = $1",
+        "select email_key, mobile_key, play_day from booking where id = $1",
         id
     )
     .fetch_one(db)
     .await?;
-    Ok((
-        row.email_key.unwrap_or_default(),
-        row.mobile_key.unwrap_or_default(),
-    ))
+    let who = Who::new(app, headers, row.email_key, row.mobile_key);
+    Ok((who, row.play_day.to_jiff()))
 }
 
 async fn lock(db: &mut PgConnection, id: Uuid) -> Result<Held, Problem> {
     let row = sqlx::query!(
-        "select state, court_id, starts_at, hold_ends_at, total, email from booking where id = $1 for update",
+        r#"select state, court_id, starts_at, hold_ends_at, total, email,
+             (select count(*) from booking_line l where l.booking_id = b.id) as "hours!"
+           from booking b where id = $1 for update"#,
         id
     )
     .fetch_optional(db)
@@ -145,6 +171,7 @@ async fn lock(db: &mut PgConnection, id: Uuid) -> Result<Held, Problem> {
         state: row.state,
         court: row.court_id,
         starts_at,
+        hours: row.hours,
         // Only sales at the counter have none, and those never take proof.
         hold_ends_at: row.hold_ends_at.map_or(starts_at, |t| t.to_jiff()),
         total: row.total,
@@ -199,7 +226,7 @@ async fn read(mut form: Multipart) -> Result<Form, Problem> {
     Ok(read)
 }
 
-async fn checked(app: &App, form: Form) -> Result<Proof, Problem> {
+async fn checked(connection: Source, form: Form) -> Result<Proof, Problem> {
     let mut wrong = BTreeMap::new();
     let method: Option<PaymentMethod> = form.method.parse().ok();
     let method = method.filter(|m| *m != PaymentMethod::Cash);
@@ -214,7 +241,7 @@ async fn checked(app: &App, form: Form) -> Result<Proof, Problem> {
     if !wrong.is_empty() {
         return Err(Problem::fields(wrong));
     }
-    let picture = made_anew(app, form.picture, pictures::take).await?;
+    let picture = made_anew(connection, form.picture, pictures::take).await?;
     let picture = check(&mut wrong, "picture", picture);
     match (method, reference, picture) {
         (Some(method), Some(reference), Some(picture)) => Ok(Proof {
@@ -226,45 +253,16 @@ async fn checked(app: &App, form: Form) -> Result<Proof, Problem> {
     }
 }
 
-/// Opens the picture and saves it as a new one, away from the threads that answer requests and one at a time. Who waits
-/// too long is asked to send it again. Nothing is written until then, so the same Idempotency-Key still works.
-/// Every picture that is sent to the app goes through here, also those of the settings.
-pub async fn made_anew(
-    app: &App,
-    bytes: Bytes,
-    take: impl FnOnce(&[u8]) -> Result<Picture, PictureError> + Send + 'static,
-) -> Result<Result<Picture, PictureError>, Problem> {
-    let turn = app.players.pictures.clone().acquire_owned();
-    let turn = tokio::time::timeout(LONGEST_WAIT, turn).await;
-    let turn = turn.map_err(|_| {
-        let message =
-            "Many players are sending proof right now. Please send yours again in a moment.";
-        Problem::new(StatusCode::SERVICE_UNAVAILABLE, "busy", message)
-    })?;
-    let turn = turn.map_err(|_| Problem::broken("pictures"))?;
-    let work = tokio::task::spawn_blocking(move || {
-        let picture = take(&bytes);
-        drop(turn);
-        picture
-    });
-    work.await.map_err(|_| Problem::broken("picture"))
-}
-
-/// In time: the hours stay hers. Late: she gets them back if nobody has them and play has not started. Says how many
-/// were taken again, which is 0 in time. `None`: she has no court.
-async fn keeps_court(
-    db: &mut PgConnection,
-    now: Timestamp,
-    held: &Held,
-) -> sqlx::Result<Option<usize>> {
+/// In time: the hours stay hers. Late: she gets them back if nobody has them and play has not started.
+async fn keeps_court(db: &mut PgConnection, now: Timestamp, held: &Held) -> sqlx::Result<Court> {
     // A hold that was ended has lost its hours, whatever its time says: a block ends it early.
     let ends_at = if held.state == "held" {
         held.hold_ends_at
     } else {
         held.hold_ends_at.min(now)
     };
-    let taken_again = match rules::proof_timing(now, ends_at, held.starts_at) {
-        ProofTiming::InTime => Some(0),
+    let kept = match rules::proof_timing(now, ends_at, held.starts_at) {
+        ProofTiming::InTime => Court::Kept,
         ProofTiming::Late => {
             let hours = sqlx::query_scalar!(
                 "select starts_at from booking_line where booking_id = $1 order by 1",
@@ -276,25 +274,28 @@ async fn keeps_court(
             // They are still hers if the hold ended while the proof waited for its turn.
             bookings::free_hours(db, held.id).await?;
             let court = Some(held.court);
-            let taken = bookings::take_hours(db, held.id, court, &hours).await?;
-            taken.map(|_| hours.len())
+            match bookings::take_hours(db, held.id, court, &hours).await? {
+                Some(_) => Court::TakenAgain,
+                None => Court::Gone,
+            }
         }
-        ProofTiming::PlayStarted => None,
+        ProofTiming::PlayStarted => Court::Gone,
     };
-    if taken_again.is_none() {
+    if kept == Court::Gone {
         bookings::free_hours(db, held.id).await?;
     }
-    Ok(taken_again)
+    Ok(kept)
 }
 
-/// The new state, the payment with its picture, and without a court the entry on the "To settle" list.
+/// The new state, the payment with its picture, and without a court the entry on the "To settle" list. Answers the
+/// number of the payment.
 async fn save(
     db: &mut PgConnection,
     now: Timestamp,
     held: &Held,
     proof: &Proof,
     has_court: bool,
-) -> sqlx::Result<()> {
+) -> sqlx::Result<Uuid> {
     sqlx::query!(
         "update booking set state = $2, proof_at = $3, closed_by_venue = closed_by_venue and not $4 where id = $1",
         held.id,
@@ -334,5 +335,5 @@ async fn save(
     if !has_court {
         settle::add(db, now, held.id, payment, "slot_gone", held.total).await?;
     }
-    Ok(())
+    Ok(payment)
 }

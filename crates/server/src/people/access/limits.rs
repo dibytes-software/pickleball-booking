@@ -2,11 +2,9 @@
 //! it only in memory: internet addresses are never written down.
 
 use std::collections::HashMap;
-use std::hash::{BuildHasher, Hash};
 use std::net::{IpAddr, Ipv6Addr};
 use std::num::NonZeroU32;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use axum::http::{HeaderMap, Method};
@@ -21,19 +19,16 @@ use crate::clock::Clock;
 
 use crate::{App, Problem};
 
-/// The app's clock for governor, so that tests can let time pass. It never goes back, because governor would refuse
-/// everybody until the old time is reached again.
-// ponytail: after a jump ahead that is taken back, addresses get one more full share and then wait for the rest of
-// the jump. Clocks of hosts are moved in small steps; if it ever happens, a restart ends it.
+/// The app's clock for governor, so that tests can let time pass. Not the time of day: if the host sets that back,
+/// governor would refuse everybody until the old time is reached again.
 #[derive(Clone)]
-struct Ticks(Clock, Arc<AtomicU64>);
+struct Ticks(Clock);
 
 impl governor::clock::Clock for Ticks {
     type Instant = Duration;
 
     fn now(&self) -> Duration {
-        let now = self.0.now().as_millisecond().unsigned_abs();
-        Duration::from_millis(self.1.fetch_max(now, Ordering::Relaxed).max(now))
+        self.0.running()
     }
 }
 
@@ -46,34 +41,25 @@ pub struct Limits {
     holds: Limiter,
     proofs: Limiter,
     others: Limiter,
-    /// Emails that nobody here has, by their hash. They lock like known ones; otherwise the lock would tell who
-    /// works here.
-    pub strangers: Tries<Vec<u8>>,
     /// Codes and old passwords typed with a session or a link, by the number of the person. Counted apart from
     /// signing in: whoever knows the owner's email can lock that, and must not stop the owner at work.
-    pub inside: Tries<i32>,
+    pub inside: Tries,
 }
 
 const MINUTE: Duration = Duration::from_secs(60);
-// ponytail: after this many unknown emails, and after a restart, their count starts anew, and that of staff does not.
-// And only the lock of a real person ends early, by a reset link. Someone who watches for that could learn which
-// emails exist, but never open an account; count strangers in the database if that ever matters.
-const MOST: usize = 50_000;
 
-/// Wrong tries: the fifth locks for 15 minutes.
-pub struct Tries<K>(Mutex<HashMap<K, (i16, Timestamp)>>);
+/// Wrong tries of the people who work here: the fifth locks for 15 minutes.
+#[derive(Default)]
+pub struct Tries(Mutex<HashMap<i32, (i16, Timestamp)>>);
 
-impl<K: Eq + Hash> Tries<K> {
-    fn all(&self) -> MutexGuard<'_, HashMap<K, (i16, Timestamp)>> {
+impl Tries {
+    fn all(&self) -> MutexGuard<'_, HashMap<i32, (i16, Timestamp)>> {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Counts a try before anything is compared. Answers how many there are now, or "locked".
-    pub fn take(&self, who: K, now: Timestamp) -> Result<i16, Problem> {
+    pub fn take(&self, who: i32, now: Timestamp) -> Result<i16, Problem> {
         let mut all = self.all();
-        if all.len() >= MOST {
-            all.clear();
-        }
         let (tries, last) = all.entry(who).or_insert((0, now));
         let full = *tries >= WRONG_PASSWORDS;
         let locked_until = full.then(|| *last + LOCKED_FOR);
@@ -85,26 +71,14 @@ impl<K: Eq + Hash> Tries<K> {
     }
 
     /// The try was not wrong.
-    pub fn give_back(&self, who: &K) {
+    pub fn give_back(&self, who: &i32) {
         if let Some((tries, _)) = self.all().get_mut(who) {
             *tries = (*tries - 1).max(0);
         }
     }
 
-    /// Somebody signed in, so that one count began anew. The same has to happen to unknown emails now and then, or
-    /// only those of people who work here would ever do it. So each unknown email follows one person, by a hash that
-    /// is different after each start: nobody outside can work out whom. A lock stays, because behind one nobody
-    /// could have signed in.
-    pub fn follow(&self, place: u64, people: u64) {
-        let mut all = self.all();
-        let hasher = all.hasher().clone();
-        all.retain(|who, (tries, _)| {
-            *tries >= WRONG_PASSWORDS || hasher.hash_one(who) % people.max(1) != place
-        });
-    }
-
     /// Everything was right: the count starts anew.
-    pub fn forget(&self, who: &K) {
+    pub fn forget(&self, who: &i32) {
         self.all().remove(who);
     }
 }
@@ -112,7 +86,7 @@ impl<K: Eq + Hash> Tries<K> {
 impl Limits {
     /// `times` raises every limit: 1 on the live site.
     pub fn new(clock: &Clock, times: u32) -> Self {
-        let ticks = Ticks(clock.clone(), Arc::default());
+        let ticks = Ticks(clock.clone());
         let limiter = |count: u32, within: Duration| {
             let count = NonZeroU32::new(count.saturating_mul(times)).unwrap_or(NonZeroU32::MIN);
             let quota = Quota::with_period(within / count.get()).expect("longer than nothing");
@@ -124,8 +98,7 @@ impl Limits {
             holds: limiter(10, 10 * MINUTE),
             proofs: limiter(10, 10 * MINUTE),
             others: limiter(600, MINUTE),
-            strangers: Tries(Mutex::default()),
-            inside: Tries(Mutex::default()),
+            inside: Tries::default(),
         }
     }
 

@@ -8,7 +8,7 @@ use sqlx::PgPool;
 use totp_rs::Totp;
 use uuid::Uuid;
 
-use super::{Limits, check_settings, codes, first_owner, passwords};
+use super::{Limits, check_settings, codes, first_owner, passwords, strangers};
 use crate::auth;
 use crate::config::Settings;
 use crate::testkit::{As, Kit};
@@ -479,37 +479,78 @@ async fn threat_guess_password_a_common_one_is_refused_by_the_server(db: PgPool)
 async fn threat_guess_password_the_lock_does_not_tell_who_works_here(db: PgPool) {
     let (kit, _) = staffed(db).await;
     let wrong = "wrong wrong wrong";
-    let stranger = |n: usize| {
-        let who = auth::hash(&format!("nobody{n}@example.com"));
-        let tries = kit.app.limits.strangers.take(who, kit.app.clock.now());
-        tries.ok()
+    let stranger = async |n: usize| {
+        let email = format!("nobody{n}@example.com");
+        let tries = strangers::take_try(&kit.app, &email, kit.app.clock.now());
+        tries.await.ok()
     };
     for _ in 0..4 {
         for email in ["ben@example.com", "mia@example.com"] {
             assert_eq!(sign_in(&kit, email, wrong, "").await.0, WHO);
         }
         for n in 0..200 {
-            stranger(n);
+            stranger(n).await;
         }
     }
     // Half of the strangers are locked already.
     for n in 100..200 {
-        assert_eq!(stranger(n), Some(5));
+        assert_eq!(stranger(n).await, Some(5));
     }
+    // Behind a lock nothing is written, as with Mia: a disk that has to write answers later.
+    let rows = "select string_agg(concat(ctid, xmax), ' ' order by who) from unknown_sign_in";
+    let rows = async || sqlx::query_scalar(rows).fetch_one(&kit.admin).await;
+    let before: String = rows().await.expect("rows");
+    assert_eq!(stranger(150).await, None);
+    assert_eq!(rows().await.ok(), Some(before));
     kit.at("2027-03-01 09:05:00");
     ben(&kit).await;
     assert_eq!(sign_in(&kit, "ben@example.com", wrong, "").await.0, WHO);
     let mia = sign_in(&kit, "mia@example.com", wrong, "").await.0;
     assert_eq!(mia, LOCKED, "she has not signed in");
-    let tries: Vec<_> = (0..100).filter_map(stranger).collect();
+    let mut tries = Vec::new();
+    for n in 0..100 {
+        tries.extend(stranger(n).await);
+    }
     let like = |count: i16| tries.iter().filter(|tries| **tries == count).count();
     assert!(like(1) > 0, "nobody begins anew like Ben");
     assert!(like(5) > 0, "nobody is locked like Mia");
     assert_eq!(like(1) + like(5), 100);
-    assert!(
-        (100..200).all(|n| stranger(n).is_none()),
-        "no lock ends early, because Ben could not have signed in either"
-    );
+    let mut open = 0;
+    for n in 100..200 {
+        open += i32::from(stranger(n).await.is_some());
+    }
+    assert_eq!(open, 0, "Ben could not have signed in behind a lock either");
+
+    // A new password by link opens Mia's lock, and those of the strangers that are like her.
+    forgot(&kit, "mia@example.com").await;
+    let link = mailed(&kit, "mia@example.com").await;
+    let (status, _) = with_link(&kit, Method::POST, &link, json!({"password": NEW})).await;
+    assert_eq!(status, OK);
+    for n in 100..200 {
+        open += i32::from(stranger(n).await.is_some());
+    }
+    assert!((1..100).contains(&open), "{open} locks ended with hers");
+}
+
+/// Both forget old tries after a day. Nothing about a stranger is kept longer, and the email is never written down.
+#[sqlx::test(migrations = "../../migrations")]
+async fn threat_guess_password_old_tries_are_forgotten_for_everybody(db: PgPool) {
+    let (kit, _) = staffed(db).await;
+    let wrong = &Uuid::new_v4().to_string();
+    let both = ["ben@example.com", "nobody@example.com"];
+    for _ in 0..4 {
+        for email in both {
+            assert_eq!(sign_in(&kit, email, wrong, "").await.0, WHO);
+        }
+    }
+    kit.at("2027-03-02 09:00:00");
+    for email in both {
+        for expected in [WHO, WHO, WHO, WHO, LOCKED] {
+            assert_eq!(sign_in(&kit, email, wrong, "").await.0, expected, "{email}");
+        }
+    }
+    let kept = "select count(*) from unknown_sign_in where length(who) = 32";
+    assert_eq!(kit.count(kept).await, 1);
 }
 
 #[sqlx::test(migrations = "../../migrations")]

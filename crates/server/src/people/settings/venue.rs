@@ -219,9 +219,7 @@ pub async fn put_court(
     }
     let now = change.now;
     let db: &mut PgConnection = &mut change.tx;
-    // Waits for everyone who is taking an hour on this court right now.
-    // ponytail: someone who read the list of courts a moment before can still get an hour. Read it again after
-    // taking the hours, in bookings::take_hours, if that ever happens.
+    // Waits for everyone who is taking an hour on this court right now, and they for this (bookings::take_hours).
     let old = sqlx::query_as!(
         Court,
         "select id, name, active from court where id = $1 for update",

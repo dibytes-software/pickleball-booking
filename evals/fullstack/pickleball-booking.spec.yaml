@@ -156,7 +156,7 @@ acceptance:
       traces: "GV-21,FR-2"
       gate: true
     - id: GV-22
-      assert: "Unpaid holds: Ana has 2 unpaid holds → a third with the same email, typed as \"ANA@example.com\", is refused, and so is one with the same mobile number typed with spaces. After one runs out or gets proof → accepted. A seventh unpaid hold from one internet connection → refused."
+      assert: "Unpaid holds: Ana has 2 unpaid holds → a third with the same email, typed as \"ANA@example.com\", is refused, and so is one with the same mobile number typed with spaces. After one runs out or gets proof → accepted. A seventh unpaid hold from one internet connection → refused. 63 of the 85 court hours of a day wait for money or for a clerk → one more is refused, whoever asks."
       weight: 2
       traces: "GV-22,FR-8"
       gate: true

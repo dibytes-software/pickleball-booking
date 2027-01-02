@@ -6,14 +6,14 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use jiff::Timestamp;
+use jiff::{SignedDuration, Timestamp};
 use jiff_sqlx::ToSqlx;
 use rules::{LOCKED_FOR, SESSION_LASTS, WRONG_PASSWORDS, input};
 use serde::{Deserialize, Serialize};
 use sqlx::{PgExecutor, PgPool};
 
 use super::codes::{self, Code};
-use super::passwords;
+use super::{passwords, strangers};
 use crate::activity::{self, By, Entry};
 use crate::auth::{self, COOKIE, Me};
 use crate::once::Once;
@@ -64,17 +64,22 @@ pub fn wrong_or_locked(tries: i16, wrong: Problem) -> Problem {
     }
 }
 
+/// After so long without another one, wrong tries are forgotten. Longer would protect nobody, because a lock ends after
+/// 15 minutes, and a flood of made-up emails would fill the database.
+pub const TRIES_LAST: SignedDuration = SignedDuration::from_hours(24);
+
 /// Counts a try before anything is compared, so that many at the same moment do not slip through together.
 /// Answers how many there are now, or "locked" without looking at what was typed.
 async fn take_try(db: &PgPool, staff: i32, now: Timestamp) -> Result<i16, Problem> {
     sqlx::query_scalar!(
         "update staff set last_wrong_at = $3,
-           wrong_tries = case when wrong_tries >= $2 then 1 else wrong_tries + 1 end
+           wrong_tries = case when wrong_tries >= $2 or last_wrong_at <= $5 then 1 else wrong_tries + 1 end
          where id = $1 and (wrong_tries < $2 or last_wrong_at <= $4) returning wrong_tries",
         staff,
         WRONG_PASSWORDS,
         now.to_sqlx(),
         (now - LOCKED_FOR).to_sqlx(),
+        (now - TRIES_LAST).to_sqlx(),
     )
     .fetch_optional(db)
     .await?
@@ -110,10 +115,8 @@ pub async fn sign_in(
     let tries = match &person {
         Some(person) => take_try(&app.db, person.id, now).await?,
         None => {
-            // Asks the database as often as for someone who works here. Nobody has the number 0.
-            let _ = take_try(&app.db, 0, now).await;
             let typed = email.as_deref().unwrap_or(&form.email);
-            app.limits.strangers.take(auth::hash(typed), now)?
+            strangers::take_try(&app, typed, now).await?
         }
     };
     // An unknown email, a wrong password and a switched-off account take the same time and look the same.
@@ -198,16 +201,8 @@ async fn new_session(
     )
     .execute(&mut *tx)
     .await?;
-    let among = sqlx::query!(
-        "select count(*) filter (where id < $1) as \"place!\", count(*) as \"people!\" from staff
-         where email_key is not null",
-        staff
-    )
-    .fetch_one(&mut *tx)
-    .await?;
+    strangers::follow(&mut *tx, staff, false).await?;
     tx.commit().await?;
-    let strangers = &app.limits.strangers;
-    strangers.follow(among.place.unsigned_abs(), among.people.unsigned_abs());
     Ok(token)
 }
 

@@ -80,4 +80,4 @@ utoipa, which writes a description of the interface, was looked at for the decis
 
 ## Known limits
 
-Every deliberate shortcut carries a `ponytail:` comment with its limit. They are collected in `../DEBT.md`. The largest: one program runs web and jobs together, on one machine. That is enough for 40 requests a second; a second machine needs the counters per connection moved into the database.
+Every deliberate shortcut carries a `ponytail:` comment with its limit, and they are collected in `../DEBT.md`. The largest limit is the design itself: one program runs web and jobs together, on one machine. That is enough for 40 requests a second; a second machine needs the counters of requests per connection moved into the database.

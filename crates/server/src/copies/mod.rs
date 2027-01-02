@@ -75,10 +75,17 @@ pub fn routes(routes: Routes) -> Routes {
         )
 }
 
+/// One venue after the other. They are all due at the same minute, and each needs several connections for its copy.
+static ONE: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Every minute: makes what is due, one after the other.
 pub async fn make(app: &App) -> Result<(), Problem> {
-    let app = app.clone();
-    apart(LONGEST_ROUND, async move { round(&app).await }).await
+    let (app, one) = (app.clone(), ONE.lock().await);
+    let work = async move {
+        let _one = one;
+        round(&app).await
+    };
+    apart(LONGEST_ROUND, work).await
 }
 
 /// Does the work on a thread of its own, because packing and writing large files would hold up everybody else. Whoever

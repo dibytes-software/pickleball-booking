@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 use super::privacy;
 use crate::activity::{self, By, Entry};
+use crate::people::access::TRIES_LAST;
 use crate::{App, Problem, bookings};
 
 const NAME: &str = "clean_up";
@@ -322,9 +323,15 @@ async fn leftovers(app: &App, now: Timestamp, day: Date) -> Result<u64, Problem>
     // 5 minutes (mail/reports.rs).
     let reports = sqlx::query!("delete from mail_report where at < $1", month_ago);
     let reports = reports.execute(&app.db).await?.rows_affected();
+    // By then the next wrong try begins a new count anyway (people/access/strangers.rs).
+    let strangers = sqlx::query!(
+        "delete from unknown_sign_in where last_at < $1",
+        (now - TRIES_LAST).to_sqlx()
+    );
+    let strangers = strangers.execute(&app.db).await?.rows_affected();
     let runs = sqlx::query!("delete from job_run where started_at < $1", half_year_ago);
     let runs = runs.execute(&app.db).await?.rows_affected();
-    Ok(links + letters + sessions + reports + runs)
+    Ok(links + letters + sessions + reports + strangers + runs)
 }
 
 async fn old_answers(app: &App, before: Timestamp) -> Result<u64, Problem> {

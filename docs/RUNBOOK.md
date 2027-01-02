@@ -448,7 +448,7 @@ One installation serves many venues. Each has its own address and its own databa
 
 **A venue with an address of its own,** such as `courts.example.com`: enter that address at Railway first, as in "Once". Then type it whole on the page **Venues**. Railway's Hobby plan allows 2 addresses for a service, and yours and the one with `*.` are those two. The Pro plan allows 20.
 
-**"Every place is taken."** There is room for 10 venues, yours included, because their databases are made in advance: the app itself is not allowed to make or delete one. More than 10 do not fit into the connections of the database as it is set up. Ask the person who changes the code first ([#176](https://github.com/Jss-on/pickleball-booking/issues/176)). After that, `PLACES` is the new number, in **Variables** and in `.railway/railway.ts`, and **Deploy** makes the room.
+**"Every place is taken."** The databases of venues are made in advance, because the app itself is not allowed to make or delete one. 9 wait at most. Press **Deploy** in Railway: that fills them up again. Does the page say it also after that? Then there are as many venues as the database has connections for. Each venue needs eight, and ten are kept free. PostgreSQL at Railway takes 500, which is enough for 61 venues. It was tried out with 30. `show max_connections` in the tab **Data** of `postgres` tells the number. Raising it is work for the person who changes the code.
 
 ### B. A command for one venue
 

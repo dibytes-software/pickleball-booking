@@ -3,6 +3,7 @@
 use axum::http::{HeaderMap, StatusCode, header};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use hmac::{Hmac, KeyInit, Mac};
 use jiff::Timestamp;
 use jiff_sqlx::ToSqlx;
 use rules::{SESSION_IDLE, SESSION_LASTS};
@@ -67,6 +68,15 @@ pub fn as_text(secret: &[u8]) -> String {
 /// What the database keeps of a cookie or a staff link.
 pub fn hash(token: &str) -> Vec<u8> {
     Sha256::digest(token.as_bytes()).to_vec()
+}
+
+/// What the database keeps of something that can be guessed, such as an internet address: always the same for the same
+/// thing at this venue, and without SECRET_KEY nobody can try out what it was made of.
+pub fn sign_of(app: &App, what: &str) -> Vec<u8> {
+    let key = app.settings.secret_key.as_bytes();
+    let mut sign = Hmac::<Sha256>::new_from_slice(key).expect("a key of any length");
+    sign.update(format!("sign {} {what}", app.settings.public_url).as_bytes());
+    sign.finalize().into_bytes().to_vec()
 }
 
 /// The value after "Booking" or "Link" in the Authorization header.

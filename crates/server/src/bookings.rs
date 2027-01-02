@@ -443,7 +443,13 @@ pub async fn take_hours(
         )
         .execute(&mut *db)
         .await?;
-        if taken.rows_affected() == hours.len() as u64 {
+        // Somebody may have closed the court for good after the list was read. Whoever does that locks it, and so does
+        // a new hour. So by now it is closed, or it stays open until this transaction is over.
+        if taken.rows_affected() == hours.len() as u64
+            && sqlx::query_scalar!("select active from court where id = $1", court)
+                .fetch_one(&mut *db)
+                .await?
+        {
             return Ok(Some(court));
         }
         sqlx::query!(

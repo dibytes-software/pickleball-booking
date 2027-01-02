@@ -2,6 +2,23 @@
 
 For the owner, in plain words, the newest version on top. Read it before you press "Put live". A version that needs new papers first says **File with the BIR first**; then go to [docs/BIR-FILING.md](docs/BIR-FILING.md#before-a-major-change) and wait with it.
 
+## v1.3.2, not live yet
+
+**File with the BIR first:** nothing beyond the filings named below.
+
+Everything that was left for later in the first versions is done now. Most of it you will never see. This you may notice:
+
+- **Nobody can fill a whole day with invented proofs,** not even with many phones. At most three quarters of the court hours of a day can wait for payment or for your clerk. What your clerk has checked does not count. On a day when nobody checks payments, players are sent to the desk for the last quarter.
+- **Late proof of somebody who has 8 hours waiting already, or for a day that is full,** is taken, but without the court. The money stands on "To settle" as "Paid, slot gone".
+- **Screenshots no longer wait for each other.** Four are checked at once. Very large files have a line of their own.
+- **The limits stay after a restart,** and so do locks after wrong sign-ins with an email that nobody has.
+- **Payments open faster at the desk.** Each screenshot is compared with the earlier ones when it arrives, and not each time you open it.
+- **There is room for 61 venues** instead of 10. It was tried out with 30. 9 can be added between two deploys.
+- **Names in other alphabets stand on invoices:** Chinese, Japanese, Korean, Arabic, Thai and many more, and emoji. A few rare letters still have no shape. The app then writes a warning into its log.
+- **The email with a new invoice says what was sent back,** so that the amounts add up.
+- **The desk says everything about a reused proof in one sentence,** with all earlier bookings in it. Under "Paper numbers" you can show all missing numbers, not only the first 50.
+- **"Download everything" holds no private links and no passwords any more.** If you ever load it somewhere else, each member of staff sets a new password there. With a storage of its own for downloads, large files no longer break off after 15 minutes: [RUNBOOK](docs/RUNBOOK.md), part 2, C.
+
 ## v1.3.0, not live yet
 
 **File with the BIR first:** nothing beyond the filings named below.

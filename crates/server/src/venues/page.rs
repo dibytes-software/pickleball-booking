@@ -177,7 +177,7 @@ async fn add(
         }
     };
     // Before anything is said or written: a venue that has an owner is no longer ours to give away.
-    let its = beside(&app, &database, &address, 1);
+    let its = beside(&app, &database, &address);
     if access::has_owner(&its.db).await? {
         let message =
             "This venue has an owner already. Owners add other people under Settings, Staff.";

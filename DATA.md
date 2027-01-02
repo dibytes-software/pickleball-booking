@@ -45,7 +45,7 @@ model:
 integrity:
   isolation: read-committed
   transactions:
-    hold: { invariant: "one owner per court and hour; at most 2 unpaid holds, and 8 unpaid or unchecked hours, per email or mobile number", technique: "one transaction; primary key (starts_at, court_id) picks the winner; hours inserted in order; lock per email and mobile number; run-out holds freed in the same step" }
+    hold: { invariant: "one owner per court and hour; at most 2 unpaid holds, and 8 unpaid or unchecked hours, per email or mobile number; 6 and 24 per internet connection; three quarters of a day for everybody", technique: "one transaction; primary key (starts_at, court_id) picks the winner; hours inserted in order; lock per email, mobile number, connection and day; run-out holds freed in the same step" }
     proof: { invariant: "a hold becomes a payment to check once; hours stay with it, or are claimed again, or the money goes to To settle", technique: "SELECT FOR UPDATE on the booking, then the server clock, then the primary key" }
     decide: { invariant: "one decision per payment; one document per approval; no gap in the numbers; one email", technique: "SELECT FOR UPDATE on the payment, state compared before the change, number row updated in the same transaction" }
     walk_in: { invariant: "same key as online holds; confirmed and invoiced together or not at all", technique: "one transaction; primary key" }
@@ -83,10 +83,12 @@ retention:
     screenshot: { purpose: "proof of payment", retention: "6 months after the day of play or a rejection" }
     reference_number_and_picture_fingerprint: { purpose: "catch reused proof; books", retention: "10 years after the year of the sale; kept without the name after a rejection" }
     discount_id_number: { purpose: "the BIR asks for it with every 20% discount", retention: "10 years after the year of the sale" }
+    sign_of_an_internet_connection: { purpose: "the limits for one connection", retention: "as long as the booking waits for money or for a clerk" }
+    sign_of_an_unknown_email: { purpose: "wrong sign-ins lock the same for everybody", retention: "until the second night after the last try" }
     company_details: { purpose: "invoice in a company's name", retention: "10 years after the year of the sale" }
     staff_email_and_password_hash: { purpose: "sign-in", retention: "6 months after the account is switched off; the name stays in the log" }
   deletion: { sla_days: 30, covers_derived: true, path: "owner page Personal data: one transaction clears the rows at once; copies age out after 5 hours (a download of everything, if a bucket for it is set up), 2 days (hourly), 14 nights (Philippines), 27 days (Railway weekly backup) and 30 days (Resend)" }
-  minimization: "no player accounts, no birth dates, no photos of ID cards, no wallet or card passwords; contact details are shortened in the log; internet addresses stay in memory for the limits and are never written down"
+  minimization: "no player accounts, no birth dates, no photos of ID cards, no wallet or card passwords; contact details are shortened in the log; internet addresses are never written down, only a sign made with SECRET_KEY, from which nobody without that key can work them out"
 ---
 # Data record: court booking for one venue, and for each further one
 
@@ -101,6 +103,8 @@ PostgreSQL holds the one true version of every fact. Nothing else is ever writte
 | Who has a court for an hour | `court_hour`, one row per court and hour that is taken. No row means free. | holds, proofs, walk-ins, blocks, moves, clean-up |
 | A booking and where it stands | `booking`, `booking_line` (hours and their price at that moment) | the same |
 | Money that arrived, and who decided | `payment` | proof, decision, walk-in, refund |
+| Which payments have a picture that looks the same | `same_picture`, worked out once for each payment | proof, or the desk when it opens the payment |
+| Where a waiting booking came from, and wrong sign-ins with unknown emails | `booking_connection`, `unknown_sign_in`. Not in "Download everything" | holds, proofs, sign-in, clean-up |
 | Payment pictures | `screenshot`, made anew at about 200 KB | proof, clean-up |
 | Money without a court | `to_settle` | late proof, block, wrong amount, refund, move |
 | Invoices, credit memos, payment receipts | `sales_document`, `number_series` | approval, walk-in, reversal, refund |
@@ -140,7 +144,9 @@ Both lists are in the copies of the first venue, because a restore needs them. T
 - Late proof locks the booking first, then claims the hours again. The key decides, as for everybody else.
 - A number on paper is used once. The unique key on the booking refuses it while a booking has it, and `cancelled_paper_number` after its invoice was cancelled. A number that was only mistyped is free again, and so is the number of a rejected booking, which only stays noted there. Zeros in front and letter case do not count: `paper_key` makes "000123" and "123" one number.
 - The number series is one row per document kind. It is updated in the same transaction as the document, so a failed approval gives its number back. Two approvals wait for each other for a few milliseconds.
-- The limits of 2 unpaid holds and of 8 open court hours take a lock per email and mobile number, because two tabs could otherwise both see "one so far". The limits for one internet connection are counted in memory; a restart forgets them ([#133](https://github.com/dibytes-software/pickleball-booking/issues/133)).
+- The limits of 2 unpaid holds and of 8 open court hours take a lock per email and mobile number, because two tabs could otherwise both see "one so far". So do those for one internet connection (`booking_connection`) and for one day of play. Everybody who wants an hour of the same day therefore waits a few milliseconds for the one before.
+- Two payments with the same picture may arrive at the same moment. Each one is compared with all others after it was saved, so the later one always sees the earlier one. The result stands in `same_picture`. If the comparison fails, the desk makes up for it when it opens the payment.
+- A court that is closed for good and an hour that is booked on it at the same moment: both lock the court. Whoever books reads once more, after the hour is taken, whether the court is still open.
 
 ## Evolution
 

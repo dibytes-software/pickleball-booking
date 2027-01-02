@@ -182,6 +182,21 @@ async fn gv_35_reused_picture(db: PgPool) {
         .map(|used| used["code"].as_str().expect("code"))
         .collect();
     assert_eq!(codes, [&ana.code, &same.code]);
+    // Each pair is written down in both directions, and each payment beside itself: it is compared.
+    let pairs = "select count(*) from same_picture where payment_id <> other_id";
+    assert_eq!(kit.count(pairs).await, 4);
+    let seen = record(&kit, &ben, &ana).await;
+    let codes = seen["used_before"].as_array().expect("list");
+    assert_eq!(
+        codes.len(),
+        2,
+        "the very same file and the smaller one: {codes:?}"
+    );
+    assert_eq!(
+        kit.count("select count(*) from same_picture where payment_id = other_id")
+            .await,
+        4
+    );
 }
 
 #[sqlx::test(migrations = "../../migrations")]

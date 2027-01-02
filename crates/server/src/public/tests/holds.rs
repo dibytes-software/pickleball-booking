@@ -467,8 +467,9 @@ async fn fr_8_late_proofs_are_no_way_around_the_open_hours(db: PgPool) {
     // The address that `prove` sends from.
     let here = "203.0.113.7";
     let mut late = Vec::new();
-    for (n, who) in [(0, &ana), (1, &ana), (2, &json!({})), (3, &json!({}))] {
-        let (status, answer) = four_hours(&kit, here, n, who.clone()).await;
+    for n in 0..5 {
+        let who = if n < 2 { ana.clone() } else { json!({}) };
+        let (status, answer) = four_hours(&kit, here, n, who).await;
         assert_eq!(status, StatusCode::OK, "{answer}");
         late.push(link(&answer));
     }
@@ -476,47 +477,163 @@ async fn fr_8_late_proofs_are_no_way_around_the_open_hours(db: PgPool) {
     for n in 5..7 {
         unchecked(&kit, here, n, ana.clone()).await;
     }
-    // The four that ran out leave the memory, so from here on only the late proofs bring them back.
-    let from_here = || {
-        let all = kit
-            .app
-            .players
-            .holds
-            .of(Some(here.parse().expect("address")));
-        all.len()
-    };
-    let forget = || crate::public::forget_connections(&kit.app);
-    assert_eq!(from_here(), 6);
-    forget().await.expect("the job");
-    assert_eq!(from_here(), 2);
-    let refused = prove(&kit, &late[0]).await;
-    assert_eq!(refusal(&refused), (409, "open_hours"));
-    // Nothing is lost: when a clerk has decided, the same proof is taken.
-    let (_, booking) = kit.get("/api/booking", &late[0]).await;
-    assert_eq!(booking["takes_proof"], true);
-    assert_eq!(kit.count("select count(*) from payment").await, 2);
-    set(&kit, "confirmed", "Player 5").await;
-    assert_eq!(prove(&kit, &late[0]).await.0, StatusCode::OK);
-
-    // 8 hours of this connection wait. The late proofs of two other players bring 8 more, and then 8 are left.
-    for link in &late[2..] {
-        assert_eq!(prove(&kit, link).await.0, StatusCode::OK);
+    let taken = "select count(*) from court_hour h join booking b on b.id = h.booking_id where b.state = 'to_check'";
+    let to_settle = "select count(*) from to_settle where why = 'slot_gone' and closed_at is null";
+    // She has as many hours as one person may have, so these two do not get theirs back. But she may have paid, and
+    // somebody else could have used up her hours with her email. So her money comes on the list.
+    for link in &late[..2] {
+        let (status, booking) = prove(&kit, link).await;
+        assert_eq!(
+            (status, &booking["state"]),
+            (StatusCode::OK, &json!("no_court"))
+        );
     }
-    for n in 10..12 {
-        unchecked(&kit, here, n, json!({})).await;
+    assert_eq!(kit.count(to_settle).await, 2);
+    assert_eq!(kit.count(taken).await, 8);
+    let free = player(&kit, 20, 1, &["2027-03-04 07:00"]);
+    assert_eq!(
+        hold_from(&kit, "198.51.100.9", &free).await.0,
+        StatusCode::OK
+    );
+
+    // For this connection they count like those with a court: 16 of its 24 hours.
+    for link in &late[2..4] {
+        let (status, booking) = prove(&kit, link).await;
+        assert_eq!(
+            (status, &booking["state"]),
+            (StatusCode::OK, &json!("to_check"))
+        );
     }
     let refused = four_hours(&kit, here, 12, json!({})).await;
     assert_eq!(refusal(&refused), (429, "open_hours"));
+    let refused = prove(&kit, &late[4]).await;
+    assert_eq!(refusal(&refused), (429, "open_hours"));
+    // Nothing is lost: when a clerk has decided, the same proof is taken.
+    let (_, booking) = kit.get("/api/booking", &late[4]).await;
+    assert_eq!(booking["takes_proof"], true);
+    assert_eq!(kit.count("select count(*) from payment").await, 6);
+    set(&kit, "confirmed", "Player 5").await;
+    assert_eq!(prove(&kit, &late[4]).await.0, StatusCode::OK);
+}
 
-    // An address is kept as long as something from it waits for a clerk, and no longer.
+/// Where a booking came from is known as long as something about it waits for a clerk, and no longer. What is written
+/// down is no address, and it is there after a restart.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_19_a_connection_is_known_only_while_something_waits(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let here = "203.0.113.7";
+    let known = "select count(*) from booking_connection";
+    let forget = || crate::public::forget_connections(&kit.app);
+    unchecked(&kit, here, 0, json!({})).await;
+    let (_, late) = four_hours(&kit, here, 1, json!({})).await;
+    four_hours(&kit, here, 2, json!({})).await;
+    forget().await.expect("the job");
+    assert_eq!(kit.count(known).await, 3);
+    let signs: Vec<Vec<u8>> =
+        sqlx::query_scalar("select distinct connection from booking_connection")
+            .fetch_all(&kit.admin)
+            .await
+            .expect("signs");
+    assert_eq!(signs.len(), 1, "one connection");
+    let address: std::net::IpAddr = here.parse().expect("an address");
+    let what = format!("connection {:?}", Some(address));
+    assert_eq!(signs[0], crate::auth::sign_of(&kit.app, &what));
+    let mut other = kit.app.clone();
+    let mut settings = (*other.settings).clone();
+    settings.secret_key = "B".repeat(43) + "=";
+    other.settings = std::sync::Arc::new(settings);
+    assert_ne!(signs[0], crate::auth::sign_of(&other, &what));
+
+    // Player 1 is late, and somebody else has the court by now.
+    kit.at("2027-03-01 09:15:00");
+    let quick = player(&kit, 30, 2, &["2027-03-04 07:00"]);
+    assert_eq!(
+        hold_from(&kit, "198.51.100.9", &quick).await.0,
+        StatusCode::OK
+    );
+    let (_, booking) = prove(&kit, &link(&late)).await;
+    assert_eq!(booking["state"], "no_court");
+    crate::bookings::sweep(&kit.app).await.expect("sweep");
+    forget().await.expect("the job");
+    assert_eq!(
+        kit.count(known).await,
+        3,
+        "0 to check, 1 to settle, 30 held"
+    );
+
+    set(&kit, "confirmed", "Player 0").await;
+    let settled = "update to_settle set closed_at = now(), closed_how = 'refund'";
+    sqlx::query(settled)
+        .execute(&kit.admin)
+        .await
+        .expect("settled");
+    forget().await.expect("the job");
+    assert_eq!(kit.count(known).await, 1);
+
+    // The hold of player 30 runs out, and a late proof arrives in the same moment as the job.
     kit.at("2027-03-01 09:31:00");
+    crate::bookings::sweep(&kit.app).await.expect("sweep");
+    let mut proof = kit.admin.begin().await.expect("begin");
+    for step in [
+        "update booking set state = 'to_check' where state = 'ran_out' and name = 'Player 30'",
+        "update booking_connection set connection = connection",
+    ] {
+        sqlx::query(step).execute(&mut *proof).await.expect(step);
+    }
+    let waits = "select count(*) from pg_stat_activity
+                 where datname = current_database() and wait_event_type = 'Lock'";
+    let arrives = async {
+        while kit.count(waits).await == 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        proof.commit().await.expect("proof");
+    };
+    let (job, ()) = tokio::join!(forget(), arrives);
+    assert!(job.is_err(), "it comes again in a minute");
     forget().await.expect("the job");
-    assert_eq!(from_here(), 6);
-    let decided = "update booking set state = 'confirmed' where state = 'to_check'";
-    let decided = sqlx::query(decided).execute(&kit.admin).await;
-    decided.expect("decided");
-    forget().await.expect("the job");
-    assert_eq!(from_here(), 0);
+    assert_eq!(kit.count(known).await, 1);
+}
+
+/// Everybody together leaves a quarter of each day to those who come later. 5 courts for 17 hours are 85 court hours, so
+/// 63 of them may wait for money or for a clerk.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_19_many_connections_do_not_take_a_whole_day(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let from = |n: usize| format!("198.51.100.{n}");
+    let (status, late) = four_hours(&kit, &from(99), 19, json!({})).await;
+    assert_eq!(status, StatusCode::OK, "{late}");
+    kit.at("2027-03-01 09:15:00");
+    for n in 0..15 {
+        let (status, answer) = four_hours(&kit, &from(n), n, json!({})).await;
+        assert_eq!(status, StatusCode::OK, "{answer}");
+    }
+    // 3 are left. Three players want them at the same moment.
+    let evening = ["2027-03-04 19:00", "2027-03-04 20:00", "2027-03-04 21:00"];
+    let last = join_all((1..4).map(|court| {
+        let form = player(&kit, 20 + court, court as i32, &evening);
+        let (kit, address) = (&kit, from(20 + court));
+        async move { hold_from(kit, &address, &form).await }
+    }));
+    let last = last.await;
+    let (worked, refused): (Vec<_>, Vec<_>) = last.iter().partition(|(status, _)| *status == 200);
+    assert_eq!((worked.len(), refused.len()), (1, 2), "{last:?}");
+    for answer in refused {
+        assert_eq!(refusal(answer), (409, "open_hours"));
+        let sentence = "Too many court hours of this day wait for payment or for our check right now. Please choose \
+                        another day, try again later, or ask at the desk.";
+        assert_eq!(answer.1["message"], sentence);
+    }
+    // Who paid too late for a full day gets the money back or another time. The next day is not touched.
+    let (status, booking) = prove(&kit, &link(&late)).await;
+    assert_eq!(
+        (status, &booking["state"]),
+        (StatusCode::OK, &json!("no_court"))
+    );
+    let tomorrow = player(&kit, 40, 5, &["2027-03-05 19:00"]);
+    assert_eq!(
+        hold_from(&kit, &from(40), &tomorrow).await.0,
+        StatusCode::OK
+    );
 }
 
 /// Audit: one internet connection, the real limits, one hold a minute, and an invented proof for each of them.
