@@ -101,6 +101,51 @@ async fn gv_57_an_invoice_stays_to_the_end_of_the_tenth_year(db: PgPool) {
     assert_eq!(last, date(2037, 12, 31));
 }
 
+/// A year of a full venue is too much for one statement, so the database clears one month in each call.
+#[sqlx::test(migrations = "../../migrations")]
+async fn gv_57_a_year_of_tax_records_goes_month_by_month(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    kit.at("2014-01-02 10:00");
+    kit.permit(0).await;
+    for day in ["2014-01-02", "2014-01-31", "2014-03-02", "2015-01-02"] {
+        kit.at(&format!("{day} 10:00"));
+        booked(&kit, "Ana", 2, &format!("{day} 19:00"), "confirmed").await;
+    }
+    // Two credit memos for an invoice of January: one from May, and one from a year that is still kept.
+    run(
+        &kit,
+        "insert into sales_document (id, kind, number, booking_id, corrects, reason, issued_at, issued_on, buyer_name,
+             listed, before_vat, discount, vat, total, vatable_sales, vat_exempt_sales, content)
+           select gen_random_uuid(), 'credit_memo', n, booking_id, id, 'made up', day, day, buyer_name,
+             listed, before_vat, discount, vat, total, vatable_sales, vat_exempt_sales, content
+           from sales_document, (values (1, date '2014-05-05'), (2, '2015-02-02')) memo (n, day) where number = 1;
+         insert into activity_log (id, chain, at, who, action) select 0, '', at, 'system', 'made up'
+           from unnest(array['2014-01-02T10:00+08', '2014-01-31T23:59+08', '2014-02-01T00:00+08', '2014-12-31T23:59+08',
+             '2015-01-01T00:00+08']::timestamptz[]) at;",
+    )
+    .await;
+    let broken = "select count(*) from activity_log_broken";
+    for expected in [(2, 2), (1, 1)] {
+        let once = "select documents, log_entries from purge_tax_records('2025-01-01')";
+        let once: (i64, i64) = sqlx::query_as(once)
+            .fetch_one(&kit.app.db)
+            .await
+            .expect("a month");
+        assert_eq!(once, expected);
+        assert_eq!(kit.count(broken).await, 0);
+    }
+    // The rest goes in one night.
+    night(&kit, "2025-01-01").await;
+    let left = "select kind || ' ' || number from sales_document order by 1";
+    assert_eq!(texts(&kit, left).await, ["credit_memo 2", "invoice 4"]);
+    let log = "select to_char(at at time zone 'Asia/Manila', 'YYYY-MM-DD') || ' ' || action from activity_log order by id";
+    assert_eq!(
+        texts(&kit, log).await,
+        ["2015-01-01 made up", "2025-01-01 clean_up.done"]
+    );
+    assert_eq!(kit.count(broken).await, 0);
+}
+
 /// Ten years count from the last thing that happened to the money. Older years than in the other tests, because the
 /// database refuses a day that has not come yet.
 #[sqlx::test(migrations = "../../migrations")]
