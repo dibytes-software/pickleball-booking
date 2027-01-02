@@ -256,6 +256,7 @@ pub async fn nightly(app: &App, today: Date) -> Result<(), Problem> {
         let line = json!({ "wrong": compared.wrong().len(), "late": compared.late });
         result.insert(name(what), line);
     }
+    result.insert("right".into(), json!(right));
     let result = serde_json::Value::Object(result);
     if !right {
         // Only counts: no name, no number.
@@ -271,8 +272,23 @@ pub async fn nightly(app: &App, today: Date) -> Result<(), Problem> {
     )
     .execute(&app.db)
     .await?;
-    watcher::tell(app, &app.settings.watch_nightly_check_url, right).await;
+    // One signal stands for all venues. Trouble is told at once, "all right" by the venue that is looked at last.
+    let mut all = right;
+    for venue in app.all() {
+        all &= was_right(venue, &period).await.unwrap_or(false);
+    }
+    if all || !right {
+        watcher::tell(app, &app.settings.watch_nightly_check_url, right).await;
+    }
     Ok(())
+}
+
+async fn was_right(app: &App, period: &str) -> Result<bool, Problem> {
+    let right = sqlx::query_scalar!(
+        r#"select exists (select from job_run where name = 'nightly_check' and period = $1 and result->'right' = 'true') as "right!""#,
+        period
+    );
+    Ok(right.fetch_one(&app.db).await?)
 }
 
 pub fn name(what: What) -> String {

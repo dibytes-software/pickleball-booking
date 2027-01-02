@@ -79,6 +79,8 @@ pub fn check(app: &App, me: &Me, headers: &HeaderMap) -> Result<(), Problem> {
 fn signed(app: &App, me: &Me, ends: i64) -> Result<Hmac<Sha256>, Problem> {
     let mut mac = Hmac::<Sha256>::new_from_slice(app.settings.secret_key.as_bytes())
         .map_err(|_| Problem::broken("pass: the key"))?;
-    mac.update(format!("everything {} {ends}", me.id).as_bytes());
+    // All venues share the key, and each counts its people from 1.
+    let at = &app.settings.public_url;
+    mac.update(format!("everything {at} {} {ends}", me.id).as_bytes());
     Ok(mac)
 }

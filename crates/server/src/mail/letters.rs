@@ -50,6 +50,8 @@ pub struct Due {
 }
 
 pub struct Mail {
+    /// The name of the venue.
+    pub from: String,
     pub subject: String,
     pub html: String,
     pub text: String,
@@ -139,6 +141,7 @@ fn finished(sheet: Sheet, venue: &Venue, door: Option<String>, paper: Option<Fil
     // The name of a court is part of a subject, and a subject is one line.
     let title = sheet.title.replace(char::is_control, " ");
     Mail {
+        from: venue.name.clone(),
         html: look::html(&title, &sheet.pieces, venue),
         text: look::text(&title, &sheet.pieces, venue),
         subject: title,

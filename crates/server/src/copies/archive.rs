@@ -33,13 +33,14 @@ impl From<zip::result::ZipError> for Problem {
 type Zip<W> = ZipWriter<StreamWriter<W>>;
 
 /// Without their rows in the download of everything. The first four would let somebody in as staff. The papers are in it
-/// as files, and twice they would make up half of it.
-const NOT_IN_DOWNLOADS: [&str; 5] = [
+/// as files, and twice they would make up half of it. The last one names the other venues of this installation.
+const NOT_IN_DOWNLOADS: [&str; 6] = [
     "session",
     "staff_link",
     "backup_code",
     "request",
     "document_file",
+    "other_venue",
 ];
 const PIECE: usize = 64 * 1024;
 

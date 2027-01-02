@@ -8,6 +8,7 @@ use super::watcher;
 use crate::copies::check;
 use crate::mail::{self, Letter};
 use crate::testkit::{As, Kit, manila};
+use crate::venues::tests::{Two, twins};
 
 /// A watcher on this computer that writes down what it is told.
 pub async fn watcher_for(kit: &mut Kit) -> Arc<Mutex<Vec<String>>> {
@@ -168,4 +169,38 @@ async fn nfr_26_not_ready_while_a_table_change_is_missing(db: PgPool) {
         .expect("older tables");
     let (status, _) = kit.get("/readyz", &As::Player).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+/// One watcher and one list of counters for the whole installation. Both venues count, whoever is asked.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_63_signals_and_counters_speak_for_every_venue(db: PgPool) {
+    super::counters::handle();
+    let (mut first, second) = twins(db).await;
+    let told = watcher_for(&mut first).await;
+    for (kit, since) in [(&first, "2027-03-03 19:20"), (&second, "2027-03-03 18:50")] {
+        let letter = Letter {
+            kind: "trouble",
+            to: "carla@example.com",
+            ..Default::default()
+        };
+        let mut db = kit.app.db.acquire().await.expect("db");
+        mail::queue(&mut db, manila(since), letter)
+            .await
+            .expect("queued");
+        kit.at("2027-03-03 19:30");
+    }
+    let two = Two::of(first, second);
+    watcher::emails(&two.first.app).await.expect("looked");
+    assert_eq!(heard(&told), ["/emails/fail"]);
+
+    super::measure(&two.first.app).await.expect("measured");
+    let text = super::counters::handle().render();
+    for counter in ["emails_waiting 2", "email_oldest_waiting_seconds 2400"] {
+        assert!(text.contains(counter), "{counter} is missing in\n{text}");
+    }
+
+    // The database of one venue is away: no signal, and the watcher misses it.
+    two.second.app.db.close().await;
+    assert!(watcher::emails(&two.first.app).await.is_err());
+    assert_eq!(heard(&told), [""; 0]);
 }

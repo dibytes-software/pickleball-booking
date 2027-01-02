@@ -19,6 +19,7 @@ use crate::activity::{self, By, Entry};
 use crate::mail::{self, Letter};
 use crate::observe::tests::{heard, watcher_for};
 use crate::testkit::{As, Kit, manila, written_in};
+use crate::venues::tests::{Two, twins};
 
 /// The test venue with a folder of its own as the storage outside, and the owner's key.
 struct Outside {
@@ -805,6 +806,12 @@ async fn threat_stolen_session_does_not_open_the_data_of_everybody(db: PgPool) {
 async fn fr_62_the_owner_downloads_everything(db: PgPool) {
     let kit = Kit::venue(db).await;
     sale(&kit, "2027-03-01").await;
+    sqlx::raw_sql(
+        "insert into other_venue values ('venue_neighbour', 'https://neighbour.example')",
+    )
+    .execute(&kit.admin)
+    .await
+    .expect("another venue");
     let carla = kit.sign_in_with_codes("Carla").await;
     let pass = pass(&kit, &carla).await;
     let ben = kit.sign_in("Ben").await;
@@ -823,7 +830,14 @@ async fn fr_62_the_owner_downloads_everything(db: PgPool) {
         file.read_to_end(&mut bytes).expect("read");
         bytes
     };
-    assert!(read("database.dump").starts_with(b"PGDMP"));
+    let dump = read("database.dump");
+    assert!(dump.starts_with(b"PGDMP"));
+    let dump = String::from_utf8_lossy(&as_sql(&dump)).into_owned();
+    assert!(dump.contains("=1+1"), "the bookings are in it");
+    assert!(
+        !dump.contains("neighbour"),
+        "the owner sees who else is here"
+    );
     assert_eq!(read("files/invoice-000001.pdf"), b"the paper");
     // [FR-50] The same files as the single downloads. The player's name is =1+1 and stays text.
     for list in ["sales", "discounts", "bookings", "payments"] {
@@ -921,4 +935,97 @@ async fn fr_62_no_paper_is_left_out_without_a_word(db: PgPool) {
     crate::sales::make_files(&kit.app).await.expect("files");
     assert_eq!(kit.count(saved).await, 1);
     pass(&kit, &carla).await;
+}
+
+/// Two venues write to the same storage and tell the same watcher.
+async fn outside_for_two(db: PgPool) -> (Two, TempDir, Arc<Mutex<Vec<String>>>) {
+    let (mut first, mut second) = twins(db).await;
+    let told = watcher_for(&mut first).await;
+    let folder = tempfile::tempdir().expect("folder");
+    let settings = Arc::make_mut(&mut first.app.settings);
+    settings.copy_endpoint = format!("file://{}", folder.path().display());
+    let public_url = second.app.settings.public_url.clone();
+    second.app.settings = Arc::new(crate::config::Settings {
+        public_url,
+        ..(*first.app.settings).clone()
+    });
+    (Two::of(first, second), folder, told)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_63_copies_lie_apart_and_one_signal_waits_for_every_venue(db: PgPool) {
+    let (two, folder, told) = outside_for_two(db).await;
+    let both = [&two.first, &two.second];
+    let all_at = |time: &str| both.iter().for_each(|kit| kit.at(time));
+    walk_in(&two.second, 1).await;
+    all_at("2027-03-04 04:00");
+    make(&two.first.app).await.expect("copies");
+    assert_eq!(heard(&told), [""; 0], "the second venue has no copy yet");
+    make(&two.second.app).await.expect("copies");
+    assert_eq!(heard(&told), ["/hourly-copy", "/nightly-check"]);
+
+    let bookings = |at: &Path| {
+        let about = std::fs::read(at.join("nightly/2027-03-04/about.json")).expect("about.json");
+        let about: Value = serde_json::from_slice(&about).expect("json");
+        about["tables"]["booking"]["rows"].clone()
+    };
+    let its = folder.path().join(&*two.second.app.name);
+    assert_eq!(
+        (bookings(folder.path()), bookings(&its)),
+        (json!(0), json!(1))
+    );
+    for kit in both {
+        for what in [What::HourlyCopy, What::NightlyCopy] {
+            assert!(compare(&kit.app, what).await.expect("compared").is_right());
+        }
+    }
+
+    // An hour later the second venue makes none, so the signal stays away. The watcher misses it.
+    all_at("2027-03-04 05:01");
+    make(&two.first.app).await.expect("copies");
+    assert_eq!(heard(&told), [""; 0]);
+
+    // Trouble at one venue is told at once, and the other one does not cover it up.
+    sqlx::raw_sql(
+        "alter table activity_log disable trigger user; update activity_log set who = 'x'",
+    )
+    .execute(&two.second.admin)
+    .await
+    .expect("tampered");
+    let day = jiff::civil::date(2027, 3, 5);
+    for kit in [&two.second, &two.first] {
+        check::nightly(&kit.app, day).await.expect("checked");
+    }
+    assert_eq!(heard(&told), ["/nightly-check/fail"]);
+}
+
+/// Old copies are deleted by their place in the storage. Those of a neighbour must not be in reach.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_32_a_venue_deletes_only_its_own_old_copies(db: PgPool) {
+    let (two, folder, _) = outside_for_two(db).await;
+    for kit in [&two.first, &two.second] {
+        kit.at("2027-03-04 04:00");
+        make(&kit.app).await.expect("copies");
+    }
+    for month_later in ["2027-04-04 04:00", "2027-04-04 05:00"] {
+        two.first.at(month_later);
+        make(&two.first.app).await.expect("copies");
+    }
+    let old = "nightly/2027-03-04/about.json";
+    assert!(!folder.path().join(old).exists());
+    assert!(folder.path().join(&*two.second.app.name).join(old).exists());
+}
+
+/// Carla has the same number at both venues, and both share one SECRET_KEY.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_32_a_pass_for_everything_counts_at_one_venue(db: PgPool) {
+    let (first, second) = twins(db).await;
+    let here = first.sign_in_with_codes("Carla").await;
+    let there = second.sign_in("Carla").await;
+    let pass = pass(&first, &here).await;
+    assert_eq!(
+        everything(&second, &there, &pass).await.0,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(everything(&first, &here, &pass).await.0, StatusCode::OK);
 }

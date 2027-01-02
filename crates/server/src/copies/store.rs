@@ -1,4 +1,5 @@
-//! The place outside Railway where copies lie: one folder for each copy, such as `hourly/2027-03-03T1705`.
+//! The place outside Railway where copies lie: one folder for each copy, such as `hourly/2027-03-03T1705`. Those of the
+//! first venue lie at the top, those of each other venue in a folder with its name.
 //! In it are encrypted files and `about.json`, which is not encrypted, says what the files hold, and comes last.
 //! A folder without it is a copy that was cut off.
 
@@ -11,12 +12,14 @@ use object_store::aws::AmazonS3Builder;
 use object_store::buffered::BufWriter;
 use object_store::local::LocalFileSystem;
 use object_store::path::Path;
+use object_store::prefix::PrefixStore;
 use object_store::{ObjectStore, ObjectStoreExt, PutMode};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
 
 use super::seal::{Sealed, hex};
+use crate::config::Settings;
 use crate::{App, Problem};
 
 /// Raised when the files or this description change. ops/restore.sh and ops/fetch-nightly.ps1 read it.
@@ -85,10 +88,18 @@ impl From<object_store::Error> for Problem {
 }
 
 impl Store {
+    /// Gives a venue only what is its own.
     pub fn open(app: &App) -> Result<Self, Problem> {
-        let settings = &app.settings;
+        let all = Self::all(&app.settings)?;
+        if app.name.is_empty() {
+            return Ok(Self(all));
+        }
+        Ok(Self(Arc::new(PrefixStore::new(all, &*app.name))))
+    }
+
+    fn all(settings: &Settings) -> Result<Arc<dyn ObjectStore>, Problem> {
         if let Some(folder) = settings.copy_endpoint.strip_prefix("file://") {
-            return Ok(Self(Arc::new(LocalFileSystem::new_with_prefix(folder)?)));
+            return Ok(Arc::new(LocalFileSystem::new_with_prefix(folder)?));
         }
         let bucket = AmazonS3Builder::new()
             .with_endpoint(&settings.copy_endpoint)
@@ -99,7 +110,7 @@ impl Store {
             // Only a test on one computer has an address without encryption.
             .with_allow_http(settings.copy_endpoint.starts_with("http://"))
             .build()?;
-        Ok(Self(Arc::new(bucket)))
+        Ok(Arc::new(bucket))
     }
 
     /// Puts one copy there and notes it in the database. A tax archive that is there already stays as it is.

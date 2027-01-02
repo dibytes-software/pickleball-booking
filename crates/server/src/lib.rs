@@ -1,4 +1,4 @@
-//! The booking app of one pickleball venue.
+//! The booking app of pickleball venues. Everything but `venues` works for one of them at a time.
 //!
 //! Who does what: `public` is for players, `desk` for the counter, `sales` for invoices and totals, `people` for
 //! signing in, settings, the log and privacy, `mail` for emails, `copies` for the copies outside, `observe` for
@@ -21,6 +21,7 @@ pub mod public;
 pub mod routes;
 pub mod sales;
 pub mod venue;
+pub mod venues;
 pub mod worker;
 
 #[cfg(test)]
@@ -34,9 +35,13 @@ use jiff::civil::{Date, date};
 /// Every change to the tables that this version knows.
 pub static MIGRATIONS: sqlx::migrate::Migrator = sqlx::migrate!("../../migrations");
 
-/// What every request and every background job gets.
+/// What every request and every background job gets: one venue, with its own database and address.
 #[derive(Clone)]
 pub struct App {
+    /// The name of its database. Empty for the first venue.
+    pub name: Arc<str>,
+    /// All venues of this installation. Empty when nobody has brought them together, as in most tests.
+    venues: Arc<[App]>,
     pub db: sqlx::PgPool,
     pub clock: clock::Clock,
     pub settings: Arc<config::Settings>,
@@ -56,6 +61,8 @@ impl App {
         let clock = clock::Clock::default();
         let limits = people::access::Limits::new(&clock, settings.limits_times());
         Self {
+            name: "".into(),
+            venues: [].into(),
             db,
             clock,
             settings: Arc::new(settings),
@@ -65,13 +72,26 @@ impl App {
             files_since: Arc::new(Mutex::new(date(2000, 1, 1))),
         }
     }
+
+    /// Every venue of this installation, for what stands for all of them. Nothing of one may reach the pages, emails or
+    /// copies of another.
+    pub fn all(&self) -> &[App] {
+        if self.venues.is_empty() {
+            std::slice::from_ref(self)
+        } else {
+            &self.venues
+        }
+    }
 }
 
-/// The whole website: calls, health pages and the pages themselves.
+/// The whole website of one venue: calls, health pages and the pages themselves.
 pub fn website(app: App) -> axum::Router {
     let inside = routes::all(&app).router.fallback(pages::serve);
     people::access::outside::around(&app, inside)
         // The outermost, so that refused requests are counted too.
-        .layer(axum::middleware::from_fn(observe::logs::request))
+        .layer(axum::middleware::from_fn_with_state(
+            app.name.clone(),
+            observe::logs::request,
+        ))
         .with_state(app)
 }

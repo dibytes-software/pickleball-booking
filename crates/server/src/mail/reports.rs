@@ -40,6 +40,9 @@ pub async fn take(
         }
         _ => return Ok(StatusCode::OK),
     };
+    // Resend knows one address for the whole installation. The tag says whose email this was.
+    let venue = report["data"]["tags"]["venue"].as_str().unwrap_or_default();
+    let app = app.all().iter().find(|a| &*a.name == venue).unwrap_or(&app);
     // Our own id comes back as a tag. It finds the email also when the answer to our request was lost, whichever key
     // that try had. Once we know which try went out, only reports about that one count.
     let ours: Option<Uuid> = report["data"]["tags"]["email"]
@@ -116,6 +119,7 @@ mod tests {
     use super::super::testing::{Fake, Kind, booked, letter, minutes, queued};
     use super::*;
     use crate::testkit::Kit;
+    use crate::venues::tests::{Two, twins};
 
     struct Report {
         id: &'static str,
@@ -186,6 +190,49 @@ mod tests {
         let id = queued(kit, letter("checking", booking)).await;
         send_due(&kit.app).await.expect("job");
         (id, fake.sent()[0].id.clone())
+    }
+
+    /// Resend has one mailbox and one address for reports. Players see the venue's name, and the report finds its way.
+    #[sqlx::test(migrations = "../../migrations")]
+    async fn fr_63_emails_come_from_their_venue_and_reports_go_back_to_it(db: sqlx::PgPool) {
+        let (first, mut second) = twins(db).await;
+        sqlx::query("update venue set trade_name = $1, email = 'desk@second.example'")
+            .bind("North\" <x@y.example>, & Co. ñ")
+            .execute(&second.admin)
+            .await
+            .expect("a name");
+        let fake = Fake::start(&mut second).await;
+        for kit in [&first, &second] {
+            kit.at("2027-03-02 17:00");
+            let booking = booked(kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+            queued(kit, letter("checking", booking)).await;
+        }
+        let two = Two::of(first, second);
+        send_due(&two.second.app).await.expect("job");
+        let sent = fake.sent();
+        assert_eq!(sent.len(), 1, "only its own email");
+        let body = &sent[0].body;
+        assert_eq!(
+            body["from"],
+            "\"North xy.example, & Co. ñ\" <courts@example.com>"
+        );
+        assert_eq!(body["reply_to"], "desk@second.example");
+        let its = json!({"name": "venue", "value": &*two.second.app.name});
+        let tags = body["tags"].as_array().expect("tags");
+        assert!(tags.contains(&its), "{tags:?}");
+        let text = body["html"].as_str().expect("html");
+        assert!(
+            text.contains(&two.second.app.settings.public_url),
+            "its own links"
+        );
+        assert!(!text.contains(&two.first.app.settings.public_url));
+
+        // Resend calls the address of the first venue.
+        let tags = json!({"venue": &*two.second.app.name});
+        let bounced = report(&two.first, "msg_1", "email.bounced", &sent[0].id, tags);
+        assert_eq!(deliver(&two.first, &bounced).await, StatusCode::OK);
+        let states = (state(&two.first).await, state(&two.second).await);
+        assert_eq!(states, ("waiting".into(), "did_not_arrive".into()));
     }
 
     async fn state(kit: &Kit) -> String {

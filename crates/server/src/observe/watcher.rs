@@ -24,10 +24,13 @@ pub async fn tell(app: &App, address: &str, all_right: bool) {
     tracing::warn!("the watcher did not take a signal");
 }
 
-/// Every two minutes: is an email stuck?
+/// Every two minutes: is an email stuck, at any venue?
 pub async fn emails(app: &App) -> Result<(), Problem> {
-    let oldest = mail::oldest_waiting(&app.db, app.clock.now()).await?;
-    let stuck = oldest.is_some_and(|waited| waited > EMAIL_MAY_WAIT);
+    let mut stuck = false;
+    for venue in app.all() {
+        let oldest = mail::oldest_waiting(&venue.db, venue.clock.now()).await?;
+        stuck |= oldest.is_some_and(|waited| waited > EMAIL_MAY_WAIT);
+    }
     tell(app, &app.settings.watch_emails_url, !stuck).await;
     Ok(())
 }

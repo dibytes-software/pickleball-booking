@@ -6,6 +6,7 @@ pub mod logs;
 pub(crate) mod tests;
 pub mod watcher;
 
+use std::collections::BTreeMap;
 use std::time::Duration;
 
 use axum::extract::State;
@@ -65,27 +66,39 @@ async fn metrics(State(app): State<App>, headers: HeaderMap) -> Result<String, P
     Ok(counters::handle().render())
 }
 
-/// What only the database knows: things that wait, and the age of each copy.
+/// What only the databases know: things that wait, and the age of each copy. What waits is counted over all venues, and
+/// of everything that grows old the oldest counts.
 async fn measure(app: &App) -> Result<(), Problem> {
-    let now = app.clock.now();
-    let waiting = sqlx::query!(
-        r#"select (select count(*) from booking where state = 'to_check') as "payments!",
-             (select count(*) from email where state = 'waiting') as "emails!",
-             coalesce((select extract(epoch from $1 - min(created_at))::float8 from email where state = 'waiting'), 0)
-               as "oldest_email!""#,
-        now.to_sqlx()
-    )
-    .fetch_one(&app.db)
-    .await?;
-    ::metrics::gauge!("payments_waiting").set(waiting.payments as f64);
-    ::metrics::gauge!("emails_waiting").set(waiting.emails as f64);
-    ::metrics::gauge!("email_oldest_waiting_seconds").set(waiting.oldest_email);
-    let copies = sqlx::query!(
-        r#"select kind, extract(epoch from $1 - max(made_at))::float8 as "age!" from copy_made group by kind"#,
-        now.to_sqlx()
-    );
-    for copy in copies.fetch_all(&app.db).await? {
-        ::metrics::gauge!("copy_age_seconds", "copy" => copy.kind).set(copy.age);
+    let (mut payments, mut emails, mut oldest_email) = (0, 0, 0.0_f64);
+    let mut ages = BTreeMap::<String, f64>::new();
+    for venue in app.all() {
+        let now = venue.clock.now();
+        let waiting = sqlx::query!(
+            r#"select (select count(*) from booking where state = 'to_check') as "payments!",
+                 (select count(*) from email where state = 'waiting') as "emails!",
+                 coalesce((select extract(epoch from $1 - min(created_at))::float8 from email where state = 'waiting'), 0)
+                   as "oldest_email!""#,
+            now.to_sqlx()
+        )
+        .fetch_one(&venue.db)
+        .await?;
+        payments += waiting.payments;
+        emails += waiting.emails;
+        oldest_email = oldest_email.max(waiting.oldest_email);
+        let copies = sqlx::query!(
+            r#"select kind, extract(epoch from $1 - max(made_at))::float8 as "age!" from copy_made group by kind"#,
+            now.to_sqlx()
+        );
+        for copy in copies.fetch_all(&venue.db).await? {
+            let age = ages.entry(copy.kind).or_insert(copy.age);
+            *age = age.max(copy.age);
+        }
+    }
+    ::metrics::gauge!("payments_waiting").set(payments as f64);
+    ::metrics::gauge!("emails_waiting").set(emails as f64);
+    ::metrics::gauge!("email_oldest_waiting_seconds").set(oldest_email);
+    for (copy, age) in ages {
+        ::metrics::gauge!("copy_age_seconds", "copy" => copy).set(age);
     }
     Ok(())
 }

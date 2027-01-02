@@ -43,6 +43,7 @@ sqlx.workspace = true
 subtle.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
+tower.workspace = true
 totp-rs.workspace = true
 tower-http.workspace = true
 tracing.workspace = true
@@ -53,7 +54,6 @@ zip.workspace = true
 [dev-dependencies]
 image.workspace = true
 pdf-extract.workspace = true
-tower.workspace = true
 
 [features]
 # A clock that tests can set, and nothing else. Never switched on for the test copy or the live site.

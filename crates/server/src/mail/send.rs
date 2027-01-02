@@ -194,15 +194,22 @@ async fn hand_over(app: &App, due: &Due, mail: &Mail) -> Answer {
         None if s.test_copy => return Answer::Later(None),
         None => (real, mail.subject.clone()),
     };
+    // Comes back with each delivery report. "format" is the version of what we send (DATA.md).
+    let mut tags = vec![
+        json!({"name": "email", "value": due.id}),
+        json!({"name": "format", "value": "1"}),
+    ];
+    if !app.name.is_empty() {
+        tags.push(json!({"name": "venue", "value": &*app.name}));
+    }
     let mut body = json!({
-        "from": s.mail_from,
+        "from": from(app, &mail.from),
         "to": [to],
         "subject": subject,
         "html": mail.html,
         "text": mail.text,
         "attachments": mail.files.iter().map(attachment).collect::<Vec<_>>(),
-        // Comes back with each delivery report. "format" is the version of what we send (DATA.md).
-        "tags": [{"name": "email", "value": due.id}, {"name": "format", "value": "1"}],
+        "tags": tags,
     });
     if let Some(reply_to) = &mail.reply_to {
         body["reply_to"] = json!(reply_to);
@@ -225,6 +232,20 @@ async fn hand_over(app: &App, due: &Due, mail: &Mail) -> Answer {
             Answer::Later(None)
         }
     }
+}
+
+/// The first venue writes as MAIL_FROM says. Every other one writes from the same mailbox, the only one that Resend lets us
+/// use, under its own name. Only signs that cannot end that name or start an address stay in it.
+fn from(app: &App, venue: &str) -> String {
+    let set = &app.settings.mail_from;
+    if app.name.is_empty() {
+        return set.clone();
+    }
+    let mailbox = set.rsplit('<').next().unwrap_or_default();
+    let mailbox = mailbox.trim_end_matches('>').trim();
+    let fits = |c: &char| c.is_alphanumeric() || " .,'&-".contains(*c);
+    let name: String = venue.chars().filter(fits).collect();
+    format!("\"{}\" <{mailbox}>", name.trim())
 }
 
 fn attachment(file: &File) -> Value {

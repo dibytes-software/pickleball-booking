@@ -1,9 +1,10 @@
 //! Log lines as JSON, each with time, level and the number of the request it belongs to. A line never holds a name, an
 //! email, a mobile or reference number, a link or a key (NFR-27): only patterns of addresses, own numbers, counts.
 
+use std::sync::Arc;
 use std::time::Instant;
 
-use axum::extract::{MatchedPath, Request};
+use axum::extract::{MatchedPath, Request, State};
 use axum::http::{HeaderValue, Method};
 use axum::middleware::Next;
 use axum::response::Response;
@@ -29,12 +30,17 @@ pub fn start() {
 }
 
 /// Around every request: gives it a number, which also goes back to the browser, and counts it.
-pub async fn request(route: Option<MatchedPath>, request: Request, next: Next) -> Response {
+pub async fn request(
+    State(venue): State<Arc<str>>,
+    route: Option<MatchedPath>,
+    request: Request,
+    next: Next,
+) -> Response {
     let number = Uuid::now_v7().to_string();
     // The pattern, such as /api/bookings/{id}. What stands in an address can belong to a person.
     let route = route.map_or_else(|| "page".to_owned(), |r| r.as_str().to_owned());
     let method = method(request.method());
-    let span = tracing::info_span!("request", number, method, route);
+    let span = tracing::info_span!("request", number, method, route, venue = other(&venue));
     let start = Instant::now();
     let mut response = next.run(request).instrument(span.clone()).await;
     let seconds = start.elapsed().as_secs_f64();
@@ -50,6 +56,11 @@ pub async fn request(route: Option<MatchedPath>, request: Request, next: Next) -
         response.headers_mut().insert("x-request-id", number);
     }
     response
+}
+
+/// The first venue has no name, and its lines do not say one.
+pub fn other(venue: &str) -> Option<&str> {
+    Some(venue).filter(|name| !name.is_empty())
 }
 
 /// Anyone can make up a method, and each new word would be a new counter.
