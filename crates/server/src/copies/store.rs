@@ -1,19 +1,24 @@
 //! The place outside Railway where copies lie: one folder for each copy, such as `hourly/2027-03-03T1705`. Those of the
 //! first venue lie at the top, those of each other venue in a folder with its name.
 //! In it are encrypted files and `about.json`, which is not encrypted, says what the files hold, and comes last.
-//! A folder without it is a copy that was cut off.
+//! A folder without it is a copy that was cut off. Only `download/` is different: a file that an owner fetches from there.
 
 use std::collections::BTreeMap;
+use std::fs::File;
+use std::io::Read;
 use std::sync::Arc;
+use std::time::Duration;
 
+use axum::http::Method;
 use futures_util::TryStreamExt;
 use jiff_sqlx::ToSqlx;
-use object_store::aws::AmazonS3Builder;
+use object_store::aws::{AmazonS3, AmazonS3Builder};
 use object_store::buffered::BufWriter;
 use object_store::local::LocalFileSystem;
 use object_store::path::Path;
 use object_store::prefix::PrefixStore;
-use object_store::{ObjectStore, ObjectStoreExt, PutMode};
+use object_store::signer::Signer;
+use object_store::{Attribute, Attributes, ObjectStore, ObjectStoreExt, PutMode};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::io::AsyncWriteExt;
@@ -28,6 +33,10 @@ const FORMAT: u32 = 1;
 /// Which ends of the log a restore has taken away (restored.rs). It lies here and not in the database, because whoever
 /// can change the log could change it there too.
 const TAKEN_AWAY: &str = "restored.json";
+
+/// For so long a link opens a file that lies there.
+const LINK_OPENS: Duration = Duration::from_secs(60 * 60);
+const PIECE: usize = 1024 * 1024;
 
 pub type Tables = BTreeMap<String, Table>;
 
@@ -72,6 +81,17 @@ pub struct Listed {
 
 pub struct Store(Arc<dyn ObjectStore>);
 
+async fn send(file: &mut File, there: &mut BufWriter) -> std::io::Result<()> {
+    let mut piece = vec![0; PIECE];
+    loop {
+        let read = file.read(&mut piece)?;
+        if read == 0 {
+            return there.shutdown().await;
+        }
+        there.write_all(&piece[..read]).await?;
+    }
+}
+
 /// "hourly/2027-03-03T1705/about.json" is of "2027-03-03T1705".
 fn period_of(at: &Path) -> Option<String> {
     at.parts().nth(1).map(|p| p.as_ref().to_owned())
@@ -104,6 +124,10 @@ impl Store {
         if let Some(folder) = settings.copy_endpoint.strip_prefix("file://") {
             return Ok(Arc::new(LocalFileSystem::new_with_prefix(folder)?));
         }
+        Ok(Arc::new(Self::bucket(settings)?))
+    }
+
+    fn bucket(settings: &Settings) -> Result<AmazonS3, Problem> {
         let bucket = AmazonS3Builder::new()
             .with_endpoint(&settings.copy_endpoint)
             .with_bucket_name(&settings.copy_bucket)
@@ -113,7 +137,42 @@ impl Store {
             // Only a test on one computer has an address without encryption.
             .with_allow_http(settings.copy_endpoint.starts_with("http://"))
             .build()?;
-        Ok(Arc::new(bucket))
+        Ok(bucket)
+    }
+
+    /// Puts a download for an owner there, and gives the link from which a browser fetches it. None when the storage is
+    /// a folder on this computer, as in tests: no link leads there.
+    pub async fn lend(
+        app: &App,
+        (period, name): (&str, &str),
+        file: &mut File,
+        within: Duration,
+    ) -> Result<Option<String>, Problem> {
+        if app.settings.copy_endpoint.starts_with("file://") {
+            return Ok(None);
+        }
+        let to = Path::from(format!("{}/{period}/{name}", super::DOWNLOAD));
+        let about = Attributes::from_iter([
+            (Attribute::ContentType, "application/zip".to_owned()),
+            (
+                Attribute::ContentDisposition,
+                format!("attachment; filename=\"{name}\""),
+            ),
+        ]);
+        let mut there = BufWriter::new(Self::open(app)?.0, to.clone()).with_attributes(about);
+        let sent = tokio::time::timeout(within, send(file, &mut there)).await;
+        if !matches!(sent, Ok(Ok(()))) {
+            // Nobody waits for this, and a storage that is away would take minutes. R2 deletes parts itself after a week.
+            tokio::spawn(async move { there.abort().await });
+            return Err(Problem::broken("storage: a download did not get there"));
+        }
+        let to = match &*app.name {
+            "" => to,
+            venue => Path::from(format!("{venue}/{to}")),
+        };
+        let bucket = Self::bucket(&app.settings)?;
+        let link = bucket.signed_url(Method::GET, &to, LINK_OPENS).await?;
+        Ok(Some(link.into()))
     }
 
     /// Puts one copy there and notes it in the database. A tax archive that is there already stays as it is.

@@ -3,16 +3,16 @@ Everything the booking app has stored.
 spreadsheets/   Lists that open in any spreadsheet program: sales, legal discounts, bookings, payments with refunds, and
                 the log. They are the same files as under "Money". Times are those of Manila.
 files/          Every invoice, credit memo and payment receipt as PDF.
-database.dump   A standard copy of the whole PostgreSQL 18 database, payment pictures included. Left out are the
-                sign-ins, password links and backup codes of staff, and the PDFs, which lie in files/. When the app
-                runs on this copy, it makes them again.
+database.sql    The whole PostgreSQL 18 database as text, payment pictures included. Left out is what lets somebody in:
+                the private links of bookings, and the passwords, sign-ins and backup codes of staff. The PDFs are
+                left out too, because they lie in files/. When the app runs on this copy, it makes them again, and
+                each member of staff sets a new password through the link on the sign-in page.
 
 To load the copy into an empty PostgreSQL 18 database, with its own tools:
 
-  pg_restore --no-owner --no-privileges --exit-on-error --dbname <address of the database> database.dump
+  psql --no-psqlrc --set ON_ERROR_STOP=1 --single-transaction --file database.sql --dbname <address of the database>
 
 KEEP IT LIKE THE KEY OF THE COPIES
-This download holds names, phone numbers and emails of your players. It also holds links that open bookings without a
-password, and the passwords of staff in a form that somebody with much time can guess. Whoever has this file can use
-them. Keep it on a disk that only you can open, never in an email or a shared folder, and delete it when you no longer
-need it.
+This download holds names, phone numbers and emails of your players, and pictures of their payments. Nobody gets into the
+app with it, but whoever has this file can read all of that. Keep it on a disk that only you can open, never in an email
+or a shared folder, and delete it when you no longer need it.

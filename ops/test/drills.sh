@@ -43,6 +43,24 @@ checks_agree() {
     grep -E "^$what: [1-9][0-9]* compared, 0 wrong" "$tmp/said"
   done
 }
+# The owner's browser gets "Download everything" from the storage and not from the app. Broken off there, it goes on.
+download_comes_from_the_storage() {
+  local session='__Host-session=made-up-for-the-drill' pass answer link
+  ask "insert into session (staff_id, token_hash, signed_in_at, last_used_at)
+      select id, sha256('made-up-for-the-drill'), t, t from staff, (values (timestamptz '$today 04:30+08')) v(t) where role = 'owner' limit 1
+      on conflict (staff_id) do update set token_hash = excluded.token_hash, signed_in_at = excluded.signed_in_at, last_used_at = excluded.last_used_at"
+  ask "insert into backup_code (staff_id, code_hash) select staff_id, sha256('MADEUPFORTHELOAD') from session where token_hash = sha256('made-up-for-the-drill')"
+  pass=$(curl -sSf -X POST "$PUBLIC_URL/api/staff/downloads/everything" -o /dev/null -D - -H "cookie: $session" -H "origin: $PUBLIC_URL" \
+    -H 'second-step: MADEUPFORTHELOAD' | grep -oiE '__Host-everything=[^;]+')
+  answer=$(curl -sSf "$PUBLIC_URL/api/staff/downloads/everything.zip" -o /dev/null -w '%{http_code} %{redirect_url}' -H "cookie: $session; $pass")
+  link=${answer#303 }
+  [[ $link == "$COPY_ENDPOINT/$COPY_BUCKET/download/"* ]]
+  curl -sSf -r 0-9999 "$link" -o "$tmp/everything.zip"
+  curl -sSf -C - "$link" -o "$tmp/everything.zip" -D "$tmp/said"
+  grep -i '^content-disposition: attachment; filename="everything-' "$tmp/said"
+  unzip -tq "$tmp/everything.zip"
+  refuses 403 curl -sSf "${link%%\?*}" # without the sign nobody gets it
+}
 # The commands of "B. From a copy", as the owner types them. usage: as_in_the_runbook <the hour> <empty database>
 as_in_the_runbook() {
   local commands
@@ -192,6 +210,7 @@ one_venue_comes_back_alone() {
 }
 
 check data_derived_reconciles_every_copy_agrees_with_the_database checks_agree
+check fr_62_everything_comes_from_the_storage_and_goes_on_when_broken_off download_comes_from_the_storage
 check "data_restore_drill_hourly_copy_gives_the_same_books sc_9_a_lost_database_comes_back_from_the_hourly_copy nfr_31_restore_with_the_commands_of_the_runbook" hourly_copy_restores
 check data_restore_drill_app_starts_from_the_hourly_copy app_starts_from_it
 check data_restore_drill_loads_at_a_company_with_another_login another_company
