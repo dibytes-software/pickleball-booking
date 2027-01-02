@@ -3,11 +3,10 @@
 
 use std::panic::AssertUnwindSafe;
 use std::pin::Pin;
-use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::FutureExt;
-use tokio::sync::{Semaphore, watch};
+use tokio::sync::watch;
 use tokio::task::JoinSet;
 use tracing::Instrument;
 
@@ -24,8 +23,9 @@ type Job = (&'static str, Duration, Run);
 const LONGEST_ROUND: Duration = Duration::from_secs(600);
 
 /// So long a round waits for the one before it. Where little happens a round takes milliseconds, so the jobs of a quiet
-/// venue never overlap and need one connection between them. A round that takes longer holds up nobody.
-const MOMENT: Duration = Duration::from_millis(300);
+/// venue never overlap and need one connection between them. A round that takes longer, such as a copy, holds up nobody
+/// for good. Much less than this, and they would overlap just when the database is slow, which makes it slower.
+const MOMENT: Duration = Duration::from_secs(2);
 
 macro_rules! job {
     ($seconds:literal, $f:path) => {
@@ -67,24 +67,18 @@ pub fn start(apps: &[App], stop: &watch::Receiver<bool>) -> JoinSet<()> {
     let mut set = JoinSet::new();
     for (n, app) in apps.iter().enumerate() {
         let for_all = jobs_for_all().into_iter().filter(|_| n == 0);
-        let turns = Arc::new(Semaphore::new(1));
         for job in jobs().into_iter().chain(for_all) {
             let span = tracing::info_span!("job", venue = logs::other(&app.name));
-            let job = repeat(app.clone(), stop.clone(), turns.clone(), job);
+            let job = repeat(app.clone(), stop.clone(), job);
             set.spawn(job.instrument(span));
         }
     }
     set
 }
 
-async fn repeat(
-    app: App,
-    mut stop: watch::Receiver<bool>,
-    turns: Arc<Semaphore>,
-    (name, pause, run): Job,
-) {
+async fn repeat(app: App, mut stop: watch::Receiver<bool>, (name, pause, run): Job) {
     while !*stop.borrow() {
-        let turn = tokio::time::timeout(MOMENT, turns.acquire()).await;
+        let turn = tokio::time::timeout(MOMENT, app.turns.acquire()).await;
         round(name, run(app.clone()), LONGEST_ROUND).await;
         drop(turn);
         tokio::select! {
@@ -109,6 +103,7 @@ async fn round(name: &str, work: Done, longest: Duration) {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
     use std::sync::atomic::{AtomicU32, Ordering};
 
     use sqlx::PgPool;
@@ -129,15 +124,18 @@ mod tests {
         let kit = Kit::empty(db).await;
         let (stop, stopped) = watch::channel(false);
         // Somebody else has the turn and never gives it back.
-        let turns = Arc::new(Semaphore::new(0));
-        let job = repeat(kit.app.clone(), stopped, turns, job!(0, breaks_once));
+        let app = App {
+            turns: Arc::new(tokio::sync::Semaphore::new(0)),
+            ..kit.app.clone()
+        };
+        let job = repeat(app, stopped, job!(0, breaks_once));
         let job = tokio::spawn(job);
         let second = async {
             while ROUNDS.load(Ordering::SeqCst) < 2 {
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
         };
-        let came = tokio::time::timeout(Duration::from_secs(5), second).await;
+        let came = tokio::time::timeout(Duration::from_secs(30), second).await;
         stop.send_replace(true);
         assert!(came.is_ok(), "there was no second round");
         job.await.expect("the job ends only when it is stopped");

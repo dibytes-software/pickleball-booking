@@ -193,10 +193,15 @@ one_venue_comes_back_alone() {
 # Without PLACES there is room for as many venues as the database has connections for. An update is the tightest moment,
 # because two copies of the app run side by side.
 # All of them at the same moment.
-serves_all() { ask "select substr(address, 8) from other_venue" | xargs -P 30 -I{} curl -sf --max-time 5 -o /dev/null -H 'host: {}' "http://localhost:$1/readyz"; }
+serves_all() { ask "select substr(address, 8) from other_venue" | xargs -P 30 -I{} curl -sSf --max-time 5 -o /dev/null -H 'host: {}' "http://localhost:$1/readyz"; }
+# What the drill below stumbled over: the connections, and the last troubles of both copies.
+why_not() {
+  ask "select count(*), usename, state, left(query, 60) from pg_stat_activity group by 2, 3, 4 order by 1 desc limit 15" || true
+  grep -hE 'WARN|ERROR' "$out/app.log" "$out/second.log" | tail -12 | cut -c1-300 || true
+}
 thirty_venues_fit() {
-  local n=0 round second now most=0
-  trap 'psql "$DATABASE_URL" -Atc "select count(*), datname, state, left(query, 60) from pg_stat_activity group by 2, 3, 4 order by 1 desc limit 25" || true' ERR
+  local n=0 round second now most=0 late=0
+  trap '[ $? = 0 ] || why_not' EXIT
   for round in 1 2 3 4; do
     env -u PLACES "$program" migrate > /dev/null
     for _ in $(seq 9); do
@@ -205,23 +210,23 @@ thirty_venues_fit() {
     done
   done
   [ "$(ask 'select count(*) from other_venue')" = 29 ]
-  wait_for serves_all "$PORT"
+  wait_for serves_all "$PORT" 2> /dev/null
   env -u DATABASE_OWNER_URL PORT=$((PORT + 1)) "$program" serve > "$out/second.log" 2>&1 &
   second=$!
-  wait_for serves_all $((PORT + 1))
+  wait_for serves_all $((PORT + 1)) 2> /dev/null
   # Everybody visits every venue once a second, while each venue makes its first copies.
   for _ in $(seq 60); do
-    serves_all "$PORT"
-    serves_all $((PORT + 1))
+    serves_all "$PORT" || late=$((late + 1))
+    serves_all $((PORT + 1)) || late=$((late + 1))
     now=$(ask "select count(*) from pg_stat_activity where usename = 'booking_app'")
     [ "$now" -le "$most" ] || most=$now
     sleep 1
   done
-  echo "two copies of the app with 30 venues each: $most connections at most, $now at the end"
+  echo "two copies of the app with 30 venues each: $most connections at most, $now at the end, $late times somebody waited too long"
   kill $second
   wait $second || true
   ! grep -hm 3 'too many' "$out/app.log" "$out/second.log" || return 1
-  [ "$now" -le 80 ]
+  [ "$now" -le 80 ] && [ "$late" = 0 ]
 }
 
 check data_derived_reconciles_every_copy_agrees_with_the_database checks_agree
