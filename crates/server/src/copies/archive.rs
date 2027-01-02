@@ -224,7 +224,7 @@ pub async fn everything(
 
 async fn made(app: App, me: Me, one: OwnedMutexGuard<()>) -> Result<Response, Problem> {
     let now = rules::local(app.clock.now());
-    let name = format!("everything-{}.zip", now.date());
+    let (period, name) = (minute(now), format!("everything-{}.zip", now.date()));
     let file = tempfile::NamedTempFile::new()?;
     let (grown, whole) = watch::channel(false);
     let from = Growing {
@@ -235,7 +235,7 @@ async fn made(app: App, me: Me, one: OwnedMutexGuard<()>) -> Result<Response, Pr
     let into = Told(file.into_file(), grown);
     let (file, lent) = tokio::join!(
         all_into(&app, &me, into),
-        Store::lend(&app, (&minute(now), &name), from, LENT_WITHIN)
+        Store::lend(&app, (&period, &name), from, LENT_WITHIN)
     );
     let mut file = file?;
     // What went wrong there is in the log already. The owner gets the file all the same.
