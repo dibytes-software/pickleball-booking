@@ -191,7 +191,7 @@ one_venue_comes_back_alone() {
   diff "$out/books-before.tsv" "$out/books-after.tsv"
 }
 # Without PLACES there is room for as many venues as the database has connections for. An update is the tightest moment,
-# because two copies of the app run side by side.
+# because two copies of the app run side by side. Here it takes 250, which is enough for 30.
 # All of them at the same moment.
 serves_all() { ask "select substr(address, 8) from other_venue" | xargs -P 30 -I{} curl -sSf --max-time 5 -o /dev/null -H 'host: {}' "http://localhost:$1/readyz"; }
 # What the drill below stumbled over: the connections, and the last troubles of both copies.
@@ -202,8 +202,12 @@ why_not() {
 thirty_venues_fit() {
   local n=0 round second now most=0 late=0
   trap '[ $? = 0 ] || why_not' EXIT
+  ask "alter system set max_connections = 250"
+  docker restart "$(docker ps -q --filter ancestor=postgres:18)" > /dev/null
+  wait_for ask "select 1" > /dev/null 2>&1
   for round in 1 2 3 4; do
     env -u PLACES "$program" migrate > /dev/null
+    PLACES=30 start_again # a deploy makes the places and starts the app anew
     for _ in $(seq 9); do
       n=$((n + 1))
       ask "select open_venue('http://v$n.localhost:$PORT')" > /dev/null # the last round has one place only
@@ -226,7 +230,7 @@ thirty_venues_fit() {
   kill $second
   wait $second || true
   ! grep -hm 3 'too many' "$out/app.log" "$out/second.log" || return 1
-  [ "$now" -le 80 ] && [ "$late" = 0 ]
+  [ "$most" -le 240 ] && [ "$late" = 0 ]
 }
 
 check data_derived_reconciles_every_copy_agrees_with_the_database checks_agree

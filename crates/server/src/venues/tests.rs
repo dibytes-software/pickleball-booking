@@ -626,13 +626,14 @@ async fn nfr_32_the_running_app_cannot_change_the_list_of_venues(db: PgPool) {
 #[test]
 fn fr_64_connections_are_shared_out() {
     // PostgreSQL takes 100, and 10 of them are not for venues.
-    let each = [1, 2, 3, 5, 11, 30].map(|venues| at_once(90, venues));
-    assert_eq!(each, [20, 20, 15, 9, 4, 4]);
-    // While one generation takes over from the one before, or one version from another, both have theirs. With more
-    // venues not all of them can be busy at once: ops/test/drills.sh.
-    assert!((1..=11).all(|n| 2 * n * at_once(90, n as usize) <= 90));
-    assert_eq!(at_once(290, 30), 4);
-    assert_eq!((room(90), room(290)), (30, 96));
+    let each = [1, 2, 3, 5, 11].map(|venues| at_once(90, venues));
+    assert_eq!(each, [20, 20, 15, 9, 4]);
+    // At Railway it takes 500.
+    assert_eq!((room(90), room(240), room(490)), (11, 30, 61));
+    // While an update runs there are two copies of the app, and all venues may be busy in both.
+    for most in [90, 240, 490] {
+        assert!((1..=room(most)).all(|n| 2 * n * i64::from(at_once(most, n)) <= most));
+    }
 }
 
 /// Without a setting there is room for as many venues as there are connections for, and as many databases wait as one
@@ -655,7 +656,7 @@ async fn fr_64_nine_places_are_ready_after_each_deploy(db: PgPool) {
             .execute(&mut home)
             .await
             .expect("venues");
-        places::plan(&mut home, room(90)).await.expect("the list");
+        places::plan(&mut home, 30).await.expect("the list");
         assert_eq!(kit.count(planned).await, expected, "{others} others");
     }
     sqlx::raw_sql("delete from other_venue; delete from venue_place")

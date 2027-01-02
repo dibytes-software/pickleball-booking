@@ -13,7 +13,7 @@ Everything that was left for later in the first versions is done now. Most of it
 - **Screenshots no longer wait for each other.** Four are checked at once. Very large files have a line of their own.
 - **The limits stay after a restart,** and so do locks after wrong sign-ins with an email that nobody has.
 - **Payments open faster at the desk.** Each screenshot is compared with the earlier ones when it arrives, and not each time you open it.
-- **There is room for more than 100 venues** instead of 10. It was tried out with 30. 9 can be added between two deploys.
+- **There is room for 61 venues** instead of 10. It was tried out with 30. 9 can be added between two deploys.
 
 ## v1.3.0, not live yet
 

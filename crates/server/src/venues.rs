@@ -58,25 +58,24 @@ pub async fn open(settings: Settings, clock: Clock) -> Result<Vec<App>, Failed> 
     let first = PgPoolOptions::new().max_connections(1);
     let first = first.connect_with(login.clone()).await?;
     let list = others(&first).await?;
-    let most = connections(&first).await?;
+    let share = at_once(connections(&first).await?, all(&first).await?);
     first.close().await;
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()?;
-    let share = at_once(most, 1 + list.len());
+    let pool = PgPoolOptions::new().max_connections(share);
     let first = App {
         clock,
-        ..App::new(pool(share).connect_lazy_with(login), settings, http)
+        ..App::new(pool.connect_lazy_with(login), settings, http)
     };
     access::check_settings(&first).await?;
-    Ok(with_others(&[first], &list, most).await)
+    Ok(with_others(&[first], &list).await)
 }
 
 /// The first venue and the ones on this list. Those that are open already stay as they are, with their connections and
 /// what their limits have counted. Opened anew beside the ones of before, all of them would need twice as many
-/// connections for a while. So a venue keeps the share that it began with until the next start.
-async fn with_others(open: &[App], list: &[(String, String)], connections: i64) -> Vec<App> {
-    let share = at_once(connections, 1 + list.len());
+/// connections for a while.
+async fn with_others(open: &[App], list: &[(String, String)]) -> Vec<App> {
     let is = |app: &App, (database, address): &(String, String)| {
         *app.name == **database && app.settings.public_url == *address
     };
@@ -87,7 +86,7 @@ async fn with_others(open: &[App], list: &[(String, String)], connections: i64) 
     };
     let venue = |venue: &(String, String)| match open.iter().find(|app| is(app, venue)) {
         Some(app) => alone(app),
-        None => beside(&open[0], &venue.0, &venue.1, share),
+        None => beside(&open[0], &venue.0, &venue.1),
     };
     let apps: Vec<App> = std::iter::once(alone(&open[0]))
         .chain(list.iter().map(venue))
@@ -115,8 +114,16 @@ async fn others(first: &PgPool) -> sqlx::Result<Vec<(String, String)>> {
     Ok(list.into_iter().map(|v| (v.database, v.address)).collect())
 }
 
-/// Another venue of the same installation, with connections of its own.
-fn beside(first: &App, database: &str, address: &str, most: u32) -> App {
+/// How many venues there are, with the places where one can still be added before the next start.
+async fn all(first: &PgPool) -> sqlx::Result<i64> {
+    let all = "select 1 + (select count(*) from other_venue) + (select count(*) from venue_place)";
+    sqlx::query_scalar(all).fetch_one(first).await
+}
+
+/// Another venue of the same installation, with as many connections of its own as the first may have.
+fn beside(first: &App, database: &str, address: &str) -> App {
+    let share = first.db.options().get_max_connections();
+    let pool = PgPoolOptions::new().max_connections(share);
     let login = first.db.connect_options().as_ref().clone();
     let settings = Settings {
         public_url: address.to_owned(),
@@ -126,7 +133,7 @@ fn beside(first: &App, database: &str, address: &str, most: u32) -> App {
         name: database.into(),
         clock: first.clock.clone(),
         ..App::new(
-            pool(most).connect_lazy_with(login.database(database)),
+            pool.connect_lazy_with(login.database(database)),
             settings,
             first.http.clone(),
         )
@@ -160,10 +167,7 @@ pub async fn run(
             if same(&apps, &list) {
                 continue;
             }
-            let Ok(most) = connections(&apps[0].db).await else {
-                continue;
-            };
-            let next = with_others(&apps, &list, most).await;
+            let next = with_others(&apps, &list).await;
             tracing::info!(venues = next.len(), "the list of venues has changed");
             let (next_end, ended) = watch::channel(false);
             let next_jobs = worker::start(&next, &ended);
@@ -193,26 +197,19 @@ async fn connections(db: impl PgExecutor<'_>) -> sqlx::Result<i64> {
     sqlx::query_scalar(most).fetch_one(db).await
 }
 
-/// How many of them a venue may use at once, so that a busy one leaves enough for the others. Half of them is for a
-/// second copy of the app, which runs beside the first during an update. Less than 4 would make a venue slow, so many
-/// venues can ask for more than there are. Then one waits until another gives some back.
-fn at_once(connections: i64, venues: usize) -> u32 {
-    let share = connections / 2 / i64::try_from(venues).unwrap_or(i64::MAX);
-    u32::try_from(share).unwrap_or(0).clamp(4, 20)
+/// The fewest connections that a venue works well with.
+const FEWEST: i64 = 4;
+
+/// How many of them each venue may use at once, so that all of them together never ask for more than there are. Half is for
+/// a second copy of the app, which runs beside the first during an update.
+fn at_once(connections: i64, venues: i64) -> u32 {
+    let share = (connections / 2 / venues).clamp(FEWEST, 20);
+    u32::try_from(share).unwrap_or(1)
 }
 
-/// For so many venues there is room. One where nothing happens keeps one connection for its jobs, and during an update
-/// two. The third is for visitors.
+/// For so many venues there is room.
 fn room(connections: i64) -> i64 {
-    connections / 3
-}
-
-/// The jobs of a venue use its connections in turn, each of them every few seconds, so none is ever idle for long. If
-/// they did not end by themselves, a venue that was busy once would keep all of them for good.
-fn pool(most: u32) -> PgPoolOptions {
-    PgPoolOptions::new()
-        .max_connections(most)
-        .max_lifetime(Duration::from_secs(20))
+    connections / 2 / FEWEST
 }
 
 /// Each of them knows all of them.

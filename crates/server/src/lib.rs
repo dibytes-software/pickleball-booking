@@ -53,8 +53,6 @@ pub struct App {
     pub files_since: Arc<Mutex<Date>>,
     /// Held by the download of everything that is running.
     pub everything: Arc<tokio::sync::Mutex<()>>,
-    /// Who has it may do a round of a job. See `worker`.
-    turns: Arc<tokio::sync::Semaphore>,
 }
 
 impl App {
@@ -72,7 +70,6 @@ impl App {
             limits: Arc::new(limits),
             files_since: Arc::new(Mutex::new(date(2000, 1, 1))),
             everything: Arc::default(),
-            turns: Arc::new(tokio::sync::Semaphore::new(1)),
         }
     }
 
