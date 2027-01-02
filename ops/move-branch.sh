@@ -1,15 +1,14 @@
 #!/usr/bin/env bash
-# Puts "test-copy" or "live", the branches from which Railway builds, on a version. Only workflows run this.
-# GitHub refuses that to a workflow when the version has other files in .github/workflows than main has now, and so for
-# nearly every older version. Railway does not need those files. So the branch gets a commit of its own without them,
-# and the parent of that commit is the version.
+# Puts "test-copy" or "live", the branches from which Railway builds, on a version. Only workflows run this, in a checkout
+# with the release key: GitHub lets nobody else move them (ops/repository-rules.sh).
+# The branch gets a commit of its own without .github, or each move would start the checks once more. Railway does not need
+# those files. The parent of that commit is the version.
 # usage: ops/move-branch.sh <branch> <commit of the version>
 set -euo pipefail
-branch=$1 version=$2 repo=repos/$GITHUB_REPOSITORY
+branch=$1 version=$2
 
-all=$(gh api "$repo/git/commits/$version" --jq .tree.sha)
-files=$(gh api "$repo/git/trees/$all" --jq '{tree: [.tree[] | select(.path != ".github") | {path, mode, type, sha}]}')
-tree=$(gh api "$repo/git/trees" --input - --jq .sha <<< "$files")
-commit=$(gh api "$repo/git/commits" -f message="Version $version" -f tree="$tree" -f "parents[]=$version" --jq .sha)
-gh api -X PATCH "$repo/git/refs/heads/$branch" -f sha="$commit" -F force=true --silent ||
-  gh api "$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$commit" --silent
+git fetch -q --depth 1 origin "$version"
+tree=$(git ls-tree "$version" | grep -v $'\t\\.github$' | git mktree)
+commit=$(git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+  commit-tree "$tree" -p "$version" -m "Version $version")
+git push -q --force origin "$commit:refs/heads/$branch"

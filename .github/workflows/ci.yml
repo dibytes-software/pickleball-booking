@@ -344,16 +344,27 @@ jobs:
         if: always()
         with: { name: tests-image, path: results/, retention-days: 30 }
 
+  # The one check that the rules of main ask for (ops/repository-rules.sh). Those take a job that was left out for a green
+  # one, so this one always runs and looks for itself. Only the image may be left out, when nothing of it has changed.
+  green:
+    needs: [lint, test, web, screens, parts, app, live, load, manila, drills, verdicts, changes, image]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env: { NEEDS: "${{ toJSON(needs) }}" }
+    steps:
+      - run: jq -e 'if .changes.outputs.image == "true" then . else del(.image) end | all(.result == "success")' <<< "$NEEDS"
+
   # Railway builds the test copy from the branch "test-copy". It moves only when every job above is green.
   test-copy:
-    needs: [lint, test, web, screens, parts, app, live, load, manila, drills, verdicts, changes, image]
+    needs: green
     if: github.ref == 'refs/heads/main' && github.event_name != 'schedule' # by hand: release.yml, for the commit of a version
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions: { contents: write }
-    env: { GH_TOKEN: "${{ github.token }}" }
+    environment: release # the key that may move the branch, for jobs from main alone
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ssh-key: "${{ secrets.RELEASE_KEY }}" }
       - run: bash ops/move-branch.sh test-copy "$GITHUB_SHA"
 
   # GitHub keeps 10 GB of caches and throws out the rest. Of each kind only the newest stays, so that the ones in use fit.
