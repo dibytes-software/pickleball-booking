@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.0](https://github.com/Jss-on/pickleball-booking/compare/v1.1.0...v1.2.0) (2027-01-02)
+
+### Features
+
+* venues are set up on a page at the first address ([#178](https://github.com/Jss-on/pickleball-booking/issues/178)) ([cea4ea0](https://github.com/Jss-on/pickleball-booking/commit/cea4ea0aa1c7fddb54aa09bd6817109a57e176b4))
+
 ## [1.1.0](https://github.com/Jss-on/pickleball-booking/compare/v1.0.6...v1.1.0) (2027-01-02)
 
 ### Features
