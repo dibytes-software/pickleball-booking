@@ -220,6 +220,7 @@ Baize's own classes carry the look. shadcn gives the behaviour: focus, keyboard,
 | `/about` | detail | Venue, rules, privacy, complaints | everyone | footer | Call the venue | SC-7, SC-11 | / |
 | `/staff/sign-in` | auth | Session | staff | none | Sign in | SC-10, SC-11 | /staff/password |
 | `/staff/password` | auth | Password | staff | email link | Save password | SC-10 | /staff/sign-in |
+| `/staff/first` | auth | First owner of the installation | whoever has the setup code | `/`, while nobody can sign in | Go on | SC-16 | /staff/password |
 | `/staff` | dashboard | Payment to check | clerk, owner | global | Money arrived, approve | SC-3, SC-4, SC-9, SC-15 | /staff/bookings/:code |
 | `/staff/check-in` | scanner | Booking | clerk, owner | global | Check in | SC-5, SC-13 | /staff/bookings/:code |
 | `/staff/bookings` | list | Booking | clerk, owner | global | Find a booking | SC-3, SC-5 | /staff/bookings/:code |
@@ -228,9 +229,12 @@ Baize's own classes carry the look. shadcn gives the behaviour: focus, keyboard,
 | `/staff/money` | report | Totals and missing invoice numbers | clerk, owner | global | Type a paper number | SC-8, SC-9 | /staff/bookings/:code |
 | `/staff/settings` | settings | Venue, courts, prices, accounts, staff | owner | global | Save changes | SC-7, SC-10 | /staff/bir, /staff/log |
 | `/staff/setup` | wizard | First-day setup | owner | first sign-in | Continue | SC-7 | /staff/settings |
+| `/staff/venues` | list and form | Venues of others | owner of the first venue | first sign-in, settings | Add this venue | SC-16 | /staff/setup, /staff/settings |
 | `/staff/bir` | settings | BIR papers and numbers | owner | settings | Print a sample | SC-14 | /staff/settings |
 | `/staff/log` | list | Activity log | owner | settings | Filter | SC-6, SC-11, SC-14 | /staff/bookings/:code |
 | `/staff/privacy` | tool | One person's data, full download | owner | settings | Delete personal data | SC-12 | /staff/settings |
+
+While the first venue takes no bookings itself, `/` there leads its owner to `/staff/venues`, and the bar has Venues in place of the pages of the desk. At the address of a venue that is being set up, `/` leads its owner on with the setup.
 
 Walk-ins and blocks open as a panel on the desk, so the queue stays in view. Its price, its way of paying and its main button stay at the lower edge of the screen, because Enter books them. A payment that has just opened cannot be approved for one second, so a double press never reaches the next one.
 

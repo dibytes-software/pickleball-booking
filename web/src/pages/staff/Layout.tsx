@@ -52,21 +52,28 @@ export function StaffPage({ title, beside, inSettings, children }: { title: stri
   const me = useMe()
   const { pathname } = useLocation()
   const venue = useQuery(venueQuery)
+  const onlyVenues = me.home && me.role === 'owner' && me.setup_missing.length > 0 // no bookings here, so nothing at the desk
   const bar = (
     <nav className="top" aria-label="Main">
       {venue.data?.trade_name && (
-        <NavLink to="/staff" end className="wordmark bz-foil">
+        <NavLink to={onlyVenues ? '/staff/venues' : '/staff'} end className="wordmark bz-foil">
           {venue.data.trade_name}
         </NavLink>
       )}
       <div className="links">
-        <NavLink to="/staff" end>
-          Desk
-        </NavLink>
-        <NavLink to="/staff/check-in">Check-in</NavLink>
-        <NavLink to="/staff/bookings">Bookings</NavLink>
-        <NavLink to="/staff/to-settle">To settle</NavLink>
-        <NavLink to="/staff/money">Money</NavLink>
+        {onlyVenues ? (
+          <NavLink to="/staff/venues">Venues</NavLink>
+        ) : (
+          <>
+            <NavLink to="/staff" end>
+              Desk
+            </NavLink>
+            <NavLink to="/staff/check-in">Check-in</NavLink>
+            <NavLink to="/staff/bookings">Bookings</NavLink>
+            <NavLink to="/staff/to-settle">To settle</NavLink>
+            <NavLink to="/staff/money">Money</NavLink>
+          </>
+        )}
       </div>
       {/* outside the links: on a phone it stands in the first row, in the place of the name, and the pages fit into one more */}
       {me.role === 'owner' && (

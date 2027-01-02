@@ -118,7 +118,7 @@ async fn booking_stays_closed_until_the_setup_is_finished(db: PgPool) {
     let (_, venue) = kit.get("/api/venue", &As::Player).await;
     let nothing = vec![Value::Null; 24];
     let expected = json!({
-        "now": "2027-03-01T01:00:00Z", "open": false, "test_copy": false, "home": true, "no_owner": false,
+        "now": "2027-03-01T01:00:00Z", "open": false, "test_copy": false, "home": true, "no_owner": true,
         "trade_name": "Test Courts",
         "registered_name": "", "public_address": "", "phone": "", "email": "", "how_to_complain": "", "photo": null,
         "certificate": {"picture_id": null, "number": null}, "opening_hours": [],

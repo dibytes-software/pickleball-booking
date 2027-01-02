@@ -18,7 +18,8 @@ const NONCE: usize = 24;
 const BACKUP_CODES: usize = 10;
 
 /// Changes to accounts, staff and tax details ask the owner for a fresh code, in the header Second-Step. While the
-/// first-day setup is not finished nothing is asked, because no player can see anything yet.
+/// first-day setup is not finished nothing is asked, because no player can see anything yet. The first venue may never
+/// open and only look after others: there it is asked for as soon as one was added.
 pub async fn second_step(app: &App, me: &Me, headers: &HeaderMap) -> Result<(), Problem> {
     let mut db = app.db.acquire().await?;
     second_step_in(app, &mut db, me, headers).await
@@ -31,7 +32,8 @@ pub async fn second_step_in(
     me: &Me,
     headers: &HeaderMap,
 ) -> Result<(), Problem> {
-    if !venue::is_open(db).await? {
+    let others = sqlx::query_scalar!(r#"select exists (select from other_venue) as "others!""#);
+    if !others.fetch_one(&mut *db).await? && !venue::is_open(db).await? {
         return Ok(());
     }
     let ask = |message: &str| Problem::new(StatusCode::FORBIDDEN, "code_needed", message);

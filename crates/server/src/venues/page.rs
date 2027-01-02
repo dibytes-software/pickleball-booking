@@ -54,7 +54,7 @@ enum Stage {
     Opening,
     /// Its database does not answer.
     Away,
-    /// Nobody has used the link for its owner yet.
+    /// Nobody can sign in as its owner: the link was not used yet, or the only owner has lost everything.
     WaitsForOwner,
     /// Its owner has come, and booking is not open yet.
     Setup,
@@ -99,9 +99,9 @@ async fn look(its: &App) -> (Option<String>, Stage) {
     match tokio::time::timeout(PATIENCE, row).await {
         Ok(Ok(row)) => {
             let state = match (row.open, row.owner) {
-                (true, _) => Stage::Open,
+                (_, false) => Stage::WaitsForOwner,
+                (true, true) => Stage::Open,
                 (false, true) => Stage::Setup,
-                (false, false) => Stage::WaitsForOwner,
             };
             (row.trade_name, state)
         }

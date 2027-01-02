@@ -23,6 +23,7 @@ export const routes: RouteObject[] = [
       },
       { path: '/staff/sign-in', lazy: later(() => import('./pages/staff/SignIn')) },
       { path: '/staff/password', lazy: later(() => import('./pages/staff/Password')) },
+      { path: '/staff/first', lazy: later(() => import('./pages/staff/First')) },
       {
         lazy: later(() => import('./pages/staff/Layout')),
         children: [
@@ -34,6 +35,7 @@ export const routes: RouteObject[] = [
           { path: '/staff/money', lazy: later(() => import('./pages/staff/Money')) },
           { path: '/staff/settings', lazy: later(() => import('./pages/staff/Settings')) },
           { path: '/staff/setup', lazy: later(() => import('./pages/staff/Setup')) },
+          { path: '/staff/venues', lazy: later(() => import('./pages/staff/Venues')) },
           { path: '/staff/bir', lazy: later(() => import('./pages/staff/Bir')) },
           { path: '/staff/log', lazy: later(() => import('./pages/staff/Log')) },
           { path: '/staff/privacy', lazy: later(() => import('./pages/staff/Privacy')) },

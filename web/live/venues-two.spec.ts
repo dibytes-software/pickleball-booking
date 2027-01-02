@@ -1,59 +1,76 @@
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { expect, h1, linkIn, subjects, test } from './players'
-import { command, fillVenue, newSystem, otherDatabase, outbox, report, restart, sql } from './program'
-import { approve, atDesk, connectApp, inQueue, payment, paysOnline, signIn, signInWithCode, type Visit } from './staff'
+import { command, fillVenue, newSystem, otherDatabase, outbox, report, sql } from './program'
+import { approve, asOwner, atDesk, connectApp, inQueue, payment, paysOnline, pressWithCode, signIn, signInWithCode, type Visit } from './staff'
 
 // One program, two venues, each with an address and a database of its own. 3 and 4 November 2027 belong to this file.
 // Browsers find every name that ends in .localhost on this computer.
 
 const first = process.env.PUBLIC_URL ?? 'http://localhost:8080'
 const second = first.replace('localhost', 'second.localhost')
-const NAME = `venue_${new URL(second).host.replace(/\W/g, '_')}`
-const its = (text: string) => sql(text, otherDatabase(NAME))
-
-const addSecond = () => command('add-venue', '--address', second, '--name', 'Carla', '--email', 'carla@example.com')
+const at = new URL(second).host
 const root = new URL('../../', import.meta.url)
-const dropIts = () => sql(`drop database if exists ${NAME} with (force)`)
-const linesOfIt = () => readFileSync(new URL('results/app/app.log', root), 'utf8').split(`"venue":"${NAME}"`).length
+const linesOf = (venue: string) => readFileSync(new URL('results/app/app.log', root), 'utf8').split(`"venue":"${venue}"`).length
 
-test('[FR-64] the command adds a venue: after a restart it starts empty at its own address, its owner gets in with the link, and the first venue keeps its bookings', async ({ visit }) => {
-  await newSystem('2027-11-03 17:00')
-  dropIts()
+test('[FR-64, FR-65] the owner adds a venue on a page: within seconds it starts empty at its own address, without a restart, its owner gets in with the link, and the first venue keeps its bookings', async ({ visit }) => {
+  await newSystem('2027-11-03 17:00', { places: 2 })
   await paysOnline(visit, 'Ana Before', '2027-11-03 20:00', { court: 2 })
 
-  await addSecond()
-  const link = (await addSecond()).match(/http\S+\/staff\/password#[\w-]+/)![0] // a second time changes nothing but the link
-  expect(link.startsWith(`${second}/`), link).toBe(true)
-  await expect(command('owner', '--venue', 'http://third.localhost:8080', '--name', 'Eva', '--email', 'eva@example.com')).rejects.toThrow('There is no venue at')
-  await restart()
+  const owner = await asOwner(visit, '/staff/settings')
+  const { page } = owner
+  await page.getByRole('link', { name: 'Venues for others' }).click()
+  await expect(h1(page)).toHaveText('Venues')
+  const typesOwner = async () => {
+    await page.getByLabel('Name of its owner').fill('Carla')
+    await page.getByLabel('Email of its owner').fill('carla@example.com')
+  }
+  const link = () => page.locator('.copy').filter({ hasText: 'Link for its owner' }).locator('div > span').last().innerText()
 
-  await expect(h1(await visit(second))).toHaveText('Booking is not open yet')
+  await page.getByLabel('Address').fill('Second')
+  await expect(page.getByText(`Players open ${at}.`)).toBeVisible()
+  await typesOwner()
+  await pressWithCode(owner, 'Add this venue')
+  await expect(page.getByText('The venue is ready for its setup.')).toBeVisible()
+  const lost = await link()
+  expect(lost.startsWith(`${second}/staff/password#`), lost).toBe(true)
+
+  // The link got lost. And there was room for one venue only.
+  await page.getByRole('button', { name: 'Add another venue' }).click()
+  await expect(page.getByRole('heading', { name: 'Every place is taken' })).toBeVisible()
+  await page.getByRole('button', { name: `New link for ${at}` }).click()
+  await typesOwner()
+  await pressWithCode(owner, 'Make a new link')
+  await expect(page.getByText('The venue is ready for its setup.')).toBeVisible()
+  const invited = await link()
+  await expect(h1(await visit(lost))).toHaveText('This link has ended')
+
+  await expect(h1(await visit(second))).toHaveText('This venue is being set up')
   const nobody = await visit(first.replace('localhost', 'third.localhost'))
   await expect(nobody.getByText('There is no venue at this address.')).toBeVisible()
-  const carla = await visit(link)
+  const carla = await visit(invited)
   await carla.setViewportSize({ width: 1280, height: 800 })
   const { code } = await connectApp(carla)
   await signInWithCode(carla, await code())
   await expect(h1(carla)).toHaveText('First-day setup')
   expect(new URL(carla.url()).origin).toBe(second)
+  await carla.goto(`${second}/staff/venues`) // only the first venue has this page
+  await expect(carla).toHaveURL(`${second}/staff`)
 
+  await page.reload()
+  await expect(page.getByRole('listitem').filter({ hasText: at })).toContainText('Being set up')
   await expect(inQueue(await atDesk(visit), 'Ana Before')).toHaveCount(1)
-  expect(its('select count(*) from booking')).toBe('0')
+  expect(sql('select count(*) from booking', otherDatabase(sql('select database from other_venue')))).toBe('0')
 })
 
 test('[FR-63, NFR-32] the same hour is sold at two venues: each has its own queue, sign-in, papers, emails and copies, and a private link of one opens nothing at the other', async ({ visit }) => {
-  await newSystem('2027-11-04 17:00')
-  dropIts()
-  rmSync(new URL(`results/outside/${NAME}`, root), { recursive: true, force: true })
-  // What "add-venue" does, without an owner: the test venue has its own people.
-  sql(`insert into other_venue (database, address) values ('${NAME}', '${second}')`)
-  sql(`create database ${NAME}`)
-  await command('migrate')
-  fillVenue(otherDatabase(NAME))
+  await newSystem('2027-11-04 17:00', { places: 2 })
+  // What the page does, without an owner: the test venue has its own people.
+  const name = sql(`select open_venue('${second}')`)
+  const its = (text: string) => sql(text, otherDatabase(name))
+  fillVenue(otherDatabase(name))
   its("update venue set trade_name = 'South Courts', email = 'south@example.com'")
-  await restart()
-  const before = linesOfIt()
   const there: Visit = (address = '/') => visit(second + address)
+  await expect(async () => expect(h1(await there())).toHaveText(/^Play/, { timeout: 2000 })).toPass()
 
   const north = await paysOnline(visit, 'Ana North', '2027-11-04 20:00', { court: 2 })
   const south = await paysOnline(there, 'Ana South', '2027-11-04 20:00', { court: 2 })
@@ -75,7 +92,7 @@ test('[FR-63, NFR-32] the same hour is sold at two venues: each has its own queu
 
   // The same booking code or staff number means nothing at the other address.
   const mails = { north: await sentTo(north.person.email), south: await sentTo(south.person.email) }
-  expect([mails.north.from, mails.south.from]).toEqual(['Test Courts <courts@example.com>', `"South Courts, ${new URL(second).host}" <courts@example.com>`])
+  expect([mails.north.from, mails.south.from]).toEqual(['Test Courts <courts@example.com>', `"South Courts, ${at}" <courts@example.com>`])
   expect(mails.south.reply_to).toBe('south@example.com')
   const links = [linkIn(mails.north), linkIn(mails.south)]
   expect(links.map((link) => new URL(link).origin)).toEqual([first, second])
@@ -88,9 +105,9 @@ test('[FR-63, NFR-32] the same hour is sold at two venues: each has its own queu
   const bounced = "select count(*) from email where state = 'did_not_arrive'"
   await expect.poll(() => [sql(bounced), its(bounced)]).toEqual(['0', '1'])
 
-  await expect.poll(() => existsSync(new URL(`results/outside/${NAME}/hourly`, root)), 'copies of the second venue').toBe(true)
+  await expect.poll(() => existsSync(new URL(`results/outside/${name}/hourly`, root)), 'copies of the second venue').toBe(true)
   await command('check', 'emails', '--venue', second)
-  expect(linesOfIt(), 'lines in the log that name the second venue').toBeGreaterThan(before)
+  expect(linesOf(name), 'lines in the log that name the second venue').toBeGreaterThan(1)
 })
 
 /** The email after the approval. */

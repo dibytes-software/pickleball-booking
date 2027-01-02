@@ -3,6 +3,7 @@ import { never, noConnection } from './harness'
 import { screens } from './look'
 
 const today = `GET /api/days/${TODAY}`
+const closed = { now: NOW, open: false, test_copy: false, home: false, no_owner: false, trade_name: 'Sample Venue' }
 
 screens([
   {
@@ -61,10 +62,28 @@ screens([
     says: /^No connection\. Last updated 5:15 PM\.$/,
   },
   {
-    name: 'not-open-yet',
+    name: 'first-venue-not-open',
     path: '/',
-    prepare: (api) => api.on('GET /api/venue', { now: NOW, open: false, test_copy: false, trade_name: 'Sample Venue' }),
-    says: 'Booking is not open yet',
+    prepare: (api) => api.on('GET /api/venue', { ...closed, home: true }),
+    says: 'Sign in and start',
+  },
+  {
+    name: 'first-venue-without-owner',
+    path: '/',
+    prepare: (api) => api.on('GET /api/venue', { ...closed, home: true, no_owner: true, trade_name: '' }),
+    says: 'Make the first account',
+  },
+  {
+    name: 'client-not-open',
+    path: '/',
+    prepare: (api) => api.on('GET /api/venue', closed),
+    says: 'Sample Venue is being set up',
+  },
+  {
+    name: 'client-without-owner',
+    path: '/',
+    prepare: (api) => api.on('GET /api/venue', { ...closed, no_owner: true, trade_name: '' }),
+    says: 'Open the link that you were given',
   },
   {
     name: 'not-found',

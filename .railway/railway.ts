@@ -39,6 +39,7 @@ export default defineRailway((ctx) => {
       RESEND_WEBHOOK_SECRET: preserve(),
       MAIL_FROM: preserve(),
       METRICS_TOKEN: preserve(),
+      SETUP_CODE: preserve(),
       COPY_ENDPOINT: preserve(),
       COPY_BUCKET: preserve(),
       COPY_KEY_ID: preserve(),

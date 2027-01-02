@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, settled, test, type Api } from './harness'
@@ -177,7 +178,7 @@ function screen({ name, path, prepare, before, open, says }: State, size: (typeo
     await page.setViewportSize(size)
     await settled(page)
     mkdirSync(PICTURES, { recursive: true })
-    await page.screenshot({ path: new URL(`${picture}.png`, PICTURES).pathname, fullPage: true })
+    await page.screenshot({ path: fileURLToPath(new URL(`${picture}.png`, PICTURES)), fullPage: true })
     expect.soft(await lookAt(page)).toEqual([])
     await usable(page)
     // the rules above looked with motion allowed

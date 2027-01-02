@@ -13,6 +13,8 @@ DATABASE_URL=${APP_DATABASE_URL:-postgres://booking_app:madeupmadeupmadeup@local
 : "${RESEND_WEBHOOK_SECRET:=whsec_bWFkZS11cC1mb3ItdGVzdHM=}"
 : "${MAIL_FROM:=Test Courts <courts@example.com>}"
 : "${METRICS_TOKEN:=made-up-metrics-token}"
+: "${SETUP_CODE:=made-up-setup-code}"
+: "${PLACES:=1}" # no room for more venues, because every place is a database more to make
 : "${LIMIT_FACTOR:=100}"
 : "${COPY_ENDPOINT:=file://$PWD/results/outside}" # a folder in place of the storage outside
 : "${COPY_BUCKET:=pickleball}"

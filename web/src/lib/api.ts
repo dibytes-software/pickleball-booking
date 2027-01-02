@@ -80,9 +80,14 @@ export type DocumentLine = {
 /** GET /api/venue */
 export type Venue = {
   now: Moment
-  /** False until the owner has finished the setup. Then only trade_name (perhaps empty) and test_copy are filled. */
+  /** False until the owner has finished the setup. Then only trade_name (perhaps empty), test_copy, home and no_owner
+   *  are filled. */
   open: boolean
   test_copy: boolean
+  /** The first venue, whose owners also add venues for others. */
+  home: boolean
+  /** Only while it is not open: nobody can sign in as owner yet. */
+  no_owner: boolean
   trade_name: string
   registered_name: string
   public_address: string
@@ -185,6 +190,8 @@ export type Me = {
   /** Steps of the first-day setup that are missing. Empty when the venue is open. */
   setup_missing: SetupStep[]
   test_copy: boolean
+  /** The first venue: its owners also have the page "Venues". */
+  home: boolean
 }
 
 /** POST /api/staff/password — own password. 400 "check_fields". [code] for owners. The answer sets a new cookie, and the
@@ -208,6 +215,34 @@ export type LinkInfo = {
 /** POST /api/staff/link. The answer holds the owner's backup codes, shown once. */
 export type UseLinkRequest = { password: string; code?: string }
 export type UseLinkAnswer = { backup_codes: string[] }
+
+/** POST /api/staff/first — the first owner of the installation, with the setup code from its settings. 400 "check_fields"
+ *  for a wrong one. 409 "owner_exists". The link is the one of an invitation. */
+export type FirstRequest = { code: string; name: string; email: string }
+export type FirstAnswer = { link: string }
+
+// ---------------------------------------------------------------- venues for others, only at the first venue
+
+/** GET /api/staff/venues */
+export type Venues = {
+  /** New names stand in front of this: "booking.example". */
+  home: string
+  /** So many more fit in. */
+  places: number
+  venues: VenueLine[]
+}
+export type VenueLine = {
+  address: string
+  /** Its name in the copies. */
+  database: string
+  trade_name: string | null
+  state: 'opening' | 'away' | 'waits_for_owner' | 'setup' | 'open'
+}
+/** POST /api/staff/venues [code] — adds a venue, or makes a new link while its owner has not come. `address` is a name
+ *  such as "north", or a whole address. 409 "no_place", "owner_exists". */
+export type VenueRequest = { address: string; name: string; email: string }
+/** The link is shown once. */
+export type VenueAdded = { address: string; link: string }
 
 // ---------------------------------------------------------------- the desk
 

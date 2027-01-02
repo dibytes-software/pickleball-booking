@@ -8,4 +8,8 @@ test('after signing in the due password comes first, then the setup, then the pa
   expect(nextPage(carla, '/staff/log')).toBe('/staff/setup')
   expect(nextPage(me({ role: 'owner' }), '/staff/log')).toBe('/staff/log')
   expect(nextPage(me({ setup_missing: ['prices'] }))).toBe('/staff')
+  const home = { ...carla, home: true }
+  expect(nextPage(home)).toBe('/staff/venues')
+  expect(nextPage(home, '/staff/setup')).toBe('/staff/setup')
+  expect(nextPage({ ...home, setup_missing: [] })).toBe('/staff')
 })

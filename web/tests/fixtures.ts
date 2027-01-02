@@ -17,6 +17,8 @@ export const venue = (changes: Partial<Venue> = {}): Venue => ({
   now: NOW,
   open: true,
   test_copy: false,
+  home: false,
+  no_owner: false,
   trade_name: 'Sample Venue',
   registered_name: 'Sample Sports Ventures Inc.',
   public_address: '12 Sample Street, Quezon City',
@@ -139,6 +141,7 @@ export const me = (changes: Partial<Me> = {}): Me => ({
   signed_in_until: '2027-03-03T17:00:00Z',
   setup_missing: [],
   test_copy: false,
+  home: false,
   ...changes,
 })
 
