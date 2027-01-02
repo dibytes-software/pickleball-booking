@@ -10,6 +10,8 @@ For the owner, who is the named person for privacy at this venue and does every 
 | Data was seen, lost or taken | [A leak](#a-leak) |
 | The venue closes or leaves this app | [The service ends](#the-service-ends) |
 
+**The app serves venues of other owners too?** Then each owner does these steps for their own venue, in their own **Settings**. The person who looks after the app handles the data of those venues for them, which the law wants in a written agreement. At a leak that person tells every owner whose venue may be touched, at once, because the 72 hours run for each of them.
+
 ## What we keep, and how long
 
 | What | How long | Why |

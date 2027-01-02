@@ -31,6 +31,7 @@ You need no account and no password. We do not ask for anything else.
 - Anyone who has your private link sees that booking. Share the link only with people who may see it.
 - The tax office, if it asks for our records.
 - Companies that work for us:
+  - The one that looks after this app, if it is not the venue itself. It handles your data only for the venue.
   - Railway runs the app and its database. The computers are in Singapore.
   - Resend sends our emails and keeps them for 30 days.
   - Cloudflare keeps safety copies. They are locked, and Cloudflare does not have the key.

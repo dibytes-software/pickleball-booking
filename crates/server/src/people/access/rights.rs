@@ -254,7 +254,7 @@ async fn booked(kit: &Kit, name: &str, court: i32) -> Booked {
 async fn everything(kit: &Kit) -> Vec<(String, String)> {
     let one_each: String = sqlx::query_scalar(
         "select string_agg(format('select %L, coalesce(md5(string_agg(t::text, ''|'' order by t::text)), '''') from %I t',
-           tablename, tablename), ' union all ' order by tablename) from pg_tables where schemaname = 'public'",
+           tablename, tablename), ' union all ') || ' order by 1' from pg_tables where schemaname = 'public'",
     )
     .fetch_one(&kit.admin)
     .await

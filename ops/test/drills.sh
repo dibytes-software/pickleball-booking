@@ -182,7 +182,7 @@ one_venue_comes_back_alone() {
   curl -sf "$PUBLIC_URL/readyz" | grep '^ready'
   start_again
   [ "$(psql "$its" -At -c 'select name from staff')" = Dana ]
-  [ "$(psql "$(database before_north)" -At -c 'select name from staff')" = Lost ]
+  [ "$(ask "select datallowconn from pg_database where datname = 'before_north'")" = f ] # kept, and nobody gets in
   curl -sf -H "host: ${at#http://}" "$PUBLIC_URL/api/venue" > /dev/null
   books booking "$out/books-after.tsv"
   diff "$out/books-before.tsv" "$out/books-after.tsv"

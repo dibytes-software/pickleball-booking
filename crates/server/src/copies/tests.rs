@@ -958,6 +958,8 @@ async fn fr_63_copies_lie_apart_and_one_signal_waits_for_every_venue(db: PgPool)
     let both = [&two.first, &two.second];
     let all_at = |time: &str| both.iter().for_each(|kit| kit.at(time));
     walk_in(&two.second, 1).await;
+    let files = crate::sales::make_files(&two.second.app).await;
+    files.expect("files");
     all_at("2027-03-04 04:00");
     make(&two.first.app).await.expect("copies");
     assert_eq!(heard(&told), [""; 0], "the second venue has no copy yet");
