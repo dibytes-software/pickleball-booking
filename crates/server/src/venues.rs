@@ -23,8 +23,11 @@ use crate::config::Settings;
 use crate::people::access;
 use crate::{App, website};
 
-/// What the host, the watcher and Resend call. They know the installation and not a venue, so any address will do.
-const FOR_ALL: [&str; 4] = ["/healthz", "/readyz", "/metrics", "/hooks/resend"];
+/// What the host, the counters and Resend call. They know the installation and not a venue, so any address will do.
+const FOR_ALL: [&str; 3] = ["/healthz", "/metrics", "/hooks/resend"];
+/// Each venue has a monitor that asks for this. It has to notice when its venue is not served any more, so here no venue
+/// answers for another, not even an only one.
+const READY: &str = "/readyz";
 
 /// So long the start waits for the database of one of the others.
 const PATIENCE: Duration = Duration::from_secs(10);
@@ -125,14 +128,12 @@ fn find<'a>(sites: &'a [(String, Router)], request: &Request) -> Option<&'a Rout
         .and_then(|host| host.to_str().ok())
         .or_else(|| request.uri().authority().map(|host| host.as_str()))
         .unwrap_or_default();
+    let path = request.uri().path();
+    let any = FOR_ALL.contains(&path) || (sites.len() == 1 && path != READY);
     let its = sites
         .iter()
         .find(|(at, _)| at.eq_ignore_ascii_case(asked))
-        .or_else(|| {
-            sites
-                .first()
-                .filter(|_| sites.len() == 1 || FOR_ALL.contains(&request.uri().path()))
-        });
+        .or_else(|| sites.first().filter(|_| any));
     its.map(|(_, site)| site)
 }
 

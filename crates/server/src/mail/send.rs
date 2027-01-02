@@ -28,6 +28,11 @@ const PATIENCE: Duration = Duration::from_secs(20);
 /// Resend takes 10 requests a second from one team, which is all venues together. The job of each runs once a second, one
 /// email after the other.
 const PER_RUN: usize = 8;
+/// So many emails of one kind leave a venue within a day. All venues send through one account at Resend, so none may use
+/// it up for the others. Each kind counts for itself, because strangers can cause some of them, and those must not hold
+/// up an invoice. On a busy day there are 130 of all kinds together.
+const OF_A_KIND: i64 = 300;
+const A_DAY: SignedDuration = SignedDuration::from_hours(24);
 
 /// The job: everything that is due, the oldest first.
 pub async fn send_due(app: &App) -> Result<(), Problem> {
@@ -45,12 +50,16 @@ async fn send_next(app: &App) -> Result<bool, Problem> {
     let Some(due) = claim(app, now).await? else {
         return Ok(false);
     };
-    if due.to_player && !app.limits.email() {
-        tracing::warn!(
-            kind = due.kind,
-            "email waits, this venue has sent its share of today"
-        );
-        wait(app, &due, None).await?;
+    if let Some(free) = next_place(app, now, &due.kind).await? {
+        tracing::warn!(kind = due.kind, "this venue has sent its share of today");
+        // By tomorrow nobody needs to read that we are checking, and the invoice of that booking would wait for it.
+        // After a decision that was taken back, people have to know.
+        let again = matches!(due.data["why"].as_str(), Some("reversed" | "taken_back"));
+        if due.kind == "checking" && !again {
+            finish(app, due.id, "not_sent", None, None).await?;
+        } else {
+            wait(app, &due, Some(free)).await?;
+        }
         return Ok(true);
     }
     let written = {
@@ -108,8 +117,7 @@ async fn claim(app: &App, now: Timestamp) -> sqlx::Result<Option<Due>> {
                and n.kind = e.kind and n.staff_id is not distinct from e.staff_id
                and (n.created_at, n.id) > (e.created_at, e.id)
                and (e.document_id is null or n.document_id <> e.document_id)) as "newer!",
-             exists (select from staff s where s.id = e.staff_id and s.switched_off_at is not null) as "switched_off!",
-             e.booking_id is not null and e.staff_id is null as "to_player!""#,
+             exists (select from staff s where s.id = e.staff_id and s.switched_off_at is not null) as "switched_off!""#,
         now.to_sqlx(),
         (now - GIVE_UP_AFTER).to_sqlx(),
     )
@@ -126,8 +134,22 @@ async fn claim(app: &App, now: Timestamp) -> sqlx::Result<Option<Due>> {
         next_try_at: r.next_try_at.to_jiff(),
         newer: r.newer,
         switched_off: r.switched_off,
-        to_player: r.to_player,
     }))
+}
+
+/// When the next email of this kind may leave, if the share of this venue is used up. Only emails that left count.
+async fn next_place(app: &App, now: Timestamp, kind: &str) -> sqlx::Result<Option<Timestamp>> {
+    let share = OF_A_KIND * i64::from(app.settings.limits_times());
+    let first = sqlx::query_scalar!(
+        r#"select sent_at as "at!" from email where kind = $1 and sent_at > $2
+           order by sent_at desc offset $3 limit 1"#,
+        kind,
+        (now - A_DAY).to_sqlx(),
+        share - 1,
+    )
+    .fetch_optional(&app.db)
+    .await?;
+    Ok(first.map(|at| at.to_jiff() + A_DAY))
 }
 
 /// The end of an email's way. A delivery report can be faster than this; then it has written everything already.

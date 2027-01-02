@@ -1082,6 +1082,28 @@ async fn nfr_32_one_download_of_everything_at_a_time(db: PgPool) {
     );
     drop(unread);
     assert_eq!(everything(&kit, &carla, &pass).await.0, StatusCode::OK);
+
+    // Whoever breaks off gets no second one while pg_dump still works for the first. Here it waits for a table.
+    let mut table = kit.admin.begin().await.expect("begin");
+    sqlx::query("lock table other_venue in access exclusive mode")
+        .execute(&mut *table)
+        .await
+        .expect("locked");
+    let second = std::time::Duration::from_secs(1);
+    let broken_off = tokio::time::timeout(second * 2, everything(&kit, &carla, &pass)).await;
+    assert!(broken_off.is_err(), "pg_dump did not wait for the table");
+    assert_eq!(
+        everything(&kit, &carla, &pass).await.0,
+        StatusCode::CONFLICT
+    );
+    table.rollback().await.expect("open again");
+    let free = async {
+        while everything(&kit, &carla, &pass).await.0 != StatusCode::OK {
+            tokio::time::sleep(second / 10).await;
+        }
+    };
+    let free = tokio::time::timeout(second * 20, free).await;
+    assert!(free.is_ok(), "the lock stays after the work has ended");
 }
 
 /// Carla has the same number at both venues, and both share one SECRET_KEY.

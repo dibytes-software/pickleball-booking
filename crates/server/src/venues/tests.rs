@@ -188,10 +188,11 @@ async fn nfr_32_the_address_decides_which_venue_answers(db: PgPool) {
         ("elsewhere.example", "/staff", 404),
         ("courts.example.elsewhere.example", "/api/venue", 404),
         ("", "/api/venue", 404),
-        // The host and the watcher ask without knowing a venue.
+        // The host asks without knowing a venue. The monitor of a venue asks for that one.
         ("elsewhere.example", "/healthz", 200),
         ("", "/healthz", 200),
-        ("", "/readyz", 200),
+        (&second, "/readyz", 200),
+        ("elsewhere.example", "/readyz", 404),
     ] {
         assert_eq!(at(host, path).await.status(), status, "{host}{path}");
     }
@@ -208,12 +209,15 @@ async fn nfr_32_the_address_decides_which_venue_answers(db: PgPool) {
         (StatusCode::FORBIDDEN, &json!("not_allowed"))
     );
 
-    // As long as there is one venue, every address that leads here shows it, as before there could be others.
-    let alone = websites(std::slice::from_ref(&two.first.app));
-    let request = Request::get("/api/venue").header(header::HOST, "elsewhere.example");
-    let request = request.body(Body::empty()).expect("request");
-    let answer = alone.oneshot(request).await.expect("answer");
-    assert_eq!(answer.status(), StatusCode::OK);
+    // As long as there is one venue, every address that leads here shows it, as before there could be others. But the
+    // monitor of a venue that got lost has to say so.
+    for (path, status) in [("/api/venue", 200), ("/readyz", 404)] {
+        let alone = websites(std::slice::from_ref(&two.first.app));
+        let request = Request::get(path).header(header::HOST, "elsewhere.example");
+        let request = request.body(Body::empty()).expect("request");
+        let answer = alone.oneshot(request).await.expect("answer");
+        assert_eq!(answer.status(), status, "{path}");
+    }
 }
 
 #[sqlx::test(migrations = "../../migrations")]

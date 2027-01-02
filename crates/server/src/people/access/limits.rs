@@ -46,7 +46,6 @@ pub struct Limits {
     holds: Limiter,
     proofs: Limiter,
     others: Limiter,
-    emails: Limiter,
     /// Emails that nobody here has, by their hash. They lock like known ones; otherwise the lock would tell who
     /// works here.
     pub strangers: Tries<Vec<u8>>,
@@ -56,11 +55,6 @@ pub struct Limits {
 }
 
 const MINUTE: Duration = Duration::from_secs(60);
-/// Emails to players that one venue may send in a day. A busy day has 130. All venues send through one account, so none
-/// may use it up for the others.
-/// ponytail: a restart gives a full share again. Count them in the database if somebody ever needs more than one.
-const EMAILS_A_DAY: u32 = 1000;
-const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 // ponytail: after this many unknown emails, and after a restart, their count starts anew, and that of staff does not.
 // And only the lock of a real person ends early, by a reset link. Someone who watches for that could learn which
 // emails exist, but never open an account; count strangers in the database if that ever matters.
@@ -130,7 +124,6 @@ impl Limits {
             holds: limiter(10, 10 * MINUTE),
             proofs: limiter(10, 10 * MINUTE),
             others: limiter(600, MINUTE),
-            emails: limiter(EMAILS_A_DAY, DAY),
             strangers: Tries(Mutex::default()),
             inside: Tries(Mutex::default()),
         }
@@ -152,11 +145,6 @@ impl Limits {
         limiter
             .check_key(&from)
             .map_err(|until| until.wait_time_from(limiter.clock().now()).as_secs() + 1)
-    }
-
-    /// Takes one email to a player from the share of this day. False: nothing is left of it.
-    pub fn email(&self) -> bool {
-        self.emails.check_key(&None).is_ok()
     }
 
     fn all(&self) -> [&Limiter; 4] {

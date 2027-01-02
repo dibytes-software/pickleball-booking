@@ -16,7 +16,8 @@
 //! | todays_bookings | the venue has not closed that day |
 //! | waited_long | the payment is still to check |
 //!
-//! Nobody who was switched off gets an email any more.
+//! Nobody who was switched off gets an email any more. And when a venue has sent its share of "checking" for today, a
+//! new proof causes none: `send`.
 
 use jiff::Timestamp;
 use jiff::civil::Date;
@@ -47,7 +48,6 @@ pub struct Due {
     pub newer: bool,
     /// It is for a member of staff who was switched off.
     pub switched_off: bool,
-    pub to_player: bool,
 }
 
 pub struct Mail {

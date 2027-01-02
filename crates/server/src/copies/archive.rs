@@ -14,6 +14,7 @@ use jiff::civil::Date;
 use sqlx::PgConnection;
 use tokio::io::AsyncReadExt;
 use tokio::sync::OwnedMutexGuard;
+use tracing::Instrument;
 use zip::write::{SimpleFileOptions, StreamWriter};
 use zip::{CompressionMethod, ZipWriter};
 
@@ -203,6 +204,13 @@ pub async fn everything(
 ) -> Result<Response, Problem> {
     pass::check(&app, &me, &headers)?;
     let one = pass::only_one(&app)?;
+    // Nothing stops pg_dump when the browser breaks off. So the work is a task of its own, and keeps the lock to its end.
+    let work = tokio::spawn(made(app, me, one).in_current_span());
+    work.await
+        .map_err(|_| Problem::broken("download: stopped"))?
+}
+
+async fn made(app: App, me: Me, one: OwnedMutexGuard<()>) -> Result<Response, Problem> {
     let mut tx = app
         .db
         .begin_with("begin isolation level repeatable read")

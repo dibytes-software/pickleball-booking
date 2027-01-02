@@ -39,6 +39,7 @@ model:
     document_day: { columns: [issued_on, kind], query: "sales list and discount list for a period (FR-41)" }
     to_settle_open: { columns: [created_at], query: "open entries of the To settle list; only open rows (FR-22)" }
     email_due: { columns: [next_try_at], query: "emails that wait; only rows not yet accepted (FR-57)" }
+    email_sent: { columns: [kind, sent_at], query: "emails of one kind that left within a day, before the next one leaves (NFR-32)" }
     log_booking: { columns: [booking_id, id], query: "history of one booking (FR-55)" }
     log_day: { columns: [at], query: "whole log by day (FR-55)" }
 integrity:

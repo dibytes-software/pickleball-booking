@@ -44,7 +44,7 @@ All accounts are in the owner's name, with the owner's email and a second step. 
 | `site` is down | The site or its database does not answer | Open the site. Then Railway, project, environment `live`, service `app`, tab Deployments. A new version from today: [undo](#4-undo). `postgres` is red: open its logs, choose Restart, and if that does not help, [restore](#5-restore). Everything at Railway is red: see [status.railway.com](https://status.railway.com). Staff work from the morning email and with paper invoices until it is back. |
 | `hourly-copy` is late or failed | For more than 90 minutes no copy has left Railway, or none of one venue | Service `app`, tab Logs, search `copies`. Often the key for the storage has ended: [replace it](#6-replace-a-secret). |
 | `nightly-copy` is late or failed | This night's copy is not on the computer in the Philippines | Is that computer on and online? Open `fetch-nightly.log` in the copies folder; the last line says why. Start `fetch-nightly.ps1` by hand. |
-| `emails` failed | An email has waited more than 30 minutes | See [resend.com/emails](https://resend.com/emails) and Resend's status page. Bookings go on, and the emails go out by themselves within 3 days. |
+| `emails` failed | An email has waited more than 30 minutes | See [resend.com/emails](https://resend.com/emails) and Resend's status page. Bookings go on, and the emails go out by themselves within 3 days. Does the log say `this venue has sent its share of today`? A venue sends at most 300 emails of one kind within 24 hours, and the line names the kind. Look in **Log** of that venue who causes so many. The rest leaves by itself as soon as there is room, only "We are checking your payment" does not. |
 | `emails` or `nightly-check` is late | The app is not working in the background | Service `app`, tab Logs. Then Deployments, three dots, Restart. |
 | `nightly-check` failed | A log entry was changed, a copy differs, a paid booking has no email, or `SECRET_KEY` does not open the secrets of the authenticator apps | Service `app`, tab Logs, search `nightly`. The lines say which of the four. `secrets` is wrong: enter the key before as `SECRET_KEY_BEFORE`, as in [part 6](#6-replace-a-secret). After a restore, look at [After every restore](#after-every-restore), step 4, first. Otherwise a changed log entry means that somebody reached the database: treat it as [a leak](PRIVACY-STEPS.md#a-leak). |
 
@@ -220,7 +220,7 @@ Then write down what was wrong and tell the person who changes the code. The nex
 
 First: tell staff to use the paper booklet, and write down the time.
 
-**More than one venue?** Way A brings all of them back to that minute, and way B only the first. The others are closed after way B, and each start writes `IS MISSING` with their names into the log. Nobody makes an empty one in their place. Bring each one back with [part 11 C](#c-restore-one-venue) on the new server, within 2 days, because Cloudflare deletes an hourly copy after 3. Do "After every restore" for each venue that went back. To bring back a single venue and leave the others alone, go to part 11 C at once.
+**More than one venue?** Way A brings all of them back to that minute, and way B only the first. The others are closed after way B, and each start writes `IS MISSING` with their names into the log. Nobody makes an empty one in their place. **The list of the venues goes back too, in both ways.** Before the app starts with it, compare `select * from other_venue` in the first database with the addresses at Railway. Is one missing that was added since? `insert into other_venue values ('venue_north_example_ph', 'https://north.example.ph');` Is one back that has left? `delete from other_venue where address = 'https://north.example.ph';` Bring each one back with [part 11 C](#c-restore-one-venue) on the new server, within 2 days, because Cloudflare deletes an hourly copy after 3. Do "After every restore" for each venue that went back. To bring back a single venue and leave the others alone, go to part 11 C at once.
 
 ### A. To a chosen minute
 
@@ -309,7 +309,7 @@ Always in this order: make the new one, enter it at Railway under **Variables**,
 |---|---|---|---|
 | `DATABASE_URL`, the app's password | Made up, as in 2 G | `/readyz` says `ready`. The new password is set on each start | At once |
 | `DATABASE_OWNER_URL` | Service `postgres`, tab **Config**, regenerate the password. Railway enters it by itself | `/readyz` says `ready` | At once |
-| `SECRET_KEY` | Made up. Enter the old one as `SECRET_KEY_BEFORE` for this one start | You can sign in with your authenticator app, and the log since this start does not say "SECRET_KEY does not fit this venue". Then remove `SECRET_KEY_BEFORE` and deploy again | With the second deploy |
+| `SECRET_KEY` | Made up. Enter the old one as `SECRET_KEY_BEFORE` for this one start | You can sign in with your authenticator app, and the log since this start does not say "SECRET_KEY does not fit this venue". Then remove `SECRET_KEY_BEFORE` and deploy again. Keep the old one in the safe for 16 days: a copy from before this day opens only with it | With the second deploy |
 | `RESEND_API_KEY` | Resend, **API keys** | Send one booking's email again | Delete the old key at Resend |
 | `RESEND_WEBHOOK_SECRET` | Resend, **Webhooks**, make a new one for the same address | That email turns to "delivered" in the booking | Delete the old webhook |
 | `METRICS_TOKEN` | Made up | `/metrics` refuses the old one | At once |
@@ -449,6 +449,8 @@ About 5 venues fit into the database as it is set up. Before the sixth, ask the 
 
 The others go on without a break, except for the restart in step 6. You need `copies-key.txt` from the safe, and Git Bash.
 
+**First tell the staff of this venue:** approve and sell nothing in the app until step 7 is done, and use the paper booklet. From step 3 on the venue is open again, but it does not know yet which invoice numbers went out after the copy. A number on two invoices cannot be put right.
+
 1. Do steps 1 and 2 of [5 B](#b-from-a-copy). Then get the copy. The folder has the name of the venue's database:
 
    ```bash
@@ -483,7 +485,7 @@ The others go on without a break, except for the restart in step 6. You need `co
 
    If it cannot be read, look for the numbers as [After every restore](#after-every-restore) says.
 5. Take the public access away again, now: the data of every venue is behind it. Then do step 6 of [5 B](#b-from-a-copy), and [replace](#6-replace-a-secret) the password in `DATABASE_OWNER_URL`, because you have typed it.
-6. Service `app`: **Redeploy**. That brings the tables up to date and opens the venue.
+6. Service `app`: **Redeploy**. That brings the tables up to date. A venue that was `MISSING` opens only now.
 7. Do [After every restore](#after-every-restore), with the numbers of step 4, and with the address in the command: `pickleball-booking after-restore --venue https://north.example.ph …`.
 8. After a week without trouble: `drop database before_north_example_ph`.
 
@@ -496,3 +498,5 @@ The others go on without a break, except for the restart in step 6. You need `co
 3. In the first database, `postgres`, tab **Data**, **Query**: `delete from other_venue where address = 'https://north.example.ph';` It must say that 1 row was changed. Then restart `app`. From now on nothing is written for this venue.
 4. Delete its folders `hourly` and `nightly` at Cloudflare. Then, on the computer in the Philippines, move its folder `venue_…` out of the folder with the copies. In this order on the same day, or the alarm `nightly-copy` comes every morning. The tax archive at Cloudflare stays until its lock ends.
 5. When its owner has written that the download is complete and can be opened: `drop database venue_north_example_ph`, and delete `nightly` in the folder that you moved. Until then no other venue can get an address that gives the same name.
+
+**Does it go on with this program on a server of its own?** There it is the first venue, and its secrets for signing in were sealed under its name here. So before the first start there: the SQL of [part 7](#7-the-owner-is-locked-out) for each owner, then `pickleball-booking owner`.

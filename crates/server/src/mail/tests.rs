@@ -1,7 +1,6 @@
 //! The words, the look and the rules of the emails, as a person gets them.
 
 use std::path::Path;
-use std::sync::Arc;
 
 use axum::http::StatusCode;
 use base64::Engine;
@@ -13,7 +12,6 @@ use uuid::Uuid;
 use super::look::escaped;
 use super::testing::{Fake, Kind, Sent, approve, booked, files, letter, queued};
 use super::{Letter, oldest_waiting, send_due};
-use crate::people::access::Limits;
 use crate::testkit::{As, Kit, manila, written_in};
 use crate::venues::tests::{Two, twins};
 
@@ -441,8 +439,8 @@ fn password(person: i32, purpose: &str) -> Letter<'static> {
     }
 }
 
-/// All venues send through one account at Resend. One that has sent its share of the day waits, the others do not, and
-/// its own staff still get their links.
+/// All venues send through one account at Resend. One that has sent its share of a kind today waits with that kind. The
+/// others do not wait, and neither do its own invoices, although strangers can cause any number of "checking".
 #[sqlx::test(migrations = "../../migrations")]
 async fn nfr_32_one_venue_cannot_use_up_the_emails_of_the_others(db: PgPool) {
     let (mut first, mut second) = twins(db).await;
@@ -452,23 +450,37 @@ async fn nfr_32_one_venue_cannot_use_up_the_emails_of_the_others(db: PgPool) {
     );
     for kit in [&first, &second] {
         kit.at("2027-03-02 17:00");
-        let booking = booked(kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
+        let booking = booked(kit, "to_check", "Ana Cruz", 2, &["2027-03-04 19:00"]).await;
         queued(kit, letter("checking", booking)).await;
+        approve(kit, booking).await;
+        queued(kit, password(1, "reset")).await;
     }
-    queued(&second, password(1, "reset")).await;
-    let second = second.with(|app| app.limits = Arc::new(Limits::new(&app.clock, 1)));
-    while second.app.limits.email() {}
+    sql(
+        &second,
+        "insert into email (id, kind, state, created_at, sent_at)
+           select gen_random_uuid(), kind, 'sent', at, at from generate_series(1, 300),
+             (values ('checking'), ('set_password')) k(kind), (values (timestamptz '2027-03-02 12:00+08')) t(at)",
+    )
+    .await;
     let two = Two::of(first, second);
+    let subjects = |fake: &Fake| -> Vec<String> {
+        let all = fake.sent().into_iter();
+        all.map(|mail| mail.body["subject"].as_str().expect("text").to_owned())
+            .collect()
+    };
     send_all(&two.first).await;
     send_all(&two.second).await;
-    assert_eq!(at_first.sent().len(), 1);
-    let sent = at_second.sent();
-    assert_eq!(sent.len(), 1, "only the link");
-    assert_eq!(sent[0].body["to"], json!(["ben@example.com"]));
+    assert_eq!(subjects(&at_first).len(), 3);
+    assert_eq!(subjects(&at_second), ["Court 2 is yours"]);
 
-    two.second.at("2027-03-03 17:00");
+    // The link waits for the first free place. "We are checking your payment" is not sent any more.
+    two.second.at("2027-03-03 11:59");
     send_all(&two.second).await;
-    assert_eq!(at_second.sent().len(), 2);
+    assert_eq!(subjects(&at_second).len(), 1);
+    let waits = "select count(*) from email where state = 'waiting' and next_try_at = '2027-03-03 12:00+08'";
+    assert_eq!(two.second.count(waits).await, 1);
+    let dropped = "select count(*) from email where state = 'not_sent' and kind = 'checking'";
+    assert_eq!(two.second.count(dropped).await, 1);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
