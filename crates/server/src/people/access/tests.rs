@@ -526,7 +526,7 @@ async fn threat_guess_password_the_lock_does_not_tell_who_works_here(db: PgPool)
     assert!((1..100).contains(&open), "{open} locks ended with hers");
 }
 
-/// Both forget old tries after 30 days. Nothing about a stranger is kept longer, and the email is never written down.
+/// Both forget old tries after a day. Nothing about a stranger is kept longer, and the email is never written down.
 #[sqlx::test(migrations = "../../migrations")]
 async fn threat_guess_password_old_tries_are_forgotten_for_everybody(db: PgPool) {
     let (kit, _) = staffed(db).await;
@@ -537,7 +537,7 @@ async fn threat_guess_password_old_tries_are_forgotten_for_everybody(db: PgPool)
             assert_eq!(sign_in(&kit, email, wrong, "").await.0, WHO);
         }
     }
-    kit.at("2027-03-31 09:00:00");
+    kit.at("2027-03-02 09:00:00");
     for email in both {
         for expected in [WHO, WHO, WHO, WHO, LOCKED] {
             assert_eq!(sign_in(&kit, email, wrong, "").await.0, expected, "{email}");

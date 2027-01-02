@@ -538,12 +538,11 @@ async fn nfr_19_a_connection_is_known_only_while_something_waits(db: PgPool) {
     let address: std::net::IpAddr = here.parse().expect("an address");
     let what = format!("connection {:?}", Some(address));
     assert_eq!(signs[0], crate::auth::sign_of(&kit.app, &what));
-    let other_key = kit.with(|app| {
-        let mut settings = (*app.settings).clone();
-        settings.secret_key = "B".repeat(43) + "=";
-        app.settings = std::sync::Arc::new(settings);
-    });
-    assert_ne!(signs[0], crate::auth::sign_of(&other_key.app, &what));
+    let mut other = kit.app.clone();
+    let mut settings = (*other.settings).clone();
+    settings.secret_key = "B".repeat(43) + "=";
+    other.settings = std::sync::Arc::new(settings);
+    assert_ne!(signs[0], crate::auth::sign_of(&other, &what));
 
     // Player 1 is late, and somebody else has the court by now.
     kit.at("2027-03-01 09:15:00");

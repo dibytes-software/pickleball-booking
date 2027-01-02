@@ -625,17 +625,12 @@ async fn nfr_32_the_running_app_cannot_change_the_list_of_venues(db: PgPool) {
 
 #[test]
 fn fr_64_connections_are_shared_out() {
-    let shares = [1, 2, 4, 5, 10].map(connections);
-    assert_eq!(shares, [20, 20, 10, 8, 4]);
-    // While one generation takes over from the one before, or one version from another, both have theirs.
-    assert!((1..=10).all(|n| 2 * n * connections(n as usize) < 97));
-}
-
-#[test]
-fn fr_64_the_connections_are_shared() {
     // PostgreSQL takes 100, and 10 of them are not for venues.
-    let each = [1, 2, 3, 5, 10, 30].map(|venues| at_once(90, venues));
+    let each = [1, 2, 3, 5, 11, 30].map(|venues| at_once(90, venues));
     assert_eq!(each, [20, 20, 15, 9, 4, 4]);
+    // While one generation takes over from the one before, or one version from another, both have theirs. With more
+    // venues not all of them can be busy at once: ops/test/drills.sh.
+    assert!((1..=11).all(|n| 2 * n * at_once(90, n as usize) <= 90));
     assert_eq!(at_once(290, 30), 4);
     assert_eq!((room(90), room(290)), (30, 96));
 }

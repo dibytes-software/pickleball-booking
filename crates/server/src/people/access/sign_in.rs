@@ -64,8 +64,9 @@ pub fn wrong_or_locked(tries: i16, wrong: Problem) -> Problem {
     }
 }
 
-/// After so long without another one, wrong tries are forgotten.
-pub const TRIES_LAST: SignedDuration = SignedDuration::from_hours(30 * 24);
+/// After so long without another one, wrong tries are forgotten. Longer would protect nobody, because a lock ends after
+/// 15 minutes, and a flood of made-up emails would fill the database.
+pub const TRIES_LAST: SignedDuration = SignedDuration::from_hours(24);
 
 /// Counts a try before anything is compared, so that many at the same moment do not slip through together.
 /// Answers how many there are now, or "locked" without looking at what was typed.

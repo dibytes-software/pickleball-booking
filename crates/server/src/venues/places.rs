@@ -81,7 +81,7 @@ pub(super) async fn plan(home: &mut PgConnection, places: i64) -> sqlx::Result<(
     sqlx::query!(
         "insert into venue_place (database)
          select 'venue_' || left(replace(gen_random_uuid()::text, '-', ''), 10) from generate_series(
-           1, least($1 - 1 - (select count(*) from other_venue), $2) - (select count(*) from venue_place))",
+           1, least($1::bigint - 1 - (select count(*) from other_venue), $2) - (select count(*) from venue_place))",
         places,
         READY
     )

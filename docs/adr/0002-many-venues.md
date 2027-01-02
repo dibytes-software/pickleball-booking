@@ -27,7 +27,7 @@ The address decides which venue answers, not a part of the path such as `/north/
 
 - Good: a mistake in one query can show a person too much of their own venue, never of another.
 - Good: one venue can be restored, moved to another server or handed over by itself.
-- Bad: each venue keeps 4 connections or more. PostgreSQL takes 100, and during an update two copies of the app run side by side. 10 venues fit as it is set up now. After that `max_connections` has to go up. ([#176](https://github.com/Jss-on/pickleball-booking/issues/176))
+- Bad: each venue needs connections of its own, 1 or 2 when nothing happens and up to 20 when it is busy. PostgreSQL takes 100, and during an update two copies of the app run side by side. So 30 venues fit as it is set up now, and for more `max_connections` has to go up. A connection ends after a minute, or a venue that was busy once would keep all of them: its jobs use them in turn. The drill "thirty venues" in `ops/test/drills.sh` runs two copies with 30 venues each.
 - Bad: questions over all venues, such as the total of a chain, have to be asked at each one.
 - Risk: what is shared is shared by all: one program, one mail address, one key for the copies, one `SECRET_KEY`. Everything that is signed or sealed with that key has to name its venue.
 - Risk, accepted: the app has one database login, `booking_app`, with the same rights at every venue. The program never mixes them, but whoever takes over the running program has them all. A login for each would not help, because the program would hold all of those too.
@@ -52,7 +52,7 @@ An owner of the first venue adds others on the page "Venues". A new venue needs 
 
 ## When to look at it again
 
-More than 20 venues, venues that sign up by themselves, or an owner who needs numbers over several venues. The first step is then a connection pooler in front of PostgreSQL, not a shared set of tables.
+More than 30 venues, venues that sign up by themselves, or an owner who needs numbers over several venues. The first step is then a connection pooler in front of PostgreSQL, not a shared set of tables.
 
 ## How it is checked
 
