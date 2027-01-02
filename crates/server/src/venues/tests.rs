@@ -635,7 +635,8 @@ fn fr_64_connections_are_shared_out() {
     assert_eq!((room(90), room(290)), (30, 96));
 }
 
-/// Without a setting there is room for 30 venues, and as many databases wait as one deploy makes.
+/// Without a setting there is room for as many venues as there are connections for, and as many databases wait as one
+/// deploy makes.
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_64_nine_places_are_ready_after_each_deploy(db: PgPool) {
     let kit = Kit::venue(db).await;

@@ -440,17 +440,7 @@ One installation serves many venues. Each has its own address and its own databa
 
 **A venue with an address of its own,** such as `courts.example.com`: enter that address at Railway first, as in "Once". Then type it whole on the page **Venues**. Railway's Hobby plan allows 2 addresses for a service, and yours and the one with `*.` are those two. The Pro plan allows 20.
 
-**"Every place is taken."** The databases of venues are made in advance, because the app itself is not allowed to make or delete one. 9 wait at most. Press **Deploy** in Railway: that fills them up again. With 30 venues, yours included, there are no more, because PostgreSQL takes 100 connections as it is set up. For more:
-
-   1. Choose the number: three connections for each venue, and ten more. 60 venues need 190.
-   2. Write that number into PostgreSQL. It counts from its next start on. Each connection takes some memory, so look at the memory of `postgres` under **Metrics** the day after.
-
-      ```bash
-      railway connect postgres
-      alter system set max_connections = 190;
-      ```
-   3. `postgres`, the three dots behind the deployment, **Restart**. All venues are away for about a minute, so do it at night.
-   4. `app`, **Deploy**. It reads the number by itself and makes the room.
+**"Every place is taken."** The databases of venues are made in advance, because the app itself is not allowed to make or delete one. 9 wait at most. Press **Deploy** in Railway: that fills them up again. Does the page say it also after that? Then there are as many venues as the database has connections for. Each venue needs three, and ten are kept free. PostgreSQL at Railway takes 500, which is enough for 163 venues. It was tried out with 30. `show max_connections` in the tab **Data** of `postgres` tells the number. Raising it is work for the person who changes the code.
 
 ### B. A command for one venue
 

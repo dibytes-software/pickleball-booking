@@ -196,6 +196,7 @@ one_venue_comes_back_alone() {
 serves_all() { ask "select substr(address, 8) from other_venue" | xargs -P 30 -I{} curl -sf --max-time 5 -o /dev/null -H 'host: {}' "http://localhost:$1/readyz"; }
 thirty_venues_fit() {
   local n=0 round second now most=0
+  trap 'psql "$DATABASE_URL" -Atc "select count(*), datname, state, left(query, 60) from pg_stat_activity group by 2, 3, 4 order by 1 desc limit 25" || true' ERR
   for round in 1 2 3 4; do
     env -u PLACES "$program" migrate > /dev/null
     for _ in $(seq 9); do
