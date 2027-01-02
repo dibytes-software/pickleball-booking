@@ -116,6 +116,7 @@ test('[screen-venues] a new link goes to the venue whose button was pressed, and
   at(list(all))(api).on('POST /api/staff/venues', { address: all[1].address, link: `${all[1].address}/staff/password#${LINK}` })
   await on.goto('/staff/venues')
   await expect(on.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Venues', 'Settings'])
+  await expect(on.locator('.top [aria-current]')).toHaveText(['Venues'])
   await press(on, 'New link for south.booking.example')
   await expect(on.getByLabel('Name of its owner')).toBeFocused()
   await on.getByLabel('Name of its owner').fill('Dana')
