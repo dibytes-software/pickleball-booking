@@ -391,7 +391,9 @@ fn names() -> Paper {
 
 #[test]
 fn names_in_other_alphabets_can_be_copied_from_the_pdf() {
-    assert_shows(&names(), &["王秀英 山田さくら 김민준 Ana", "Дмитрий"]);
+    // The reader that this test uses puts a space where the letters get narrower, as between 山田 and さくら.
+    let all = ["王秀英 山田", "さくら 김민준 Ana 🎾😀", "Дмитрий"];
+    assert_shows(&names(), &all);
 }
 
 #[test]

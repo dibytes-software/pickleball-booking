@@ -461,6 +461,7 @@ mod tests {
     async fn a_bad_address_ends_at_once_and_a_wrong_key_does_not(db: sqlx::PgPool) {
         let mut kit = Kit::venue(db).await;
         let fake = Fake::start(&mut kit).await;
+        kit.at("2027-03-02 17:00");
         let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
         let id = queued(&kit, letter("checking", booking)).await;
         fake.set(Kind::WrongKey);
@@ -475,6 +476,7 @@ mod tests {
     async fn a_busy_service_is_asked_again_when_it_says(db: sqlx::PgPool) {
         let mut kit = Kit::venue(db).await;
         let fake = Fake::start(&mut kit).await;
+        kit.at("2027-03-02 17:00");
         let booking = booked(&kit, "to_check", "Ana Cruz", 2, &["2027-03-03 19:00"]).await;
         let id = queued(&kit, letter("checking", booking)).await;
         fake.set(Kind::Busy);

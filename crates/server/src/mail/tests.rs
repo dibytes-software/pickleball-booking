@@ -342,8 +342,10 @@ async fn data_derived_single_writer_emails(db: PgPool) {
     send_all(&kit).await;
     assert_eq!(fake.sent().len(), 2);
 
-    // Only one file knows the way to Resend, only one puts an email into the table, and only the worker sends.
-    assert_eq!(written_in("resend_api_key"), ["config.rs", "mail/send.rs"]);
+    // Only one file sends to Resend and one asks it, only one puts an email into the table, and only the worker sends.
+    let knowing = ["config.rs", "mail/ask.rs", "mail/send.rs"];
+    assert_eq!(written_in("resend_api_key"), knowing);
+    assert!(!include_str!("ask.rs").contains(".post("));
     assert_eq!(written_in("insert into email "), ["mail/mod.rs"]);
     let sending = ["mail/mod.rs", "mail/send.rs", "worker.rs"];
     assert_eq!(written_in("send_due"), sending);
