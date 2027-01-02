@@ -4,8 +4,8 @@
 -- family names made of syllables. Every rule of the tables is on while it runs; the log is chained by its own trigger.
 -- "Now" is 5 PM today in Manila, the busiest moment. Tonight is full, 100 payments and 100 entries of To settle wait.
 -- Papers and payment pictures have 64 bytes, because no list reads them: 0.6 GB in a minute. With REAL_FILES=1 (start.sh) a
--- paper has 34 KB, as crates/papers draws them, and a picture the 200 KB that are planned: 6.7 GB in two and a half
--- minutes. All have the same content, which makes nothing smaller: papers are stored as they are, and a picture is longer
+-- paper has 34 KB, as crates/papers draws them, and a picture the 200 KB that are planned: 6.7 GB in two minutes.
+-- All have the same content, which makes nothing smaller: papers are stored as they are, and a picture is longer
 -- than what gzip looks back.
 set synchronous_commit = off;
 set work_mem = '128MB';

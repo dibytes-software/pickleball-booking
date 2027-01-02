@@ -232,10 +232,11 @@ async fn made(app: App, me: Me, one: OwnedMutexGuard<()>) -> Result<Response, Pr
     let mut zip = ZipWriter::new_stream(tempfile::tempfile()?);
     zip.start_file("READ-ME.txt", packed())?;
     zip.write_all(include_bytes!("read-me.txt"))?;
-    // Pictures are written as digits. Packing them quickly is enough to make up for that.
+    // Pictures are written as digits, twice their size. Level 2 is the quickest that makes up for it: level 1 does not
+    // fit its codes to what comes.
     zip.start_file(
         "database.sql",
-        packed().compression_level(Some(1)).large_file(true),
+        packed().compression_level(Some(2)).large_file(true),
     )?;
     let mut text = Redacted::new(&mut zip);
     seal::dump(
