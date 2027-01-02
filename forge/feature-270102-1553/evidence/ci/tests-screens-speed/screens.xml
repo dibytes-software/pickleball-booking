@@ -1,0 +1,51 @@
+<testsuites id="" name="" tests="5" failures="0" skipped="0" errors="0" time="27.886713">
+<testsuite name="speed.spec.ts" timestamp="2027-01-02T07:43:36.620Z" hostname="speed" tests="5" failures="0" skipped="0" time="26.53" errors="0">
+<testcase name="[main-content-speed] [NFR-4] the main content is there within 2.5 seconds on slow mobile data" classname="speed.spec.ts" time="10.414">
+<system-out>
+<![CDATA[one visit: hours after 1638 ms, photo after 1640 ms
+  0 to 155 ms, 1 KB, /
+  160 to 342 ms, 1 KB, /first.js
+  160 to 484 ms, 9 KB, /assets/index-QZsJjW0w.css
+  344 to 522 ms, 1 KB, /api/venue
+  160 to 717 ms, 22 KB, /media/Montserrat.woff2
+  159 to 732 ms, 23 KB, /media/Newsreader.woff2
+  523 to 1392 ms, 67 KB, /media/venue-photo.webp
+  160 to 1571 ms, 122 KB, /assets/index-neAg0Kaf.js
+  523 to 739 ms, 2 KB, /api/days/2027-03-03
+  1605 to 1767 ms, 3 KB, /assets/Book-CWiX8lOt.js
+  1607 to 1797 ms, 1 KB, /assets/Dialog-CBBxsr3m.js
+  1607 to 1805 ms, 1 KB, /assets/extras-BSxT6xoX.js
+  1607 to 1812 ms, 2 KB, /assets/fields-CpcijvZQ.js
+  1607 to 1827 ms, 2 KB, /assets/send-CQXugblw.js
+  1607 to 1954 ms, 25 KB, /assets/schemas-DWOkGR6z.js
+  1612 to 1961 ms, 4 KB, /media/Montserrat-peso.woff2
+main content after 1672, 1632, 1644, 1632, 1640 ms, middle 1640
+]]>
+</system-out>
+</testcase>
+<testcase name="[first-visit-size] [NFR-4] the first visit weighs at most 600 KB, and the textures come last and move nothing" classname="speed.spec.ts" time="3.965">
+<system-out>
+<![CDATA[first visit 500 KB, main content after 1652 ms, 5 textures from 1751 ms
+]]>
+</system-out>
+</testcase>
+<testcase name="[tap-and-layout] [NFR-4] home-nothing-jumps, and a tap is answered within 200 ms" classname="speed.spec.ts" time="3.92">
+<system-out>
+<![CDATA[home: layout shift 0.017, taps answered after 2, 6 ms
+]]>
+</system-out>
+</testcase>
+<testcase name="[tap-and-layout] [NFR-4] book-nothing-jumps, and a tap is answered within 200 ms" classname="speed.spec.ts" time="4.093">
+<system-out>
+<![CDATA[book: layout shift 0.000, taps answered after 13 ms
+]]>
+</system-out>
+</testcase>
+<testcase name="[tap-and-layout] [NFR-4] booking-nothing-jumps, and a tap is answered within 200 ms" classname="speed.spec.ts" time="4.138">
+<system-out>
+<![CDATA[booking: layout shift 0.000, taps answered after 13, 8 ms
+]]>
+</system-out>
+</testcase>
+</testsuite>
+</testsuites>

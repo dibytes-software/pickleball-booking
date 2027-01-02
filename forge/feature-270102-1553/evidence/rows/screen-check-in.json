@@ -1,0 +1,75 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "screen-check-in",
+ "dimension": "ux",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "screens",
+   "name": "[screen-check-in] the camera reads a QR code by itself, and sends the same code only once",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-check-in] without a camera the field takes over, ready to type",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-check-in] a legal discount: the right card first, then the same code with that word",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-check-in] no card: the difference is paid, and the player is in",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-check-in] no card: the paper invoice that is cancelled is shown, and a mistyped number is corrected first",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-check-in] no card: a paper invoice noted after the code was read is asked for",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-check-in] what was typed instead of a code is looked up under Bookings, and stays out of the address",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-check-in] no card: a number that was used before asks why, and another way of paying takes the question away",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-check-in] a code that was used says so, and never that the player is not checked in",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-check-in] a mistaken check-in is undone where it happened",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-check-in] a code from the desk is looked up at once, and the lost connection gives a second chance with the same key",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  }
+ ]
+}

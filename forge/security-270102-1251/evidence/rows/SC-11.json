@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "SC-11",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-11] a stranger with an edited link gets \"Not found\" instead of a booking or a screenshot; a huge file and a program named photo.jpg are refused; nobody holds every court without paying",
+   "ok": true,
+   "from": "tests-live-access/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::proofs::sc_11_someone_pokes_around",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

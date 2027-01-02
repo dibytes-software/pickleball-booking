@@ -1,0 +1,39 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "data-migrations-safe",
+ "dimension": "data",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "data_migrations_safe_old_version_on_the_new_database",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_migrations_safe_new_version_reads_old_data",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_migrations_safe_nothing_unsafe",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_migrations_safe_unsafe_change_is_stopped",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_migrations_safe_verdict",
+   "ok": true,
+   "from": "tests-verdicts/verdicts.txt"
+  }
+ ]
+}

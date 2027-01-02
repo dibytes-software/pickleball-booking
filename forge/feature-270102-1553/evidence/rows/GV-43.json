@@ -1,0 +1,27 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "GV-43",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-39, GV-43] on 4 March a sale of 3 March with paper invoice 000124 gets an invoice that cites it; an hour that belongs to somebody else is refused",
+   "ok": true,
+   "from": "tests-live-papers/live.xml"
+  },
+  {
+   "level": "pure",
+   "name": "gv_43_paper_sale_during_an_outage",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::tests::gv_43_a_paper_sale_gets_an_invoice_that_cites_it",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

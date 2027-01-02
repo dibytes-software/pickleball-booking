@@ -1,0 +1,33 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "screen-find",
+ "dimension": "ux",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "screens",
+   "name": "[screen-find] typing searches by itself, the way back from a booking keeps the search, and no address holds it",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-find] a search that is still on its way finds nothing yet, and says so when the connection goes meanwhile",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-find] a list comes in pages of 50, and the next page is added below",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-find] nothing found: the page says what to try, and one press looks on every day",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  }
+ ]
+}

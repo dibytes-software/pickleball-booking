@@ -1,0 +1,22 @@
+{"valid":true,"errors":[],"root":"/home/runner/work/pickleball-booking/pickleball-booking/web","manifest":{"version":1,"note":"Every picture, font and texture that the pages load, with its source and 
+test licences_and_credits_verdict ... ok
+DATA_LINT: VALID groups=8/8 na=0
+test data_workload_pinned_verdict_on_the_record ... ok
+MIGRATION_SAFETY: PASS files=13 statements=106 unsafe=0 annotated=35 dialect=postgres
+test data_migrations_safe_verdict ... ok
+DATA_INDEXES: PASS plans=238 seq_scans=0 max_seq_rows=1000
+test data_hot_paths_indexed_verdict ... ok
+DATA_RECONCILE: PASS source=136 derived=136 missing=0 extra=0 mismatched=0
+test data_derived_reconciles_verdict_on_emails ... ok
+DATA_RECONCILE: PASS source=200 derived=200 missing=0 extra=0 mismatched=0
+test data_derived_reconciles_verdict_on_document_files ... ok
+DATA_RECONCILE: PASS source=33 derived=33 missing=0 extra=0 mismatched=0
+test data_derived_reconciles_verdict_on_hourly_copy ... ok
+DATA_RECONCILE: PASS source=35 derived=35 missing=0 extra=0 mismatched=0
+test data_derived_reconciles_verdict_on_nightly_copy ... ok
+DATA_RECONCILE: PASS source=7 derived=7 missing=0 extra=0 mismatched=0
+test data_derived_reconciles_verdict_on_tax_archive ... ok
+DATA_RECONCILE: PASS source=600 derived=600 missing=0 extra=0 mismatched=0
+test data_derived_reconciles_verdict_on_the_books_in_the_hourly_copy ... ok
+DATA_RECONCILE: PASS source=600 derived=600 missing=0 extra=0 mismatched=0
+test data_derived_reconciles_verdict_on_the_books_in_the_nightly_copy ... ok

@@ -1,0 +1,11 @@
+# iteration	commit	change	pass_rate	delta	guard	decision	loc_delta	ponytail
+# The checks were counted once, at the end. Before that, the run of GitHub for each commit was the guard, and a red one was repaired in the next commit.
+1	b157f35	a database, a pool and a name for each venue, found by its web address; the command add-venue	not counted	n/a	replaced by the next push	keep	1073	skipped: a venue number in each row, add when one login has to see several venues
+2	fb34d02	nights, drills, a browser test with two venues, papers	not counted	n/a	replaced by the next push	keep	493	skipped: a page for the operator, add when venues are added every week
+3	180c6d0	two tests that depended on an order, and on a file that was not made yet	not counted	n/a	red: one image step	keep	11	skipped: nothing
+4	f48ec11	repairs after the reviews for security and for correctness	not counted	n/a	red: one browser test was faster than the email it waited for	keep	717	skipped: limits for signing in over all venues together, accepted in ADR 0002
+5	5ab62fe	a share of the daily emails for each kind, a download that holds its lock, one index	not counted	n/a	red: the check of the indexes left the new question out	keep	189	skipped: an account at Resend for each venue, add when venues of other companies come
+6	a607642	links for a new password count apart from invitations, and a stop after 5 emails that did not arrive	not counted	n/a	green	keep	86	skipped: a stop for all emails, because strangers could turn it against invoices
+7	51452c9	the same stop for the rejection of an invented proof	not counted	n/a	red: the new test changed the wrong email	keep	95	skipped: an alarm for the stop, the log names it
+8	f473696	the test takes the email of its own booking	not counted	n/a	red: another test had used up its ten codes while it waited	keep	6	skipped: nothing
+9	e77ab75	that test waits without using codes	0.50	n/a	green	keep	15	skipped: nothing

@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-3",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-3] 3 to 5 PM costs ₱700.00, said at the top, and the refund rule stands right above the button",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-3] the total of 3 to 5 PM stands at the top, the refund rule right above the button",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "screen-offline-desk",
+ "dimension": "ux",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-30, screen-offline-desk] the network is cut at 5:12 PM: the desk says so and still shows tonight's courts, also after a reload, and its buttons are off until the connection is back",
+   "ok": true,
+   "from": "tests-live-clerk/live.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-offline-desk] the record without a connection: nothing on it can be pressed, checking in neither",
+   "ok": true,
+   "from": "tests-screens-2/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-desk, screen-offline-desk] before the permit the paper number is asked after the approval, waits for the connection, and says when it belongs to another booking",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "with the worker of the counter › [screen-offline-desk] a reload without a connection shows the last list, its time and the courts",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "with the worker of the counter › [screen-offline-desk] the textures are kept although the browser reports none of them and other files twice",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-offline-desk] without a connection the courts stay, the time is told, and nothing can be changed until it is back",
+   "ok": true,
+   "from": "tests-screens-3/screens.xml"
+  }
+ ]
+}

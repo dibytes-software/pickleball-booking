@@ -1,0 +1,51 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "screen-settings",
+ "dimension": "ux",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[manage-core-records, screen-settings] Carla adds, changes and switches off a court, an account and a person, and changes opening hours and a price: after a reload each change is there, \"/\" and \"/booking\" show it, and the log holds the old and the new value",
+   "ok": true,
+   "from": "tests-live-owner/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[screen-settings, venue-photo] a new photo of the courts is saved by itself and says so, and however large it was, \"/\" shows it with at most 100 KB",
+   "ok": true,
+   "from": "tests-live-owner/live.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-settings] leaving with unsaved changes asks first, and \"Stay here\" keeps the entry",
+   "ok": true,
+   "from": "tests-screens-4/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-settings] a change that needs the second step asks for the code in place and keeps the entry",
+   "ok": true,
+   "from": "tests-screens-4/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-settings] prices are typed by hour, for weekdays and weekends, or filled in for several hours",
+   "ok": true,
+   "from": "tests-screens-4/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-settings] a new picture is saved with the form, not before",
+   "ok": true,
+   "from": "tests-screens-4/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-settings] marked days are added and taken away in one press each",
+   "ok": true,
+   "from": "tests-screens-4/screens.xml"
+  }
+ ]
+}

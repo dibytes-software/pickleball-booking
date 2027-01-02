@@ -1,0 +1,16 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "NFR-28",
+ "dimension": "devops",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "the test copy at Railway, which only the owner can start",
+ "tests": [
+  {
+   "level": "server",
+   "name": "mail::send::tests::nfr_28_the_test_copy_writes_only_to_the_owner",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

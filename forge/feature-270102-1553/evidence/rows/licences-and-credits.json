@@ -1,0 +1,33 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "licences-and-credits",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "unit",
+   "name": "[licences-and-credits] every file has a source, a creator and a licence, and none is too large",
+   "ok": true,
+   "from": "tests-pages/pages.xml"
+  },
+  {
+   "level": "script",
+   "name": "licences_and_credits_every_asset_has_source_creator_and_licence",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "licences_and_credits_an_asset_without_them_stops_the_change",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  },
+  {
+   "level": "script",
+   "name": "licences_and_credits_verdict",
+   "ok": true,
+   "from": "tests-verdicts/verdicts.txt"
+  }
+ ]
+}

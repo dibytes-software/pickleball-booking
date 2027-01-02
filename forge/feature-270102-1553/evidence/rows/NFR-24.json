@@ -1,0 +1,16 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "NFR-24",
+ "dimension": "monitoring",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "the watching service outside Railway, on the test copy",
+ "tests": [
+  {
+   "level": "script",
+   "name": "nfr_24_the_watcher_hears_it_while_the_mail_service_is_off",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  }
+ ]
+}

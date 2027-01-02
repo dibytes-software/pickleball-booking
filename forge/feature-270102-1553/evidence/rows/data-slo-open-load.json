@@ -1,0 +1,69 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "data-slo-open-load",
+ "dimension": "data",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "data_slo_open_load_run_1",
+   "ok": true,
+   "from": "tests-load-1/load.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_slo_open_load_verdict_run_1",
+   "ok": true,
+   "from": "tests-load-1/verdicts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_slo_open_load_run_2",
+   "ok": true,
+   "from": "tests-load-2/load.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_slo_open_load_verdict_run_2",
+   "ok": true,
+   "from": "tests-load-2/verdicts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_slo_open_load_run_3",
+   "ok": true,
+   "from": "tests-load-3/load.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_slo_open_load_verdict_run_3",
+   "ok": true,
+   "from": "tests-load-3/verdicts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_slo_open_load_run_4",
+   "ok": true,
+   "from": "tests-load-4/load.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_slo_open_load_verdict_run_4",
+   "ok": true,
+   "from": "tests-load-4/verdicts.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_slo_open_load_run_5",
+   "ok": true,
+   "from": "tests-load-5/load.txt"
+  },
+  {
+   "level": "script",
+   "name": "data_slo_open_load_verdict_run_5",
+   "ok": true,
+   "from": "tests-load-5/verdicts.txt"
+  }
+ ]
+}

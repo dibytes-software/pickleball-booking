@@ -1,0 +1,63 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-28",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-28] Ben corrects the address of a paid booking: the old private link says that it was replaced and shows no address, the new one is in an email to the right address, and only the new QR code checks in",
+   "ok": true,
+   "from": "tests-live-door/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[SC-3, FR-28, NFR-13] Ben clears the queue: oldest first with urgent ones marked, one approved, one with a used number rejected, an email sent again to the corrected address with the change in the history, and two clerks at the same payment, keyboard only: SC-3",
+   "ok": true,
+   "from": "tests-live-queue/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::find::fr_28_a_corrected_address_while_the_court_is_held",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::find::fr_28_an_invoice_that_reached_nobody_goes_to_the_first_address",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::send::tests::fr_28_a_new_link_never_goes_to_the_old_address",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::find::fr_28_a_mistyped_address_and_the_email_again",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::find::fr_28_a_corrected_address_gets_a_new_private_link",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::find::fr_28_the_new_time_and_a_mistyped_address",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "mail::send::tests::fr_28_a_removed_address_gets_no_email_that_waited",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

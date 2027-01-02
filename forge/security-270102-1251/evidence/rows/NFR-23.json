@@ -1,0 +1,16 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "NFR-23",
+ "dimension": "hardening",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "the step lists walked through on the test copy",
+ "tests": [
+  {
+   "level": "script",
+   "name": "nfr_23_every_button_that_the_steps_name_is_in_the_app",
+   "ok": true,
+   "from": "tests-parts/parts.txt"
+  }
+ ]
+}

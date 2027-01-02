@@ -1,0 +1,16 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "threat-database-attack",
+ "dimension": "hardening",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "a connection from the internet can only be tried on the test copy at Railway",
+ "tests": [
+  {
+   "level": "script",
+   "name": "threat_database_attack_the_login_of_the_app_cannot_destroy_records",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  }
+ ]
+}

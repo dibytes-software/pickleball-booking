@@ -1,0 +1,24 @@
+<testsuites id="" name="" tests="8" failures="0" skipped="0" errors="0" time="50.565279">
+<testsuite name="owner-first-day.spec.ts" timestamp="2027-01-02T07:45:22.905Z" hostname="" tests="2" failures="0" skipped="0" time="10.264" errors="0">
+<testcase name="[fresh-empty, FR-59] a new system holds no court, price, player, booking or sample: every list is empty, &quot;/&quot; says that booking is not open yet, and the first sign-in of the owner leads to the setup" classname="owner-first-day.spec.ts" time="3.433">
+</testcase>
+<testcase name="[SC-7, FR-43] the setup asks an owner on the first day for every part; with one step missing booking stays closed and the step is named; after the last one booking opens" classname="owner-first-day.spec.ts" time="6.831">
+</testcase>
+</testsuite>
+<testsuite name="owner-invoices.spec.ts" timestamp="2027-01-02T07:45:22.905Z" hostname="" tests="1" failures="0" skipped="0" time="11.808" errors="0">
+<testcase name="[FR-38] with certificate, permit and number range typed and confirmed, the next approval emails an invoice with all of them; the sale before keeps its paper invoice; one number alone changes nothing" classname="owner-invoices.spec.ts" time="11.808">
+</testcase>
+</testsuite>
+<testsuite name="owner-settings.spec.ts" timestamp="2027-01-02T07:45:22.905Z" hostname="" tests="5" failures="0" skipped="0" time="27.69" errors="0">
+<testcase name="[FR-44] Court 3 has a booking tomorrow: Carla cannot switch it off, and the app shows that booking" classname="owner-settings.spec.ts" time="5.685">
+</testcase>
+<testcase name="[FR-45] Carla sets the prices and marks a holiday: Friday 7 PM costs ₱400.00, Saturday and the marked day ₱450.00; after a price change the booking already held still costs ₱400.00 and the next one ₱500.00" classname="owner-settings.spec.ts" time="5.056">
+</testcase>
+<testcase name="[FR-46] in the session of the owner the GCash number cannot be changed without a fresh code" classname="owner-settings.spec.ts" time="3.763">
+</testcase>
+<testcase name="[manage-core-records, screen-settings] Carla adds, changes and switches off a court, an account and a person, and changes opening hours and a price: after a reload each change is there, &quot;/&quot; and &quot;/booking&quot; show it, and the log holds the old and the new value" classname="owner-settings.spec.ts" time="8.394">
+</testcase>
+<testcase name="[screen-settings, venue-photo] a new photo of the courts is saved by itself and says so, and however large it was, &quot;/&quot; shows it with at most 100 KB" classname="owner-settings.spec.ts" time="4.792">
+</testcase>
+</testsuite>
+</testsuites>

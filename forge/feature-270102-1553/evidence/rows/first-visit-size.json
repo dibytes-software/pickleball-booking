@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "first-visit-size",
+ "dimension": "devops",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[first-visit-size] [NFR-4] the first visit weighs at most 600 KB, and the textures come last and move nothing",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[first-visit-size] [NFR-4] the first visit weighs at most 600 KB, and the textures come last and move nothing",
+   "ok": true,
+   "from": "tests-screens-speed/screens.xml"
+  }
+ ]
+}

@@ -12,6 +12,7 @@ One installation can now serve many venues.
 - **Each further venue has its own** web address, courts, hours, prices, staff, bookings, payment accounts, BIR details, invoice numbers, log, emails and copies. No venue can see or change anything of another. Each one's data lies in a database of its own.
 - **You add a venue with one command.** The steps are in the [runbook, part 11](docs/RUNBOOK.md#11-more-than-one-venue), together with restoring one venue alone and saying goodbye to one.
 - **From the second venue on,** only the addresses you have entered answer. Any other one says "There is no venue at this address."
+- **Emails have a limit, also with one venue:** at most 300 of one kind within 24 hours. When 5 emails about invented payments did not arrive, "We are checking your payment" stops for a day, and a rejection goes only to an address that has worked. Invoices go on. This keeps one venue, or a stranger, from getting the emails of all venues stopped.
 - **What it does not do:** venues do not sign up or pay you by themselves, and no page shows numbers over all venues.
 
 ## v1.0.6, not live yet

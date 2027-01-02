@@ -1,0 +1,16 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "watch-3",
+ "dimension": "monitoring",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "the computer in the Philippines and the test copy",
+ "tests": [
+  {
+   "level": "script",
+   "name": "watch_3_a_night_without_a_copy_is_reported",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  }
+ ]
+}

@@ -1,0 +1,16 @@
+<testsuites id="" name="" tests="6" failures="0" skipped="0" errors="0" time="75.583664">
+<testsuite name="queue-payments.spec.ts" timestamp="2027-01-02T07:45:31.652Z" hostname="" tests="6" failures="0" skipped="0" time="74.742" errors="0">
+<testcase name="[FR-15] the proofs of 5:01, 5:02 and 5:03 PM stand in this order, the urgent one is marked in its place, and a new one appears within 5 seconds" classname="queue-payments.spec.ts" time="7.576">
+</testcase>
+<testcase name="[FR-19] rejected with &quot;Money did not arrive&quot;: the hour is free at once and Ana reads why; taken back, the payment is in the queue again with the same hour" classname="queue-payments.spec.ts" time="10.958">
+</testcase>
+<testcase name="[FR-16] a wrong digit is corrected and the payment approved: it holds the right number, and the history shows the old one" classname="queue-payments.spec.ts" time="6.269">
+</testcase>
+<testcase name="[FR-18] ₱300.00 of ₱400.00 is refused; with ₱400.00 Ana&apos;s page says &quot;Court 2 is yours&quot;, the second email leaves, and the log names Ben and the time" classname="queue-payments.spec.ts" time="7.122">
+</testcase>
+<testcase name="[FR-17] a number used on 3 Dec and a picture used before: the warning names booking and date, nothing is approved until Ben writes why, and the log keeps the reason" classname="queue-payments.spec.ts" time="17.243">
+</testcase>
+<testcase name="[SC-3, FR-28, NFR-13] Ben clears the queue: oldest first with urgent ones marked, one approved, one with a used number rejected, an email sent again to the corrected address with the change in the history, and two clerks at the same payment, keyboard only: SC-3" classname="queue-payments.spec.ts" time="25.574">
+</testcase>
+</testsuite>
+</testsuites>

@@ -1,0 +1,21 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "threat-listen-or-frame",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[NFR-20, threat-listen-or-frame] headers on every answer, nothing from other companies, a cookie that no script and no other site can use, no page inside another site, and a forged approval that changes nothing",
+   "ok": true,
+   "from": "tests-live-clerk/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::threat_listen_or_frame",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

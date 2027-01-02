@@ -1,0 +1,39 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "FR-5",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-5, SC-1] a double tap whose requests both arrive makes one hold and one countdown",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "unit",
+   "name": "[FR-5] [FR-10] the same form keeps its key, a changed or refused one gets a new key",
+   "ok": true,
+   "from": "tests-pages/pages.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::holds::fr_5_a_double_tap_makes_one_hold",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-5] two taps send the same key, and the link never stands in a query",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-5] after a lost connection the same form goes out with the same key, a changed one with a new key",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

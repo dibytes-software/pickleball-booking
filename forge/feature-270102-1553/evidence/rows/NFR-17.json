@@ -1,0 +1,45 @@
+{
+ "note": "CI 53267719467 and Load 53267936748 at e77ab75",
+ "id": "NFR-17",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "people::access::tests::gv_52_age_and_time_limits",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::nfr_17_strong_sign_in",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::threat_stolen_session",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::passwords::tests::nfr_17_passwords_are_stored_as_argon2id",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::nfr_17_codes_cannot_be_guessed_with_a_stolen_session",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::threat_reset_link",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}
