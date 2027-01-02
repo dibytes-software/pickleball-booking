@@ -251,7 +251,7 @@ thirty_venues_fit() {
   kill $second
   wait $second || true
   ! grep -hm 3 'too many' "$out/app.log" "$out/second.log" || return 1
-  [ "$most" -le 240 ] && [ "$late" = 0 ]
+  [ "$most" -le 242 ] && [ "$late" = 0 ] # 8 for each venue, and each copy of the app makes one dump at a time
 }
 
 check data_derived_reconciles_every_copy_agrees_with_the_database checks_agree

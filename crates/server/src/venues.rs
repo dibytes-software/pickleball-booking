@@ -191,7 +191,8 @@ fn same(apps: &[App], list: &[(String, String)]) -> bool {
             .map(|(database, address)| (&**database, &**address)))
 }
 
-/// How many connections PostgreSQL takes, without some for itself, for `migrate` and for a person who looks at it.
+/// How many connections PostgreSQL takes, without some for itself, for `migrate`, for the one `pg_dump` that makes a copy,
+/// and for a person who looks at it.
 async fn connections(db: impl PgExecutor<'_>) -> sqlx::Result<i64> {
     let most = r#"select current_setting('max_connections')::bigint - 10 as "n!""#;
     sqlx::query_scalar(most).fetch_one(db).await
