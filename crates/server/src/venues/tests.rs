@@ -338,6 +338,25 @@ async fn nfr_32_a_place_where_somebody_works_is_never_given_away(db: PgPool) {
     assert!(people > 0, "its data is gone");
 }
 
+/// Every venue is fine, so the new version goes out. Nobody gets the place whose tables are old.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_32_trouble_with_an_empty_place_stops_no_venue(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let name = place(&kit).await;
+    let mut its = in_database(&kit, &name).await.expect("its database");
+    sqlx::query("update _sqlx_migrations set checksum = '' where version = 1")
+        .execute(&mut its)
+        .await
+        .expect("broken");
+    assert_eq!(migrate(&owner_url(&kit), 1).await.expect("tables"), [""; 0]);
+    let given: Option<String> = sqlx::query_scalar("select open_venue($1)")
+        .bind(new_address())
+        .fetch_one(&kit.app.db)
+        .await
+        .expect("an answer");
+    assert_eq!(given, None);
+}
+
 /// The list comes from a copy, and this place was given to a venue after that.
 #[sqlx::test(migrations = "../../migrations")]
 async fn nfr_32_a_name_whose_database_is_gone_is_not_used_again(db: PgPool) {

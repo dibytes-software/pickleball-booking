@@ -18,10 +18,11 @@ use axum::Router;
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
+use futures_util::future::join_all;
 use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use tokio::sync::watch;
-use tokio::task::JoinHandle;
+use tokio::task::{JoinHandle, JoinSet};
 use tower::ServiceExt;
 
 pub use page::routes;
@@ -71,7 +72,7 @@ pub async fn open(settings: Settings, clock: Clock) -> Result<Vec<App>, Failed> 
         apps.push(beside(&apps[0], database, address, most));
     }
     access::check_settings(&apps[0]).await?;
-    for app in &apps[1..] {
+    let checks = apps[1..].iter().map(|app| async move {
         // Trouble at one venue must not keep the others closed. Its own pages and jobs go on saying that it is broken.
         let checked = tokio::time::timeout(PATIENCE, access::check_settings(app)).await;
         if !matches!(checked, Ok(Ok(()))) {
@@ -80,7 +81,8 @@ pub async fn open(settings: Settings, clock: Clock) -> Result<Vec<App>, Failed> 
                 "SECRET_KEY does not fit this venue, or its database is away"
             );
         }
-    }
+    });
+    join_all(checks).await;
     Ok(together(apps))
 }
 
@@ -122,6 +124,7 @@ pub async fn run(
     let (show, shown) = watch::channel(sites(&apps));
     let (mut end, ended) = watch::channel(false);
     let mut jobs = worker::start(&apps, &ended);
+    let mut before = JoinSet::new();
     let work = async move {
         loop {
             let list = async {
@@ -149,11 +152,12 @@ pub async fn run(
             let next_jobs = worker::start(&next, &ended);
             show.send_replace(sites(&next));
             end.send_replace(true);
-            tokio::spawn(std::mem::replace(&mut jobs, next_jobs).join_all());
+            before.spawn(std::mem::replace(&mut jobs, next_jobs).join_all());
             (end, apps) = (next_end, next);
         }
         end.send_replace(true);
         jobs.join_all().await;
+        before.join_all().await;
     };
     Ok((served(shown), tokio::spawn(work)))
 }

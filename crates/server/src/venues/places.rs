@@ -8,7 +8,8 @@ use sqlx::{Connection, PgConnection};
 use super::Failed;
 
 /// Brings the tables of every venue up to date, the first one first, and keeps places ready until there is room for
-/// `places` venues in all. Trouble at one does not stop the rest; the answer says what it was. The database of a venue
+/// `places` venues in all. Trouble at one does not stop the rest; the answer says what it was at a venue. An empty place
+/// that makes trouble is only not given away, because no venue needs it yet. The database of a venue
 /// that is missing is named and not made: an empty one in its place would look like a venue that has just begun, and its
 /// copies would take the place of the good ones.
 pub async fn migrate(owner_url: &str, places: u16) -> Result<Vec<String>, Failed> {
@@ -36,8 +37,18 @@ pub async fn migrate(owner_url: &str, places: u16) -> Result<Vec<String>, Failed
             );
             Ok(())
         };
-        if let Err(e) = done {
-            trouble.push(format!("{database}: {e}"));
+        match done {
+            Ok(()) => {}
+            Err(e) if line.place => {
+                println!("{database} is not ready for a venue: {e}");
+                sqlx::query!(
+                    "update venue_place set ready = false where database = $1",
+                    database
+                )
+                .execute(&mut home)
+                .await?;
+            }
+            Err(e) => trouble.push(format!("{database}: {e}")),
         }
     }
     Ok(trouble)

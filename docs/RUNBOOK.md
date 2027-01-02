@@ -209,6 +209,8 @@ A version made trouble. Bookings made in the meantime stay.
 
 **More than one venue, and back to a version before 1.1.0?** That version knows only the first venue and would show it at every address. First take the addresses of the other venues away: service `app`, **Settings**, **Networking**. Their data stays as it is, and they are back with the next version.
 
+**Back to 1.1.0 itself, with 8 venues or more?** That version uses more connections, and the database has too few for the old and the new one together. Stop the running version first: at the active deployment, three dots, **Remove**. The site is away until the other one is "Active".
+
 Then write down what was wrong and tell the person who changes the code. The next "Put live" would bring the same trouble again.
 
 ## 5. Restore
@@ -221,12 +223,12 @@ Then write down what was wrong and tell the person who changes the code. The nex
 
 First: tell staff to use the paper booklet, and write down the time.
 
-**More than one venue?** Way A brings all of them back to that minute, and way B only the first. The others are closed after way B, and each start writes `IS MISSING` with their names into the log. Nobody makes an empty one in their place. **The list of the venues goes back too, in both ways.** Before the app starts with it, run this in the first database: `delete from venue_place;` One of these empty places may have been given to a venue since then, and new ones are made by themselves. Then compare `select * from other_venue` with the folders `venue_…` in the storage. In each copy `about.json` says the address. Is one missing that was added since? `insert into other_venue values ('venue_1a2b3c4d5e', 'https://north.example.ph');` Is one back that has left? `delete from other_venue where address = 'https://north.example.ph';` Bring each one back with [part 11 C](#c-restore-one-venue) on the new server, within 2 days, because Cloudflare deletes an hourly copy after 3. Do "After every restore" for each venue that went back. To bring back a single venue and leave the others alone, go to part 11 C at once.
+**More than one venue?** Way A brings all of them back to that minute, and way B only the first. The others are closed after way B, and each start writes `IS MISSING` with their names into the log. Nobody makes an empty one in their place. **The list of the venues goes back too, in both ways.** Before the app starts with it, run this in the first database: `delete from venue_place returning database;` These places were empty then, but one may have been given to a venue since, and new ones are made by themselves. **After way A each of them is still there as an empty database. Delete it on the new server, and only there:** `drop database venue_1a2b3c4d5e;`, once for every name that was shown. Otherwise a venue that was added since would open empty, and its empty copies would become the newest. Then compare `select * from other_venue` with the folders `venue_…` in the storage. In each copy `about.json` says the address. Is one missing that was added since? `insert into other_venue values ('venue_1a2b3c4d5e', 'https://north.example.ph');` Is one back that has left? `delete from other_venue where address = 'https://north.example.ph';` Bring each one back with [part 11 C](#c-restore-one-venue) on the new server, within 2 days, because Cloudflare deletes an hourly copy after 3. Do "After every restore" for each venue that went back. To bring back a single venue and leave the others alone, go to part 11 C at once.
 
 ### A. To a chosen minute
 
 1. Railway, service `postgres`, **Backups**. Choose the last minute when all was well, then **Restore to this moment**. Railway makes a new service named `postgres-restored-…`. The old one stays as it is.
-2. Wait until the new service is "Active".
+2. Wait until the new service is "Active". More than one venue? Then correct the lists now, as said above.
 3. Service `app`, **Variables**. `DATABASE_URL` is sealed and cannot be read, so type both values whole, with the name of the new service. Make up a new password as in [2 G](#g-the-settings), then seal it again and **Deploy**. The app gives its own login the new password when it starts.
 
    | Name | Value |
@@ -337,7 +339,7 @@ The only owner, without phone and codes:
 
 1. Railway, service `postgres`, tab **Data**, **Query**, with your own address: `update staff set password_hash = null, totp_secret = null where role = 'owner' and email_key = 'you@example.com';` It must say that 1 row was changed.
 2. Service `app`, **Variables**: a new `SETUP_CODE`, made up as in [2 G](#g-the-settings). **Deploy**.
-3. Open `https://<your address>/staff/first`, type the code, your name and your email, and set up password, app and backup codes again. Then take `SETUP_CODE` out and **Deploy**. If the page says instead that there is an owner already, another owner account is still in the list: one that is switched off, or one whose link nobody has used. Run this first: `update staff set role = 'clerk' where role = 'owner' and email_key is distinct from 'you@example.com' and (switched_off_at is not null or password_hash is null);`
+3. Open `https://<your address>/staff/first`, type the code, your name and your email, and set up password, app and backup codes again. Then take `SETUP_CODE` out and **Deploy**.
 4. Write down when and why you did this. The app's own log shows the new link, but not step 1.
 
 **The only owner of another venue** writes to you. Make sure that it is really this person, by calling a number that you know. Do step 1 in the database of that venue, whose name the page **Venues** shows. Then press **New link** beside it, and send the link.
@@ -421,10 +423,10 @@ One installation serves many venues. Each has its own address and its own databa
 
 ### A. Add a venue
 
-**Once, before the first one:** Railway, service `app`, **Settings**, **Networking**, **Custom domain**: enter `*.` and your address, such as `*.example.ph`. Then enter the lines it shows at the company where the address was bought. From then on every name in front of your address leads to the app, and a new venue needs nothing at Railway.
+**Once, before the first one:** Railway, service `app`, **Settings**, **Networking**, **Custom domain**: enter `*.` and your address, such as `*.example.ph`. Then enter the lines it shows at the company where the address was bought. Is that Cloudflare? Then set each of them to "DNS only". From then on every name in front of your address leads to the app, and a new venue needs nothing at Railway.
 
 1. Sign in at your own address and open **Venues**. It is under **Settings** too. Type a name for the address, such as `north` for `https://north.example.ph`, and the name and email of its owner. The address cannot be changed later, so look at it twice. Do you set up the venue for them? Then type your own name and email.
-2. Press **Add this venue**. From the second one on it asks for the code from your authenticator app. The link for the owner is shown once. Copy it, or open it yourself. It is valid for 3 days. Is it lost? **New link** beside that venue makes another, as long as nobody has used it.
+2. Press **Add this venue**. It asks for the code from your authenticator app. Only for the very first one it does not, as long as your own venue is not open. The link for the owner is shown once. Copy it, or open it yourself. It is valid for 3 days. Is it lost? **New link** beside that venue makes another, as long as nobody has used it.
 3. The venue opens within seconds, and nothing has to be restarted. Whoever opens the link chooses a password, and the page **Set up** leads through the rest. Until that is done, the address says that the venue is being set up.
 4. Cloudflare, the bucket of this environment, **Settings**. The rules of [2 C](#c-the-storage-outside-railway) count only for the first venue, because they go by the beginning of a name. Add the same three for this one, with the name that **Venues** shows behind "In the copies", before the first day of the next month:
 
@@ -438,7 +440,7 @@ One installation serves many venues. Each has its own address and its own databa
 
 **A venue with an address of its own,** such as `courts.example.com`: enter that address at Railway first, as in "Once". Then type it whole on the page **Venues**. Railway's Hobby plan allows 2 addresses for a service, and yours and the one with `*.` are those two. The Pro plan allows 20.
 
-**"Every place is taken."** There is room for 10 venues, yours included, because their databases are made in advance: the app itself is not allowed to make or delete one. More than 10 do not fit into the connections of the database as it is set up. Ask the person who changes the code first ([#176](https://github.com/Jss-on/pickleball-booking/issues/176)). After that, `PLACES` in **Variables** is the new number, and **Deploy** makes the room.
+**"Every place is taken."** There is room for 10 venues, yours included, because their databases are made in advance: the app itself is not allowed to make or delete one. More than 10 do not fit into the connections of the database as it is set up. Ask the person who changes the code first ([#176](https://github.com/Jss-on/pickleball-booking/issues/176)). After that, `PLACES` is the new number, in **Variables** and in `.railway/railway.ts`, and **Deploy** makes the room.
 
 ### B. A command for one venue
 
@@ -450,7 +452,7 @@ The others go on without a break, except for the restart in step 6. You need `co
 
 **First tell the staff of this venue:** approve and sell nothing in the app until step 7 is done, and use the paper booklet. From step 3 on the venue is open again, but it does not know yet which invoice numbers went out after the copy. A number on two invoices cannot be put right.
 
-1. Do steps 1 and 2 of [5 B](#b-from-a-copy). Then get the copy. The folder has the name of the venue's database:
+1. Do steps 1 and 2 of [5 B](#b-from-a-copy). Then get the copy. The folder has the name of the venue's database. Did the venue go on after the trouble began? Then take the newest copy from before that:
 
    ```bash
    rclone lsf copies:pickleball-live/venue_1a2b3c4d5e/hourly                              # the newest is the last line
@@ -482,13 +484,18 @@ The others go on without a break, except for the restart in step 6. You need `co
    psql "postgresql://…/postgres" -c "alter database before_1a2b3c4d5e with allow_connections false"
    ```
 
-   If it cannot be read, look for the numbers as [After every restore](#after-every-restore) says.
+   Is there none, or can it not be read? After way A of [part 5](#5-restore) the old service `postgres` still has the venue, so ask there. Otherwise look for the numbers as [After every restore](#after-every-restore) says.
 5. Take the public access away again, now: the data of every venue is behind it. Then do step 6 of [5 B](#b-from-a-copy), and [replace](#6-replace-a-secret) the password in `DATABASE_OWNER_URL`, because you have typed it.
-6. Service `app`: **Redeploy**. That brings the tables up to date. A venue that was `MISSING` opens only now.
+6. Service `app`: **Redeploy**. That brings the tables up to date.
 7. Do [After every restore](#after-every-restore), with the numbers of step 4, and with the address in the command: `pickleball-booking after-restore --venue https://north.example.ph …`.
 8. After a week without trouble: `drop database before_1a2b3c4d5e`.
 
-**The first venue alone** comes back in the same way. Its copies are in `copies:pickleball-live/hourly`, and its database is called `railway`. The list of the other venues is in there too. Was a venue added after that copy was made? Then it is not on the list any more, and a start says that its database `HOLDS A VENUE`. Put its line back before step 6, in the database that is called `railway` now: `delete from venue_place where database = 'venue_1a2b3c4d5e'; insert into other_venue values ('venue_1a2b3c4d5e', 'https://north.example.ph');`
+**The first venue alone** comes back in the same way. Its copies are in `copies:pickleball-live/hourly`, and its database is called `railway`. The list of the other venues is in there too, and from step 3 on the running app goes by it. So put it right in `restored` between steps 2 and 3. Compare `select * from other_venue` there with the same in `railway`, or, if that cannot be read, with the folders in the storage:
+
+- Was a venue added after that copy was made? `delete from venue_place where database = 'venue_1a2b3c4d5e'; insert into other_venue values ('venue_1a2b3c4d5e', 'https://north.example.ph');`
+- Has one left since? `delete from other_venue where address = 'https://north.example.ph';`
+
+Forgot one? Its address says that there is no venue, and the next start writes that its database `HOLDS A VENUE`. The same two lines bring it back, in the database that is called `railway` now.
 
 ### D. A venue leaves
 

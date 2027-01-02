@@ -68,7 +68,7 @@ function NotOpen({ venue: { home, no_owner, trade_name: name } }: { venue: Venue
               <>
                 <p>Do you run this venue?</p>
                 <Button look="main" wide asChild>
-                  <Link to="/staff">Go on with the setup</Link>
+                  <Link to="/staff/setup">Go on with the setup</Link>
                 </Button>
               </>
             )}

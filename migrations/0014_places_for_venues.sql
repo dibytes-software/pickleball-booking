@@ -9,6 +9,7 @@ create table venue_place (
 revoke insert, update, delete, truncate on venue_place from booking_app;
 
 -- The host decides which venue answers, so "http://" in front must not make a second one of it.
+-- contract-step: 1.2.0, the table has a handful of rows, and the page never adds a host twice
 create unique index other_venue_host on other_venue (split_part(address, '://', 2));
 
 -- The only way in which the running app can add a venue: at an address that no other has, in a database that nobody has

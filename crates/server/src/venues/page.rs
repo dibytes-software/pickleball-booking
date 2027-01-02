@@ -93,7 +93,8 @@ async fn look(its: &App) -> (Option<String>, Stage) {
     let row = sqlx::query!(
         r#"select (select trade_name from venue) as "trade_name?",
              exists (select from venue where opened_at is not null) as "open!",
-             exists (select from staff where role = 'owner' and password_hash is not null) as "owner!""#
+             exists (select from staff where role = 'owner' and password_hash is not null and switched_off_at is null)
+               as "owner!""#
     )
     .fetch_one(&its.db);
     match tokio::time::timeout(PATIENCE, row).await {

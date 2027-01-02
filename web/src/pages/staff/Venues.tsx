@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { Venues, VenueAdded, VenueLine, VenueRequest } from '@/lib/api'
 import { email, theirName } from '@/lib/fields'
 import { api } from '@/lib/http'
+import { venueQuery } from '@/lib/queries'
 import { Button, CopyButton } from '@/ui/Button'
 import { Field } from '@/ui/Field'
 import { Card, Mark } from '@/ui/pieces'
@@ -17,7 +18,7 @@ import { OwnerPage } from './OwnerPage'
 const venuesQuery = queryOptions({
   queryKey: ['venues'],
   queryFn: () => api<Venues>('/api/staff/venues', { background: true }),
-  refetchInterval: ({ state }) => (state.data?.venues.some((venue) => venue.state === 'opening') ? 2000 : false),
+  refetchInterval: ({ state }) => (state.data?.venues.some((venue) => venue.state === 'opening') ? 2000 : 15_000),
 })
 
 const STATES: Record<VenueLine['state'], string> = {
@@ -33,6 +34,7 @@ const hostOf = (address: string) => address.replace(/^https?:\/\//, '')
  *  page. */
 export default function VenuesPage() {
   const me = useMe()
+  const own = useQuery(venueQuery)
   const list = useQuery({ ...venuesQuery, enabled: me.home && me.role === 'owner' })
   if (!me.home) return <Navigate to="/staff" replace />
   return (
@@ -41,7 +43,7 @@ export default function VenuesPage() {
       {list.data ? (
         <LeaveGuard>
           <Stale query={list} />
-          <Both list={list.data} ownMissing={me.setup_missing.length > 0} />
+          <Both list={list.data} ownMissing={own.data?.open === false} />
         </LeaveGuard>
       ) : list.isError ? (
         <Problem query={list} />
@@ -71,6 +73,7 @@ function Both({ list, ownMissing }: { list: Venues; ownMissing: boolean }) {
           <Form
             key={waiting?.address ?? 'new'}
             home={list.home}
+            first={list.venues.length === 0}
             waiting={waiting}
             cancel={() => start()}
             onSaved={(answer) => {
@@ -134,7 +137,7 @@ const VENUE = z.object({
   email,
 })
 
-function Form({ home, waiting, cancel, onSaved }: { home: string; waiting?: VenueLine; cancel: () => void; onSaved: (answer: VenueAdded) => void }) {
+function Form({ home, first, waiting, cancel, onSaved }: { home: string; first: boolean; waiting?: VenueLine; cancel: () => void; onSaved: (answer: VenueAdded) => void }) {
   const [typed, setTyped] = useState('')
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -173,6 +176,7 @@ function Form({ home, waiting, cancel, onSaved }: { home: string; waiting?: Venu
                   ) : (
                     <>
                       Players open {name.includes('.') ? name : `${name || 'north'}.${home}`}. This cannot be changed later.
+                      {first && ` Before the first one, every address in front of ${home} has to lead here: docs/RUNBOOK.md, part 11 A.`}
                     </>
                   )
                 }

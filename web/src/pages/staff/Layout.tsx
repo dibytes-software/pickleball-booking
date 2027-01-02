@@ -52,7 +52,7 @@ export function StaffPage({ title, beside, inSettings, children }: { title: stri
   const me = useMe()
   const { pathname } = useLocation()
   const venue = useQuery(venueQuery)
-  const onlyVenues = me.home && me.role === 'owner' && me.setup_missing.length > 0 // no bookings here, so nothing at the desk
+  const onlyVenues = me.home && me.role === 'owner' && (me.setup_missing.length > 0 || venue.data?.open === false) // no bookings here, so nothing at the desk
   const bar = (
     <nav className="top" aria-label="Main">
       {venue.data?.trade_name && (

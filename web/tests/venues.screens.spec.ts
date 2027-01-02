@@ -131,6 +131,18 @@ test('[screen-venues] a new link goes to the venue whose button was pressed, and
   await expect(on).toHaveURL('/staff')
 })
 
+test('[screen-venues] every step of the own setup is done, but booking is not open yet', async ({ page: on, api }) => {
+  at()(api)
+  api.on('GET /api/staff/me', carla({ home: true, setup_missing: [] }))
+  await on.goto('/staff/venues')
+  await expect(on.getByRole('navigation', { name: 'Main' }).getByRole('link')).toHaveText(['Venues', 'Settings'])
+  await expect(on.getByRole('link', { name: 'Set up your own venue' })).toHaveAttribute('href', '/staff/setup')
+  await expect(on.getByText('every address in front of booking.example has to lead here')).toBeVisible()
+  api.on('GET /api/venue', venue({ open: false, trade_name: 'South Courts' }))
+  await on.goto('/')
+  await expect(on.getByRole('link', { name: 'Go on with the setup' })).toHaveAttribute('href', '/staff/setup')
+})
+
 test('[screen-first] the setup code leads straight to choosing the password', async ({ page: on, api }) => {
   api
     .on('GET /api/venue', venue({ open: false, home: true, no_owner: true }))

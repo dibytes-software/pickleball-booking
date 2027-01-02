@@ -1008,6 +1008,30 @@ async fn threat_payment_account_needs_a_fresh_code(db: PgPool) {
     assert_eq!((status, body["code"].as_str()), (NO, Some("code_needed")));
 }
 
+/// The only owner lost phone and codes. A former owner, and one who was invited and never came, are still in the list.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_65_owners_who_cannot_sign_in_are_not_in_the_way(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let run = async |sql: &'static str| {
+        sqlx::query(sql).execute(&kit.admin).await.expect(sql);
+    };
+    run("insert into staff (name, email, email_key, role, password_hash, created_at, switched_off_at) values
+         ('Gone', 'gone@example.com', 'gone@example.com', 'owner', 'x', now(), now()),
+         ('Late', 'late@example.com', 'late@example.com', 'owner', null, now(), null)")
+    .await;
+    run("update staff set password_hash = 'x' where name = 'Carla'").await;
+    let refused = first_owner(&kit.app, "Carla", "carla@example.com").await;
+    assert_eq!(refused.expect_err("refused").code, "owner_exists");
+    run("update staff set password_hash = null where name = 'Carla'").await;
+    for (name, email) in [("Late", "late@example.com"), ("Carla", "carla@example.com")] {
+        let link = first_owner(&kit.app, name, email).await;
+        link.expect("a link");
+    }
+    let each = "select count(distinct s.name) from staff s join staff_link l on l.staff_id = s.id
+                where s.name in ('Carla', 'Late') and s.email_key = lower(s.name) || '@example.com'";
+    assert_eq!(kit.count(each).await, 2);
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn the_first_owner_sets_up_the_empty_system(db: PgPool) {
     let kit = Kit::empty(db).await;
