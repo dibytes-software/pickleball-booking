@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "GV-29",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "bookings::tests::gv_29_neighbours_and_overlaps",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

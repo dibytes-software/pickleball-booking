@@ -1,0 +1,10 @@
+# iteration	commit	change	pass_rate	delta	guard	decision	loc_delta	ponytail
+# The checks were counted once, at the end. Before that, the run of GitHub for each commit was the guard, and a red one was repaired in the next commit.
+1	ca0e3ea	the server adds venues from databases that are made in advance and opens them without a restart; the commands are gone	not counted	n/a	red: tests still used the commands	keep	1280	skipped: a page that makes databases itself, because the running app must not own the tables
+2	88665e7	the start page, the pages Venues and First account, and the walk with two venues	not counted	n/a	red: the runbook lacked the new example, and one walk was faster than the swap	keep	750	skipped: renaming or deleting a venue on the page, add when one leaves
+3	441042f	the documents, requirements revision 20 and the tests of the setup code	not counted	n/a	green	keep	298	skipped: nothing
+4	313b7b3	only the page that is open is marked in the bar	not counted	n/a	replaced by the next push	keep	5	skipped: nothing
+5	f12a3cb	repairs after the review for security	not counted	n/a	red: two rules for texts	keep	99	skipped: a new key for the authenticator app at each look, accepted in ADR 0002
+6	fd26170	repairs after the review for correctness	not counted	n/a	green	keep	143	skipped: telling an empty database after a restore from an empty place in code, the runbook renames them
+7	6425099	only owners who can sign in count, and clearer steps for a restore	not counted	n/a	green	keep	65	skipped: nothing
+8	3ac6e66	the new check counts for its requirement	0.50	n/a	green	keep	1	skipped: nothing

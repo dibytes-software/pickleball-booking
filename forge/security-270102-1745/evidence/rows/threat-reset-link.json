@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "threat-reset-link",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "people::access::tests::threat_reset_link",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

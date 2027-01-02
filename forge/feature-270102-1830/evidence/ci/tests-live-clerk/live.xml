@@ -1,0 +1,18 @@
+<testsuites id="" name="" tests="6" failures="0" skipped="0" errors="0" time="123.99941199999999">
+<testsuite name="clerk-counter.spec.ts" timestamp="2027-01-02T10:50:23.482Z" hostname="" tests="4" failures="0" skipped="0" time="114.308" errors="0">
+<testcase name="[FR-23, SC-4] Court 1, 3 to 4 PM, paid in cash is confirmed at once, and nobody can take it online; its code opens the booking on the phone; when Ana was a second faster, Ben is refused and sees the free courts" classname="clerk-counter.spec.ts" time="3.787">
+</testcase>
+<testcase name="[FR-30, screen-offline-desk] the network is cut at 5:12 PM: the desk says so and still shows tonight&apos;s courts, also after a reload, and its buttons are off until the connection is back" classname="clerk-counter.spec.ts" time="23.558">
+</testcase>
+<testcase name="[FR-58] opening is at 6 AM: at 5 AM everybody who works here gets every booking of the day in order of time" classname="clerk-counter.spec.ts" time="56.52">
+</testcase>
+<testcase name="[FR-24, FR-22, GV-30, GV-50] rain from 6 PM on Courts 1 to 4: every booking it hits is listed before anything is saved, then the players hear about it, the money stands on To settle and the hours are gone; an unpaid hold ends, and its page says the venue closed the court; without the block they are free again; a week later Leo&apos;s entry is still there" classname="clerk-counter.spec.ts" time="30.443">
+</testcase>
+</testsuite>
+<testsuite name="clerk-safe.spec.ts" timestamp="2027-01-02T10:50:23.482Z" hostname="" tests="2" failures="0" skipped="0" time="8.782" errors="0">
+<testcase name="[NFR-20, threat-listen-or-frame] headers on every answer, nothing from other companies, a cookie that no script and no other site can use, no page inside another site, and a forged approval that changes nothing" classname="clerk-safe.spec.ts" time="1.874">
+</testcase>
+<testcase name="[threat-text-as-code] a name and a note with a script in them stand as plain text on the desk, on the player&apos;s page, in the record and in the log" classname="clerk-safe.spec.ts" time="6.908">
+</testcase>
+</testsuite>
+</testsuites>

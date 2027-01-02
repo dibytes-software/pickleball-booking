@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-16",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-16] a wrong digit is corrected and the payment approved: it holds the right number, and the history shows the old one",
+   "ok": true,
+   "from": "tests-live-queue/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::decide::fr_16_a_mistyped_number_is_corrected",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

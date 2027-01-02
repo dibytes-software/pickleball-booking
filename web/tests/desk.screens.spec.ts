@@ -39,9 +39,9 @@ screens([
   { name: 'desk', path: '/staff', prepare: counter, before: receipt, says: '4 to check' },
   { name: 'desk-open-payment', path: open, prepare: counter, before: receipt, says: 'Money arrived, approve' },
   {
-    name: 'desk-owner-test-copy',
+    name: 'desk-owner',
     path: open,
-    prepare: (api) => counter(api).on('GET /api/staff/me', me({ name: 'Carla', role: 'owner', test_copy: true })),
+    prepare: (api) => counter(api).on('GET /api/staff/me', me({ name: 'Carla', role: 'owner' })),
     before: receipt,
     says: 'Settings',
   },

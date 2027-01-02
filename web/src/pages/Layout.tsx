@@ -5,7 +5,7 @@ import type { Venue } from '@/lib/api'
 import { heldLink } from '@/lib/link'
 import { venueQuery } from '@/lib/queries'
 import { Button } from '@/ui/Button'
-import { Page, TestCopy } from '@/ui/Page'
+import { Page } from '@/ui/Page'
 import { Call } from '@/ui/pieces'
 import { Loading, Message, Problem } from '@/ui/states'
 
@@ -29,7 +29,6 @@ export function PlayerLayout() {
   }
   return (
     <>
-      {venue.data.test_copy && <TestCopy />}
       <ScrollRestoration />
       {venue.data.open ? <Outlet context={venue.data} /> : <NotOpen venue={venue.data} />}
     </>

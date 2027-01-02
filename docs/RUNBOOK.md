@@ -182,7 +182,7 @@ It must be on at 6 AM or start later the same day. It gets no key that opens the
 
 ### J. Before you open
 
-- [ ] Every page of the test copy says "Test copy", and an email to a made-up player arrives at your own address.
+- [ ] An email from the test copy to a made-up player arrives at your own address.
 - [ ] All checks at Healthchecks.io and UptimeRobot are green.
 - [ ] You have done [undo](#4-undo) and [restore](#5-restore) once on the test copy.
 - [ ] You have walked through [PRIVACY-STEPS.md](PRIVACY-STEPS.md) once with a made-up person.

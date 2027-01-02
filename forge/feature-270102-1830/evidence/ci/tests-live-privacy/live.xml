@@ -1,0 +1,61 @@
+<testsuites id="" name="" tests="6" failures="0" skipped="0" errors="0" time="68.555651">
+<testsuite name="privacy-emails.spec.ts" timestamp="2027-01-02T10:50:20.583Z" hostname="" tests="2" failures="0" skipped="0" time="14.174" errors="0">
+<testcase name="[FR-21] a proof has waited 30 minutes: the owner&apos;s mailbox holds exactly one alert, and no second one a day later" classname="privacy-emails.spec.ts" time="7.808">
+</testcase>
+<testcase name="[FR-14] with a company name, address and TIN typed, the invoice shows all three" classname="privacy-emails.spec.ts" time="6.366">
+</testcase>
+</testsuite>
+<testsuite name="privacy-forgotten.spec.ts" timestamp="2027-01-02T10:50:20.583Z" hostname="" tests="2" failures="0" skipped="0" time="25.146" errors="0">
+<testcase name="[FR-60] Ana asks to be forgotten and Carla confirms: email, mobile number and screenshot are gone at once, and the invoice stays" classname="privacy-forgotten.spec.ts" time="9.713">
+<properties>
+<property name="slow" value="">
+</property>
+</properties>
+<system-err>
+<![CDATA[pg_dump: warning: there are circular foreign-key constraints on this table:
+pg_dump: detail: sales_document
+pg_dump: hint: You might not be able to restore the dump without using --disable-triggers or temporarily dropping the constraints.
+pg_dump: hint: Consider using a full dump instead of a --data-only dump to avoid this problem.
+pg_dump: warning: there are circular foreign-key constraints on this table:
+pg_dump: detail: sales_document
+pg_dump: hint: You might not be able to restore the dump without using --disable-triggers or temporarily dropping the constraints.
+pg_dump: hint: Consider using a full dump instead of a --data-only dump to avoid this problem.
+pg_dump: warning: there are circular foreign-key constraints on this table:
+pg_dump: detail: sales_document
+pg_dump: hint: You might not be able to restore the dump without using --disable-triggers or temporarily dropping the constraints.
+pg_dump: hint: Consider using a full dump instead of a --data-only dump to avoid this problem.
+pg_dump: warning: there are circular foreign-key constraints on this table:
+pg_dump: detail: sales_document
+pg_dump: hint: You might not be able to restore the dump without using --disable-triggers or temporarily dropping the constraints.
+pg_dump: hint: Consider using a full dump instead of a --data-only dump to avoid this problem.
+]]>
+</system-err>
+</testcase>
+<testcase name="[FR-61] the clean-up of the night: a hold that ran out 31 days ago and a screenshot from 6 months and 1 day ago are gone, and the picture&apos;s fingerprint still finds the same picture" classname="privacy-forgotten.spec.ts" time="15.433">
+<properties>
+<property name="slow" value="">
+</property>
+</properties>
+</testcase>
+</testsuite>
+<testsuite name="privacy-leaving.spec.ts" timestamp="2027-01-02T10:50:20.583Z" hostname="" tests="1" failures="0" skipped="0" time="12.096" errors="0">
+<testcase name="[SC-12] [FR-62] Carla downloads everything, and an empty PostgreSQL 18 has the same bookings, payments and invoices; later the personal data is deleted, and the tax records stay for 10 years" classname="privacy-leaving.spec.ts" time="12.096">
+<properties>
+<property name="slow" value="">
+</property>
+</properties>
+<system-err>
+</system-err>
+</testcase>
+</testsuite>
+<testsuite name="privacy-restart.spec.ts" timestamp="2027-01-02T10:50:20.583Z" hostname="" tests="1" failures="0" skipped="0" time="14.833" errors="0">
+<testcase name="[persist-across-restart] a booking, a price and a new clerk made on the screens are still there after the program and the database were restarted, and after a new version was put in place" classname="privacy-restart.spec.ts" time="14.833">
+<properties>
+<property name="slow" value="">
+</property>
+</properties>
+<system-err>
+</system-err>
+</testcase>
+</testsuite>
+</testsuites>

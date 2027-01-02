@@ -1,0 +1,16 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "rollback-keeps-data",
+ "dimension": "devops",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "undo at Railway itself within 15 minutes, on the test copy",
+ "tests": [
+  {
+   "level": "script",
+   "name": "rollback_keeps_data_the_version_before_does_sc_1_on_newer_data",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  }
+ ]
+}

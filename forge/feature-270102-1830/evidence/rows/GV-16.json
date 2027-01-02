@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "GV-16",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "public::tests::proofs::gv_16_late_proof_hours_gone",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

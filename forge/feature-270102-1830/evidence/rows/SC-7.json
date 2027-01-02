@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "SC-7",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-7, FR-43] the setup asks an owner on the first day for every part; with one step missing booking stays closed and the step is named; after the last one booking opens",
+   "ok": true,
+   "from": "tests-live-owner/live.xml"
+  }
+ ]
+}

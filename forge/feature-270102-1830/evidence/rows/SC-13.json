@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "SC-13",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-8, SC-13] closing the day and the month: Ben compares the totals for cash, GCash, Maya and bank, and types the missing paper numbers; at month end Carla sees her four numbers and downloads the invoice list, and the discount sales with names, ID numbers, full prices and invoice numbers",
+   "ok": true,
+   "from": "tests-live-month/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[SC-13] a senior books: ₱400.00 drops to ₱285.71 before he pays; at the door Ben looks at the card, no other ID counts, and without it he pays ₱114.29 more",
+   "ok": true,
+   "from": "tests-live-scenarios/live.xml"
+  }
+ ]
+}

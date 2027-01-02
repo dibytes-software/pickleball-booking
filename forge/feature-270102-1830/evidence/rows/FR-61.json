@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-61",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-61] the clean-up of the night: a hold that ran out 31 days ago and a screenshot from 6 months and 1 day ago are gone, and the picture's fingerprint still finds the same picture",
+   "ok": true,
+   "from": "tests-live-privacy/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::settings::tests::keeping::fr_61_the_clean_up_runs_once_a_night_and_catches_up",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

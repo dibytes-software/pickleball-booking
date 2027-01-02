@@ -1,0 +1,249 @@
+{
+  "version": "3.3.0",
+  "source": "security",
+  "status": "BLOCKED",
+  "status_reason": "Wait for the accounts of the owner: NFR-21, threat-database-attack, NFR-23",
+  "timestamp": "2027-01-02T11:08:36.527Z",
+  "host": "github",
+  "role": "owner",
+  "results_tsv": "findings.md",
+  "config": {
+    "scope": "venues are set up on a page",
+    "focus": "who can add a venue, and who becomes its owner",
+    "depth": "deep",
+    "fail_on": "high",
+    "commit": "3ac6e66",
+    "ci_run": "53286733492",
+    "load_run": "53286950453",
+    "environment": "GitHub's runners, made-up data"
+  },
+  "record_before": "../security-270102-1251/handoff.json",
+  "findings": [
+    "W6 (info, accepted): Whoever makes the link for an owner can note the key for the authenticator app",
+    "from the check of many venues, V16 (info, accepted): One database login has the same rights at every venue",
+    "from the check before, M2-rest (low): database.dump still holds private links that work",
+    "from the check before, M3 (medium): main, test-copy and live are not protected at GitHub",
+    "from the check before, L6 (low): A few connections can keep the one place for pictures busy",
+    "from the check before, L8 (low): A copy does not prove who made it",
+    "from the check before, I1 (info): Later tables would be open to update and delete by the app",
+    "from the check before, I2 (info): The link of a hold stays in the browser until the next visit",
+    "from the check before, I3 (info): A clerk can change a reused number and is then not asked",
+    "from the check before, I4 (info): Entries of the log that vanish between two copies are not seen",
+    "from the re-check before, L12 (low): A stranger can use up the 8 hours of a person, or the 24 of a shared connection",
+    "from the re-check before, L13 (low): Late proofs without a court are counted by no limit",
+    "from the re-check before, L14 (low): The typed booking code still opens the door after a correction",
+    "from the re-check before, M1-rest (low): Several connections still take a whole day",
+    "from the re-check before, L9-rest (low): The same ID numbers can be read one by one"
+  ],
+  "security": {
+    "verdict": "BLOCKED",
+    "fail_on": "high",
+    "checks": [
+      {
+        "id": "SC-11",
+        "status": "pass",
+        "evidence": "evidence/rows/SC-11.json"
+      },
+      {
+        "id": "threat-other-booking",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-other-booking.json"
+      },
+      {
+        "id": "threat-payment-account",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-payment-account.json"
+      },
+      {
+        "id": "threat-approve-without-money",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-approve-without-money.json"
+      },
+      {
+        "id": "threat-guess-password",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-guess-password.json"
+      },
+      {
+        "id": "threat-former-clerk",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-former-clerk.json"
+      },
+      {
+        "id": "threat-stolen-session",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-stolen-session.json"
+      },
+      {
+        "id": "threat-other-website",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-other-website.json"
+      },
+      {
+        "id": "threat-reset-link",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-reset-link.json"
+      },
+      {
+        "id": "NFR-18",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-18.json"
+      },
+      {
+        "id": "threat-text-as-code",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-text-as-code.json"
+      },
+      {
+        "id": "threat-own-price",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-own-price.json"
+      },
+      {
+        "id": "threat-race-for-court",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-race-for-court.json"
+      },
+      {
+        "id": "NFR-19",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-19.json"
+      },
+      {
+        "id": "threat-false-delivery-report",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-false-delivery-report.json"
+      },
+      {
+        "id": "NFR-21",
+        "status": "blocked",
+        "evidence": "evidence/rows/NFR-21.json",
+        "waits_for": "secrets replaced on the test copy"
+      },
+      {
+        "id": "threat-database-attack",
+        "status": "blocked",
+        "evidence": "evidence/rows/threat-database-attack.json",
+        "waits_for": "a connection from the internet can only be tried on the test copy at Railway"
+      },
+      {
+        "id": "threat-leak-in-logs",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-leak-in-logs.json"
+      },
+      {
+        "id": "threat-listen-or-frame",
+        "status": "pass",
+        "evidence": "evidence/rows/threat-listen-or-frame.json"
+      },
+      {
+        "id": "NFR-22",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-22.json"
+      },
+      {
+        "id": "NFR-16",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-16.json"
+      },
+      {
+        "id": "NFR-17",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-17.json"
+      },
+      {
+        "id": "NFR-20",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-20.json"
+      },
+      {
+        "id": "NFR-23",
+        "status": "blocked",
+        "evidence": "evidence/rows/NFR-23.json",
+        "waits_for": "the step lists walked through on the test copy"
+      },
+      {
+        "id": "NFR-32",
+        "status": "pass",
+        "evidence": "evidence/rows/NFR-32.json"
+      },
+      {
+        "id": "logs-without-personal-data",
+        "status": "pass",
+        "evidence": "evidence/rows/logs-without-personal-data.json"
+      },
+      {
+        "id": "main-content-speed",
+        "status": "pass",
+        "evidence": "evidence/rows/main-content-speed.json"
+      },
+      {
+        "id": "licences-and-credits",
+        "status": "pass",
+        "evidence": "evidence/rows/licences-and-credits.json"
+      }
+    ],
+    "findings": [
+      {
+        "id": "W1",
+        "severity": "medium",
+        "status": "resolved",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "W2",
+        "severity": "medium",
+        "status": "resolved",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "W3",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "W4",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "W5",
+        "severity": "info",
+        "status": "resolved",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "W6",
+        "severity": "info",
+        "status": "accepted",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "W7",
+        "severity": "low",
+        "status": "resolved",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "W8",
+        "severity": "info",
+        "status": "resolved",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "W9",
+        "severity": "info",
+        "status": "resolved",
+        "evidence": "findings.md"
+      },
+      {
+        "id": "W10",
+        "severity": "info",
+        "status": "resolved",
+        "evidence": "findings.md"
+      }
+    ]
+  }
+}

@@ -28,7 +28,7 @@ pub struct Settings {
     pub mail_from: String,
     #[arg(long, env, default_value = "https://api.resend.com")]
     pub resend_url: String,
-    /// Shows "Test copy" on every page.
+    /// This is the copy for trying things out: no email goes to other people.
     #[arg(long, env, default_value_t = false, action = clap::ArgAction::Set)]
     pub test_copy: bool,
     /// The test copy sends every email here instead of to people. Required there.

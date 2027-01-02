@@ -1,0 +1,11 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "NFR-25",
+ "dimension": "monitoring",
+ "status": "fail",
+ "missing": [
+  "pure or server or script or live"
+ ],
+ "waiting": "the watching service outside Railway, on the live site",
+ "tests": []
+}

@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-49",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-49] Carla switches between this month and the last 90 days: the four numbers are right, and each says whether its goal is reached",
+   "ok": true,
+   "from": "tests-live-month/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::success::tests::fr_49_this_month_or_the_last_90_days",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

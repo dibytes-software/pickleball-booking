@@ -1,0 +1,39 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "SC-1",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-5, SC-1] a double tap whose requests both arrive makes one hold and one countdown",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[FR-6, SC-1] two browsers press \"Hold\" for the same hour: one gets the countdown, the other sees \"Someone was faster\" and free times",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[FR-10, SC-1] the connection drops during the upload and once more before the answer; she presses again and exactly one proof is stored",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[SC-1] [FR-56] Ana books tonight's court and Ben approves: exactly two emails, the second with a payment receipt until the BIR permit is there",
+   "ok": true,
+   "from": "tests-live-scenarios/live.xml"
+  },
+  {
+   "level": "live",
+   "name": "[SC-1] Ana books tonight's court with the permit there: exactly two emails, the second with the BIR invoice",
+   "ok": true,
+   "from": "tests-live-scenarios/live.xml"
+  }
+ ]
+}

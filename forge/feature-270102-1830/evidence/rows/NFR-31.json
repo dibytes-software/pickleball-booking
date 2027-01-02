@@ -1,0 +1,22 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "NFR-31",
+ "dimension": "devops",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "the owner follows both step lists on the test copy",
+ "tests": [
+  {
+   "level": "script",
+   "name": "nfr_31_restore_with_the_commands_of_the_runbook",
+   "ok": true,
+   "from": "tests-drills/drills.txt"
+  },
+  {
+   "level": "script",
+   "name": "nfr_31_undo_with_put_live_brings_the_version_before_back",
+   "ok": true,
+   "from": "tests-parts/put-live.txt"
+  }
+ ]
+}

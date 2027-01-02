@@ -1,0 +1,49 @@
+<testsuites id="" name="" tests="5" failures="0" skipped="0" errors="0" time="27.883409000000004">
+<testsuite name="speed.spec.ts" timestamp="2027-01-02T10:49:06.666Z" hostname="speed" tests="5" failures="0" skipped="0" time="26.572" errors="0">
+<testcase name="[main-content-speed] [NFR-4] the main content is there within 2.5 seconds on slow mobile data" classname="speed.spec.ts" time="10.445">
+<system-out>
+<![CDATA[one visit: hours after 1637 ms, photo after 1636 ms
+  0 to 154 ms, 1 KB, /
+  159 to 342 ms, 1 KB, /first.js
+  160 to 484 ms, 9 KB, /assets/index-QZsJjW0w.css
+  344 to 522 ms, 1 KB, /api/venue
+  159 to 717 ms, 22 KB, /media/Montserrat.woff2
+  159 to 732 ms, 23 KB, /media/Newsreader.woff2
+  524 to 1392 ms, 67 KB, /media/venue-photo.webp
+  160 to 1572 ms, 122 KB, /assets/index-CLeb_h-s.js
+  523 to 739 ms, 2 KB, /api/days/2027-03-03
+  1620 to 1812 ms, 1 KB, /assets/Dialog-BT_D0ITJ.js
+  1618 to 1827 ms, 3 KB, /assets/Book-sh6hAEgQ.js
+  1620 to 1834 ms, 2 KB, /assets/fields-CpcijvZQ.js
+  1620 to 1849 ms, 2 KB, /assets/send-D_5X3vfX.js
+  1608 to 1856 ms, 4 KB, /media/Montserrat-peso.woff2
+main content after 1652, 1656, 1644, 1637, 1637 ms, middle 1644
+]]>
+</system-out>
+</testcase>
+<testcase name="[first-visit-size] [NFR-4] the first visit weighs at most 600 KB, and the textures come last and move nothing" classname="speed.spec.ts" time="3.969">
+<system-out>
+<![CDATA[first visit 501 KB, main content after 1644 ms, 5 textures from 1744 ms
+]]>
+</system-out>
+</testcase>
+<testcase name="[tap-and-layout] [NFR-4] home-nothing-jumps, and a tap is answered within 200 ms" classname="speed.spec.ts" time="3.914">
+<system-out>
+<![CDATA[home: layout shift 0.017, taps answered after 2, 3 ms
+]]>
+</system-out>
+</testcase>
+<testcase name="[tap-and-layout] [NFR-4] book-nothing-jumps, and a tap is answered within 200 ms" classname="speed.spec.ts" time="4.093">
+<system-out>
+<![CDATA[book: layout shift 0.000, taps answered after 10 ms
+]]>
+</system-out>
+</testcase>
+<testcase name="[tap-and-layout] [NFR-4] booking-nothing-jumps, and a tap is answered within 200 ms" classname="speed.spec.ts" time="4.151">
+<system-out>
+<![CDATA[booking: layout shift 0.000, taps answered after 9, 3 ms
+]]>
+</system-out>
+</testcase>
+</testsuite>
+</testsuites>

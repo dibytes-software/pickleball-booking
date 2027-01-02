@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "GV-55",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "sales::lists::tests::gv_55_ana_from_phone_to_court",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

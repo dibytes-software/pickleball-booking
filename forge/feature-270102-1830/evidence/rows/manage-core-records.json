@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "manage-core-records",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[manage-core-records, screen-settings] Carla adds, changes and switches off a court, an account and a person, and changes opening hours and a price: after a reload each change is there, \"/\" and \"/booking\" show it, and the log holds the old and the new value",
+   "ok": true,
+   "from": "tests-live-owner/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::settings::tests::changes::manage_core_records_with_old_and_new_value_in_the_log",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

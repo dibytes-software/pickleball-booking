@@ -1,0 +1,20 @@
+<testsuites id="" name="" tests="6" failures="0" skipped="0" errors="0" time="90.858641">
+<testsuite name="month-end.spec.ts" timestamp="2027-01-02T10:50:35.843Z" hostname="" tests="3" failures="0" skipped="0" time="33.056" errors="0">
+<testcase name="[SC-8, SC-13] closing the day and the month: Ben compares the totals for cash, GCash, Maya and bank, and types the missing paper numbers; at month end Carla sees her four numbers and downloads the invoice list, and the discount sales with names, ID numbers, full prices and invoice numbers" classname="month-end.spec.ts" time="15.897">
+</testcase>
+<testcase name="[FR-41] one month of sales, with discounts, a refund and a reversal: the file adds up to all invoices minus all credit memos, to the centavo, and the days before and after are not in it" classname="month-end.spec.ts" time="10.035">
+</testcase>
+<testcase name="[FR-49] Carla switches between this month and the last 90 days: the four numbers are right, and each says whether its goal is reached" classname="month-end.spec.ts" time="7.124">
+</testcase>
+</testsuite>
+<testsuite name="month-permit.spec.ts" timestamp="2027-01-02T10:50:35.843Z" hostname="" tests="2" failures="0" skipped="0" time="51.172" errors="0">
+<testcase name="[FR-42] on the test copy Carla prints a sample invoice and a sample credit memo, both marked SAMPLE and without a real number, the activity log and the sales list; the process chart and the system description come with the delivery" classname="month-permit.spec.ts" time="14.796">
+</testcase>
+<testcase name="[SC-14] getting the BIR approvals: Carla prints the samples and the log, types the certificate and weeks later the permit, and invoices with both numbers go out by email; until then, and when the papers come back, Ben writes paper invoices, which stay valid; before a major change she files again" classname="month-permit.spec.ts" time="36.376">
+</testcase>
+</testsuite>
+<testsuite name="month-spreadsheet.spec.ts" timestamp="2027-01-02T10:50:35.843Z" hostname="" tests="1" failures="0" skipped="0" time="5.973" errors="0">
+<testcase name="[FR-50] a player is called =1+1: when the lists for the bookkeeper are opened in a spreadsheet, the cell shows the name with an apostrophe in front, and no formula runs" classname="month-spreadsheet.spec.ts" time="5.973">
+</testcase>
+</testsuite>
+</testsuites>

@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "fresh-empty",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[fresh-empty, FR-59] a new system holds no court, price, player, booking or sample: every list is empty, \"/\" leads to the setup instead of to courts, and whoever has the setup code makes the first account there",
+   "ok": true,
+   "from": "tests-live-owner/live.xml"
+  }
+ ]
+}

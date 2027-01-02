@@ -1,0 +1,27 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "screen-details",
+ "dimension": "ux",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "screens",
+   "name": "[screen-details] [FR-4] labels stay, phones show the right keyboard, and a wrong entry is explained where it stands",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-details] the fields of a card and of a company keep their labels too, with the right keyboard",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-details] what the server finds wrong stands under the field too",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

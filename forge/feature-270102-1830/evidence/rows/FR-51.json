@@ -1,0 +1,27 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-51",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-51] Ben is signed in and Carla switches him off: his next click is refused",
+   "ok": true,
+   "from": "tests-live-access/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::fr_51_one_owner_always_stays_and_a_new_one_needs_the_app",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::fr_51_staff_accounts",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

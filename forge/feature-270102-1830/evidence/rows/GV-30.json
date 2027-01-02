@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "GV-30",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-24, FR-22, GV-30, GV-50] rain from 6 PM on Courts 1 to 4: every booking it hits is listed before anything is saved, then the players hear about it, the money stands on To settle and the hours are gone; an unpaid hold ends, and its page says the venue closed the court; without the block they are free again; a week later Leo's entry is still there",
+   "ok": true,
+   "from": "tests-live-clerk/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::counter::tests::blocks::gv_30_a_block_over_existing_bookings",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

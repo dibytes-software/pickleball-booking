@@ -1,0 +1,39 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-62",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[SC-12] [FR-62] Carla downloads everything, and an empty PostgreSQL 18 has the same bookings, payments and invoices; later the personal data is deleted, and the tax records stay for 10 years",
+   "ok": true,
+   "from": "tests-live-privacy/live.xml"
+  },
+  {
+   "level": "script",
+   "name": "fr_62_after_five_years_everything_is_ready_within_five_minutes",
+   "ok": true,
+   "from": "tests-load-everything/everything.txt"
+  },
+  {
+   "level": "script",
+   "name": "fr_62_after_five_years_every_paper_is_there_once",
+   "ok": true,
+   "from": "tests-load-everything/everything.txt"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::fr_62_no_paper_is_left_out_without_a_word",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "copies::tests::fr_62_the_owner_downloads_everything",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

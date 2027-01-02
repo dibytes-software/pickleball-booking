@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-37",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-37, FR-40, GV-41] three approvals before the permit: the emails hold payment receipts with the required words; a paper number takes a booking off the missing list and counts only once; with two numbers typed exactly one booking is left",
+   "ok": true,
+   "from": "tests-live-papers/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::tests::fr_37_before_the_permit_a_payment_receipt",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

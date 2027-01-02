@@ -1,0 +1,33 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "NFR-26",
+ "dimension": "monitoring",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "script",
+   "name": "nfr_26_without_the_database_alive_answers_and_ready_says_no",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "server",
+   "name": "observe::tests::nfr_26_alive_and_ready_and_counters",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "observe::tests::nfr_26_refused_open_hours_are_counted",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "observe::tests::nfr_26_not_ready_while_a_table_change_is_missing",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

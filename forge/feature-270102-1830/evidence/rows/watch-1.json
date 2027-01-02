@@ -1,0 +1,28 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "watch-1",
+ "dimension": "monitoring",
+ "status": "blocked",
+ "missing": [],
+ "waiting": "the test copy at Railway, which only the owner can start",
+ "tests": [
+  {
+   "level": "script",
+   "name": "watch_1_the_watched_address_says_no_without_the_database",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "script",
+   "name": "watch_1_the_watched_address_is_silent_without_the_app",
+   "ok": true,
+   "from": "tests-outages/outages.txt"
+  },
+  {
+   "level": "server",
+   "name": "observe::tests::watch_1_without_its_database_the_app_gives_no_signal",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

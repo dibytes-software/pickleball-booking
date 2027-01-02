@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-31",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-31, GV-47] Carla reverses an approval with a reason: the payment is back in the queue, the court stays taken, the code is refused at the door, a credit memo exists and Ana gets an email; Ben has no such button, and his session is refused",
+   "ok": true,
+   "from": "tests-live-books/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "desk::payments::tests::money_back::fr_31_only_a_standing_approval_can_be_reversed",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

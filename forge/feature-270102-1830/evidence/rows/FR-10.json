@@ -1,0 +1,45 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-10",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-10, SC-1] the connection drops during the upload and once more before the answer; she presses again and exactly one proof is stored",
+   "ok": true,
+   "from": "tests-live-player/live.xml"
+  },
+  {
+   "level": "unit",
+   "name": "[FR-10] the proof has a reference number and a picture of up to 10 MB",
+   "ok": true,
+   "from": "tests-pages/pages.xml"
+  },
+  {
+   "level": "unit",
+   "name": "[FR-5] [FR-10] the same form keeps its key, a changed or refused one gets a new key",
+   "ok": true,
+   "from": "tests-pages/pages.xml"
+  },
+  {
+   "level": "server",
+   "name": "public::tests::proofs::fr_10_exactly_one_proof_is_stored",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-10] after a lost connection \"Send proof\" goes out again with the same key, and the clock stops when it has arrived",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[FR-10] a file that is no picture is explained at once and nothing is sent",
+   "ok": true,
+   "from": "tests-screens-1/screens.xml"
+  }
+ ]
+}

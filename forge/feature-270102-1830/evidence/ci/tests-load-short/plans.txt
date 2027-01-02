@@ -1,0 +1,90 @@
+search by code: 81 15 9 11 10 ms
+search by mobile: 9 7 7 8 6 ms
+search by reference: 8 7 6 5 6 ms
+search by often: 13 12 12 11 11 ms
+search by rare: 5 4 4 4 4 ms
+search by part of a name: 59 54 66 57 55 ms
+search by two letters: 95 94 94 96 93 ms
+search by one letter: 60 61 62 61 60 ms
+search by last digits: 4 4 4 4 4 ms
+search by nothing: 3 4 3 3 3 ms
+one payment, its picture compared with 24148 others: 427 384 283 297 266 ms
+approving a payment: 290 283 180 33 120 ms
+everything about a player with 4 bookings: 10 5 5 5 5 ms
+searched 113921 bookings, slowest answer 96 ms
+test nfr_3_search_within_a_second ... ok
+24 emails and invoice files, the slowest was there after 2.273461 s, later than a minute: none
+test data_derived_reconciles_emails_and_files_within_60_seconds ... ok
+test data_hot_paths_indexed_court_hour_pk_in_day_many ... ok
+test nfr_3_index_court_hour_pk_in_day_many ... ok
+test data_hot_paths_indexed_court_hour_pk_in_day_full ... ok
+test nfr_3_index_court_hour_pk_in_day_full ... ok
+test data_hot_paths_indexed_court_hour_pk_in_hold ... ok
+test nfr_3_index_court_hour_pk_in_hold ... ok
+test data_hot_paths_indexed_booking_to_check_in_desk_many ... ok
+test nfr_3_index_booking_to_check_in_desk_many ... ok
+test data_hot_paths_indexed_booking_held_in_hold ... ok
+test nfr_3_index_booking_held_in_hold ... ok
+test data_hot_paths_indexed_booking_code_in_find_code ... ok
+test nfr_3_index_booking_code_in_find_code ... ok
+test data_hot_paths_indexed_booking_code_in_record ... ok
+test nfr_3_index_booking_code_in_record ... ok
+test data_hot_paths_indexed_booking_email_in_person ... ok
+test nfr_3_index_booking_email_in_person ... ok
+test data_hot_paths_indexed_booking_mobile_in_find_mobile ... ok
+test nfr_3_index_booking_mobile_in_find_mobile ... ok
+test data_hot_paths_indexed_booking_mobile_in_person ... ok
+test nfr_3_index_booking_mobile_in_person ... ok
+test data_hot_paths_indexed_booking_name_in_find_many ... ok
+test nfr_3_index_booking_name_in_find_many ... ok
+test data_hot_paths_indexed_booking_name_in_find_one ... ok
+test nfr_3_index_booking_name_in_find_one ... ok
+test data_hot_paths_indexed_booking_play_day_in_find_day ... ok
+test nfr_3_index_booking_play_day_in_find_day ... ok
+test data_hot_paths_indexed_payment_reference_in_find_reference ... ok
+test nfr_3_index_payment_reference_in_find_reference ... ok
+test data_hot_paths_indexed_payment_reference_in_payment ... ok
+test nfr_3_index_payment_reference_in_payment ... ok
+test data_hot_paths_indexed_payment_picture_in_payment ... ok
+test nfr_3_index_payment_picture_in_payment ... ok
+test data_hot_paths_indexed_payment_similar_in_payment ... ok
+test nfr_3_index_payment_similar_in_payment ... ok
+test data_hot_paths_indexed_payment_day_in_money ... ok
+test nfr_3_index_payment_day_in_money ... ok
+test data_hot_paths_indexed_to_settle_open_in_to_settle_many ... ok
+test nfr_3_index_to_settle_open_in_to_settle_many ... ok
+test data_hot_paths_indexed_email_due_in_jobs ... ok
+test nfr_3_index_email_due_in_jobs ... ok
+test data_hot_paths_indexed_email_sent_in_emails ... ok
+test nfr_3_index_email_sent_in_emails ... ok
+test data_hot_paths_indexed_email_address_in_person ... ok
+test nfr_3_index_email_address_in_person ... ok
+test data_hot_paths_indexed_log_booking_in_record ... ok
+test nfr_3_index_log_booking_in_record ... ok
+test data_hot_paths_indexed_document_day_in_sales_many ... ok
+test nfr_3_index_document_day_in_sales_many ... ok
+test data_hot_paths_indexed_log_day_in_log ... ok
+test nfr_3_index_log_day_in_log ... ok
+a second document with the same number: ERROR:  duplicate key value violates unique constraint "document_number"
+test data_hot_paths_indexed_document_number_in_approve ... ok
+test nfr_3_index_document_number_in_approve ... ok
+19 indexes in DATA.md, without a question here: none
+test data_hot_paths_indexed_every_index_of_the_record_is_asked ... ok
+day_view: 4 and 4 questions for 1 and 66 hours
+test data_hot_paths_indexed_same_questions_day_view ... ok
+test nfr_3_same_questions_day_view ... ok
+queue: 8 and 8 questions for 1 and 103 payments
+test data_hot_paths_indexed_same_questions_queue ... ok
+test nfr_3_same_questions_queue ... ok
+search: 3 and 3 questions for 1 and 422 bookings
+test data_hot_paths_indexed_same_questions_search ... ok
+test nfr_3_same_questions_search ... ok
+to_settle: 4 and 4 questions for 1 and 100 entries
+test data_hot_paths_indexed_same_questions_to_settle ... ok
+test nfr_3_same_questions_to_settle ... ok
+sales_list: 2 and 2 questions for 1 and 100 invoices
+test data_hot_paths_indexed_same_questions_sales_list ... ok
+test nfr_3_same_questions_sales_list ... ok
+day view without a free hour: 5 questions, one more for all the days after it
+test data_hot_paths_indexed_jobs ... ok
+test nfr_3_index_jobs ... ok

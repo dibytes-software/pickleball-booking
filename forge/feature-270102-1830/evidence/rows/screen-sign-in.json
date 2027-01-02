@@ -1,0 +1,39 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "screen-sign-in",
+ "dimension": "ux",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "people::access::tests::threat_guess_password_six_tries_and_nothing_to_learn",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-sign-in] a password manager can fill the form, and the password can be shown",
+   "ok": true,
+   "from": "tests-screens-4/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-sign-in] a wrong entry does not say which part was wrong, and nothing typed is lost",
+   "ok": true,
+   "from": "tests-screens-4/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-sign-in] the owner pastes the code into the field that appears, and goes on to the page asked for",
+   "ok": true,
+   "from": "tests-screens-4/screens.xml"
+  },
+  {
+   "level": "screens",
+   "name": "[screen-sign-in] a password that is 30 days old is changed before anything else",
+   "ok": true,
+   "from": "tests-screens-4/screens.xml"
+  }
+ ]
+}

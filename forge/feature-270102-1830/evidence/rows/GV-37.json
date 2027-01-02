@@ -1,0 +1,15 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "GV-37",
+ "dimension": "logic",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "server",
+   "name": "desk::payments::tests::decide::gv_37_reject_and_take_it_back",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

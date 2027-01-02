@@ -1,0 +1,6 @@
+test data_copy_philippines_windows_fetches_the_night_while_nobody_is_signed_in ... ok
+test data_erasure_complete_after_missed_nights_nothing_older_than_14_nights_is_left ... ok
+test nfr_10_a_changed_older_night_does_not_replace_the_one_here ... ok
+test nfr_10_a_file_added_to_an_older_night_is_not_named_there ... ok
+test fr_63_nights_of_every_venue_are_fetched_and_a_missing_one_is_told ... ok
+test nfr_10_a_planted_night_of_tomorrow_makes_way_for_the_real_one ... ok

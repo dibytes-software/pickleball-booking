@@ -1,0 +1,33 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-65",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-64, FR-65] the owner adds a venue on a page: within seconds it starts empty at its own address, without a restart, its owner gets in with the link, and the first venue keeps its bookings",
+   "ok": true,
+   "from": "tests-live-venues/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::first::tests::fr_65_without_a_setup_code_nothing_opens",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::first::tests::fr_65_only_the_setup_code_makes_the_first_account",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  },
+  {
+   "level": "server",
+   "name": "people::access::tests::fr_65_owners_who_cannot_sign_in_are_not_in_the_way",
+   "ok": true,
+   "from": "tests-rust-2/junit.xml"
+  }
+ ]
+}

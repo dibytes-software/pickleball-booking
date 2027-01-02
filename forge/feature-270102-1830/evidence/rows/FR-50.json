@@ -1,0 +1,21 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "FR-50",
+ "dimension": "functional",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "[FR-50] a player is called =1+1: when the lists for the bookkeeper are opened in a spreadsheet, the cell shows the name with an apostrophe in front, and no formula runs",
+   "ok": true,
+   "from": "tests-live-month/live.xml"
+  },
+  {
+   "level": "server",
+   "name": "sales::lists::tests::fr_50_a_name_that_looks_like_a_formula",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}

@@ -1,0 +1,99 @@
+{
+ "note": "CI 53286733492, load 53286950453",
+ "id": "threat-leak-in-logs",
+ "dimension": "hardening",
+ "status": "pass",
+ "missing": [],
+ "tests": [
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-access/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-books/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-changes/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-clerk/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-design/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-door/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-month/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-owner/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-papers/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-player/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-privacy/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-queue/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-scenarios/logs.txt"
+  },
+  {
+   "level": "live",
+   "name": "threat_leak_in_logs_errors_repeat_nothing_that_was_typed",
+   "ok": true,
+   "from": "tests-live-venues/logs.txt"
+  },
+  {
+   "level": "server",
+   "name": "tests::threat_leak_in_logs_the_database_server_gets_no_password_in_clear_text",
+   "ok": true,
+   "from": "tests-rust-1/junit.xml"
+  }
+ ]
+}
