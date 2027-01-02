@@ -27,7 +27,7 @@ pub enum Who {
     Owner,
     /// The owner with a fresh code from the authenticator app.
     OwnerWithCode,
-    /// A caller that proves itself inside the handler: delivery reports, counters, staff links.
+    /// A caller that proves itself inside the handler: delivery reports, counters, staff links, the setup code.
     Checked,
 }
 
@@ -138,6 +138,7 @@ pub fn all(app: &App) -> Routes {
     let routes = crate::mail::routes(routes);
     let routes = crate::copies::routes(routes);
     let routes = crate::observe::routes(routes);
+    let routes = crate::venues::routes(routes);
     #[cfg(feature = "test-clock")]
     let routes = routes.on(Who::Everyone, Method::POST, "/test/clock", set_clock);
     routes

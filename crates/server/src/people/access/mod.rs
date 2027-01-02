@@ -10,6 +10,7 @@ use crate::mail::{self, Letter};
 use crate::routes::{Routes, Who};
 
 mod codes;
+mod first;
 mod limits;
 mod links;
 pub mod outside;
@@ -24,7 +25,7 @@ mod tests;
 
 pub use codes::{new_backup_codes, second_step};
 pub use limits::{Limits, Source, client_address, forget_addresses};
-pub use staff::first_owner;
+pub use staff::{first_owner, has_owner, must_be_owner, read_owner};
 
 pub fn routes(routes: Routes) -> Routes {
     let (get, post, put) = (Method::GET, Method::POST, Method::PUT);
@@ -59,6 +60,7 @@ pub fn routes(routes: Routes) -> Routes {
             "/api/staff/password/forgot",
             links::forgot,
         )
+        .on(Who::Checked, post.clone(), "/api/staff/first", first::first)
         .on(Who::Checked, get.clone(), "/api/staff/link", links::look)
         .on(Who::Checked, get, "/api/staff/link/qr.png", links::qr)
         .on(

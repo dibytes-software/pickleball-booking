@@ -39,9 +39,9 @@ A change that is merged into `main` with all checks green reaches the test copy 
 ```text
 pickleball-booking migrate    brings the tables up to date; before each start of a new version
 pickleball-booking serve      the website and all jobs
-pickleball-booking owner      makes the first owner of an empty system and prints the invitation link
-pickleball-booking add-venue  adds a venue at an address of its own, with its first owner
 ```
+
+The first account is made on the page `/staff/first`, with the `SETUP_CODE` of the settings. Venues are added on the page `/staff/venues`.
 
 Each setting is explained in [.env.example](.env.example). `serve` names every missing one and stops.
 

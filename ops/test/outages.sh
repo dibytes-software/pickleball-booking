@@ -73,7 +73,8 @@ change_to() {
 }
 owner_comes_back() { # RUNBOOK, part 7. Carla of the test venue has no password and no authenticator, as after step 1.
   local link
-  link=$("$program" owner --name Carla --email carla@example.com | grep -oE '^https?://\S+#\S+')
+  link=$(curl -sf "$PUBLIC_URL/api/staff/first" -H 'content-type: application/json' -H "origin: $PUBLIC_URL" \
+    -d "{\"code\":\"$SETUP_CODE\",\"name\":\"Carla\",\"email\":\"carla@example.com\"}" | grep -oE 'https?://[^"]+#[^"]+')
   node ops/test/people.mjs set-up "$link" > "$tmp/authenticator"
   [ "$(node ops/test/people.mjs sign-in "$(cat "$tmp/authenticator")" 200)" = Carla ]
 }

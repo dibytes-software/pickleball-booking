@@ -4,6 +4,7 @@
 /about
 /staff/sign-in
 /staff/password
+/staff/first
 /staff
 /staff/check-in
 /staff/bookings
@@ -12,6 +13,7 @@
 /staff/money
 /staff/settings
 /staff/setup
+/staff/venues
 /staff/bir
 /staff/log
 /staff/privacy

@@ -589,15 +589,19 @@ acceptance:
       weight: 2
       traces: "FR-63,SC-16"
     - id: FR-64
-      assert: "Given a running system with one venue, when the command \"add-venue\" is run with an address and the program starts again, then the new venue answers there, empty, its owner gets in with the printed link, and the first venue keeps all its bookings."
+      assert: "Given a running system with one venue, when its owner adds another on the page \"Venues\", then the new venue answers at its address without a restart, empty, its owner gets in with the link that was shown, and the first venue keeps all its bookings. There is no command that adds one."
       weight: 2
       traces: "FR-64,SC-16"
+    - id: FR-65
+      assert: "Given an empty system, when somebody types a wrong setup code on `/staff/first`, or none was set, then no account is made; with the right code the page leads on to the password; once an owner has a password the same code is refused."
+      weight: 2
+      traces: "FR-65,SC-16"
     - id: persist-across-restart
       assert: "A booking, a price change and a new clerk made on the screens are all still there after the app and the database were restarted, and after a new version was put in place."
       weight: 2
       traces: "FR-59"
     - id: fresh-empty
-      assert: "A new system holds no court, price, player, booking or sample record. Every list shows its empty state, `/` says that booking is not open yet, and the owner's first sign-in leads to the setup."
+      assert: "A new system holds no court, price, player, booking or sample record. Every list shows its empty state, `/` leads to the setup instead of offering hours, and the owner's first sign-in leads to the setup."
       weight: 2
       traces: "FR-43,FR-59"
     - id: manage-core-records
@@ -629,7 +633,7 @@ acceptance:
       weight: 2
       traces: "SC-6,FR-31,FR-33,FR-36,FR-55"
     - id: SC-7
-      assert: "Carla's first day. Whole scenario on the real screens, emails read from a test mailbox: 1. She signs in to an empty system → a short setup asks for venue and tax details, a copy of the BIR certificate, courts, hours, prices, payment accounts and staff. 2. Until that is done, the public page says booking is not open yet."
+      assert: "Carla's first day. Whole scenario on the real screens, emails read from a test mailbox: 1. She signs in to an empty system → a short setup asks for venue and tax details, a copy of the BIR certificate, courts, hours, prices, payment accounts and staff. 2. Until that is done nobody can book, and the public page leads to the setup."
       weight: 2
       traces: "SC-7,FR-43,FR-44,FR-45,FR-46,FR-47,FR-59"
     - id: SC-8

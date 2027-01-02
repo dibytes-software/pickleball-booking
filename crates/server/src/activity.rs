@@ -132,6 +132,8 @@ const IN_WORDS: &[(&str, &str)] = &[
     ("check_in.done", "Checked in"),
     ("check_in.undone", "Check-in undone"),
     ("check_in.no_card", "No card at the door"),
+    ("venues.added", "Venue added"),
+    ("venues.invited", "New link for the owner of a venue"),
     ("missed.noted", "Marked \"Did not come\""),
     ("missed.undone", "\"Did not come\" undone"),
 ];

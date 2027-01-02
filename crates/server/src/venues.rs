@@ -1,9 +1,12 @@
 //! Many venues in one installation. Each has a database of its own with the same tables, and an address of its own. The
-//! first is the one in DATABASE_URL and PUBLIC_URL; its table `other_venue` lists the others.
+//! first is the one in DATABASE_URL and PUBLIC_URL; its table `other_venue` lists the others. Its owners add them on the
+//! page "Venues" (`page`), in databases that `places` has made in advance.
 //!
 //! An `App` belongs to one venue, and so does everything that takes one: pages, sessions, jobs, emails, copies. Only what
 //! stands for the whole installation looks at `App::all`: signals to the watcher, counters, delivery reports.
 
+mod page;
+mod places;
 #[cfg(test)]
 pub(crate) mod tests;
 
@@ -15,13 +18,20 @@ use axum::Router;
 use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
+use futures_util::future::join_all;
+use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{Connection, PgConnection};
+use tokio::sync::watch;
+use tokio::task::{JoinHandle, JoinSet};
 use tower::ServiceExt;
 
+pub use page::routes;
+pub use places::migrate;
+
+use crate::clock::Clock;
 use crate::config::Settings;
 use crate::people::access;
-use crate::{App, website};
+use crate::{App, website, worker};
 
 /// What the host, the counters and Resend call. They know the installation and not a venue, so any address will do.
 const FOR_ALL: [&str; 3] = ["/healthz", "/metrics", "/hooks/resend"];
@@ -31,11 +41,15 @@ const READY: &str = "/readyz";
 
 /// So long the start waits for the database of one of the others.
 const PATIENCE: Duration = Duration::from_secs(10);
+/// So often the running program looks whether a venue was added or has left.
+const LOOK_AGAIN: Duration = Duration::from_secs(2);
 
 type Failed = Box<dyn Error>;
+/// The host part of each address, and the website there.
+type Sites = Arc<[(String, Router)]>;
 
 /// Every venue of this installation, ready to work, the first one first.
-pub async fn open(settings: Settings) -> Result<Vec<App>, Failed> {
+pub async fn open(settings: Settings, clock: Clock) -> Result<Vec<App>, Failed> {
     // PostgreSQL plans for a disk with a moving arm unless it is told otherwise, and then reads whole tables where an
     // index is faster.
     let login: PgConnectOptions = settings.database_url.parse()?;
@@ -43,33 +57,22 @@ pub async fn open(settings: Settings) -> Result<Vec<App>, Failed> {
     // After both have restarted, PostgreSQL may need longer than the app. A pool waits for it, a single connection not.
     let first = PgPoolOptions::new().max_connections(1);
     let first = first.connect_with(login.clone()).await?;
-    let others = sqlx::query!("select database, address from other_venue order by database")
-        .fetch_all(&first)
-        .await?;
+    let list = others(&first).await?;
     first.close().await;
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()?;
-    let most = connections(1 + others.len());
-    let app = |login: PgConnectOptions, settings: Settings| {
-        let pool = PgPoolOptions::new().max_connections(most);
-        App::new(pool.connect_lazy_with(login), settings, http.clone())
-    };
-    let mut apps = vec![app(login.clone(), settings.clone())];
-    for other in others {
-        let settings = Settings {
-            public_url: other.address,
-            ..settings.clone()
-        };
-        let login = login.clone().database(&other.database);
-        apps.push(App {
-            name: other.database.into(),
-            clock: apps[0].clock.clone(),
-            ..app(login, settings)
-        });
+    let most = connections(1 + list.len());
+    let pool = PgPoolOptions::new().max_connections(most);
+    let mut apps = vec![App {
+        clock,
+        ..App::new(pool.connect_lazy_with(login), settings, http)
+    }];
+    for (database, address) in &list {
+        apps.push(beside(&apps[0], database, address, most));
     }
     access::check_settings(&apps[0]).await?;
-    for app in &apps[1..] {
+    let checks = apps[1..].iter().map(|app| async move {
         // Trouble at one venue must not keep the others closed. Its own pages and jobs go on saying that it is broken.
         let checked = tokio::time::timeout(PATIENCE, access::check_settings(app)).await;
         if !matches!(checked, Ok(Ok(()))) {
@@ -78,15 +81,100 @@ pub async fn open(settings: Settings) -> Result<Vec<App>, Failed> {
                 "SECRET_KEY does not fit this venue, or its database is away"
             );
         }
-    }
+    });
+    join_all(checks).await;
     Ok(together(apps))
+}
+
+/// Database and address of every venue but the first.
+async fn others(first: &PgPool) -> sqlx::Result<Vec<(String, String)>> {
+    let list = sqlx::query!("select database, address from other_venue order by database")
+        .fetch_all(first)
+        .await?;
+    Ok(list.into_iter().map(|v| (v.database, v.address)).collect())
+}
+
+/// Another venue of the same installation, with connections of its own.
+fn beside(first: &App, database: &str, address: &str, most: u32) -> App {
+    let login = first.db.connect_options().as_ref().clone();
+    let pool = PgPoolOptions::new().max_connections(most);
+    let settings = Settings {
+        public_url: address.to_owned(),
+        ..(*first.settings).clone()
+    };
+    App {
+        name: database.into(),
+        clock: first.clock.clone(),
+        ..App::new(
+            pool.connect_lazy_with(login.database(database)),
+            settings,
+            first.http.clone(),
+        )
+    }
+}
+
+/// Serves every venue and does its work, until `stop` turns true. A venue that is added is there within seconds, and one
+/// that has left is gone, without a restart: all of them are opened anew and take over, as at an update. Meanwhile the
+/// ones of before finish what they are doing.
+pub async fn run(
+    settings: Settings,
+    mut stop: watch::Receiver<bool>,
+) -> Result<(Router, JoinHandle<()>), Failed> {
+    let mut apps = open(settings.clone(), Clock::default()).await?;
+    let (show, shown) = watch::channel(sites(&apps));
+    let (mut end, ended) = watch::channel(false);
+    let mut jobs = worker::start(&apps, &ended);
+    let mut before = JoinSet::new();
+    let work = async move {
+        loop {
+            let list = async {
+                tokio::time::sleep(LOOK_AGAIN).await;
+                others(&apps[0].db).await
+            };
+            let list = tokio::select! {
+                _ = stop.changed() => break,
+                list = list => list,
+            };
+            // While the database is away nothing changes. /readyz says that it is.
+            if list.is_err() || list.is_ok_and(|list| same(&apps, &list)) {
+                continue;
+            }
+            let next = open(settings.clone(), apps[0].clock.clone()).await;
+            let next = match next.map_err(|e| e.to_string()) {
+                Ok(next) => next,
+                Err(why) => {
+                    tracing::error!(why, "the list of venues has changed, and they do not open");
+                    continue;
+                }
+            };
+            tracing::info!(venues = next.len(), "the list of venues has changed");
+            let (next_end, ended) = watch::channel(false);
+            let next_jobs = worker::start(&next, &ended);
+            show.send_replace(sites(&next));
+            end.send_replace(true);
+            before.spawn(std::mem::replace(&mut jobs, next_jobs).join_all());
+            (end, apps) = (next_end, next);
+        }
+        end.send_replace(true);
+        jobs.join_all().await;
+        before.join_all().await;
+    };
+    Ok((served(shown), tokio::spawn(work)))
+}
+
+fn same(apps: &[App], list: &[(String, String)]) -> bool {
+    let open = apps.iter().skip(1);
+    open.map(|app| (&*app.name, &*app.settings.public_url))
+        .eq(list
+            .iter()
+            .map(|(database, address)| (&**database, &**address)))
 }
 
 /// How many connections each venue may use at once, so that a busy one leaves enough for the others. PostgreSQL takes
 /// 100, and during an update two copies of the app run side by side.
-/// ponytail: up to 5 venues that always fits, up to 10 outside an update. For more, raise max_connections in PostgreSQL.
+/// ponytail: fits for 10 venues, as many as `migrate` makes room for. For more, raise max_connections in PostgreSQL.
 fn connections(venues: usize) -> u32 {
-    u32::try_from(40 / venues).unwrap_or(0).clamp(8, 20)
+    u32::try_from(40 / venues).unwrap_or(0).clamp(4, 20)
 }
 
 /// Each of them knows all of them.
@@ -101,14 +189,18 @@ pub(crate) fn together(apps: Vec<App>) -> Vec<App> {
 
 /// The websites of all venues. The address that was asked for says which one answers, and that one looks up sessions and
 /// private links in its own database. So they open nothing at another venue. An only venue answers at every address.
-pub fn websites(apps: &[App]) -> Router {
+fn sites(apps: &[App]) -> Sites {
     let site = |app: &App| {
         let at = host(&app.settings.public_url).to_owned();
         (at, website(app.clone()))
     };
-    let sites: Arc<[(String, Router)]> = apps.iter().map(site).collect();
+    apps.iter().map(site).collect()
+}
+
+/// Each request goes to the sites that are shown at that moment, and stays there until it is answered.
+fn served(shown: watch::Receiver<Sites>) -> Router {
     Router::new().fallback(move |request: Request| {
-        let site = find(&sites, &request).cloned();
+        let site = find(&shown.borrow(), &request).cloned();
         async move {
             match site {
                 Some(site) => site.oneshot(request).await.into_response(),
@@ -140,98 +232,4 @@ fn find<'a>(sites: &'a [(String, Router)], request: &Request) -> Option<&'a Rout
 /// "https://courts.example" is at "courts.example".
 pub(crate) fn host(address: &str) -> &str {
     address.split_once("://").map_or(address, |(_, host)| host)
-}
-
-/// Adds a venue at this address, with a database of its own, and gives the name of that database. Done again it finishes
-/// what was cut off, and changes nothing that is there.
-pub async fn add(owner_url: &str, first: &str, address: &str) -> Result<String, Failed> {
-    let origin = reqwest::Url::parse(address).map(|url| url.origin().ascii_serialization());
-    if origin.as_deref().ok() != Some(address) {
-        return Err(
-            "The address has to look like https://courts.example, without a slash at the end"
-                .into(),
-        );
-    }
-    if host(address).eq_ignore_ascii_case(host(first)) {
-        return Err("This is the address of the first venue.".into());
-    }
-    if first.starts_with("https:") && !address.starts_with("https:") {
-        return Err("The address has to begin with https://".into());
-    }
-    let name = host(address).replace(|c: char| !c.is_ascii_alphanumeric(), "_");
-    let mut home = PgConnection::connect(owner_url).await?;
-    let mut list = home.begin().await?;
-    let new = sqlx::query!(
-        "insert into other_venue (database, address) values ($1, $2) on conflict (address) do nothing",
-        format!("venue_{name}"),
-        address
-    )
-    .execute(&mut *list)
-    .await
-    .map_err(|_| "This address is too long, or too much like the one of another venue.")?;
-    let database = sqlx::query_scalar!(
-        "select database from other_venue where address = $1",
-        address
-    )
-    .fetch_one(&mut *list)
-    .await?;
-    let there = is_there(&mut list, &database).await?;
-    if there && new.rows_affected() == 1 {
-        // The line goes away with the transaction.
-        return Err(format!("There is a database {database} already, with the data of a venue that has left. docs/RUNBOOK.md, part 11 D, says when it may go.").into());
-    }
-    list.commit().await?;
-    if !there {
-        // A name cannot be a parameter. The list takes only small letters, digits and _.
-        let make = format!("create database {database}");
-        sqlx::raw_sql(sqlx::AssertSqlSafe(make))
-            .execute(&mut home)
-            .await?;
-    }
-    up_to_date(owner_url, &database).await?;
-    Ok(database)
-}
-
-/// Brings the tables of every venue up to date, the first one first. Trouble at one of the others does not stop the
-/// rest; the answer says what it was. A database that is missing is named and not made: an empty one in its place would
-/// look like a venue that has just begun, and its copies would take the place of the good ones.
-pub async fn migrate(owner_url: &str) -> Result<Vec<String>, Failed> {
-    let mut home = PgConnection::connect(owner_url).await?;
-    change_tables(&mut home).await?;
-    let others = sqlx::query_scalar!("select database from other_venue order by database")
-        .fetch_all(&mut home)
-        .await?;
-    let mut trouble = Vec::new();
-    for database in others {
-        if !is_there(&mut home, &database).await? {
-            println!(
-                "{database} IS MISSING. Its venue stays closed until you restore it: docs/RUNBOOK.md, part 11 C."
-            );
-        } else if let Err(e) = up_to_date(owner_url, &database).await {
-            trouble.push(format!("{database}: {e}"));
-        }
-    }
-    Ok(trouble)
-}
-
-async fn is_there(home: &mut PgConnection, database: &str) -> sqlx::Result<bool> {
-    sqlx::query_scalar!(
-        r#"select exists (select from pg_database where datname = $1) as "there!""#,
-        database
-    )
-    .fetch_one(home)
-    .await
-}
-
-async fn up_to_date(owner_url: &str, database: &str) -> Result<(), Failed> {
-    let login: PgConnectOptions = owner_url.parse()?;
-    let mut db = PgConnection::connect_with(&login.database(database)).await?;
-    change_tables(&mut db).await
-}
-
-async fn change_tables(db: &mut PgConnection) -> Result<(), Failed> {
-    let mut changes = sqlx::migrate!("../../migrations");
-    // An update is undone by starting the version before. That one must accept a table change it does not know yet.
-    changes.set_ignore_missing(true).run(db).await?;
-    Ok(())
 }

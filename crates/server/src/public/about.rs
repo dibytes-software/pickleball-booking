@@ -11,6 +11,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use crate::error::At;
+use crate::people::access;
 use crate::{App, Problem, venue};
 
 /// `Venue` in web/src/lib/api.ts.
@@ -19,6 +20,10 @@ pub struct Venue {
     now: Timestamp,
     open: bool,
     test_copy: bool,
+    /// The first venue, where owners also add others.
+    home: bool,
+    /// Only while booking is closed: nobody can sign in as owner yet.
+    no_owner: bool,
     trade_name: String,
     registered_name: String,
     public_address: String,
@@ -79,16 +84,19 @@ pub async fn venue(State(app): State<App>) -> Result<Json<Venue>, Problem> {
     let closed = Venue {
         now,
         test_copy: app.settings.test_copy,
+        home: app.is_first(),
         last_day: last_day(now),
         ..Default::default()
     };
     let Some(row) = row else {
-        return Ok(Json(closed));
+        let no_owner = !access::has_owner(&mut *db).await?;
+        return Ok(Json(Venue { no_owner, ..closed }));
     };
     if row.opened_at.is_none() {
         // The rest is still being typed in and nobody's business.
         let trade_name = row.trade_name;
         return Ok(Json(Venue {
+            no_owner: !access::has_owner(&mut *db).await?,
             trade_name,
             ..closed
         }));

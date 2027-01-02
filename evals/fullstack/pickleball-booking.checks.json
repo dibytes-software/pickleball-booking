@@ -970,6 +970,14 @@
   },
   {
    "spec": "pickleball-booking",
+   "id": "FR-65",
+   "dimension": "functional",
+   "weight": 2,
+   "required": true,
+   "applicable": true
+  },
+  {
+   "spec": "pickleball-booking",
    "id": "persist-across-restart",
    "dimension": "functional",
    "weight": 2,

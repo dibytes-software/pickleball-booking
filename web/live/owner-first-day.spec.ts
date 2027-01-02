@@ -1,23 +1,34 @@
 import { bookAddress, expect, h1, hold, hour, test } from './players'
 import { newSystem, outbox, rowsOf, sql } from './program'
-import { connectApp, download, ownerLink, signInWithCode } from './staff'
+import { connectApp, download, SETUP_CODE, signInWithCode } from './staff'
 
 // Thursday 1 July 2027 on a new system: an empty database, as on the day when the program is put in place.
 
 type Visit = Parameters<Parameters<typeof test>[2]>[0]['visit']
 
-/** Carla opens the link of the program's own command, connects her phone and signs in for the first time. */
+/** Carla knows the setup code: she makes the first account on the page, connects her phone and signs in for the first time. */
 async function firstSignIn(visit: Visit) {
-  const page = await visit(await ownerLink())
+  const page = await visit()
   await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('link', { name: 'Make the first account' }).click()
+  await page.getByLabel('Your name').fill('Carla')
+  await page.getByLabel('Your email').fill('carla@example.com')
+  await page.getByLabel('Setup code').fill('not the right one')
+  await page.getByRole('button', { name: 'Go on' }).click()
+  await expect(page.getByText('This is not the setup code.')).toBeVisible()
+  await page.getByLabel('Setup code').fill(SETUP_CODE)
+  await page.getByRole('button', { name: 'Go on' }).click()
+  await expect(h1(page)).toHaveText('Choose a password')
   const { code } = await connectApp(page)
   await signInWithCode(page, await code())
+  await expect(h1(page)).toHaveText('Venues')
+  await page.getByRole('link', { name: 'Set up your own venue' }).click()
   await expect(h1(page)).toHaveText('First-day setup')
   await expect(page).toHaveURL(/\/staff\/setup$/)
   return page
 }
 
-const CLOSED = 'Booking is not open yet'
+const CLOSED = 'Set up a venue'
 
 /** Every table that has a line in it. */
 const filled = () =>
@@ -25,7 +36,7 @@ const filled = () =>
     select table_name as name, (xpath('/row/n/text()', query_to_xml(format('select count(*) as n from %I', table_name), false, true, '')))[1]::text::int as lines
     from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE') t where lines > 0`).split(' ')
 
-test('[fresh-empty, FR-59] a new system holds no court, price, player, booking or sample: every list is empty, "/" says that booking is not open yet, and the first sign-in of the owner leads to the setup', async ({ visit }) => {
+test('[fresh-empty, FR-59] a new system holds no court, price, player, booking or sample: every list is empty, "/" leads to the setup instead of to courts, and whoever has the setup code makes the first account there', async ({ visit }) => {
   await newSystem('2027-07-01 08:00', { venue: false })
   // which tables exist, where the log and the numbers of the invoices begin, when the program did its own work and copies
   const own = new Set(['_sqlx_migrations', 'activity_log_start', 'copy_made', 'job_run', 'number_series'])

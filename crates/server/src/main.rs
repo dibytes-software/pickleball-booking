@@ -5,10 +5,10 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use clap::{Parser, Subcommand};
 use hmac::{Hmac, KeyInit, Mac};
+use server::clock::Clock;
 use server::config::Settings;
 use server::copies::{check, restored};
-use server::people::access;
-use server::{App, observe, venues, worker};
+use server::{App, observe, venues};
 use sha2::{Digest, Sha256};
 use tokio::sync::watch;
 
@@ -16,7 +16,7 @@ use tokio::sync::watch;
 #[derive(Parser)]
 #[command(version)]
 struct Cli {
-    /// For owner, after-restore and check: the address of another venue than the first.
+    /// For after-restore and check: the address of another venue than the first.
     #[arg(long, global = true)]
     venue: Option<String>,
     #[command(subcommand)]
@@ -27,36 +27,15 @@ struct Cli {
 enum What {
     /// Runs the website and the work in the background.
     Serve(Box<Settings>),
-    /// Makes the first owner of an empty system and prints the invitation link, once.
-    Owner {
-        #[arg(long)]
-        name: String,
-        #[arg(long)]
-        email: String,
-        #[command(flatten)]
-        settings: Box<Settings>,
-    },
-    /// Adds a venue at an address of its own and makes its first owner. Prints the invitation link, once.
-    AddVenue {
-        /// As people type it: https://courts.example
-        #[arg(long)]
-        address: String,
-        /// The name of its owner.
-        #[arg(long)]
-        name: String,
-        #[arg(long)]
-        email: String,
-        /// The login that owns the tables. It makes the database of the new venue.
-        #[arg(long, env, hide_env_values = true)]
-        database_owner_url: String,
-        #[command(flatten)]
-        settings: Box<Settings>,
-    },
     /// Brings the tables of every venue up to date and gives the app's own login its password. Runs before each new version starts.
     Migrate {
         /// The login that owns the tables. Only this command uses it.
         #[arg(long, env, hide_env_values = true)]
         database_owner_url: String,
+        /// For how many venues there shall be room, the first one counted in. For more than 10 the database has to take
+        /// more connections first.
+        #[arg(long, env, default_value_t = 10)]
+        places: u16,
         /// The app's own login. Its password is taken from here.
         #[arg(long, env, hide_env_values = true)]
         database_url: String,
@@ -85,27 +64,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let Cli { venue, what } = Cli::parse();
     match what {
         What::Serve(settings) => serve(*settings).await,
-        What::Owner {
-            name,
-            email,
-            settings,
-        } => owner(*settings, venue, &name, &email).await,
-        What::AddVenue {
-            address,
-            name,
-            email,
-            database_owner_url,
-            settings,
-        } => {
-            venues::add(&database_owner_url, &settings.public_url, &address).await?;
-            owner(*settings, Some(address), &name, &email).await?;
-            println!("Start the app again, and point the address at it: docs/RUNBOOK.md, part 11.");
-            Ok(())
-        }
         What::Migrate {
             database_owner_url,
+            places,
             database_url,
-        } => migrate(&database_owner_url, &database_url).await,
+        } => migrate(&database_owner_url, places, &database_url).await,
         What::AfterRestore { seen, settings } => {
             let chosen = venue.is_some();
             let app = app(*settings, venue).await?;
@@ -155,40 +118,23 @@ async fn compare(what: check::What, out: Option<PathBuf>, app: App) -> Result<()
 async fn app(settings: Settings, address: Option<String>) -> Result<App, Box<dyn Error>> {
     observe::logs::start();
     let address = address.unwrap_or_else(|| settings.public_url.clone());
-    let mut all = venues::open(settings).await?.into_iter();
+    let mut all = venues::open(settings, Clock::default()).await?.into_iter();
     let app = all.find(|app| app.settings.public_url == address);
     app.ok_or_else(|| format!("There is no venue at {address}.").into())
-}
-
-async fn owner(
-    settings: Settings,
-    venue: Option<String>,
-    name: &str,
-    email: &str,
-) -> Result<(), Box<dyn Error>> {
-    let app = app(settings, venue).await?;
-    let link = access::first_owner(&app, name, email).await;
-    let link = link.map_err(|problem| {
-        let fields: Vec<String> = problem.fields.into_values().collect();
-        format!("{} {}", problem.message, fields.join(" "))
-    })?;
-    println!("Open this link within 3 days and set a password. It is shown only now:\n{link}");
-    Ok(())
 }
 
 async fn serve(settings: Settings) -> Result<(), Box<dyn Error>> {
     observe::logs::start();
     let port = settings.port;
-    let apps = venues::open(settings).await?;
     let (stop, stopped) = watch::channel(false);
-    let jobs = worker::start(&apps, &stopped);
+    let (websites, work) = venues::run(settings, stopped).await?;
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
-    tracing::info!(port, venues = apps.len(), "ready");
-    axum::serve(listener, venues::websites(&apps))
+    tracing::info!(port, "ready");
+    axum::serve(listener, websites)
         .with_graceful_shutdown(asked_to_stop())
         .await?;
     stop.send_replace(true);
-    jobs.join_all().await;
+    work.await?;
     tracing::info!("stopped");
     Ok(())
 }
@@ -205,8 +151,8 @@ async fn asked_to_stop() {
     let _ = tokio::signal::ctrl_c().await;
 }
 
-async fn migrate(owner_url: &str, app_url: &str) -> Result<(), Box<dyn Error>> {
-    let trouble = venues::migrate(owner_url).await?;
+async fn migrate(owner_url: &str, places: u16, app_url: &str) -> Result<(), Box<dyn Error>> {
+    let trouble = venues::migrate(owner_url, places).await?;
     let mut db = <sqlx::PgConnection as sqlx::Connection>::connect(owner_url).await?;
     let url = reqwest::Url::parse(app_url)?;
     let password = url

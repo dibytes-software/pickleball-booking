@@ -37,6 +37,7 @@ const KINDS: [string, string][] = [
   ['tax', 'BIR numbers'],
   ['invoices', 'Start of emailed invoices'],
   ['staff', 'Staff'],
+  ['venues', 'Added venues'],
   ['person', 'Deleted personal data'],
   ['everything', 'Full downloads'],
   ['clean_up', 'Nightly clean-up'],

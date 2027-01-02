@@ -137,6 +137,7 @@ impl Limits {
             "/api/staff/sign-in"
             | "/api/staff/password"
             | "/api/staff/password/forgot"
+            | "/api/staff/first"
             | "/api/staff/link" => &self.signing_in,
             "/api/bookings" => &self.holds,
             "/api/booking/proof" => &self.proofs,

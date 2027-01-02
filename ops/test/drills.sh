@@ -165,17 +165,17 @@ start_again() {
 # The commands of "C. Restore one venue", as the owner types them. The other venue keeps its books.
 one_venue_comes_back_alone() {
   local at=http://north.localhost:$PORT venue its hour commands
-  "$program" add-venue --address "$at" --name Dana --email dana@example.com | grep "$at/staff/password"
-  venue=$(ask 'select database from other_venue')
+  PLACES=2 "$program" migrate
+  venue=$(ask "select open_venue('$at')") # as the page "Venues" does it; the running app opens it by itself
   its=$(database "$venue")
-  start_again
+  psql "$its" -qc "insert into staff (name, email, email_key, role, created_at) values ('Dana', 'dana@example.com', 'dana@example.com', 'owner', now())"
   copied() { [ "$(psql "$its" -At -c "select count(*) from copy_made where kind = 'hourly'")" -ge 1 ]; }
   wait_for copied
   hour=$(rclone lsf "copies:pickleball/$venue/hourly" --dirs-only | sort | tail -1)
   psql "$its" -qc "update staff set name = 'Lost' where name = 'Dana'"
   books booking "$out/books-before.tsv"
   commands=$(node ops/test/runbook.mjs "C. Restore one venue" bash copies:pickleball-live copies:pickleball 2027-03-03T1905 "$hour" \
-    'postgresql://…' "${DATABASE_OWNER_URL%/*}" venue_north_example_ph "$venue" before_north_example_ph before_north \
+    'postgresql://…' "${DATABASE_OWNER_URL%/*}" venue_1a2b3c4d5e "$venue" before_1a2b3c4d5e before_north \
     '~/copy' "$tmp/one-venue" /path/to/copies-key.txt "$tmp/key")
   bash -euo pipefail -c "$commands" > "$tmp/one-venue.txt"
   cat "$tmp/one-venue.txt"

@@ -50,6 +50,7 @@ const RIGHTS: &[(Who, &[&str])] = &[
         Who::Checked,
         &[
             "GET /api/staff/link",
+            "POST /api/staff/first",
             "GET /api/staff/link/qr.png",
             "POST /api/staff/link",
             "POST /hooks/resend",
@@ -129,10 +130,11 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "GET /api/staff/bir/samples/{}",
             "GET /api/staff/log",
             "POST /api/staff/privacy/find",
+            "GET /api/staff/venues",
         ],
     ),
-    // Payment accounts, staff, tax details, deleting a person, the data of everybody in one file, and the list of
-    // discounts with its ID numbers.
+    // Payment accounts, staff, tax details, deleting a person, the data of everybody in one file, the list of discounts
+    // with its ID numbers, and venues for others.
     (
         Who::OwnerWithCode,
         &[
@@ -146,6 +148,7 @@ const RIGHTS: &[(Who, &[&str])] = &[
             "POST /api/staff/privacy/delete",
             "POST /api/staff/downloads/everything",
             "GET /api/staff/downloads/discounts.csv",
+            "POST /api/staff/venues",
         ],
     ),
 ];

@@ -108,6 +108,7 @@ async fn booking_stays_closed_until_the_setup_is_finished(db: PgPool) {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(venue["open"], false);
     assert_eq!(venue["trade_name"], "");
+    assert_eq!(venue["no_owner"], true);
 
     let kit = Kit::venue(db).await;
     sqlx::query("update venue set opened_at = null")
@@ -117,7 +118,8 @@ async fn booking_stays_closed_until_the_setup_is_finished(db: PgPool) {
     let (_, venue) = kit.get("/api/venue", &As::Player).await;
     let nothing = vec![Value::Null; 24];
     let expected = json!({
-        "now": "2027-03-01T01:00:00Z", "open": false, "test_copy": false, "trade_name": "Test Courts",
+        "now": "2027-03-01T01:00:00Z", "open": false, "test_copy": false, "home": true, "no_owner": true,
+        "trade_name": "Test Courts",
         "registered_name": "", "public_address": "", "phone": "", "email": "", "how_to_complain": "", "photo": null,
         "certificate": {"picture_id": null, "number": null}, "opening_hours": [],
         "prices": {"weekday": nothing, "weekend": nothing}, "marked_dates": [], "last_day": "2027-03-31",

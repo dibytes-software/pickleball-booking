@@ -22,7 +22,7 @@ export type Mail = {
 }
 export type Signal = { name: string; ok: boolean; at: string }
 
-async function ask(url: string, body?: object) {
+export async function ask(url: string, body?: object) {
   // The program takes changes only from its own pages, and knows them by this address. A kept connection would end with
   // the program at a restart(), and Node may not hear of it before the next request.
   const headers = { 'content-type': 'application/json', origin: app, connection: 'close' }
@@ -78,7 +78,7 @@ function running() {
 }
 
 /** Runs another command of the program beside it, at the same time of day, and gives what it prints:
- *  `command('owner', '--name', 'Carla', '--email', 'carla@example.com')`. */
+ *  `command('check', 'emails')`. */
 export async function command(...words: string[]) {
   const env = { ...process.env, TEST_CLOCK: await programTime() }
   return execFileSync('bash', ['-c', 'source ops/test/settings.sh; "$0" "$@"', running().program, ...words], { cwd: root, env, encoding: 'utf8' })
@@ -161,15 +161,18 @@ export function refusalOf(text: string): string {
 /** The program on a new database, at this moment in Manila, with the test venue of venue.sql, or with nothing at all as
  *  on the first day. Everything from before is gone, so a test that calls it does so first. `limits: 1` gives each
  *  internet connection the limits of the live site; the usual hundredfold lets many tests share a runner. `testCopy`
- *  makes it the copy for trying things out, which sends every email to Carla. */
-export async function newSystem(manila: string, { venue = true, limits = 100, testCopy = false } = {}) {
+ *  makes it the copy for trying things out, which sends every email to Carla. `places: 2` has room for one more venue. */
+export async function newSystem(manila: string, { venue = true, limits = 100, testCopy = false, places = 1 } = {}) {
   saveMarks()
   const program = await stop()
+  const others = sql("select datname from pg_database where datname like 'venue\\_%'").split('\n').filter(Boolean)
   const name = new URL(DATABASE).pathname.slice(1)
-  psql(DATABASE.replace(/[^/]+$/, 'postgres'), '-c', `drop database ${name} with (force)`, '-c', `create database ${name}`)
+  const drop = [...others, name].flatMap((one) => ['-c', `drop database ${one} with (force)`])
+  psql(DATABASE.replace(/[^/]+$/, 'postgres'), ...drop, '-c', `create database ${name}`)
   await forget()
   start(program, momentIn(manila), {
     LIMIT_FACTOR: String(limits),
+    PLACES: String(places),
     ...(venue && { VENUE_SQL: 'web/live/venue.sql' }),
     ...(testCopy && { TEST_COPY: 'true', MAIL_ONLY_TO: 'carla@example.com' }),
   })

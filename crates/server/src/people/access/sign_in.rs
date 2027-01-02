@@ -38,6 +38,8 @@ pub struct MeAnswer {
     signed_in_until: Timestamp,
     setup_missing: Vec<SetupStep>,
     test_copy: bool,
+    /// The first venue: its owners also have the page "Venues".
+    home: bool,
 }
 
 fn refused(code: &'static str, message: &str) -> Problem {
@@ -227,6 +229,7 @@ async fn view(app: &App, me: Me) -> Result<MeAnswer, Problem> {
         signed_in_until: me.signed_in_until,
         setup_missing: setup_missing(&mut db, app.clock.now()).await?,
         test_copy: app.settings.test_copy,
+        home: app.is_first(),
     })
 }
 

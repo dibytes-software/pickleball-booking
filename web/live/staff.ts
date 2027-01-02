@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { reach } from '../tests/reach'
 import { bookAddress, expect, h1, hold, proofButton, someone } from './players'
-import { command, moveClock, outbox, programTime, sql } from './program'
+import { ask, moveClock, outbox, programTime, sql } from './program'
 
 /** Ben and Mia have it in the test venue, web/live/venue.sql. Carla chooses it with her link, and so does Leo, whom a
  *  test invites. */
@@ -63,12 +63,13 @@ export type Owner = {
 
 const PASSWORD_LINK = /http\S+\/staff\/password#[\w-]+/
 
-/** The link that the program's own command makes for the first owner. */
+/** In ops/test/settings.sh. */
+export const SETUP_CODE = 'made-up-setup-code'
+/** The link for the first owner, as the page /staff/first gets it. */
 export async function ownerLink() {
-  const said = await command('owner', '--name', 'Carla', '--email', 'carla@example.com')
-  const link = said.match(PASSWORD_LINK)
-  if (!link) throw new Error(`no link in: ${said}`)
-  return link[0]
+  const app = process.env.PUBLIC_URL ?? 'http://localhost:8080'
+  const answer = await ask(`${app}/api/staff/first`, { code: SETUP_CODE, name: 'Carla', email: 'carla@example.com' })
+  return ((await answer.json()) as { link: string }).link
 }
 
 /** The link in the email number `count` that lets this person set a password. */
@@ -112,7 +113,7 @@ export async function signInWithCode(page: Page, code: string, password = PASSWO
 /** Carla at the computer, signed in with a code from her authenticator app. Both are new each time, because a code
  *  counts only once and the clocks of the tests go back and forth. */
 export async function asOwner(visit: Visit, address = '/staff'): Promise<Owner> {
-  sql("update staff set password_hash = null where name = 'Carla'") // the command is for an owner without a password
+  sql("update staff set password_hash = null where name = 'Carla'") // the setup code is for an owner without a password
   const page = await visit(await ownerLink())
   await page.setViewportSize({ width: 1280, height: 800 })
   const { code } = await connectApp(page)

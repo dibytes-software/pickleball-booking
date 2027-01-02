@@ -35,15 +35,16 @@ impl From<zip::result::ZipError> for Problem {
 type Zip<W> = ZipWriter<StreamWriter<W>>;
 
 /// Without their rows in the download of everything. The first four would let somebody in as staff. The papers are in it
-/// as files, and twice they would make up half of it. The last two tell of the other venues of this installation: who
-/// they are, and in the counts of each copy how many.
-const NOT_IN_DOWNLOADS: [&str; 7] = [
+/// as files, and twice they would make up half of it. The last three tell of the other venues of this installation: who
+/// they are, where the next ones go, and in the counts of each copy how many.
+const NOT_IN_DOWNLOADS: [&str; 8] = [
     "session",
     "staff_link",
     "backup_code",
     "request",
     "document_file",
     "other_venue",
+    "venue_place",
     "copy_made",
 ];
 const PIECE: usize = 64 * 1024;

@@ -4,6 +4,7 @@ import { Link, Navigate, useSearchParams } from 'react-router'
 import type { Settings } from '@/lib/api'
 import { Button } from '@/ui/Button'
 import { Loading, Problem } from '@/ui/states'
+import { useMe } from './Layout'
 import { LeaveGuard } from './LeaveGuard'
 import { OwnerPage } from './OwnerPage'
 import { Part, useFocusOnPart } from './settings/Part'
@@ -27,6 +28,7 @@ export default function SettingsPage() {
   )
 }
 
+const VENUES = { to: '/staff/venues', name: 'Venues for others' }
 const MORE = [
   { to: '/staff/bir', name: 'BIR papers and numbers' },
   { to: '/staff/log', name: 'Activity log' },
@@ -42,6 +44,7 @@ const onWidth = (tell: () => void) => {
 
 /** The list of parts and the open one. A phone shows one of the two; without ?part it is the list. */
 function Parts({ settings }: { settings: Settings }) {
+  const { home } = useMe()
   const [search] = useSearchParams()
   const open = STEPS.find(({ step }) => step === search.get('part'))?.step ?? null
   const box = useFocusOnPart<HTMLDivElement>(open)
@@ -66,7 +69,7 @@ function Parts({ settings }: { settings: Settings }) {
           </Button>
         ))}
         <hr className="bz-rule" />
-        {MORE.map(({ to, name }) => (
+        {(home ? [VENUES, ...MORE] : MORE).map(({ to, name }) => (
           <Button key={to} asChild className="part">
             <Link to={to}>{name}</Link>
           </Button>

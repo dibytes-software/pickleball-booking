@@ -34,6 +34,10 @@ pub struct Settings {
     /// The test copy sends every email here instead of to people. Required there.
     #[arg(long, env, required_if_eq("test_copy", "true"))]
     pub mail_only_to: Option<String>,
+    /// Opens the page /staff/first, which makes the first owner of this installation or lets a locked-out one back in.
+    /// Without it that page lets nobody in.
+    #[arg(long, env, hide_env_values = true, value_parser = long_enough)]
+    pub setup_code: Option<String>,
     /// Opens /metrics.
     #[arg(long, env, hide_env_values = true, value_parser = Filled::new())]
     pub metrics_token: String,
@@ -68,6 +72,16 @@ pub struct Settings {
     /// Raises the limits per connection for the load test. Ignored on the live site.
     #[arg(long, env, default_value_t = 1)]
     pub limit_factor: u32,
+}
+
+/// Nobody may find it by trying. An empty one is none.
+fn long_enough(code: &str) -> Result<String, &'static str> {
+    let code = code.trim();
+    if code.is_empty() || code.len() >= 16 {
+        Ok(code.to_owned())
+    } else {
+        Err("it needs at least 16 signs")
+    }
 }
 
 impl Settings {

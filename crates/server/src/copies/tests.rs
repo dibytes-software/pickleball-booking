@@ -824,6 +824,7 @@ async fn fr_62_the_owner_downloads_everything(db: PgPool) {
     sale(&kit, "2027-03-01").await;
     sqlx::raw_sql(
         "insert into other_venue values ('venue_neighbour', 'https://neighbour.example');
+         insert into venue_place values ('venue_7', true);
          insert into copy_made values ('hourly', 'x', 'x', 1, 'x', '{\"of a neighbour\": 1}', '2027-03-01 09:00+08')",
     )
     .execute(&kit.admin)
@@ -1045,7 +1046,7 @@ async fn nfr_32_a_venue_deletes_only_its_own_old_copies(db: PgPool) {
 async fn nfr_32_the_rules_of_the_storage_reach_the_copies_of_every_venue(db: PgPool) {
     let (two, folder, _) = outside_for_two(db).await;
     let runbook = include_str!("../../../../docs/RUNBOOK.md");
-    for (kit, example) in [(&two.first, ""), (&two.second, "venue_north_example_ph/")] {
+    for (kit, example) in [(&two.first, ""), (&two.second, "venue_1a2b3c4d5e/")] {
         kit.at("2027-03-03 18:00");
         walk_in(kit, 1).await;
         crate::sales::make_files(&kit.app).await.expect("files");

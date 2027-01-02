@@ -528,6 +528,7 @@
   "FR-62": "FR-62,SC-12",
   "FR-63": "FR-63,SC-16",
   "FR-64": "FR-64,SC-16",
+  "FR-65": "FR-65,SC-16",
   "persist-across-restart": "FR-59",
   "fresh-empty": "FR-43,FR-59",
   "manage-core-records": "FR-44,FR-45,FR-46,FR-51,FR-55",

@@ -41,9 +41,9 @@ test('[design-conformance] [design-floor] [design-motion] design_scan', async ({
   test.setTimeout(6 * 60_000)
   // The first day: nobody has set up anything yet. It comes first, because what CI does after this file needs an open venue.
   await newSystem('2027-02-01 09:00', { venue: false })
-  const invited = await scan('invited', [await ownerLink()])
+  const invited = await scan('invited', ['/', '/staff/first', await ownerLink()])
   const { page: first } = await asOwner(visit)
-  const firstDay = await Promise.all([false, true].map((moving) => scan('first-day', ['/staff/setup'], first, moving)))
+  const firstDay = await Promise.all([false, true].map((moving) => scan('first-day', ['/staff/setup', '/staff/venues'], first, moving)))
 
   await newSystem('2027-03-05 17:40')
   const { ben, booked,checking, paying, reused, record } = await evening(visit)
