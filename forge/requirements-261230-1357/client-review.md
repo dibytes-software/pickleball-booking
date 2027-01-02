@@ -1,6 +1,6 @@
 # Client review — pickleball court booking
 
-Revision: 19 · 2027-01-02 · Status: APPROVED by the owner up to revision 17; the six answers of revision 18 were decided for the owner, at their request; in revision 19 the owner asked for several venues, and how that works was decided for them
+Revision: 20 · 2027-01-02 · Status: APPROVED by the owner up to revision 17; the six answers of revision 18 were decided for the owner, at their request; in revision 19 the owner asked for several venues, and how that works was decided for them; in revision 20 the owner wanted them to be set up on pages and not with commands
 Approval: 30 December 2026, by the owner, with the answer to A-120 given in the same dialog. Revision 17 changes only the look, which the owner chose. The owner saw the new drawings and started the build on 31 December 2026 without asking for a change. Revision 18 holds six answers to questions from the build. The owner left them to Forge on 31 December 2026 ("Decide it for me") and can change each one.
 
 Names (Ana, Ben, Carla) and the ₱400 price are invented examples, not facts about your venue.
@@ -74,9 +74,12 @@ States: open · confirmed · excluded · not-applicable · deferred
 | A-4 | You want to open in 1–2 months, so around February 2027. | Release one must stay small, and paper invoices must work on opening day. | owner | confirmed (owner, rev 4) | SC-7, SC-14 |
 | A-127 | One installation serves many venues. Each has its own web address and its own database, with the same tables. What exists today stays as it is, as the first venue. | With all venues in one database, a single forgotten condition in one of 466 questions would show one venue the players of another. | owner ("make this multitenant"); the way: Forge | decided for the owner (rev 19) | SC-16 |
 | A-128 | Each venue is its own seller towards the BIR: its own TIN, certificate, permit and invoice numbers, and its own owner. Nobody sees numbers over all venues together. | A venue of another company cannot use your permit. | Forge proposal, for the accountant to check | decided for the owner (rev 19) | SC-14, SC-16 |
-| A-129 | You add a venue with one command, and it opens after the next start of the app. There is no page where venues sign up or pay you. | A page for that is a product of its own, and nobody needs it for a few venues. | Forge proposal | decided for the owner (rev 19) | SC-16 |
+| A-129 | You add a venue on a page of the app, never with a command. It opens without a restart. Venues do not sign up or pay you by themselves. Changed in revision 20; before, it was one command. | Setting up a venue for a client is daily work, not work for a programmer. | owner ("remove all commands to setup a venue, we need to do it in ui") | confirmed (owner, rev 20) | SC-16 |
 | A-130 | All venues send emails from one address, each under its own name, and answers go to the venue. They share one hosting bill, one storage with a folder for each, and one key for the copies, which you keep. | A mail domain and a storage for each venue cost money and time each time. | Forge proposal | decided for the owner (rev 19) | SC-9, SC-16 |
-| A-131 | One alarm stands for all venues. The log says which one it is. Running several venues may cost more than one; about 5 fit into what is set up today. | Alarms for each venue would be set up by hand each time. | Forge proposal | decided for the owner (rev 19) | SC-9, SC-16 |
+| A-131 | One alarm stands for all venues. The log says which one it is. Running several venues may cost more than one; 10 fit into what is set up today. | Alarms for each venue would be set up by hand each time. | Forge proposal | decided for the owner (rev 19) | SC-9, SC-16 |
+| A-132 | As long as your own courts are not open for booking, the start page of your address leads to setting up a venue. At the address of another venue it says that this venue is being set up, and its owner can go on from there. | "Booking is not open yet" helps nobody who wants to begin. | owner ("It should be used to setup venue for client") | confirmed (owner, rev 20) | SC-7, SC-16 |
+| A-133 | The very first account is made on a page that asks for a setup code from the settings at Railway. The same page lets the only owner back in. Whoever looks after other venues needs the code from the authenticator app, also while their own venue is not open. | Without a code, the first stranger to find the page would own everything. | Forge proposal | decided for the owner (rev 20) | SC-16 |
+| A-134 | There is room for 10 venues, yours included. Their databases are made in advance, so the running app never gets the right to make or delete one. More room needs a change of the database. | An app with that right could change the invoices of every venue if somebody broke in. | Forge proposal | decided for the owner (rev 20) | SC-16 |
 | A-66 | Running the app may cost ₱1,500–5,000 a month. | Decides hosting and spare copies. | owner | confirmed (owner, rev 6) | SC-9 |
 
 ### People and access
@@ -251,7 +254,7 @@ States: open · confirmed · excluded · not-applicable · deferred
 - US-8 — As the owner, I want every paid booking to get a proper BIR invoice by email so I am safe in a tax check.
 - US-9 — As the owner, I want to hear when something breaks and get my records back.
 - US-10 — As a senior or PWD player, I want my legal discount applied when I book so I pay the right amount.
-- US-11 — As the person who looks after the app, I want to add a venue with one command, and be sure that no venue sees another one.
+- US-11 — As the person who looks after the app, I want to add a venue on a page, and be sure that no venue sees another one.
 
 ## 4. Scenarios
 
@@ -297,7 +300,7 @@ Goes wrong: someone takes the slot in the same second → nothing is booked, she
 
 ### SC-7 — Carla's first day · US-7 · A-18, A-19, A-27, A-36
 1. She signs in to an empty system → a short setup asks for venue and tax details, a copy of the BIR certificate, courts, hours, prices, payment accounts and staff.
-2. Until that is done, the public page says booking is not open yet.
+2. Until that is done nobody can book, and the public page leads to the setup.
 
 ### SC-8 — Closing the day and the month · US-8 · A-37, A-50
 1. At closing, Ben sees totals for cash, GCash, Maya and bank, and compares them with the drawer and the wallets.
@@ -356,15 +359,16 @@ Later: a major change to the app → file again before using it.
 
 Goes wrong: a player never answers → the booking stays on a "to settle" list until someone closes it.
 
-### SC-16 — A second venue joins · US-11 · A-127 to A-131
-1. Dana opens a venue in another town and wants the same app. Carla's nephew Jun, who looks after the app, points the address of the new venue at it and runs one command with that address and Dana's name and email → it prints a link for Dana, once.
-2. Jun starts the program again → the new address shows "Booking is not open yet". Carla's venue goes on as before.
+### SC-16 — A second venue joins · US-11 · A-127 to A-134
+1. Dana opens a venue in another town and wants the same app. Carla's nephew Jun, who looks after the app, opens its own address. His courts are not open for booking there, so the page says "Set up a venue". He signs in, types a name for the new address and Dana's name and email → the page shows a link for Dana, once.
+2. Within seconds the new address says that this venue is being set up. Carla's venue goes on as before, and nothing was restarted.
 3. Dana opens the link, sets a password, connects an authenticator app and sets up courts, hours, prices, accounts and staff → players book at Dana's address.
 4. Ana books Court 2 at 7 PM at Dana's venue while Leo has Court 2 at 7 PM at Carla's → both are right. Each gets an email in the name of the venue. Each venue's first invoice has its own number 1, from its own BIR certificate.
 5. Ben works for Carla and opens Dana's address → he is a stranger there and sees only what every player sees.
 
 Goes wrong: the copies of one venue fail → the alarm for the copies comes, and the log names the venue.
 Later: Dana leaves → Dana downloads everything, and Jun takes the address and the database away. Nobody else notices.
+The first day: nobody can invite Jun. He opens the page for the first account and types the setup code from the settings at Railway. A stranger without it gets nowhere.
 
 ### Who does what, from hold to door
 
@@ -424,3 +428,4 @@ flowchart TB
 - Rev 17 (2026-12-31): you replaced the look "Floodlights" by your own design system "Baize" and asked for new drawings (A-31). What you will notice: a chosen hour is cream instead of lime. Your photo is a smaller print, next to your name card. "Urgent", a warning and "reject" are words with a heavier border, because Baize has no red and no icons. While a payment is checked the player sees an envelope, and after approval a letter with the QR code. The drawings now also show the price of an hour before the player chooses, and no longer offer hours that have begun, both as agreed before. Steps, rules, prices and emails are unchanged. You saw the new drawings and started the build on 31 December 2026 without asking for a change.
 - Rev 18 (2026-12-31): the build ended with six questions, and you wrote "Decide it for me". Added A-121 to A-126: a limit for hours that wait for your clerk, a missing card after goodwill, the apostrophe in spreadsheet files, 60 seconds for two copies, a new private link after a corrected address, and a code for the list of discount sales. Nothing else changed.
 - Rev 19 (2027-01-02): you asked for several venues ("make this multitenant"). A-1 is replaced by A-127. Added A-127 to A-131: a database and an address for each venue, each one its own seller towards the BIR, one command to add one, shared mail address, storage and alarms. If a venue belongs to somebody else, you supply invoicing software to another business and handle the data of its players for it. Both need papers: questions 14 and 15 for your accountant, and an agreement with that venue. New scenario SC-16: a second venue joins. Nothing changes for the first one.
+- Rev 20 (2027-01-02): you saw "Booking is not open yet" on the test copy and wrote: "i dont like it. It should be used to setup venue for client", and: "remove all commands to setup a venue, we need to do it in ui via booking.hanai.dev". A-129 is changed: a page instead of a command. Added A-132 to A-134: what the start page shows, how the first account is made, and how many venues fit. SC-7 and SC-16 tell it that way now.

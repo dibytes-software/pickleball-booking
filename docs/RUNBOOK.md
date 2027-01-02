@@ -145,6 +145,7 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 | `DATABASE_URL` | `postgresql://booking_app:<a password you make up>@${{postgres.RAILWAY_PRIVATE_DOMAIN}}:5432/railway` |
 | `PUBLIC_URL` | The address, such as `https://test.example.ph` |
 | `SECRET_KEY`, `METRICS_TOKEN` | Made up, as above |
+| `SETUP_CODE` | Made up like `METRICS_TOKEN`. You type it in part H, so do not seal it. Afterwards you take it out again |
 | `RESEND_API_KEY`, `RESEND_WEBHOOK_SECRET`, `MAIL_FROM` | From part E |
 | `COPY_ENDPOINT`, `COPY_BUCKET`, `COPY_KEY_ID`, `COPY_KEY_SECRET` | From part C, token `app` |
 | `COPY_PUBLIC_KEY` | From part B |
@@ -159,10 +160,10 @@ Then **Deploy**. If a setting is missing, the app stops at once and the log name
 
 ### H. The first owner
 
-1. `railway link`, choose the project, the environment and `app`.
-2. `railway ssh`, then: `pickleball-booking owner --name "Your name" --email you@example.com`
-3. It prints a link once. Open it, set a password, scan the picture with an authenticator app and save the backup codes.
-4. The page **Set up** leads you through venue, courts, hours, prices, accounts and staff. Give a second person you trust an owner account. It is the easy way back when you lose your phone.
+1. Open `https://<your address>/staff/first`. Type the `SETUP_CODE` of part G, your name and your email.
+2. The page leads on by itself: choose a password, scan the picture with an authenticator app and save the backup codes. Was it cut off? Open `/staff/first` and begin again. That works until an owner has a password.
+3. Take `SETUP_CODE` out again: service `app`, **Variables**, delete it, **Deploy**.
+4. The page **Venues** opens. There you add venues for others, see [part 11](#11-more-than-one-venue). Do you have courts of your own? **Set up your own venue** leads you through venue, courts, hours, prices, accounts and staff. Give a second person you trust an owner account. It is the easy way back when you lose your phone.
 
 ### I. The computer in the Philippines
 
@@ -220,7 +221,7 @@ Then write down what was wrong and tell the person who changes the code. The nex
 
 First: tell staff to use the paper booklet, and write down the time.
 
-**More than one venue?** Way A brings all of them back to that minute, and way B only the first. The others are closed after way B, and each start writes `IS MISSING` with their names into the log. Nobody makes an empty one in their place. **The list of the venues goes back too, in both ways.** Before the app starts with it, compare `select * from other_venue` in the first database with the addresses at Railway. Is one missing that was added since? `insert into other_venue values ('venue_north_example_ph', 'https://north.example.ph');` Is one back that has left? `delete from other_venue where address = 'https://north.example.ph';` Bring each one back with [part 11 C](#c-restore-one-venue) on the new server, within 2 days, because Cloudflare deletes an hourly copy after 3. Do "After every restore" for each venue that went back. To bring back a single venue and leave the others alone, go to part 11 C at once.
+**More than one venue?** Way A brings all of them back to that minute, and way B only the first. The others are closed after way B, and each start writes `IS MISSING` with their names into the log. Nobody makes an empty one in their place. **The list of the venues goes back too, in both ways.** Before the app starts with it, compare `select * from other_venue` in the first database with the addresses at Railway. Is one missing that was added since? `delete from venue_place where database = 'venue_1a2b3c4d5e'; insert into other_venue values ('venue_1a2b3c4d5e', 'https://north.example.ph');` The name of the database is the name of its folder in the storage, and `about.json` in each copy says the address. Is one back that has left? `delete from other_venue where address = 'https://north.example.ph';` Bring each one back with [part 11 C](#c-restore-one-venue) on the new server, within 2 days, because Cloudflare deletes an hourly copy after 3. Do "After every restore" for each venue that went back. To bring back a single venue and leave the others alone, go to part 11 C at once.
 
 ### A. To a chosen minute
 
@@ -335,9 +336,11 @@ If `copies-key.txt` itself may have been seen: replace the key, and also the R2 
 The only owner, without phone and codes:
 
 1. Railway, service `postgres`, tab **Data**, **Query**, with your own address: `update staff set password_hash = null, totp_secret = null where role = 'owner' and email_key = 'you@example.com';` It must say that 1 row was changed.
-2. `railway link`, then `railway ssh`, then `pickleball-booking owner --name "Your name" --email you@example.com`.
-3. Open the link that it prints, and set up password, app and backup codes again. If it says instead that there is an owner already, an older owner account is still in the list, also when it is switched off. Run this first: `update staff set role = 'clerk' where role = 'owner' and switched_off_at is not null;`
+2. Service `app`, **Variables**: a new `SETUP_CODE`, made up as in [2 G](#g-the-settings). **Deploy**.
+3. Open `https://<your address>/staff/first`, type the code, your name and your email, and set up password, app and backup codes again. Then take `SETUP_CODE` out and **Deploy**. If the page says instead that there is an owner already, an older owner account is still in the list, also when it is switched off. Run this first: `update staff set role = 'clerk' where role = 'owner' and switched_off_at is not null;`
 4. Write down when and why you did this. The app's own log shows the new link, but not step 1.
+
+**The only owner of another venue** writes to you. Make sure that it is really this person, by calling a number that you know. Do step 1 in the database of that venue, whose name the page **Venues** shows. Then press **New link** beside it, and send the link.
 
 ## 8. Monthly, every 6 months, yearly
 
@@ -418,32 +421,28 @@ One installation serves many venues. Each has its own address and its own databa
 
 ### A. Add a venue
 
-1. Choose its address, such as `https://north.example.ph`. It has to begin with `https://`. Railway, service `app`, **Settings**, **Networking**, **Custom domain**: enter it, and the line it shows at the company where the address was bought. Railway's Hobby plan allows 2 own addresses for a service, the Pro plan 20.
-2. `railway link`, choose the project, the environment and `app`. Then `railway ssh`, and with your words:
+**Once, before the first one:** Railway, service `app`, **Settings**, **Networking**, **Custom domain**: enter `*.` and your address, such as `*.example.ph`. Then enter the lines it shows at the company where the address was bought. From then on every name in front of your address leads to the app, and a new venue needs nothing at Railway.
 
-   ```bash
-   pickleball-booking add-venue --address https://north.example.ph --name "Name of its owner" --email owner@example.com
-   ```
-
-   It makes the database and prints a link, once. Was it cut off, or is the link lost? Run it again: it finishes what is missing and changes nothing else. The address cannot be changed later, so look at it twice.
-3. Service `app`, **Deployments**, three dots, **Restart**. The new venue opens with that.
-4. Open its address. It must say "Booking is not open yet". Open the first venue too.
-5. Give the link to the owner of the venue. It is valid for 3 days. The page **Set up** leads through the rest.
-6. Cloudflare, the bucket of this environment, **Settings**. The rules of [2 C](#c-the-storage-outside-railway) count only for the first venue, because they go by the beginning of a name. Add the same three for this one, with the name that step 2 printed, before the first day of the next month:
+1. Sign in at your own address and open **Venues**. It is under **Settings** too. Type a name for the address, such as `north` for `https://north.example.ph`, and the name and email of its owner. The address cannot be changed later, so look at it twice. Do you set up the venue for them? Then type your own name and email.
+2. Press **Add this venue**. From the second one on it asks for the code from your authenticator app. The link for the owner is shown once. Copy it, or open it yourself. It is valid for 3 days. Is it lost? **New link** beside that venue makes another, as long as nobody has used it.
+3. The venue opens within seconds, and nothing has to be restarted. Whoever opens the link chooses a password, and the page **Set up** leads through the rest. Until that is done, the address says that the venue is being set up.
+4. Cloudflare, the bucket of this environment, **Settings**. The rules of [2 C](#c-the-storage-outside-railway) count only for the first venue, because they go by the beginning of a name. Add the same three for this one, with the name that **Venues** shows behind "In the copies", before the first day of the next month:
 
    | Rule | Prefix | Time |
    |---|---|---|
-   | Bucket lock | `venue_north_example_ph/tax_archive/` | keep for 3650 days |
-   | Object lifecycle | `venue_north_example_ph/hourly/` | delete after 3 days |
-   | Object lifecycle | `venue_north_example_ph/nightly/` | delete after 16 days |
-7. UptimeRobot: a monitor for `https://north.example.ph/readyz`, as in [2 D](#d-the-watcher).
-8. The next morning: the folder `venue_…` is on the computer in the Philippines too. `fetch-nightly.ps1` finds it by itself. It has to be the one from version 1.1.0 or newer.
+   | Bucket lock | `venue_1a2b3c4d5e/tax_archive/` | keep for 3650 days |
+   | Object lifecycle | `venue_1a2b3c4d5e/hourly/` | delete after 3 days |
+   | Object lifecycle | `venue_1a2b3c4d5e/nightly/` | delete after 16 days |
+5. UptimeRobot: a monitor for `https://north.example.ph/readyz`, as in [2 D](#d-the-watcher).
+6. The next morning: the folder `venue_…` is on the computer in the Philippines too. `fetch-nightly.ps1` finds it by itself. It has to be the one from version 1.1.0 or newer.
 
-About 5 venues fit into the database as it is set up. Before the sixth, ask the person who changes the code ([#176](https://github.com/Jss-on/pickleball-booking/issues/176)).
+**A venue with an address of its own,** such as `courts.example.com`: enter that address at Railway first, as in "Once". Then type it whole on the page **Venues**. Railway's Hobby plan allows 2 addresses for a service, and yours and the one with `*.` are those two. The Pro plan allows 20.
+
+**"Every place is taken."** There is room for 10 venues, yours included, because their databases are made in advance: the app itself is not allowed to make or delete one. More than 10 do not fit into the connections of the database as it is set up. Ask the person who changes the code first ([#176](https://github.com/Jss-on/pickleball-booking/issues/176)). After that, `PLACES` in **Variables** is the new number, and **Deploy** makes the room.
 
 ### B. A command for one venue
 
-`owner` and `check` mean the first venue. For another one, add its address: `pickleball-booking owner --venue https://north.example.ph --name … --email …`. `after-restore` asks for the address as soon as there are several, also for the first one, because numbers that were skipped cannot be taken back. SQL for it goes into its own database `venue_…`, not into the first one. `migrate` always does all of them.
+`check` means the first venue. For another one, add its address: `pickleball-booking check --venue https://north.example.ph`. `after-restore` asks for the address as soon as there are several, also for the first one, because numbers that were skipped cannot be taken back. SQL for a venue goes into its own database `venue_…`, not into the first one. `migrate` always does all of them.
 
 ### C. Restore one venue
 
@@ -454,8 +453,8 @@ The others go on without a break, except for the restart in step 6. You need `co
 1. Do steps 1 and 2 of [5 B](#b-from-a-copy). Then get the copy. The folder has the name of the venue's database:
 
    ```bash
-   rclone lsf copies:pickleball-live/venue_north_example_ph/hourly                              # the newest is the last line
-   rclone copy copies:pickleball-live/venue_north_example_ph/hourly/2027-03-03T1905 ~/copy      # that one
+   rclone lsf copies:pickleball-live/venue_1a2b3c4d5e/hourly                              # the newest is the last line
+   rclone copy copies:pickleball-live/venue_1a2b3c4d5e/hourly/2027-03-03T1905 ~/copy      # that one
    ```
 2. Give `postgres` **Public access** for this hour: **Settings**, **Networking**. Its address is in `DATABASE_PUBLIC_URL`. It ends with `/railway`, the database of the first venue. Write another name there, as shown. Make an empty database beside the others and load the copy:
 
@@ -468,35 +467,35 @@ The others go on without a break, except for the restart in step 6. You need `co
 3. Let it take the place of the old one, which stays under another name and is closed:
 
    ```bash
-   psql "postgresql://…/postgres" -c "alter database venue_north_example_ph with allow_connections false"
-   psql "postgresql://…/postgres" -c "select pg_terminate_backend(pid, 5000) from pg_stat_activity where datname = 'venue_north_example_ph'"
-   psql "postgresql://…/postgres" -c "alter database venue_north_example_ph rename to before_north_example_ph"
-   psql "postgresql://…/postgres" -c "alter database restored rename to venue_north_example_ph"
+   psql "postgresql://…/postgres" -c "alter database venue_1a2b3c4d5e with allow_connections false"
+   psql "postgresql://…/postgres" -c "select pg_terminate_backend(pid, 5000) from pg_stat_activity where datname = 'venue_1a2b3c4d5e'"
+   psql "postgresql://…/postgres" -c "alter database venue_1a2b3c4d5e rename to before_1a2b3c4d5e"
+   psql "postgresql://…/postgres" -c "alter database restored rename to venue_1a2b3c4d5e"
    ```
 
-   **There is no old one?** The log of the last start said `venue_north_example_ph IS MISSING`. Then only the last line is needed.
+   **There is no old one?** The log of the last start said `venue_1a2b3c4d5e IS MISSING`. Then only the last line is needed.
 4. The old one still knows which numbers went out. Open it, read them, and close it again:
 
    ```bash
-   psql "postgresql://…/postgres" -c "alter database before_north_example_ph with allow_connections true"
-   psql "postgresql://…/before_north_example_ph" -c "select kind, last_number from number_series"
-   psql "postgresql://…/postgres" -c "alter database before_north_example_ph with allow_connections false"
+   psql "postgresql://…/postgres" -c "alter database before_1a2b3c4d5e with allow_connections true"
+   psql "postgresql://…/before_1a2b3c4d5e" -c "select kind, last_number from number_series"
+   psql "postgresql://…/postgres" -c "alter database before_1a2b3c4d5e with allow_connections false"
    ```
 
    If it cannot be read, look for the numbers as [After every restore](#after-every-restore) says.
 5. Take the public access away again, now: the data of every venue is behind it. Then do step 6 of [5 B](#b-from-a-copy), and [replace](#6-replace-a-secret) the password in `DATABASE_OWNER_URL`, because you have typed it.
 6. Service `app`: **Redeploy**. That brings the tables up to date. A venue that was `MISSING` opens only now.
 7. Do [After every restore](#after-every-restore), with the numbers of step 4, and with the address in the command: `pickleball-booking after-restore --venue https://north.example.ph …`.
-8. After a week without trouble: `drop database before_north_example_ph`.
+8. After a week without trouble: `drop database before_1a2b3c4d5e`.
 
-**The first venue alone** comes back in the same way. Its copies are in `copies:pickleball-live/hourly`, and its database is called `railway`. The list of the other venues is in there too. Was a venue added after that copy was made? Then it is not on the list any more. Put its line back before step 6, in the database that is called `railway` now: `insert into other_venue values ('venue_north_example_ph', 'https://north.example.ph');`
+**The first venue alone** comes back in the same way. Its copies are in `copies:pickleball-live/hourly`, and its database is called `railway`. The list of the other venues is in there too. Was a venue added after that copy was made? Then it is not on the list any more, and a start says that its database `HOLDS A VENUE`. Put its line back before step 6, in the database that is called `railway` now: `delete from venue_place where database = 'venue_1a2b3c4d5e'; insert into other_venue values ('venue_1a2b3c4d5e', 'https://north.example.ph');`
 
 ### D. A venue leaves
 
 1. Its owner does steps 1, 2, 4 and 5 of [Closing down](#9-closing-down). The file of "Download everything" is theirs, and so is the duty to keep the tax records for 10 years.
 2. Take its address away: service `app`, **Settings**, **Networking**.
-3. In the first database, `postgres`, tab **Data**, **Query**: `delete from other_venue where address = 'https://north.example.ph';` It must say that 1 row was changed. Then restart `app`. From now on nothing is written for this venue.
+3. In the first database, `postgres`, tab **Data**, **Query**: `delete from other_venue where address = 'https://north.example.ph';` It must say that 1 row was changed. Within seconds the venue is closed, and from now on nothing is written for it.
 4. Delete its folders `hourly` and `nightly` at Cloudflare. Then, on the computer in the Philippines, move its folder `venue_…` out of the folder with the copies. In this order on the same day, or the alarm `nightly-copy` comes every morning. The tax archive at Cloudflare stays until its lock ends.
-5. When its owner has written that the download is complete and can be opened: `drop database venue_north_example_ph`, and delete `nightly` in the folder that you moved. Until then no other venue can get an address that gives the same name.
+5. When its owner has written that the download is complete and can be opened: `drop database venue_1a2b3c4d5e`, and delete `nightly` in the folder that you moved.
 
 **Does it go on with this program on a server of its own?** There it is the first venue, and its secrets for signing in were sealed under its name here. So before the first start there, choose one owner and run in its database, with the address of that one: `update staff set role = 'clerk', totp_secret = null where role = 'owner' and email_key is distinct from 'you@example.com';` Then steps 1 to 3 of [part 7](#7-the-owner-is-locked-out). That owner makes the others owners again on the page **Settings**.

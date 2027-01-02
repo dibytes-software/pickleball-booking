@@ -2,6 +2,19 @@
 
 For the owner, in plain words, the newest version on top. Read it before you press "Put live". A version that needs new papers first says **File with the BIR first**; then go to [docs/BIR-FILING.md](docs/BIR-FILING.md#before-a-major-change) and wait with it.
 
+## v1.2.0, not live yet
+
+**File with the BIR first:** nothing beyond the filings named below.
+
+Venues are now set up on pages. There is no command for it any more.
+
+- **The start page** of your address leads to the setup for as long as your own courts are not open for booking. It no longer says "Booking is not open yet".
+- **The new page Venues** adds a venue: a name for its address, and the name and email of its owner. It opens within seconds, without a restart. You get a link for the owner, or open it yourself and set up the venue for them: courts, hours, prices, payment accounts and staff.
+- **The page shows how far each one is:** waits for its owner, being set up, open for booking. A lost link can be replaced there.
+- **Your very first account** is made on a page too. It asks for a setup code that stands in the settings at Railway.
+- **Your authenticator app** is asked for as soon as you look after another venue, also while your own is not open.
+- **There is room for 10 venues,** yours included.
+
 ## v1.1.0, not live yet
 
 **File with the BIR first:** nothing beyond the first filing below, as long as there is one venue. Before a second venue sends its first emailed invoice, that venue files its own papers, and questions 14 and 15 in [the list for the accountant](docs/accountant-questions-2.md) need an answer.
@@ -10,7 +23,7 @@ One installation can now serve many venues.
 
 - **Your venue stays as it is:** same address, same bookings, same people, same numbers.
 - **Each further venue has its own** web address, courts, hours, prices, staff, bookings, payment accounts, BIR details, invoice numbers, log, emails and copies. No venue can see or change anything of another. Each one's data lies in a database of its own.
-- **You add a venue with one command.** The steps are in the [runbook, part 11](docs/RUNBOOK.md#11-more-than-one-venue), together with restoring one venue alone and saying goodbye to one.
+- **You add a venue with one command** (since v1.2.0 on a page). The steps are in the [runbook, part 11](docs/RUNBOOK.md#11-more-than-one-venue), together with restoring one venue alone and saying goodbye to one.
 - **From the second venue on,** only the addresses you have entered answer. Any other one says "There is no venue at this address."
 - **Emails have a limit, also with one venue:** at most 300 of one kind within 24 hours. When 5 emails about invented payments did not arrive, "We are checking your payment" stops for a day, and a rejection goes only to an address that has worked. Invoices go on. This keeps one venue, or a stranger, from getting the emails of all venues stopped.
 - **What it does not do:** venues do not sign up or pay you by themselves, and no page shows numbers over all venues.

@@ -30,7 +30,7 @@ test('[FR-64, FR-65] the owner adds a venue on a page: within seconds it starts 
   await expect(page.getByText(`Players open ${at}.`)).toBeVisible()
   await typesOwner()
   await pressWithCode(owner, 'Add this venue')
-  await expect(page.getByText('The venue is ready for its setup.')).toBeVisible()
+  await expect(page.getByText(`${at} is ready for its setup.`)).toBeVisible()
   const lost = await link()
   expect(lost.startsWith(`${second}/staff/password#`), lost).toBe(true)
 
@@ -40,7 +40,7 @@ test('[FR-64, FR-65] the owner adds a venue on a page: within seconds it starts 
   await page.getByRole('button', { name: `New link for ${at}` }).click()
   await typesOwner()
   await pressWithCode(owner, 'Make a new link')
-  await expect(page.getByText('The venue is ready for its setup.')).toBeVisible()
+  await expect(page.getByText(`${at} is ready for its setup.`)).toBeVisible()
   const invited = await link()
   await expect(h1(await visit(lost))).toHaveText('This link has ended')
 
@@ -70,7 +70,8 @@ test('[FR-63, NFR-32] the same hour is sold at two venues: each has its own queu
   fillVenue(otherDatabase(name))
   its("update venue set trade_name = 'South Courts', email = 'south@example.com'")
   const there: Visit = (address = '/') => visit(second + address)
-  await expect(async () => expect(h1(await there())).toHaveText(/^Play/, { timeout: 2000 })).toPass()
+  // until then the first venue answers here, as an only one does at every address
+  await expect(async () => expect((await there()).getByText('South Courts').first()).toBeVisible({ timeout: 2000 })).toPass()
 
   const north = await paysOnline(visit, 'Ana North', '2027-11-04 20:00', { court: 2 })
   const south = await paysOnline(there, 'Ana South', '2027-11-04 20:00', { court: 2 })

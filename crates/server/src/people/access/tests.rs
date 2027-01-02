@@ -997,6 +997,15 @@ async fn threat_payment_account_needs_a_fresh_code(db: PgPool) {
             .0,
         OK
     );
+    // From the first other venue on it is, also if the first one never opens.
+    sqlx::query("insert into other_venue values ('venue_north', 'https://north.example')")
+        .execute(&kit.admin)
+        .await
+        .expect("another venue");
+    let (status, body) = kit
+        .post(path, &kit.sign_in("Carla").await, Value::Null)
+        .await;
+    assert_eq!((status, body["code"].as_str()), (NO, Some("code_needed")));
 }
 
 #[sqlx::test(migrations = "../../migrations")]

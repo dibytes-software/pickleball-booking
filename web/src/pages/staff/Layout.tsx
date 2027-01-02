@@ -77,7 +77,7 @@ export function StaffPage({ title, beside, inSettings, children }: { title: stri
       </div>
       {/* outside the links: on a phone it stands in the first row, in the place of the name, and the pages fit into one more */}
       {me.role === 'owner' && (
-        <Link to="/staff/settings" aria-current={pathname === '/staff/settings' ? 'page' : inSettings}>
+        <Link to="/staff/settings" aria-current={pathname === '/staff/settings' ? 'page' : inSettings && !(onlyVenues && pathname === '/staff/venues')}>
           Settings
         </Link>
       )}

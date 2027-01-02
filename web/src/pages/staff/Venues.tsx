@@ -66,7 +66,7 @@ function Both({ list, ownMissing }: { list: Venues; ownMissing: boolean }) {
     <div className="halves">
       <Card on="cream">
         {added ? (
-          <Ready added={added} opening={!line || line.state === 'opening'} again={() => start()} />
+          <Ready title={waiting ? 'Here is the new link' : 'The venue is added'} added={added} opening={!line || line.state === 'opening'} again={() => start()} />
         ) : waiting || list.places > 0 ? (
           <Form
             key={waiting?.address ?? 'new'}
@@ -195,15 +195,17 @@ function Form({ home, waiting, cancel, onSaved }: { home: string; waiting?: Venu
 }
 
 /** The link is shown only now. Until the venue has opened it would lead nowhere. */
-function Ready({ added: { address, link }, opening, again }: { added: VenueAdded; opening: boolean; again: () => void }) {
+function Ready({ title, added: { address, link }, opening, again }: { title: string; added: VenueAdded; opening: boolean; again: () => void }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus(), [])
   return (
     <>
-      <h2 ref={heading} tabIndex={-1} className="heading wrap-anywhere">
-        {hostOf(address)}
+      <h2 ref={heading} tabIndex={-1} className="heading">
+        {title}
       </h2>
-      <p role="status">{opening ? 'The venue opens in a few seconds.' : 'The venue is ready for its setup.'}</p>
+      <p role="status" className="wrap-anywhere">
+        {hostOf(address)} {opening ? 'opens in a few seconds.' : 'is ready for its setup.'}
+      </p>
       <div className="copy">
         <div>
           <span className="label">Link for its owner</span>

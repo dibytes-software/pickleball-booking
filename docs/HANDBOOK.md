@@ -9,7 +9,7 @@ Court booking for pickleball venues in the Philippines. One installation serves 
 | Question | Where |
 |---|---|
 | What must it do, with exact numbers and exact words? | `forge/requirements-261230-1357/requirements.md` |
-| How is it checked? 214 rows | `evals/fullstack/pickleball-booking.spec.yaml` |
+| How is it checked? 215 rows | `evals/fullstack/pickleball-booking.spec.yaml` |
 | How does it look? | `DESIGN.md`, then `forge/requirements-261230-1357/design-system/README.md`, drawings in `forge/requirements-261230-1357/wireframes/` |
 | How is data kept? | `DATA.md`, `migrations/` |
 | What do server and pages say to each other? | `web/src/lib/api.ts`. This file is the contract for both sides |
@@ -69,7 +69,7 @@ Beside CI, two runs start every Monday morning and by hand: `load.yml` (the load
 | `sales/mod.rs` | `paper_for_sale` and `credit_memo` inside the transaction |
 | `error.rs` | `Problem`: code for the page, sentence for the person, fields, data. `Sent` reads a JSON body, `check` collects the sentences of wrong fields |
 | `worker.rs` | The list of jobs. A job looks in the database for what is due and may run at any time |
-| `venues.rs` | Which venue answers at which address, adding one, and the tables of all. An `App` is one venue, and so is every handler and job. Only signals, counters and delivery reports use `app.all()`. Anything signed with `SECRET_KEY` has to name the venue |
+| `venues.rs` | Which venue answers at which address. `venues/places.rs`: the tables of all, and the databases that wait. `venues/page.rs`: the page "Venues". An `App` is one venue, and so is every handler and job. Only signals, counters and delivery reports use `app.all()`. Anything signed with `SECRET_KEY` has to name the venue |
 | `testkit.rs` | `Kit::venue(db)`: the test venue, a clock that stands still, `kit.sign_in("Ben")`, requests |
 
 - Locks are taken in this order, always: booking and its payment, `court_hour`, `number_series`, `activity_log`.

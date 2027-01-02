@@ -75,8 +75,8 @@ screens([
     prepare: refused(409, 'owner_exists', 'This venue has an owner already. Owners add other people under Settings, Staff.'),
     open: typed,
   }),
-  page('added-opening', 'The venue opens in a few seconds.', { prepare: after('opening'), open: typed }),
-  page('added', 'The venue is ready for its setup.', { prepare: after('waits_for_owner'), open: typed }),
+  page('added-opening', 'north.booking.example opens in a few seconds.', { prepare: after('opening'), open: typed }),
+  page('added', 'north.booking.example is ready for its setup.', { prepare: after('waits_for_owner'), open: typed }),
   page('new-link', 'The link of before stops working.', { prepare: at(list(all)), open: (on) => press(on, 'New link for south.booking.example') }),
 
   first('owner', 'Make the first account'),
@@ -101,7 +101,7 @@ test('[screen-venues] the link stands on the page until the next venue is added,
   await expect(on.getByText('Players open north.booking.example.')).toBeVisible()
   await typed(on, ' South ')
   expect(api.called('POST /api/staff/venues')[0].postDataJSON()).toEqual({ address: 'south', name: 'Dana', email: 'dana@example.com' })
-  await expect(on.getByRole('heading', { name: 'north.booking.example' })).toBeFocused()
+  await expect(on.getByRole('heading', { name: 'The venue is added' })).toBeFocused()
   await expect(on.getByText(ADDED.link)).toBeVisible()
   await expect(on.getByRole('link', { name: 'Open the link' })).toHaveCount(0)
   state = 'waits_for_owner'
@@ -121,7 +121,8 @@ test('[screen-venues] a new link goes to the venue whose button was pressed, and
   await on.getByLabel('Name of its owner').fill('Dana')
   await on.getByLabel('Email of its owner').fill('dana@example.com')
   await press(on, 'Make a new link')
-  await expect(on.getByRole('heading', { name: 'south.booking.example' })).toBeVisible()
+  await expect(on.getByRole('heading', { name: 'Here is the new link' })).toBeVisible()
+  await expect(on.getByRole('status').filter({ hasText: 'south.booking.example is ready' })).toBeVisible()
   expect(api.called('POST /api/staff/venues')[0].postDataJSON()).toEqual({ address: 'south.booking.example', name: 'Dana', email: 'dana@example.com' })
 
   api.on('GET /api/staff/me', carla()).on('GET /api/staff/desk', never)
