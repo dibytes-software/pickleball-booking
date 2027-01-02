@@ -49,8 +49,6 @@ pub struct App {
     pub http: reqwest::Client,
     /// Counts what each internet connection asks for.
     pub limits: Arc<people::access::Limits>,
-    /// Holds and pictures that `public` keeps count of.
-    pub players: public::Shared,
     /// Every document issued before this day was looked at by `sales::make_files`.
     pub files_since: Arc<Mutex<Date>>,
     /// Held by the download of everything that is running.
@@ -70,7 +68,6 @@ impl App {
             settings: Arc::new(settings),
             http,
             limits: Arc::new(limits),
-            players: public::Shared::default(),
             files_since: Arc::new(Mutex::new(date(2000, 1, 1))),
             everything: Arc::default(),
         }

@@ -19,8 +19,8 @@ use axum::extract::Request;
 use axum::http::{StatusCode, header};
 use axum::response::IntoResponse;
 use futures_util::future::join_all;
-use sqlx::PgPool;
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
+use sqlx::{PgExecutor, PgPool};
 use tokio::sync::watch;
 use tokio::task::{JoinHandle, JoinSet};
 use tower::ServiceExt;
@@ -58,15 +58,14 @@ pub async fn open(settings: Settings, clock: Clock) -> Result<Vec<App>, Failed> 
     let first = PgPoolOptions::new().max_connections(1);
     let first = first.connect_with(login.clone()).await?;
     let list = others(&first).await?;
+    let most = at_once(connections(&first).await?, 1 + list.len());
     first.close().await;
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()?;
-    let most = connections(1 + list.len());
-    let pool = PgPoolOptions::new().max_connections(most);
     let mut apps = vec![App {
         clock,
-        ..App::new(pool.connect_lazy_with(login), settings, http)
+        ..App::new(pool(most).connect_lazy_with(login), settings, http)
     }];
     for (database, address) in &list {
         apps.push(beside(&apps[0], database, address, most));
@@ -97,7 +96,6 @@ async fn others(first: &PgPool) -> sqlx::Result<Vec<(String, String)>> {
 /// Another venue of the same installation, with connections of its own.
 fn beside(first: &App, database: &str, address: &str, most: u32) -> App {
     let login = first.db.connect_options().as_ref().clone();
-    let pool = PgPoolOptions::new().max_connections(most);
     let settings = Settings {
         public_url: address.to_owned(),
         ..(*first.settings).clone()
@@ -106,7 +104,7 @@ fn beside(first: &App, database: &str, address: &str, most: u32) -> App {
         name: database.into(),
         clock: first.clock.clone(),
         ..App::new(
-            pool.connect_lazy_with(login.database(database)),
+            pool(most).connect_lazy_with(login.database(database)),
             settings,
             first.http.clone(),
         )
@@ -170,11 +168,32 @@ fn same(apps: &[App], list: &[(String, String)]) -> bool {
             .map(|(database, address)| (&**database, &**address)))
 }
 
-/// How many connections each venue may use at once, so that a busy one leaves enough for the others. PostgreSQL takes
-/// 100, and during an update two copies of the app run side by side.
-/// ponytail: fits for 10 venues, as many as `migrate` makes room for. For more, raise max_connections in PostgreSQL.
-fn connections(venues: usize) -> u32 {
-    u32::try_from(40 / venues).unwrap_or(0).clamp(4, 20)
+/// How many connections PostgreSQL takes, without some for itself, for `migrate` and for a person who looks at it.
+async fn connections(db: impl PgExecutor<'_>) -> sqlx::Result<i64> {
+    let most = r#"select current_setting('max_connections')::bigint - 10 as "n!""#;
+    sqlx::query_scalar(most).fetch_one(db).await
+}
+
+/// How many of them a venue may use at once, so that a busy one leaves enough for the others. Half of them is for a
+/// second copy of the app, which runs beside the first during an update. Less than 4 would make a venue slow, so many
+/// venues can ask for more than there are. Then one waits until another gives some back.
+fn at_once(connections: i64, venues: usize) -> u32 {
+    let share = connections / 2 / i64::try_from(venues).unwrap_or(i64::MAX);
+    u32::try_from(share).unwrap_or(0).clamp(4, 20)
+}
+
+/// For so many venues there is room. One where nothing happens keeps 1 or 2 connections for its jobs, and during an
+/// update twice as many.
+fn room(connections: i64) -> i64 {
+    connections / 3
+}
+
+/// The jobs of a venue use its connections in turn, each of them every few seconds, so none is ever idle for long. If
+/// they did not end by themselves, a venue that was busy once would keep all of them for good.
+fn pool(most: u32) -> PgPoolOptions {
+    PgPoolOptions::new()
+        .max_connections(most)
+        .max_lifetime(Duration::from_secs(60))
 }
 
 /// Each of them knows all of them.

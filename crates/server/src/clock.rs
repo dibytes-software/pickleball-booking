@@ -1,6 +1,11 @@
 //! The one place that knows what time it is. SQL never says now().
 
+use std::sync::LazyLock;
+use std::time::{Duration, Instant};
+
 use jiff::Timestamp;
+
+static START: LazyLock<Instant> = LazyLock::new(Instant::now);
 
 /// The server's clock. With the feature `test-clock`, tests can set it. TEST_CLOCK=<moment> does so from the start, also
 /// for commands, which would otherwise work at the time of the computer.
@@ -24,7 +29,7 @@ impl Default for Clock {
 struct Set {
     at: Timestamp,
     /// Runs on from here; a frozen clock has none.
-    since: Option<std::time::Instant>,
+    since: Option<Instant>,
 }
 
 #[cfg(any(test, feature = "test-clock"))]
@@ -32,7 +37,7 @@ impl Set {
     fn running(at: Timestamp) -> Self {
         Self {
             at,
-            since: Some(std::time::Instant::now()),
+            since: Some(Instant::now()),
         }
     }
 
@@ -50,6 +55,16 @@ impl Clock {
             return set.at + gone;
         }
         Timestamp::now()
+    }
+
+    /// Time that only ever goes on, for measuring how long ago something was. The time of day can be set ahead and back
+    /// at the host; this one does not notice. A clock that a test has set goes by what the test says.
+    pub fn running(&self) -> Duration {
+        #[cfg(any(test, feature = "test-clock"))]
+        if self.set.lock().expect("clock").is_some() {
+            return Duration::from_millis(self.now().as_millisecond().unsigned_abs());
+        }
+        START.elapsed()
     }
 
     /// Stands still at this moment until it is set again.

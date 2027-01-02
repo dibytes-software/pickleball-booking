@@ -22,6 +22,10 @@ type Job = (&'static str, Duration, Run);
 /// nobody lets go would stop a job for good. The clean-up counts on it: a run that is older has died.
 const LONGEST_ROUND: Duration = Duration::from_secs(600);
 
+/// The jobs of a venue begin one after the other. All at once they would take as many connections as the venue may
+/// have, and with many venues there are not that many.
+const APART: Duration = Duration::from_millis(100);
+
 macro_rules! job {
     ($seconds:literal, $f:path) => {
         (
@@ -60,27 +64,33 @@ fn jobs_for_all() -> Vec<Job> {
 /// database hangs does not hold up the others.
 pub fn start(apps: &[App], stop: &watch::Receiver<bool>) -> JoinSet<()> {
     let mut set = JoinSet::new();
-    let each = apps
-        .iter()
-        .flat_map(|app| jobs().into_iter().map(move |job| (app, job)));
-    let once = apps
-        .iter()
-        .take(1)
-        .flat_map(|app| jobs_for_all().into_iter().map(move |job| (app, job)));
-    for (app, job) in each.chain(once) {
-        let span = tracing::info_span!("job", venue = logs::other(&app.name));
-        set.spawn(repeat(app.clone(), stop.clone(), job).instrument(span));
+    for (n, app) in apps.iter().enumerate() {
+        let for_all = jobs_for_all().into_iter().filter(|_| n == 0);
+        for (wait, job) in (0..).zip(jobs().into_iter().chain(for_all)) {
+            let span = tracing::info_span!("job", venue = logs::other(&app.name));
+            let job = repeat(app.clone(), stop.clone(), APART * wait, job);
+            set.spawn(job.instrument(span));
+        }
     }
     set
 }
 
-async fn repeat(app: App, mut stop: watch::Receiver<bool>, (name, pause, run): Job) {
-    while !*stop.borrow() {
-        round(name, run(app.clone()), LONGEST_ROUND).await;
+async fn repeat(
+    app: App,
+    mut stop: watch::Receiver<bool>,
+    mut wait: Duration,
+    (name, pause, run): Job,
+) {
+    loop {
         tokio::select! {
-            _ = tokio::time::sleep(pause) => {}
+            _ = tokio::time::sleep(wait) => {}
             _ = stop.changed() => {}
         }
+        if *stop.borrow() {
+            return;
+        }
+        round(name, run(app.clone()), LONGEST_ROUND).await;
+        wait = pause;
     }
 }
 
@@ -118,7 +128,8 @@ mod tests {
     async fn after_a_panic_the_next_round_comes_as_usual(db: PgPool) {
         let kit = Kit::empty(db).await;
         let (stop, stopped) = watch::channel(false);
-        let job = tokio::spawn(repeat(kit.app.clone(), stopped, job!(0, breaks_once)));
+        let job = repeat(kit.app.clone(), stopped, APART, job!(0, breaks_once));
+        let job = tokio::spawn(job);
         let second = async {
             while ROUNDS.load(Ordering::SeqCst) < 2 {
                 tokio::time::sleep(Duration::from_millis(10)).await;

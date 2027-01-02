@@ -1,15 +1,15 @@
 //! The price before anything is held, and the hold for 15 minutes.
 
-use std::collections::{BTreeMap, HashMap};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::collections::BTreeMap;
 
 use axum::Json;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use jiff::Timestamp;
+use jiff::civil::Date;
 use jiff_sqlx::ToSqlx;
 use rules::Channel;
-use rules::input::{self, Keyed};
+use rules::input;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::PgConnection;
@@ -20,58 +20,58 @@ use super::days;
 use crate::bookings::{self, Company, Discount, New, Quote, QuoteRequest};
 use crate::error::{Sent, check};
 use crate::once::Once;
-use crate::people::access::{Source, client_address};
+use crate::people::access::client_address;
 use crate::{App, Problem, auth, venue};
 
-/// The bookings that came from each internet connection and that nobody has paid or checked yet. Whether that is still
-/// so, the database says.
-/// ponytail: in the memory of this one program, so a restart forgets them and a second copy counts for itself.
-/// A table that is emptied every hour, when the app ever runs in several copies.
-#[derive(Clone, Default)]
-pub struct ByConnection(Arc<Mutex<HashMap<Source, Vec<Hold>>>>);
+/// Whom the limits of GV-22 count: the keys of email and mobile number, and a sign of the internet connection.
+pub(super) struct Who {
+    email: String,
+    mobile: String,
+    connection: Vec<u8>,
+}
 
-/// The booking, and when its 15 minutes are over.
-type Hold = (Uuid, Timestamp);
-
-impl ByConnection {
-    fn all(&self) -> MutexGuard<'_, HashMap<Source, Vec<Hold>>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+impl Who {
+    pub(super) fn new(
+        app: &App,
+        headers: &HeaderMap,
+        email: Option<String>,
+        mobile: Option<String>,
+    ) -> Self {
+        let address = client_address(app, headers);
+        Self {
+            email: email.unwrap_or_default(),
+            mobile: mobile.unwrap_or_default(),
+            connection: auth::sign_of(app, &format!("connection {address:?}")),
+        }
     }
 
-    pub(super) fn of(&self, connection: Source) -> Vec<Uuid> {
-        let all = self.all();
-        let holds = all.get(&connection).into_iter().flatten();
-        holds.map(|(booking, _)| *booking).collect()
-    }
-
-    pub(super) fn add(&self, connection: Source, booking: Uuid, ends_at: Timestamp) {
-        let mut all = self.all();
-        all.entry(connection).or_default().push((booking, ends_at));
+    /// From here on this connection answers for the booking, until `forget_connections`.
+    pub(super) async fn answers_for(
+        &self,
+        db: &mut PgConnection,
+        booking: Uuid,
+    ) -> sqlx::Result<()> {
+        sqlx::query!(
+            "insert into booking_connection (booking_id, connection) values ($1, $2)
+             on conflict (booking_id) do update set connection = $2",
+            booking,
+            self.connection
+        )
+        .execute(db)
+        .await?;
+        Ok(())
     }
 }
 
-/// A connection leaves the memory with the last of its bookings that still waits. During its 15 minutes a booking stays
-/// in any case, because its transaction may not be over yet.
+/// Where a booking came from is forgotten as soon as nothing about it waits any more.
 pub async fn forget_connections(app: &App) -> Result<(), Problem> {
-    let now = app.clock.now();
-    let over: Vec<Uuid> = {
-        let all = app.players.holds.all();
-        let over = all.values().flatten().filter(|hold| hold.1 <= now);
-        over.map(|hold| hold.0).collect()
-    };
-    if over.is_empty() {
-        return Ok(());
-    }
-    let open = sqlx::query_scalar!(
-        "select id from booking where id = any($1) and state in ('held', 'to_check')",
-        &over
+    sqlx::query!(
+        "delete from booking_connection c using booking b
+         where b.id = c.booking_id and b.state not in ('held', 'to_check') and not exists (
+           select from to_settle t where t.booking_id = b.id and t.why = 'slot_gone' and t.closed_at is null)"
     )
-    .fetch_all(&app.db)
+    .execute(&app.db)
     .await?;
-    app.players.holds.all().retain(|_, holds| {
-        holds.retain(|(booking, ends_at)| now < *ends_at || open.contains(booking));
-        !holds.is_empty()
-    });
     Ok(())
 }
 
@@ -146,32 +146,35 @@ pub async fn hold(
     Sent(form): Sent<HoldRequest>,
 ) -> Result<Json<Value>, Problem> {
     let wanted = form.checked()?;
-    let person = email_and_mobile(&wanted);
-    let connection = client_address(&app, &headers);
+    let key = |of: &Option<input::Keyed>| of.as_ref().map(|of| of.key.clone());
+    let who = Who::new(&app, &headers, key(&wanted.email), key(&wanted.mobile));
+    // Hours of more than one day are refused further down.
+    let day = wanted.hours.first().map(|first| rules::day_of(*first));
+    let day = day.unwrap_or_else(|| rules::day_of(app.clock.now()));
     let mut tx = app.db.begin().await?;
     if let Some(answer) = once.before(&mut tx, app.clock.now(), &form).await? {
         return Ok(Json(answer));
     }
-    take_turns(&mut tx, &person, connection).await?;
+    take_turns(&mut tx, &who, day).await?;
     // The clock counts from here, because another tab may have had its turn until now.
     let now = app.clock.now();
     let hours = &wanted.hours;
     venue::must_be_open(&mut tx).await?;
     let opening = venue::opening(&mut tx).await?;
     rules::check_selection(now, &opening, hours, wanted.channel).map_err(bookings::not_for_sale)?;
-    refuse_too_many(&app, &mut tx, now, &person, connection).await?;
-    refuse_too_many_hours(&app, &mut tx, now, &person, connection, hours.len()).await?;
+    refuse_too_many(&app, &mut tx, now, &who).await?;
+    let full = full(&app, &mut tx, now, &who, day, hours.len() as i64).await?;
+    if let Some(limit) = full.first() {
+        return Err(limit.refusal());
+    }
     let Some(made) = bookings::make(&mut tx, now, &wanted).await? else {
         tx.rollback().await?;
         return Err(taken(&app, now, hours).await?);
     };
+    who.answers_for(&mut tx, made.id).await?;
     let link = auth::booking_link(&app, &made.code, &made.secret);
     let booking = player_booking(&mut tx, now, made.id).await?;
     let answer = once.after(&mut tx, &HoldAnswer { link, booking }).await?;
-    // Before the commit, while others from this connection still wait. If the commit fails, the booking does not
-    // exist and does not count.
-    let ends_at = rules::hold_ends_at(now);
-    app.players.holds.add(connection, made.id, ends_at);
     tx.commit().await?;
     Ok(Json(answer))
 }
@@ -185,25 +188,14 @@ async fn taken(app: &App, now: Timestamp, hours: &[Timestamp]) -> Result<Problem
     Ok(Problem::conflict("taken", message).with_data(view))
 }
 
-/// How the limits of GV-22 name a person: the keys of email and mobile number.
-pub(super) type Person = (String, String);
-
-fn email_and_mobile(wanted: &New) -> Person {
-    let key = |of: &Option<Keyed>| of.as_ref().map(|k| k.key.clone()).unwrap_or_default();
-    (key(&wanted.email), key(&wanted.mobile))
-}
-
 /// Two tabs at the same moment would both count "one so far". So they take turns, until the commit. Everybody takes
 /// these locks in the same order, and before any booking, so nobody waits in a circle.
-pub(super) async fn take_turns(
-    db: &mut PgConnection,
-    (email, mobile): &Person,
-    connection: Source,
-) -> sqlx::Result<()> {
+pub(super) async fn take_turns(db: &mut PgConnection, who: &Who, day: Date) -> sqlx::Result<()> {
     let mut turns = [
-        format!("hold email {email}"),
-        format!("hold mobile {mobile}"),
-        format!("hold connection {connection:?}"),
+        format!("hold email {}", who.email),
+        format!("hold mobile {}", who.mobile),
+        format!("hold connection {:?}", who.connection),
+        format!("hold day {day}"),
     ];
     turns.sort_unstable();
     for turn in &turns {
@@ -222,18 +214,17 @@ async fn refuse_too_many(
     app: &App,
     db: &mut PgConnection,
     now: Timestamp,
-    (email, mobile): &Person,
-    connection: Source,
+    who: &Who,
 ) -> Result<(), Problem> {
-    let from_here = app.players.holds.of(connection);
     let unpaid = sqlx::query!(
-        r#"select count(*) filter (where email_key = $1) as "email!",
-             count(*) filter (where mobile_key = $2) as "mobile!",
-             count(*) filter (where id = any($3)) as "connection!"
-           from booking where state = 'held' and hold_ends_at > $4"#,
-        email,
-        mobile,
-        &from_here,
+        r#"select count(*) filter (where b.email_key = $1) as "email!",
+             count(*) filter (where b.mobile_key = $2) as "mobile!",
+             count(*) filter (where c.connection = $3) as "connection!"
+           from booking b left join booking_connection c on c.booking_id = b.id
+           where b.state = 'held' and b.hold_ends_at > $4"#,
+        who.email,
+        who.mobile,
+        who.connection,
         now.to_sqlx(),
     )
     .fetch_one(db)
@@ -258,48 +249,88 @@ async fn refuse_too_many(
     Ok(())
 }
 
-/// GV-22. A proof ends the hold, and anybody can invent one. So the hours that no clerk has checked count too,
-/// together with the unpaid ones. `more` hours would come on top.
-pub(super) async fn refuse_too_many_hours(
+/// Which limit of GV-22 for the court hours that wait for money or for a clerk has no room for more.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Limit {
+    Person,
+    Connection,
+    Day,
+}
+
+impl Limit {
+    pub(super) fn refusal(self) -> Problem {
+        let (limit, status, message) = match self {
+            Self::Person => {
+                let most = rules::OPEN_HOURS_PER_PERSON;
+                let message = format!(
+                    "At most {most} of your court hours can wait for payment or for our check at a time. Please wait \
+                     until we have checked your payment, or ask at the desk."
+                );
+                ("person", StatusCode::CONFLICT, message)
+            }
+            Self::Connection => {
+                let message = "Too many court hours from this internet connection wait for payment or for our check. \
+                               Please wait until we have checked a payment, or ask at the desk.";
+                let status = StatusCode::TOO_MANY_REQUESTS;
+                ("connection", status, message.to_owned())
+            }
+            Self::Day => {
+                let message = "Too many court hours of this day wait for payment or for our check right now. Please \
+                               choose another day, try again later, or ask at the desk.";
+                ("day", StatusCode::CONFLICT, message.to_owned())
+            }
+        };
+        ::metrics::counter!("open_hours_refused_total", "limit" => limit).increment(1);
+        Problem::new(status, "open_hours", message)
+    }
+}
+
+/// GV-22. A proof ends the hold, and anybody can invent one. So the hours that no clerk has checked count too, together
+/// with the unpaid ones. For a connection also those count that came too late for a court: each of them is work for a
+/// clerk, and an email to an address that anybody can make up. `more` hours would come on top.
+pub(super) async fn full(
     app: &App,
     db: &mut PgConnection,
     now: Timestamp,
-    (email, mobile): &Person,
-    connection: Source,
-    more: usize,
-) -> Result<(), Problem> {
-    let from_here = app.players.holds.of(connection);
+    who: &Who,
+    day: Date,
+    more: i64,
+) -> Result<Vec<Limit>, Problem> {
     let open = sqlx::query!(
         r#"select count(*) filter (where b.email_key = $1) as "email!",
              count(*) filter (where b.mobile_key = $2) as "mobile!",
-             count(*) filter (where b.id = any($3)) as "connection!"
+             count(*) filter (where c.connection = $3) as "connection!",
+             count(*) filter (where b.play_day = $4) as "day!",
+             (select count(*) from booking_connection l join to_settle t on t.booking_id = l.booking_id
+                join booking_line n on n.booking_id = l.booking_id
+              where l.connection = $3 and t.why = 'slot_gone' and t.closed_at is null) as "without_court!"
            from booking b join court_hour h on h.booking_id = b.id
-           where (b.state = 'to_check' or b.state = 'held' and b.hold_ends_at > $4)
-             and (b.email_key = $1 or b.mobile_key = $2 or b.id = any($3))"#,
-        email,
-        mobile,
-        &from_here,
+             left join booking_connection c on c.booking_id = b.id
+           where b.state = 'to_check' or b.state = 'held' and b.hold_ends_at > $5"#,
+        who.email,
+        who.mobile,
+        who.connection,
+        day.to_sqlx(),
         now.to_sqlx(),
     )
-    .fetch_one(db)
+    .fetch_one(&mut *db)
     .await?;
-    let person = open.email.max(open.mobile) + more as i64;
+    let courts = venue::courts(db).await?.len() as i64;
+    let hours = venue::opening(db).await?.hours(day);
+    let hours = hours.map_or(0, |(opens, closes)| i64::from(closes - opens));
+    let of_the_day = rules::most_open_hours_of_a_day(courts * hours);
     let times = i64::from(app.settings.limits_times());
-    let (limit, status, message) = if person > rules::OPEN_HOURS_PER_PERSON {
-        let most = rules::OPEN_HOURS_PER_PERSON;
-        let message = format!(
-            "At most {most} of your court hours can wait for payment or for our check at a time. Please wait until we \
-             have checked your payment, or ask at the desk."
-        );
-        ("person", StatusCode::CONFLICT, message)
-    } else if open.connection + more as i64 > rules::OPEN_HOURS_PER_CONNECTION * times {
-        let message = "Too many court hours from this internet connection wait for payment or for our check. Please \
-                       wait until we have checked a payment, or ask at the desk.";
-        let status = StatusCode::TOO_MANY_REQUESTS;
-        ("connection", status, message.to_owned())
-    } else {
-        return Ok(());
-    };
-    ::metrics::counter!("open_hours_refused_total", "limit" => limit).increment(1);
-    Err(Problem::new(status, "open_hours", message))
+    let person = open.email.max(open.mobile) + more;
+    let connection = open.connection + open.without_court + more;
+    Ok([
+        (Limit::Person, person > rules::OPEN_HOURS_PER_PERSON),
+        (
+            Limit::Connection,
+            connection > rules::OPEN_HOURS_PER_CONNECTION * times,
+        ),
+        (Limit::Day, open.day + more > of_the_day * times),
+    ]
+    .into_iter()
+    .filter_map(|(limit, full)| full.then_some(limit))
+    .collect())
 }

@@ -21,6 +21,7 @@ mod record;
 mod refund;
 mod reverse;
 pub mod settle;
+pub use record::compare_picture;
 pub(super) use record::used_before;
 #[cfg(test)]
 mod tests;

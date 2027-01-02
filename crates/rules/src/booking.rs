@@ -18,6 +18,12 @@ pub const OPEN_HOURS_PER_PERSON: i64 = 8;
 /// The same for one internet connection.
 pub const OPEN_HOURS_PER_CONNECTION: i64 = 24;
 
+/// The same for everybody together, on one day of play: three quarters of its court hours. So made-up proofs from many
+/// connections never take a whole day. A small venue has to leave room for what one person may have.
+pub fn most_open_hours_of_a_day(court_hours: i64) -> i64 {
+    (court_hours * 3 / 4).max(OPEN_HOURS_PER_PERSON)
+}
+
 word_enum! {
     /// How a booking comes in.
     Channel {
@@ -150,4 +156,16 @@ pub fn proof_timing(
 /// "Did not come" can be marked once play has started (GV-48).
 pub fn can_mark_missed(starts_at: Timestamp, now: Timestamp) -> bool {
     now >= starts_at
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gv_22_a_quarter_of_the_day_stays_free() {
+        // 5 courts for 17 hours, one court for 8, and a day on which the venue is closed.
+        let most = [85, 8, 0].map(most_open_hours_of_a_day);
+        assert_eq!(most, [63, 8, 8]);
+    }
 }

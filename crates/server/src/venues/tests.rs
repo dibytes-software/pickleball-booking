@@ -31,7 +31,10 @@ async fn place(kit: &Kit) -> String {
         .execute(&kit.admin)
         .await
         .expect("a line");
-    assert_eq!(migrate(&owner_url(kit), 1).await.expect("tables"), [""; 0]);
+    assert_eq!(
+        migrate(&owner_url(kit), Some(1)).await.expect("tables"),
+        [""; 0]
+    );
     name
 }
 
@@ -261,7 +264,7 @@ async fn fr_64_every_venue_and_every_place_gets_every_table(db: PgPool) {
     let owner = owner_url(&kit);
     // The first venue and two places. A second run finds all of it there.
     for _ in 0..2 {
-        assert_eq!(migrate(&owner, 3).await.expect("tables"), [""; 0]);
+        assert_eq!(migrate(&owner, Some(3)).await.expect("tables"), [""; 0]);
         let ready = "select count(*) from venue_place where ready";
         assert_eq!(kit.count(ready).await, 2);
     }
@@ -302,7 +305,7 @@ async fn fr_64_every_venue_and_every_place_gets_every_table(db: PgPool) {
         .execute(&mut its)
         .await
         .expect("broken");
-    let trouble = migrate(&owner, 5).await.expect("the others");
+    let trouble = migrate(&owner, Some(5)).await.expect("the others");
     assert!(
         trouble.len() == 1 && trouble[0].starts_with(&names[0]),
         "{trouble:?}"
@@ -332,7 +335,10 @@ async fn nfr_32_a_place_where_somebody_works_is_never_given_away(db: PgPool) {
     let mut db = its.app.db.acquire().await.expect("connection");
     let now = its.app.clock.now();
     activity::write(&mut db, now, worked).await.expect("a log");
-    assert_eq!(migrate(&owner_url(&kit), 1).await.expect("tables"), [""; 0]);
+    assert_eq!(
+        migrate(&owner_url(&kit), Some(1)).await.expect("tables"),
+        [""; 0]
+    );
     assert_eq!(kit.count("select count(*) from venue_place").await, 0);
     let people = its.count("select count(*) from staff").await;
     assert!(people > 0, "its data is gone");
@@ -348,7 +354,10 @@ async fn nfr_32_trouble_with_an_empty_place_stops_no_venue(db: PgPool) {
         .execute(&mut its)
         .await
         .expect("broken");
-    assert_eq!(migrate(&owner_url(&kit), 1).await.expect("tables"), [""; 0]);
+    assert_eq!(
+        migrate(&owner_url(&kit), Some(1)).await.expect("tables"),
+        [""; 0]
+    );
     let given: Option<String> = sqlx::query_scalar("select open_venue($1)")
         .bind(new_address())
         .fetch_one(&kit.app.db)
@@ -363,7 +372,10 @@ async fn nfr_32_a_name_whose_database_is_gone_is_not_used_again(db: PgPool) {
     let kit = Kit::venue(db).await;
     let gone = format!("venue_{}", Uuid::new_v4().simple());
     run(&kit, "insert into venue_place values ($1, true)", &gone).await;
-    assert_eq!(migrate(&owner_url(&kit), 2).await.expect("tables"), [""; 0]);
+    assert_eq!(
+        migrate(&owner_url(&kit), Some(2)).await.expect("tables"),
+        [""; 0]
+    );
     let places: Vec<String> = sqlx::query_scalar("select database from venue_place where ready")
         .fetch_all(&kit.admin)
         .await
@@ -617,4 +629,41 @@ fn fr_64_connections_are_shared_out() {
     assert_eq!(shares, [20, 20, 10, 8, 4]);
     // While one generation takes over from the one before, or one version from another, both have theirs.
     assert!((1..=10).all(|n| 2 * n * connections(n as usize) < 97));
+}
+
+#[test]
+fn fr_64_the_connections_are_shared() {
+    // PostgreSQL takes 100, and 10 of them are not for venues.
+    let each = [1, 2, 3, 5, 10, 30].map(|venues| at_once(90, venues));
+    assert_eq!(each, [20, 20, 15, 9, 4, 4]);
+    assert_eq!(at_once(290, 30), 4);
+    assert_eq!((room(90), room(290)), (30, 96));
+}
+
+/// Without a setting there is room for 30 venues, and as many databases wait as one deploy makes.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_64_nine_places_are_ready_after_each_deploy(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let planned = "select count(*) from venue_place";
+    // Only the list. Nine databases would take long, and another test makes some.
+    let mut home = PgConnection::connect(&owner_url(&kit))
+        .await
+        .expect("the owner");
+    for (others, expected) in [(0, 9), (20, 9), (25, 4), (29, 0), (31, 0)] {
+        let lists = "delete from other_venue; delete from venue_place;";
+        let venues = format!(
+            "{lists} insert into other_venue (database, address)
+               select 'venue_' || n, 'https://' || n || '.example' from generate_series(1, {others}) n"
+        );
+        sqlx::raw_sql(sqlx::AssertSqlSafe(venues))
+            .execute(&mut home)
+            .await
+            .expect("venues");
+        places::plan(&mut home, room(90)).await.expect("the list");
+        assert_eq!(kit.count(planned).await, expected, "{others} others");
+    }
+    sqlx::raw_sql("delete from other_venue; delete from venue_place")
+        .execute(&mut home)
+        .await
+        .expect("tidy");
 }

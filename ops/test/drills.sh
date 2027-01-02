@@ -190,6 +190,41 @@ one_venue_comes_back_alone() {
   books booking "$out/books-after.tsv"
   diff "$out/books-before.tsv" "$out/books-after.tsv"
 }
+# Without PLACES there is room for as many venues as the database has connections for. An update is the tightest moment,
+# because two copies of the app run side by side.
+serves_all() {
+  local at
+  for at in $(ask "select address from other_venue"); do
+    curl -sf --max-time 5 -H "host: ${at#http://}" "http://localhost:$1/readyz" > /dev/null || return 1
+  done
+}
+thirty_venues_fit() {
+  local n=0 round second now most=0
+  for round in 1 2 3 4; do
+    env -u PLACES "$program" migrate > /dev/null
+    for _ in $(seq 9); do
+      n=$((n + 1))
+      ask "select open_venue('http://v$n.localhost:$PORT')" > /dev/null # the last round has one place only
+    done
+  done
+  [ "$(ask 'select count(*) from other_venue')" = 29 ]
+  wait_for serves_all "$PORT"
+  env -u DATABASE_OWNER_URL PORT=$((PORT + 1)) "$program" serve > "$out/second.log" 2>&1 &
+  second=$!
+  wait_for serves_all $((PORT + 1))
+  for _ in $(seq 70); do
+    now=$(ask "select count(*) from pg_stat_activity where usename = 'booking_app'")
+    [ "$now" -le "$most" ] || most=$now
+    sleep 1
+  done
+  echo "two copies of the app with 30 venues each: $most connections at most, $now after $SECONDS s"
+  grep -h 'too many' "$out/app.log" "$out/second.log" | tail -3 || true
+  serves_all "$PORT"
+  serves_all $((PORT + 1))
+  kill $second
+  wait $second || true
+  [ "$now" -le 90 ]
+}
 
 check data_derived_reconciles_every_copy_agrees_with_the_database checks_agree
 check "data_restore_drill_hourly_copy_gives_the_same_books sc_9_a_lost_database_comes_back_from_the_hourly_copy nfr_31_restore_with_the_commands_of_the_runbook" hourly_copy_restores
@@ -202,6 +237,7 @@ check "nfr_10_a_changed_tax_archive_is_reported_and_kept data_derived_reconciles
 check data_derived_reconciles_a_damaged_copy_is_found damaged_copy_is_found
 check threat_database_attack_the_login_of_the_app_cannot_destroy_records login_of_the_app_is_weak
 check "fr_63_one_venue_comes_back_alone nfr_32_one_venue_comes_back_alone" one_venue_comes_back_alone
+check fr_64_thirty_venues_fit_while_an_update_runs thirty_venues_fit
 check watch_2_without_an_hourly_copy_there_is_no_signal no_copy_no_signal
 close_the_venue
 docker rm -f storage > /dev/null

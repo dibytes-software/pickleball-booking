@@ -169,6 +169,38 @@ async fn fr_44_a_court_with_coming_bookings_stays_on(db: PgPool) {
     }
 }
 
+/// A player takes any court, and court 1 is closed for good after the list of courts was read.
+#[sqlx::test(migrations = "../../migrations")]
+async fn fr_44_a_court_that_is_closed_at_the_same_moment_is_not_booked(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let mut form = kit.ana(&["2027-03-03 21:00"]);
+    form["court_id"] = Value::Null;
+    // As `put_court` does it.
+    let mut closing = kit.admin.begin().await.expect("begin");
+    for step in [
+        "select from court where id = 1 for update",
+        "update court set active = false where id = 1",
+    ] {
+        sqlx::query(step).execute(&mut *closing).await.expect(step);
+    }
+    let waits = "select count(*) from pg_stat_activity
+                 where datname = current_database() and wait_event_type = 'Lock'";
+    let closed = async {
+        while kit.count(waits).await == 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        closing.commit().await.expect("closed");
+    };
+    let ((status, held), ()) = tokio::join!(kit.post("/api/bookings", &As::Player, form), closed);
+    assert_eq!(status, StatusCode::OK, "{held}");
+    assert_eq!(held["booking"]["slot"]["court_id"], 2);
+    assert_eq!(
+        kit.count("select count(*) from court_hour where court_id = 1")
+            .await,
+        0
+    );
+}
+
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_44_shorter_hours_do_not_touch_bookings(db: PgPool) {
     let kit = Kit::venue(db).await;
@@ -456,13 +488,13 @@ async fn pictures_are_made_anew_and_fit_their_use(db: PgPool) {
         refused["fields"],
         json!({"use": "Choose photo, certificate or account"})
     );
-    // Only one picture is open at a time in the whole program, a player's proof or one of these.
-    let place = kit.app.players.pictures.clone().try_acquire_owned();
-    let place = place.expect("the only place");
+    // These wait in the same line as the proofs of players.
+    let places = crate::public::picture_line::ORDINARY.try_acquire_many(4);
+    let places = places.expect("all places");
     let (status, refused) = add_picture(&kit, &carla, "photo", &big).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(refused["code"], "busy");
-    drop(place);
+    drop(places);
     let (status, _) = add_picture(&kit, &ben, "photo", &big).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(kit.count("select count(*) from picture").await, 4);

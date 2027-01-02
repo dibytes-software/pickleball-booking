@@ -17,6 +17,7 @@ pub mod outside;
 mod passwords;
 mod sign_in;
 mod staff;
+mod strangers;
 
 #[cfg(test)]
 mod rights;

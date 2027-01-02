@@ -5,16 +5,23 @@
 use sqlx::postgres::PgConnectOptions;
 use sqlx::{Connection, PgConnection};
 
-use super::Failed;
+use super::{Failed, connections, room};
+
+/// So many empty databases are kept ready at most. Each deploy makes new ones for those that were given to a venue.
+const READY: i64 = 9;
 
 /// Brings the tables of every venue up to date, the first one first, and keeps places ready until there is room for
-/// `places` venues in all. Trouble at one does not stop the rest; the answer says what it was at a venue. An empty place
+/// `places` venues in all, or for as many as PostgreSQL has connections for. Trouble at one does not stop the rest; the answer says what it was at a venue. An empty place
 /// that makes trouble is only not given away, because no venue needs it yet. The database of a venue
 /// that is missing is named and not made: an empty one in its place would look like a venue that has just begun, and its
 /// copies would take the place of the good ones.
-pub async fn migrate(owner_url: &str, places: u16) -> Result<Vec<String>, Failed> {
+pub async fn migrate(owner_url: &str, places: Option<u16>) -> Result<Vec<String>, Failed> {
     let mut home = PgConnection::connect(owner_url).await?;
     change_tables(&mut home).await?;
+    let places = match places {
+        Some(places) => i64::from(places),
+        None => room(connections(&mut home).await?),
+    };
     plan(&mut home, places).await?;
     // One question for both lists: meanwhile the version that still runs may hand out a place.
     let all = sqlx::query!(
@@ -61,7 +68,7 @@ pub async fn migrate(owner_url: &str, places: u16) -> Result<Vec<String>, Failed
 /// by the next one. Names are made up and never come back: the copies of a venue that has left are kept under its name.
 /// A place that was ready and has no database any more stands in a list from a copy. Since then it may have been given to
 /// a venue, whose copies lie under that name too.
-async fn plan(home: &mut PgConnection, places: u16) -> sqlx::Result<()> {
+pub(super) async fn plan(home: &mut PgConnection, places: i64) -> sqlx::Result<()> {
     let gone = sqlx::query_scalar!(
         "delete from venue_place p
          where p.ready and not exists (select from pg_database where datname = p.database) returning p.database"
@@ -74,8 +81,9 @@ async fn plan(home: &mut PgConnection, places: u16) -> sqlx::Result<()> {
     sqlx::query!(
         "insert into venue_place (database)
          select 'venue_' || left(replace(gen_random_uuid()::text, '-', ''), 10) from generate_series(
-           1, $1::bigint - 1 - (select count(*) from other_venue) - (select count(*) from venue_place))",
-        i64::from(places)
+           1, least($1 - 1 - (select count(*) from other_venue), $2) - (select count(*) from venue_place))",
+        places,
+        READY
     )
     .execute(home)
     .await?;

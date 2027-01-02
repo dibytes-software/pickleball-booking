@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use sqlx::PgConnection;
 
 use super::sign_in::field;
-use super::{codes, passwords, tell_owners};
+use super::{codes, passwords, strangers, tell_owners};
 use crate::activity::{self, By, Entry};
 use crate::auth::{self, Me};
 use crate::mail::{self, Letter};
@@ -301,6 +301,7 @@ pub async fn use_link(
     if used.rows_affected() == 0 || set.rows_affected() == 0 {
         return Err(no_link());
     }
+    strangers::follow(&mut *tx, link.staff, true).await?;
     end_access(&mut tx, link.staff).await?;
     let codes = if link.new_totp_secret.is_some() {
         codes::new_backup_codes(&mut tx, link.staff).await?

@@ -141,7 +141,7 @@ pub async fn record(
 /// Other payments with the same reference number, the same file or a picture that looks the same (GV-34, GV-35).
 pub async fn used_before(app: &App, db: &mut PgConnection, id: Uuid) -> sqlx::Result<Vec<Used>> {
     let p = sqlx::query!(
-        "select reference_key, file_hash, picture_print, method, amount_due from payment where id = $1",
+        "select reference_key, file_hash from payment where id = $1",
         id
     )
     .fetch_one(&mut *db)
@@ -171,14 +171,41 @@ pub async fn used_before(app: &App, db: &mut PgConnection, id: Uuid) -> sqlx::Re
             });
         }
     }
-    let Some(print) = p.picture_print else {
-        return Ok(used);
+    compare_picture(app, db, id).await?;
+    let same = sqlx::query!(
+        "select b.code, o.arrived_on from same_picture s join payment o on o.id = s.other_id
+           join booking b on b.id = o.booking_id
+         where s.payment_id = $1 and s.other_id <> $1 order by o.sent_at",
+        id
+    )
+    .fetch_all(db)
+    .await?;
+    used.extend(same.into_iter().map(|other| Used {
+        what: "picture",
+        code: other.code,
+        day: other.arrived_on.to_jiff(),
+    }));
+    Ok(used)
+}
+
+/// Compares the picture of a payment with every other one of the same method and amount, and writes down which look the
+/// same. That reads about 2 KB for each, 48 MB after five years for the most common amount, so it is done once: when the
+/// proof arrives. Later ones compare themselves with this one. Does nothing if it was done, or without a picture.
+pub async fn compare_picture(app: &App, db: &mut PgConnection, id: Uuid) -> sqlx::Result<()> {
+    let p = sqlx::query!(
+        r#"select picture_print as "print!", method, amount_due, file_hash from payment
+           where id = $1 and picture_print is not null
+             and not exists (select from same_picture where payment_id = $1 and other_id = $1)"#,
+        id
+    )
+    .fetch_optional(&mut *db)
+    .await?;
+    let Some(p) = p else {
+        return Ok(());
     };
-    // ponytail: reads every picture of the same method and amount, about 2 KB each. After five years that is 48 MB for
-    // the most common amount; the job "load" in CI prints how long it takes. When that is too slow, compare once when
-    // the proof arrives and keep the result.
-    let mut same = Vec::new();
+    let mut same = vec![id];
     {
+        // The very same file is found by its hash.
         let mut others = sqlx::query!(
             r#"select o.id, o.picture_print as "print!" from payment o
                where o.method = $2 and o.amount_due = $3 and o.id <> $1 and o.picture_print is not null
@@ -190,22 +217,19 @@ pub async fn used_before(app: &App, db: &mut PgConnection, id: Uuid) -> sqlx::Re
         )
         .fetch(&mut *db);
         while let Some(other) = others.try_next().await? {
-            if pictures::is_same(&print, &other.print, app.settings.same_picture_limit) {
+            if pictures::is_same(&p.print, &other.print, app.settings.same_picture_limit) {
                 same.push(other.id);
             }
         }
     }
-    let same = sqlx::query!(
-        "select b.code, o.arrived_on from payment o join booking b on b.id = o.booking_id
-         where o.id = any($1) order by o.sent_at",
+    sqlx::query!(
+        "insert into same_picture (payment_id, other_id)
+         select $1, id from payment where id = any($2) union select id, $1 from payment where id = any($2)
+         order by 1, 2 on conflict do nothing",
+        id,
         &same
     )
-    .fetch_all(db)
+    .execute(db)
     .await?;
-    used.extend(same.into_iter().map(|other| Used {
-        what: "picture",
-        code: other.code,
-        day: other.arrived_on.to_jiff(),
-    }));
-    Ok(used)
+    Ok(())
 }

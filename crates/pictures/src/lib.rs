@@ -1,7 +1,6 @@
 //! Pictures that visitors send: checked, made anew, compared.
 
 use std::io::Cursor;
-use std::sync::{Mutex, PoisonError};
 
 use image::codecs::jpeg::JpegEncoder;
 use image::imageops::{self, FilterType};
@@ -23,9 +22,10 @@ pub const MAX_PIXELS: u64 = 40_000_000;
 /// A phone screenshot of 1170 by 2532 pixels becomes 924 by 2000: small print stays readable.
 const LONGEST_SIDE: u32 = 2000;
 
-/// One picture of 40 million pixels needs up to 320 MB while it is open.
-/// ponytail: one picture at a time for the whole process, a few permits when players wait for each other.
-static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+/// Up to here a picture is an ordinary one: every screenshot, and the photos that phones take unless told otherwise. While
+/// it is open it needs up to 160 MB, and a larger one up to 480 MB (tests/memory.rs). The caller sees to it that only as
+/// many are open at once as there is memory for.
+pub const ORDINARY_PIXELS: u64 = 13_000_000;
 
 /// The new picture. Nothing of the original file is in it except what can be seen.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -81,9 +81,15 @@ pub fn take_photo(bytes: &[u8], max_bytes: usize) -> Result<Picture, PictureErro
     })
 }
 
-/// What the first bytes already tell: too large, or no picture. Costs next to nothing.
-pub fn look(bytes: &[u8]) -> Result<(), PictureError> {
-    header(bytes).map(drop)
+/// What the first bytes already tell: how many pixels it has, or that it is too large or no picture. Costs next to
+/// nothing.
+pub fn look(bytes: &[u8]) -> Result<u64, PictureError> {
+    header(bytes).map(|picture| pixels(&picture))
+}
+
+fn pixels(picture: &impl ImageDecoder) -> u64 {
+    let (width, height) = picture.dimensions();
+    u64::from(width) * u64::from(height)
 }
 
 /// Reads the file by what is in it, never by its name, and only its header.
@@ -104,8 +110,7 @@ fn header(bytes: &[u8]) -> Result<impl ImageDecoder, PictureError> {
     reader.limits(limits);
 
     let decoder = reader.into_decoder()?;
-    let (width, height) = decoder.dimensions();
-    if u64::from(width) * u64::from(height) > MAX_PIXELS {
+    if pixels(&decoder) > MAX_PIXELS {
         return Err(PictureError::TooManyPixels);
     }
     Ok(decoder)
@@ -117,7 +122,6 @@ fn open(bytes: &[u8]) -> Result<RgbImage, PictureError> {
     let (width, height) = decoder.dimensions();
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
 
-    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
     let mut image = DynamicImage::from_decoder(decoder)?;
     // `thumbnail` needs no memory between input and output. The finer filters do: for a picture of 40,000,000 by
     // 1 pixels they would ask for gigabytes.
