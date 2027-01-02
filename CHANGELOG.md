@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.3.2](https://github.com/Jss-on/pickleball-booking/compare/v1.3.1...v1.3.2) (2027-01-02)
+
+### Bug Fixes
+
+* limits that last, pictures that do not wait, and room for 61 venues ([#184](https://github.com/Jss-on/pickleball-booking/issues/184)) ([05d43a6](https://github.com/Jss-on/pickleball-booking/commit/05d43a6d0e092e66d7cc4e6ed0fb294658ef0262)), closes [#181](https://github.com/Jss-on/pickleball-booking/issues/181) [#174](https://github.com/Jss-on/pickleball-booking/issues/174) [#131](https://github.com/Jss-on/pickleball-booking/issues/131) [#132](https://github.com/Jss-on/pickleball-booking/issues/132) [#122](https://github.com/Jss-on/pickleball-booking/issues/122) [#139](https://github.com/Jss-on/pickleball-booking/issues/139) [#141](https://github.com/Jss-on/pickleball-booking/issues/141)
+
 ## [1.3.1](https://github.com/Jss-on/pickleball-booking/compare/v1.3.0...v1.3.1) (2027-01-02)
 
 ### Bug Fixes
