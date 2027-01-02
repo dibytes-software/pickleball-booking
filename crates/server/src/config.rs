@@ -74,10 +74,10 @@ pub struct Settings {
     pub limit_factor: u32,
 }
 
-/// Nobody may find it by trying.
+/// Nobody may find it by trying. An empty one is none.
 fn long_enough(code: &str) -> Result<String, &'static str> {
     let code = code.trim();
-    if code.len() >= 16 {
+    if code.is_empty() || code.len() >= 16 {
         Ok(code.to_owned())
     } else {
         Err("it needs at least 16 signs")

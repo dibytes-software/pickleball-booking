@@ -147,7 +147,7 @@ function Form({ home, waiting, cancel, onSaved }: { home: string; waiting?: Venu
       <h2 className="heading">{waiting ? 'New link for the owner' : 'Add a venue'}</h2>
       <ChangeForm<typeof VENUE, VenueAdded>
         schema={VENUE}
-        request={(body) => ({ path: '/api/staff/venues', body: body satisfies VenueRequest })}
+        request={(body) => ({ path: '/api/staff/venues', body: { ...body, ...(waiting && { again: true }) } satisfies VenueRequest })}
         onSaved={onSaved}
         save={waiting ? 'Make a new link' : 'Add this venue'}
         busy={waiting ? 'Making the link' : 'Adding'}
@@ -213,8 +213,10 @@ function Ready({ title, added: { address, link }, opening, again }: { title: str
         </div>
         <CopyButton value={link} what="link" />
       </div>
-      <p>Send it to the owner, or open it yourself. Whoever opens it chooses a password and then goes through the setup: courts, hours, prices, payment accounts and staff.</p>
+      <p>Send it to the owner. Whoever opens it chooses a password and then goes through the setup: courts, hours, prices, payment accounts and staff.</p>
+      <p>Open it yourself only if you set up the venue for them. It shows the key for the authenticator app, and only its owner may know that.</p>
       <p className="small">The link is shown only now. It works once, for 3 days. You can make a new one here as long as nobody has used it.</p>
+      <p className="small">Before the first day of next month its copies need three rules at Cloudflare, and the venue needs a monitor: docs/RUNBOOK.md, part 11 A.</p>
       <div className="flex flex-wrap gap-frame">
         {!opening && (
           <Button asChild>

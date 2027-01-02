@@ -338,6 +338,21 @@ async fn nfr_32_a_place_where_somebody_works_is_never_given_away(db: PgPool) {
     assert!(people > 0, "its data is gone");
 }
 
+/// The list comes from a copy, and this place was given to a venue after that.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_32_a_name_whose_database_is_gone_is_not_used_again(db: PgPool) {
+    let kit = Kit::venue(db).await;
+    let gone = format!("venue_{}", Uuid::new_v4().simple());
+    run(&kit, "insert into venue_place values ($1, true)", &gone).await;
+    assert_eq!(migrate(&owner_url(&kit), 2).await.expect("tables"), [""; 0]);
+    let places: Vec<String> = sqlx::query_scalar("select database from venue_place where ready")
+        .fetch_all(&kit.admin)
+        .await
+        .expect("places");
+    assert!(places.len() == 1 && places[0] != gone, "{places:?}");
+    assert!(in_database(&kit, &gone).await.is_err(), "an empty one");
+}
+
 /// The page "Venues": a name, an owner and a code, and the new venue has somebody who can set it up.
 #[sqlx::test(migrations = "../../migrations")]
 async fn fr_64_the_owner_adds_a_venue_on_a_page(db: PgPool) {
@@ -370,8 +385,14 @@ async fn fr_64_the_owner_adds_a_venue_on_a_page(db: PgPool) {
     assert_eq!(list, expected);
     assert!(!list.to_string().contains("dana"), "{list}");
 
-    // Lost the link, or typed the name wrong: the same form again, and only the newest link counts.
-    let dora = json!({"address": "north", "name": "Dora", "email": "dora@example.com"});
+    // Somebody types an address that is there already. Its owner's link must not end by that.
+    let (status, says) = kit.post(path, &carla, north.clone()).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(says["fields"]["address"].is_string(), "{says}");
+
+    // Lost the link, or typed the name wrong: "New link", and only the newest one counts.
+    let dora =
+        json!({"address": "north", "name": "Dora", "email": "dora@example.com", "again": true});
     let (status, again) = kit.post(path, &carla, dora).await;
     assert_eq!(status, StatusCode::OK, "{again}");
     assert_ne!(again["link"], added["link"]);
@@ -400,7 +421,8 @@ async fn fr_64_the_owner_adds_a_venue_on_a_page(db: PgPool) {
         .execute(&mut its)
         .await
         .expect("a password");
-    let (status, says) = kit.post(path, &carla, north).await;
+    let eva = json!({"address": "north", "name": "Eva", "email": "eva@example.com", "again": true});
+    let (status, says) = kit.post(path, &carla, eva).await;
     assert_eq!(
         (status, &says["code"]),
         (StatusCode::CONFLICT, &json!("owner_exists"))
@@ -419,6 +441,7 @@ async fn fr_64_the_owner_adds_a_venue_on_a_page(db: PgPool) {
         "select count(*) from activity_log t where t::text like '%password#%'",
         "select count(*) from email t where t::text like '%password#%'",
         "select count(*) from request t where t::text like '%password#%'",
+        "select count(*) from activity_log t where t::text ~ 'Dana|Dora'",
     ] {
         assert_eq!(kit.count(kept).await, 0, "{kept}");
     }
@@ -551,6 +574,16 @@ async fn nfr_32_the_running_app_cannot_change_the_list_of_venues(db: PgPool) {
         let refused = sqlx::query(sql).execute(&kit.app.db).await;
         assert!(refused.is_err(), "{sql}");
     }
+    // What it can do is hand out a place, and that never puts one venue in front of another.
+    run(
+        &kit,
+        "insert into other_venue values ($1, 'https://north.example')",
+        "venue_north",
+    )
+    .await;
+    place(&kit).await;
+    let same_host = "select open_venue('http://north.example')";
+    assert!(sqlx::query(same_host).execute(&kit.app.db).await.is_err());
 }
 
 #[test]

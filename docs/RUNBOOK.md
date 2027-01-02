@@ -221,7 +221,7 @@ Then write down what was wrong and tell the person who changes the code. The nex
 
 First: tell staff to use the paper booklet, and write down the time.
 
-**More than one venue?** Way A brings all of them back to that minute, and way B only the first. The others are closed after way B, and each start writes `IS MISSING` with their names into the log. Nobody makes an empty one in their place. **The list of the venues goes back too, in both ways.** Before the app starts with it, compare `select * from other_venue` in the first database with the addresses at Railway. Is one missing that was added since? `delete from venue_place where database = 'venue_1a2b3c4d5e'; insert into other_venue values ('venue_1a2b3c4d5e', 'https://north.example.ph');` The name of the database is the name of its folder in the storage, and `about.json` in each copy says the address. Is one back that has left? `delete from other_venue where address = 'https://north.example.ph';` Bring each one back with [part 11 C](#c-restore-one-venue) on the new server, within 2 days, because Cloudflare deletes an hourly copy after 3. Do "After every restore" for each venue that went back. To bring back a single venue and leave the others alone, go to part 11 C at once.
+**More than one venue?** Way A brings all of them back to that minute, and way B only the first. The others are closed after way B, and each start writes `IS MISSING` with their names into the log. Nobody makes an empty one in their place. **The list of the venues goes back too, in both ways.** Before the app starts with it, run this in the first database: `delete from venue_place;` One of these empty places may have been given to a venue since then, and new ones are made by themselves. Then compare `select * from other_venue` with the folders `venue_…` in the storage. In each copy `about.json` says the address. Is one missing that was added since? `insert into other_venue values ('venue_1a2b3c4d5e', 'https://north.example.ph');` Is one back that has left? `delete from other_venue where address = 'https://north.example.ph';` Bring each one back with [part 11 C](#c-restore-one-venue) on the new server, within 2 days, because Cloudflare deletes an hourly copy after 3. Do "After every restore" for each venue that went back. To bring back a single venue and leave the others alone, go to part 11 C at once.
 
 ### A. To a chosen minute
 
@@ -337,7 +337,7 @@ The only owner, without phone and codes:
 
 1. Railway, service `postgres`, tab **Data**, **Query**, with your own address: `update staff set password_hash = null, totp_secret = null where role = 'owner' and email_key = 'you@example.com';` It must say that 1 row was changed.
 2. Service `app`, **Variables**: a new `SETUP_CODE`, made up as in [2 G](#g-the-settings). **Deploy**.
-3. Open `https://<your address>/staff/first`, type the code, your name and your email, and set up password, app and backup codes again. Then take `SETUP_CODE` out and **Deploy**. If the page says instead that there is an owner already, an older owner account is still in the list, also when it is switched off. Run this first: `update staff set role = 'clerk' where role = 'owner' and switched_off_at is not null;`
+3. Open `https://<your address>/staff/first`, type the code, your name and your email, and set up password, app and backup codes again. Then take `SETUP_CODE` out and **Deploy**. If the page says instead that there is an owner already, another owner account is still in the list: one that is switched off, or one whose link nobody has used. Run this first: `update staff set role = 'clerk' where role = 'owner' and email_key is distinct from 'you@example.com' and (switched_off_at is not null or password_hash is null);`
 4. Write down when and why you did this. The app's own log shows the new link, but not step 1.
 
 **The only owner of another venue** writes to you. Make sure that it is really this person, by calling a number that you know. Do step 1 in the database of that venue, whose name the page **Venues** shows. Then press **New link** beside it, and send the link.
@@ -493,7 +493,7 @@ The others go on without a break, except for the restart in step 6. You need `co
 ### D. A venue leaves
 
 1. Its owner does steps 1, 2, 4 and 5 of [Closing down](#9-closing-down). The file of "Download everything" is theirs, and so is the duty to keep the tax records for 10 years.
-2. Take its address away: service `app`, **Settings**, **Networking**.
+2. Has it an address of its own at Railway? Take that away: service `app`, **Settings**, **Networking**. An address in front of yours, such as `north.example.ph`, needs nothing.
 3. In the first database, `postgres`, tab **Data**, **Query**: `delete from other_venue where address = 'https://north.example.ph';` It must say that 1 row was changed. Within seconds the venue is closed, and from now on nothing is written for it.
 4. Delete its folders `hourly` and `nightly` at Cloudflare. Then, on the computer in the Philippines, move its folder `venue_…` out of the folder with the copies. In this order on the same day, or the alarm `nightly-copy` comes every morning. The tax archive at Cloudflare stays until its lock ends.
 5. When its owner has written that the download is complete and can be opened: `drop database venue_1a2b3c4d5e`, and delete `nightly` in the folder that you moved.

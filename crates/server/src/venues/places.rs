@@ -45,7 +45,18 @@ pub async fn migrate(owner_url: &str, places: u16) -> Result<Vec<String>, Failed
 
 /// Writes down which places there shall be. The line comes before the database, so that a run that is cut off is finished
 /// by the next one. Names are made up and never come back: the copies of a venue that has left are kept under its name.
+/// A place that was ready and has no database any more stands in a list from a copy. Since then it may have been given to
+/// a venue, whose copies lie under that name too.
 async fn plan(home: &mut PgConnection, places: u16) -> sqlx::Result<()> {
+    let gone = sqlx::query_scalar!(
+        "delete from venue_place p
+         where p.ready and not exists (select from pg_database where datname = p.database) returning p.database"
+    );
+    for database in gone.fetch_all(&mut *home).await? {
+        println!(
+            "{database} is gone and is not given to anybody. Was a venue there? docs/RUNBOOK.md, part 5."
+        );
+    }
     sqlx::query!(
         "insert into venue_place (database)
          select 'venue_' || left(replace(gen_random_uuid()::text, '-', ''), 10) from generate_series(

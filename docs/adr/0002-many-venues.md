@@ -47,7 +47,8 @@ An owner of the first venue adds others on the page "Venues". A new venue needs 
 
 - The first account of an installation is made on a page too. Nobody can invite that person, so the page asks for `SETUP_CODE`, which only somebody who can see the settings at Railway knows. It works only while no owner can sign in.
 - An owner of the first venue decides who gets a venue. So the code from the authenticator app is asked for as soon as one was added, even if the first venue itself never opens.
-- The names of the databases are made up and never used twice. The copies of a venue that has left can therefore never be mixed with those of a new one.
+- Whoever makes the link for a new owner could open it first and note the key for the authenticator app. That is accepted, because this person looks after the whole installation anyway. The page says so, and the password stays unknown to them.
+- The names of the databases are made up and never used twice. After a restore, a place without its database is dropped and gets a new name. The copies of a venue that has left can therefore never be mixed with those of a new one.
 
 ## When to look at it again
 

@@ -121,7 +121,7 @@ Every venue has a database of its own on the same PostgreSQL, with these same ta
 | Which other venues exist: database and address | `other_venue`, filled only in the database of the first venue | the function `open_venue`, when an owner adds one on the page "Venues". Otherwise the app may only read it |
 | Which empty databases wait for a venue | `venue_place`, as above | `migrate`, with the login that owns the tables. `open_venue` takes one out |
 
-Both lists are in the copies of the first venue, because a restore needs them. They are not in "Download everything", because they are not about that venue. A staff member who works at two venues, or a player who books at two, is two people here: nothing connects them, and each venue answers for its own.
+Both lists are in the copies of the first venue, because a restore needs them. They are not in "Download everything", because they are not about that venue. Only its log says which venues its owners have added. A staff member who works at two venues, or a player who books at two, is two people here: nothing connects them, and each venue answers for its own.
 
 ## Dataflow
 

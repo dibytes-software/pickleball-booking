@@ -116,6 +116,9 @@ pub struct AddRequest {
     /// Of its first owner.
     name: String,
     email: String,
+    /// The button "New link" beside a venue that waits for its owner.
+    #[serde(default)]
+    again: bool,
 }
 
 #[derive(Serialize)]
@@ -125,8 +128,9 @@ pub struct Added {
     link: String,
 }
 
-/// Adds a venue, or makes a new link for one whose owner has not come yet: the same form again finishes what was cut off
-/// and replaces a link that was lost. So it takes no Idempotency-Key, whose answer would be kept with the link in it.
+/// Adds a venue, or makes a new link for one whose owner has not come yet. That ends the link of before, so it is asked
+/// for with `again` and never by typing an address twice. It also finishes what was cut off. So this takes no
+/// Idempotency-Key, whose answer would be kept with the link in it.
 async fn add(
     State(app): State<App>,
     Extension(me): Extension<Me>,
@@ -152,6 +156,10 @@ async fn add(
     )
     .fetch_optional(&mut *tx)
     .await?;
+    if there.is_some() && !form.again {
+        let fix = "This address is in the list already. Does its owner need a new link? Press \"New link\" there.";
+        return Err(Problem::fields([("address", fix.to_owned())].into()));
+    }
     let (database, action, did) = match there {
         Some(database) => (database, "venues.invited", "made a new link for"),
         None => {
@@ -177,7 +185,7 @@ async fn add(
         action,
         booking: None,
         old: None,
-        new: Some(json!({"address": address, "database": database, "owner": form.name.trim()})),
+        new: Some(json!({"address": address, "database": database})),
         reason: None,
     };
     activity::write(&mut tx, now, entry).await?;

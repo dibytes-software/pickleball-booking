@@ -8,6 +8,9 @@ create table venue_place (
 );
 revoke insert, update, delete, truncate on venue_place from booking_app;
 
+-- The host decides which venue answers, so "http://" in front must not make a second one of it.
+create unique index other_venue_host on other_venue (split_part(address, '://', 2));
+
 -- The only way in which the running app can add a venue: at an address that no other has, in a database that nobody has
 -- used yet. Gives the name of that database, or nothing when every place is taken.
 create function open_venue(its_address text) returns text

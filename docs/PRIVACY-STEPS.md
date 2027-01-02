@@ -67,6 +67,7 @@ A leak is any case in which personal data was seen, changed, lost or taken by so
 
 1. Switch off the accounts involved: **Settings**, **Staff**, open the person, take away the tick at **This person can sign in**, save. The person is out at once, on every device.
 2. **Replace the secrets** that may have been seen, starting with the database and the mail key: [RUNBOOK, part 6](RUNBOOK.md#6-replace-a-secret). If you do not know which, replace all.
+   **More than one venue, and somebody may have had `DATABASE_URL` or the program itself?** Look at the list of venues too. Railway, service `postgres`, tab **Data**, **Query**: `select * from other_venue;` Every line has to be a venue that you added. Then `delete from venue_place;`, and **Deploy** of service `app`. That throws away the empty databases that wait for new venues, because somebody could have left an account in one, and makes new ones.
 3. **Keep the traces.** Download the activity log. At Railway, service `app`, tab **Logs**, download the last days; they are only kept for 30. Take pictures of everything unusual. Do not delete or "clean up" anything.
 
 ### On the first day

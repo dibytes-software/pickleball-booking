@@ -238,9 +238,9 @@ export type VenueLine = {
   trade_name: string | null
   state: 'opening' | 'away' | 'waits_for_owner' | 'setup' | 'open'
 }
-/** POST /api/staff/venues [code] — adds a venue, or makes a new link while its owner has not come. `address` is a name
- *  such as "north", or a whole address. 409 "no_place", "owner_exists". */
-export type VenueRequest = { address: string; name: string; email: string }
+/** POST /api/staff/venues [code] — adds a venue, or with `again` makes a new link while its owner has not come.
+ *  `address` is a name such as "north", or a whole address. 409 "no_place", "owner_exists". */
+export type VenueRequest = { address: string; name: string; email: string; again?: true }
 /** The link is shown once. */
 export type VenueAdded = { address: string; link: string }
 
