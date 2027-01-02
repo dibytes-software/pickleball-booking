@@ -1,16 +1,23 @@
-// ci.yml runs on every change and every week, and its job that moves the branch "test-copy" forward waits for every other job.
+// ci.yml runs on every change and every week. Its job "green" waits for every other job, and the rules of main and the job
+// that moves the branch "test-copy" forward wait for "green".
 // usage: node ops/test/workflow.mjs [another file than ci.yml]
 import { readdirSync, readFileSync } from 'node:fs';
 
 const text = readFileSync(process.argv[2] ?? '.github/workflows/ci.yml', 'utf8');
 const jobs = [...text.slice(text.indexOf('\njobs:')).matchAll(/^ {2}([\w-]+):\s*$/gm)].map((m) => m[1]);
 const last = text.slice(text.indexOf('\n  test-copy:'));
-const needs = /^ {4}needs: \[([^\]]*)\]/m.exec(last)?.[1].split(',').map((s) => s.trim()) ?? [];
+const green = text.slice(text.indexOf('\n  green:'), text.indexOf('\n  test-copy:'));
+const needs = /^ {4}needs: \[([^\]]*)\]/m.exec(green)?.[1].split(',').map((s) => s.trim()) ?? [];
 // A job that starts after it, such as cleaning up, is not a check.
-const after = (job) => text.includes(`\n  ${job}:\n    needs: test-copy\n`);
-const forgotten = jobs.filter((job) => job !== 'test-copy' && !needs.includes(job) && !after(job));
-if (!needs.length || forgotten.length) {
-  console.error(`test-copy does not wait for: ${forgotten.join(', ') || 'anything'}. Add it to "needs".`);
+const after = (job) => /^ {4}needs: (green|test-copy)$/m.test(text.slice(text.indexOf(`\n  ${job}:\n`)).split('\n', 3)[2]);
+const forgotten = jobs.filter((job) => job !== 'green' && !needs.includes(job) && !after(job));
+if (!needs.length || forgotten.length || !after('test-copy')) {
+  console.error(`"green" does not wait for: ${forgotten.join(', ') || 'anything'}. Add it to "needs".`);
+  process.exitCode = 1;
+}
+// GitHub takes a required check that was left out for a green one.
+if (!/^ {4}if: always\(\)$/m.test(green)) {
+  console.error('"green" has to run also when a job before it has failed');
   process.exitCode = 1;
 }
 // Every branch and every path, and once a week for flaws that became known since.
