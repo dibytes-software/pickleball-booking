@@ -5,9 +5,8 @@
 //! remembers it for 24 hours, so a second try with the same words does not become a second email.
 //!
 //! With other words Resend refuses the key and does not say whether the earlier try went out. Its signed report does,
-//! and marks the email (`reports`). So the email waits for one more pause, and then goes out with a new key.
-//! ponytail: an email that Resend took without our hearing of it goes out twice if every answer fails for a day, or if
-//! its words change and no report comes within that pause. Asking Resend for the email first would close both.
+//! and marks the email (`reports`). So the email waits for one more pause, and then goes out with a new key. Before a try
+//! that Resend would not recognise, with such a key or after that day, we ask whether it has the email (`ask`).
 
 use std::time::Duration;
 
@@ -19,12 +18,13 @@ use jiff_sqlx::ToSqlx;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use super::ask::{self, Trouble};
 use super::letters::{self, Due, File, Mail};
 use crate::{App, Problem, venues};
 
 const GIVE_UP_AFTER: SignedDuration = SignedDuration::from_hours(3 * 24);
 /// Shorter than the first pause, so that a slow try is over before the next one begins.
-const PATIENCE: Duration = Duration::from_secs(20);
+pub const PATIENCE: Duration = Duration::from_secs(20);
 /// Resend takes 10 requests a second from one team, which is all venues together. The job of each runs once a second, one
 /// email after the other.
 const PER_RUN: usize = 8;
@@ -35,6 +35,8 @@ const OF_A_KIND: i64 = 300;
 /// After so many that did not arrive, no more of those that strangers can cause leave that day (`lost_too_many`).
 const LOST: i64 = 5;
 const A_DAY: SignedDuration = SignedDuration::from_hours(24);
+/// Resend recognises a second try for 24 hours. This leaves it an hour to spare.
+const KEY_LASTS: SignedDuration = SignedDuration::from_hours(23);
 
 /// The job: everything that is due, the oldest first.
 pub async fn send_due(app: &App) -> Result<(), Problem> {
@@ -260,6 +262,21 @@ async fn hand_over(app: &App, due: &Due, mail: &Mail) -> Answer {
         None if s.test_copy => return Answer::Later(None),
         None => (real, mail.subject.clone()),
     };
+    if !due.data["key"].is_null() || app.clock.now() >= due.created_at + KEY_LASTS {
+        match ask::taken_before(app, due, to).await {
+            Ok(None) => {}
+            Ok(name) => return Answer::Taken(name),
+            Err(Trouble::NoAnswer) if due.next_try_at < due.created_at + GIVE_UP_AFTER => {
+                tracing::warn!(kind = due.kind, "the mail service did not answer");
+                return Answer::Later(None);
+            }
+            // An invoice that never leaves is worse than a second email.
+            Err(_) => tracing::warn!(
+                kind = due.kind,
+                "sent without knowing whether it went out before"
+            ),
+        }
+    }
     // Comes back with each delivery report. "format" is the version of what we send (DATA.md).
     let mut tags = vec![
         json!({"name": "email", "value": due.id}),
@@ -433,7 +450,8 @@ mod tests {
         minutes(&kit, "2027-03-02 17:00", 142..4320).await;
         assert_eq!(state(&kit, id).await.0, "not_sent");
         let asked = fake.asked();
-        assert_eq!(asked, 4 + 71, "every hour until the third day is over");
+        // After a day it is a question first, and only the last try sends without an answer.
+        assert_eq!(asked, 4 + 71 + 1, "every hour until the third day is over");
         fake.set(Kind::Fine);
         minutes(&kit, "2027-03-05 17:00", 0..120).await;
         assert_eq!(fake.asked(), asked);

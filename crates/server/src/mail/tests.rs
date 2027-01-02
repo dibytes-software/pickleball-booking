@@ -205,6 +205,12 @@ async fn a_missing_card_costs_the_same_in_the_email_and_at_the_door(db: PgPool) 
     let papers = record["documents"].as_array().expect("documents");
     assert_eq!(papers[papers.len() - 1]["total"], "285.71", "of 400.00");
     without_card(&kit, &fake, &ben, "Ramon", "114.29").await;
+    let sent = fake.sent();
+    let yours = |m: &&Sent| part(m, "subject").ends_with("yours");
+    let text = part(sent.iter().rfind(yours).expect("corrected"), "text");
+    for sum in ["Paid: ₱571.43", "Sent back: ₱285.72"] {
+        assert!(text.contains(sum), "{sum} in {text}");
+    }
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -631,14 +637,20 @@ async fn to_players(kit: &Kit) -> Vec<Named> {
     kit.permit(41).await;
     let booking = booked(kit, "to_check", "Ramon Diaz", 3, &[&hour()]).await;
     sqlx::query(
-        "update booking set discount_kind = 'senior', discount_id_number = 'S-1', before_vat = 357.14, discount = 71.43,
-           vat = 0, total = 285.71 where id = $1",
+        "with b as (update booking set discount_kind = 'senior', discount_id_number = 'S-1', before_vat = 357.14,
+           discount = 71.43, vat = 0, total = 285.71 where id = $1 returning id)
+         update payment set amount_due = 285.71 from b where booking_id = b.id",
     )
     .bind(booking)
     .execute(&kit.admin)
     .await
     .expect("senior");
     approve(kit, booking).await;
+    sql(
+        kit,
+        "update payment set refunded_total = 50 where amount_due = 285.71",
+    )
+    .await;
     all.push(("yours-senior", last(kit).await));
     let id = approved_then_closed(kit, &hour()).await;
     all.push(("yours-too-late", id));
