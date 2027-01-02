@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.1](https://github.com/Jss-on/pickleball-booking/compare/v1.3.0...v1.3.1) (2027-01-02)
+
+### Bug Fixes
+
+* copies, downloads, clean-up and time without their known limits ([#182](https://github.com/Jss-on/pickleball-booking/issues/182)) ([8bf5a1f](https://github.com/Jss-on/pickleball-booking/commit/8bf5a1fb3834fab26f9b4e8bb793e4c1b09745b5)), closes [#139](https://github.com/Jss-on/pickleball-booking/issues/139) [#122](https://github.com/Jss-on/pickleball-booking/issues/122) [#140](https://github.com/Jss-on/pickleball-booking/issues/140) [#115](https://github.com/Jss-on/pickleball-booking/issues/115) [#137](https://github.com/Jss-on/pickleball-booking/issues/137) [#142](https://github.com/Jss-on/pickleball-booking/issues/142) [#145](https://github.com/Jss-on/pickleball-booking/issues/145) [#115](https://github.com/Jss-on/pickleball-booking/issues/115) [#137](https://github.com/Jss-on/pickleball-booking/issues/137) [#139](https://github.com/Jss-on/pickleball-booking/issues/139) [#140](https://github.com/Jss-on/pickleball-booking/issues/140) [#142](https://github.com/Jss-on/pickleball-booking/issues/142) [#145](https://github.com/Jss-on/pickleball-booking/issues/145)
+* names in every common alphabet, no second email, and a clearer desk ([#181](https://github.com/Jss-on/pickleball-booking/issues/181)) ([e5011f2](https://github.com/Jss-on/pickleball-booking/commit/e5011f28a16e44a8df2e989e6241450598eff852)), closes [#13](https://github.com/Jss-on/pickleball-booking/issues/13) [#141](https://github.com/Jss-on/pickleball-booking/issues/141) [#143](https://github.com/Jss-on/pickleball-booking/issues/143) [#144](https://github.com/Jss-on/pickleball-booking/issues/144) [#156](https://github.com/Jss-on/pickleball-booking/issues/156) [#168](https://github.com/Jss-on/pickleball-booking/issues/168) [#168](https://github.com/Jss-on/pickleball-booking/issues/168) [#13](https://github.com/Jss-on/pickleball-booking/issues/13) [#141](https://github.com/Jss-on/pickleball-booking/issues/141) [#143](https://github.com/Jss-on/pickleball-booking/issues/143) [#144](https://github.com/Jss-on/pickleball-booking/issues/144) [#156](https://github.com/Jss-on/pickleball-booking/issues/156) [#168](https://github.com/Jss-on/pickleball-booking/issues/168)
+
 ## [1.3.0](https://github.com/Jss-on/pickleball-booking/compare/v1.2.0...v1.3.0) (2027-01-02)
 
 ### Features
