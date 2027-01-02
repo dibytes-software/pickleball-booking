@@ -65,7 +65,7 @@ Allow one day for the test copy. Do everything for the test copy first, then par
    ```
 
    Close PowerShell and open it again. `age --version` must say 1.3 or higher.
-3. Get the code: `git clone https://github.com/dibytes-software/pickleball-booking C:\booking`
+3. Get the code: `git clone https://github.com/Jss-on/pickleball-booking C:\booking`
 
 ### B. The key for the copies
 
@@ -117,7 +117,7 @@ At UptimeRobot, add an HTTP(s) monitor named `site` for `https://<your address>/
    railway environment new test-copy
    ```
 
-2. Railway names the first environment `production`. In the project at railway.com, under **Settings**, **Environments**, rename it to `live`. The two names must be exactly `test-copy` and `live`. Railway must also be allowed to read the code. Two things are needed: the GitHub account that your Railway account is linked to can read the repository `dibytes-software/pickleball-booking`, and Railway's app (https://github.com/apps/railway-app) is installed in `dibytes-software` for this repository. Then run:
+2. Railway names the first environment `production`. In the project at railway.com, under **Settings**, **Environments**, rename it to `live`. The two names must be exactly `test-copy` and `live`. Railway must also be allowed to read the code. Two things are needed: the GitHub account that your Railway account is linked to can read the repository `Jss-on/pickleball-booking`, and Railway's app (https://github.com/apps/railway-app) may read this repository. Then run:
 
    ```powershell
    railway config plan --environment test-copy

@@ -18,7 +18,7 @@ export default defineRailway((ctx) => {
 
   const app = service('app', {
     // CI moves the branch "test-copy" when every check is green. Only the owner moves "live".
-    source: github('dibytes-software/pickleball-booking', { branch: live ? 'live' : 'test-copy' }),
+    source: github('Jss-on/pickleball-booking', { branch: live ? 'live' : 'test-copy' }),
     build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile' },
     preDeploy: 'pickleball-booking migrate',
     // The running app never sees the login that owns the tables. Only "migrate" does.
