@@ -32,6 +32,12 @@ test('the day changes at midnight in Manila, not in London', () => {
   expect(f.isDay('2028-02-29')).toBe(true)
 })
 
+test('in a summer time, as Manila had it in 1990, the hours are those on the clock', () => {
+  expect(f.momentOf('1990-06-30', 19)).toBe('1990-06-30T10:00:00Z')
+  expect(f.hourOf('1990-06-30T10:00:00Z')).toBe(19)
+  expect(f.dayOf('1990-06-30T15:00:00Z')).toBe('1990-07-01')
+})
+
 test('a day is called by the word people use', () => {
   const now = Date.parse('2027-03-03T09:15:00Z')
   expect(f.dayWord('2027-03-03T11:00:00Z', now)).toBe('Tonight')

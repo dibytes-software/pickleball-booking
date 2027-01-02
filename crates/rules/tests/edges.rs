@@ -8,6 +8,19 @@ fn at(local: &str) -> Timestamp {
     format!("{local}+08:00").parse().expect("a moment")
 }
 
+/// From May to July 1990 the clocks in Manila were an hour ahead. A law may bring that back.
+#[test]
+fn in_a_summer_time_the_hours_are_those_on_the_clock() {
+    let moment = |utc: &str| utc.parse::<Timestamp>().expect("a moment");
+    let june = date(1990, 6, 30);
+    assert_eq!(at_hour(june, 19), moment("1990-06-30T10:00:00Z"));
+    assert_eq!(at_hour(june, 24), moment("1990-06-30T15:00:00Z"));
+    assert_eq!(day_of(moment("1990-06-30T15:00:00Z")), date(1990, 7, 1));
+    // It ended at midnight, so that day had 25 hours.
+    let last = date(1990, 7, 28);
+    assert_eq!((at_hour(last, 24) - at_hour(last, 0)).as_hours(), 25);
+}
+
 /// Half up, in whole centavos: an independent way to the same amounts.
 fn rounded(numerator: i64, denominator: i64) -> i64 {
     (2 * numerator + denominator) / (2 * denominator)

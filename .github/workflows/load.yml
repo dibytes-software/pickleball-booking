@@ -1,7 +1,8 @@
 # The load of NFR-1 and the race for one court hour, five times side by side, each on its own runner with its own
 # database and five years of made-up data. It takes the program that CI built from the same commit, so CI comes first.
 # Started by hand (gh workflow run load.yml --ref <branch>) and once a week.
-# Beside it, once: how long "Download everything" takes after these five years, and how large it is.
+# Beside it, once, with files of real size: how long the copies and "Download everything" take after these five years, and
+# how large they are. CI loads the same five years with files of a few bytes.
 # The numbers come from a runner of GitHub, shared with the database and k6, not from the plan we will pay for at
 # Railway. The program has the same build settings as Railway's; only the clock that tests can set is added.
 name: Load
@@ -80,9 +81,10 @@ jobs:
           gh run download "$id" --name app --dir program || { echo "CI has not built the program of this commit"; exit 1; }
         env: { GH_TOKEN: "${{ github.token }}" }
       - run: bash ops/test/postgres-tools.sh
-      - run: bash ops/load/start.sh program/pickleball-booking
       # The database, the file being made and the file that arrives need more room than a runner has free.
       - run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache/CodeQL && df -h /
+      - run: bash ops/load/start.sh program/pickleball-booking
+        env: { REAL_FILES: 1 }
       - run: bash ops/load/everything.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -36,7 +36,7 @@ governor = "0.10"
 hayro = "0.7"
 hmac = "0.13"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
-jiff = { version = "1", features = ["serde"] }
+jiff = { version = "1", features = ["serde", "static"] }
 jiff-sqlx = { version = "1", features = ["postgres"] }
 # The same version that metrics-exporter-prometheus uses. With another one every counter vanishes without a word.
 metrics = "0.25"

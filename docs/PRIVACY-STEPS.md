@@ -25,7 +25,7 @@ For the owner, who is the named person for privacy at this venue and does every 
 
 The tax rules ask for records to be kept. The 10 years are our own rule: the law says 5, an older form of the BIR says 10, and the accountant has the question (R-33). If the answer is 5, this page, the page "About" and the app change together.
 
-Others that hold data for us: Railway (everything, in Singapore), Cloudflare (encrypted copies only), Resend (emails, 30 days). None of them may use it for anything else.
+Others that hold data for us: Railway (everything, in Singapore), Cloudflare (encrypted copies; if a bucket for downloads is set up, also the file of "Download everything", for at most 5 hours after an owner asked for it, and our key does not encrypt that one), Resend (emails, 30 days). None of them may use it for anything else.
 
 ID numbers of seniors and persons with disability are sensitive. Below 1,000 people, the commission asks for a notarized exemption form; from 1,000 on, for registration. Count them once a year on the discount list.
 
