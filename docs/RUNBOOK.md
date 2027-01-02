@@ -150,7 +150,7 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 | `COPY_ENDPOINT`, `COPY_BUCKET`, `COPY_KEY_ID`, `COPY_KEY_SECRET` | From part C, token `app` |
 | `COPY_PUBLIC_KEY` | From part B |
 | `WATCH_HOURLY_COPY_URL`, `WATCH_NIGHTLY_CHECK_URL`, `WATCH_EMAILS_URL` | From part D |
-| `MAIL_ONLY_TO` | Test copy only: your own address. Every email goes there. |
+| `TEST_COPY`, `MAIL_ONLY_TO` | Not set: every email goes to the address that was typed in, also from the test copy. With `true` and an address, all emails of that environment go there instead. |
 
 For each secret, open the three dots beside it and choose **Seal**. A sealed value can be replaced but never read again.
 
@@ -182,7 +182,7 @@ It must be on at 6 AM or start later the same day. It gets no key that opens the
 
 ### J. Before you open
 
-- [ ] An email from the test copy to a made-up player arrives at your own address.
+- [ ] Book on the test copy with your own address. Its emails arrive there.
 - [ ] All checks at Healthchecks.io and UptimeRobot are green.
 - [ ] You have done [undo](#4-undo) and [restore](#5-restore) once on the test copy.
 - [ ] You have walked through [PRIVACY-STEPS.md](PRIVACY-STEPS.md) once with a made-up person.

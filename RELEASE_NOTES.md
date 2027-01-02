@@ -2,11 +2,15 @@
 
 For the owner, in plain words, the newest version on top. Read it before you press "Put live". A version that needs new papers first says **File with the BIR first**; then go to [docs/BIR-FILING.md](docs/BIR-FILING.md#before-a-major-change) and wait with it.
 
-## v1.2.1, not live yet
+## v1.3.0, not live yet
 
 **File with the BIR first:** nothing beyond the filings named below.
 
 The pages of the test copy no longer say "Test copy. Nothing you do here is real." They look the same as those of the live site now, so check the address before you type something real.
+
+**Emails look like the rest of the app.** Each one is a letter: the venue's name on dark felt, cream paper in a gold frame, one green button. A confirmed booking brings a pass with the time, the court, the QR code and the booking code. The words are the same as before.
+
+**Emails of the test copy go to the address that was typed in.** Before, they all went to one test mailbox.
 
 ## v1.2.0, not live yet
 

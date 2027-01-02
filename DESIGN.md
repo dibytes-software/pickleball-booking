@@ -183,7 +183,8 @@ Baize's own classes carry the look. shadcn gives the behaviour: focus, keyboard,
 - **Check-in answer:** for yes a letter, "Court 2, 7 to 8 PM, Ana, paid". For no a cream card with a 3 pixel border and the reason, such as "Already checked in at 6:52 PM by Ben".
 - **Field:** a label that stays, never only a placeholder. A wrong entry gets the 3 pixel border and a sentence under it.
 - States for each: normal, hover, focus, pressed, off, loading, error, done. An "off" button says nearby why it is off.
-- Emails and printed pages have no felt and no texture: dark green on white, with the same words.
+- **Email:** the letter, in plain colours without textures, because a mail program loads nothing from outside: the venue's name in foil on felt, cream paper in the gilt frame, the title centred, one green button as wide as the paper. A confirmed booking brings its pass: time and court over a dashed cut, then the QR code and the booking code, on `cream-lit`. It looks the same in light and dark. Palatino stands in for Newsreader, because its figures stand on the line too.
+- Printed pages have no felt and no texture: dark green on white, with the same words.
 
 ## Motion
 
