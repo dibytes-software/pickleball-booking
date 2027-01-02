@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.3.0](https://github.com/Jss-on/pickleball-booking/compare/v1.2.0...v1.3.0) (2027-01-02)
+
+### Features
+
+* emails look like the letter of the design ([#180](https://github.com/Jss-on/pickleball-booking/issues/180)) ([d1bea0e](https://github.com/Jss-on/pickleball-booking/commit/d1bea0e97db00f489053dd0ef3105b01bc4fad0a))
+
+### Bug Fixes
+
+* the pages no longer carry the line about the test copy ([#179](https://github.com/Jss-on/pickleball-booking/issues/179)) [skip ci] ([fa31dcb](https://github.com/Jss-on/pickleball-booking/commit/fa31dcb008695a0ef06150fa868510844a2990b3))
+
 ## [1.2.0](https://github.com/Jss-on/pickleball-booking/compare/v1.1.0...v1.2.0) (2027-01-02)
 
 ### Features
