@@ -41,7 +41,8 @@ Beside CI, two runs start every Monday morning and by hand: `load.yml` (the load
 - When a piece works: `git fetch && git merge origin/main`, push, wait for green, then `gh pr create` with a title such as `feat: holds and proof` and `gh pr merge --squash`. Then go on from the new `origin/main`. Merge early, at the latest after each finished group of features, because others build on it.
 - The title decides the version: `fix:` raises the last number, `feat:` the middle one, `feat!:` the first, and `docs:`, `test:` or `ci:` give none. After the green run of `main`, `release.yml` writes the version and `CHANGELOG.md` and starts the checks once more for that commit. Only then can the owner put that version live.
 - Is `main` red after your merge? Repair it before anything else.
-- Never force-push, never rewrite `main`, never skip a check, never weaken a test to get it green.
+- GitHub refuses every push to `main`, `test-copy`, `live` and every new tag ([RUNBOOK.md](RUNBOOK.md#12-the-rules-at-github), part 12). A pull request can be merged when its check `green` is green. A new job in `ci.yml` has to be in the `needs` of `green`; `ops/test/workflow.mjs` watches that.
+- Never force-push, never skip a check, never weaken a test to get it green.
 
 ## Code
 
