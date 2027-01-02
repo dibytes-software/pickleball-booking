@@ -176,7 +176,7 @@ for (const line of log.trim().split('\n')) {
 const nodes = (plan) => [plan, ...(plan.Plans ?? []).flatMap(nodes)];
 const readAll = (n) => /Seq Scan/.test(n['Node Type']) && (n['Actual Rows'] + (n['Rows Removed by Filter'] ?? 0)) * n['Actual Loops'] >= LARGE;
 const jobs = new Set(asked.filter((a) => a.section === 'jobs').map((a) => a.query));
-const of = (name) => asked.filter((a) => a.section === name && (name === 'jobs' || !jobs.has(a.query)));
+const of = (name) => asked.filter((a) => a.section === name && (['jobs', 'emails'].includes(name) || !jobs.has(a.query)));
 
 mkdirSync('results/plans', { recursive: true });
 for (const name of new Set(asked.map((a) => a.section))) {

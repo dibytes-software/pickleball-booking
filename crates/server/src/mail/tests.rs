@@ -454,12 +454,14 @@ async fn nfr_32_one_venue_cannot_use_up_the_emails_of_the_others(db: PgPool) {
         queued(kit, letter("checking", booking)).await;
         approve(kit, booking).await;
         queued(kit, password(1, "reset")).await;
+        queued(kit, password(2, "invite")).await;
     }
     sql(
         &second,
-        "insert into email (id, kind, state, created_at, sent_at)
-           select gen_random_uuid(), kind, 'sent', at, at from generate_series(1, 300),
-             (values ('checking'), ('set_password')) k(kind), (values (timestamptz '2027-03-02 12:00+08')) t(at)",
+        "insert into email (id, kind, state, data, created_at, sent_at)
+           select gen_random_uuid(), kind, 'sent', data::jsonb, at, at from generate_series(1, 300),
+             (values ('checking', '{}'), ('set_password', '{\"purpose\": \"reset\"}')) k(kind, data),
+             (values (timestamptz '2027-03-02 12:00+08')) t(at)",
     )
     .await;
     let two = Two::of(first, second);
@@ -470,17 +472,45 @@ async fn nfr_32_one_venue_cannot_use_up_the_emails_of_the_others(db: PgPool) {
     };
     send_all(&two.first).await;
     send_all(&two.second).await;
-    assert_eq!(subjects(&at_first).len(), 3);
-    assert_eq!(subjects(&at_second), ["Court 2 is yours"]);
+    assert_eq!(subjects(&at_first).len(), 4);
+    let left = subjects(&at_second);
+    assert_eq!(left.len(), 2, "the invoice and the invitation: {left:?}");
+    assert!(left.contains(&"Court 2 is yours".to_owned()), "{left:?}");
 
     // The link waits for the first free place. "We are checking your payment" is not sent any more.
     two.second.at("2027-03-03 11:59");
     send_all(&two.second).await;
-    assert_eq!(subjects(&at_second).len(), 1);
+    assert_eq!(subjects(&at_second).len(), 2);
     let waits = "select count(*) from email where state = 'waiting' and next_try_at = '2027-03-03 12:00+08'";
     assert_eq!(two.second.count(waits).await, 1);
     let dropped = "select count(*) from email where state = 'not_sent' and kind = 'checking'";
     assert_eq!(two.second.count(dropped).await, 1);
+}
+
+/// Somebody sends proofs with addresses that do not exist. Resend would pause the account of all venues.
+#[sqlx::test(migrations = "../../migrations")]
+async fn nfr_32_made_up_addresses_end_the_emails_that_strangers_cause_and_no_others(db: PgPool) {
+    let mut kit = Kit::venue(db).await;
+    let fake = Fake::start(&mut kit).await;
+    kit.at("2027-03-02 17:00");
+    for (lost, day, sent) in [(4, "2027-03-03", 2), (1, "2027-03-04", 1)] {
+        sqlx::query(
+            "insert into email (id, kind, state, created_at, sent_at)
+               select gen_random_uuid(), 'checking', 'did_not_arrive', t, t
+               from generate_series(1, $1), (values (timestamptz '2027-03-02 12:00+08')) at(t)",
+        )
+        .bind(lost)
+        .execute(&kit.admin)
+        .await
+        .expect("lost");
+        let hour = format!("{day} 19:00");
+        let booking = booked(&kit, "to_check", "Ana Cruz", 2, &[&hour]).await;
+        queued(&kit, letter("checking", booking)).await;
+        approve(&kit, booking).await;
+        let before = fake.sent().len();
+        send_all(&kit).await;
+        assert_eq!(fake.sent().len() - before, sent, "{lost} more were lost");
+    }
 }
 
 #[sqlx::test(migrations = "../../migrations")]

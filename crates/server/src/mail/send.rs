@@ -32,6 +32,9 @@ const PER_RUN: usize = 8;
 /// it up for the others. Each kind counts for itself, because strangers can cause some of them, and those must not hold
 /// up an invoice. On a busy day there are 130 of all kinds together.
 const OF_A_KIND: i64 = 300;
+/// After so many that did not arrive, no more "checking" leaves that day. Anybody can make us send one to an address that
+/// does not exist, and Resend pauses an account, which is that of all venues, when more than 4 % do not arrive.
+const LOST: i64 = 5;
 const A_DAY: SignedDuration = SignedDuration::from_hours(24);
 
 /// The job: everything that is due, the oldest first.
@@ -50,12 +53,17 @@ async fn send_next(app: &App) -> Result<bool, Problem> {
     let Some(due) = claim(app, now).await? else {
         return Ok(false);
     };
-    if let Some(free) = next_place(app, now, &due.kind).await? {
+    // After a decision that was taken back, people have to know that we are checking again.
+    let again = matches!(due.data["why"].as_str(), Some("reversed" | "taken_back"));
+    let by_strangers = due.kind == "checking" && !again;
+    let free = match next_place(app, now, &due, false).await? {
+        None if by_strangers => next_place(app, now, &due, true).await?,
+        free => free,
+    };
+    if let Some(free) = free {
         tracing::warn!(kind = due.kind, "this venue has sent its share of today");
         // By tomorrow nobody needs to read that we are checking, and the invoice of that booking would wait for it.
-        // After a decision that was taken back, people have to know.
-        let again = matches!(due.data["why"].as_str(), Some("reversed" | "taken_back"));
-        if due.kind == "checking" && !again {
+        if by_strangers {
             finish(app, due.id, "not_sent", None, None).await?;
         } else {
             wait(app, &due, Some(free)).await?;
@@ -137,14 +145,24 @@ async fn claim(app: &App, now: Timestamp) -> sqlx::Result<Option<Due>> {
     }))
 }
 
-/// When the next email of this kind may leave, if the share of this venue is used up. Only emails that left count.
-async fn next_place(app: &App, now: Timestamp, kind: &str) -> sqlx::Result<Option<Timestamp>> {
-    let share = OF_A_KIND * i64::from(app.settings.limits_times());
+/// When the next email of this kind may leave, if the share of this venue is used up. Only emails that left count, or of
+/// those only the `lost` ones. Links for a forgotten password, which strangers can ask for, do not hold up invitations.
+async fn next_place(
+    app: &App,
+    now: Timestamp,
+    due: &Due,
+    lost: bool,
+) -> sqlx::Result<Option<Timestamp>> {
+    let most = if lost { LOST } else { OF_A_KIND };
+    let share = most * i64::from(app.settings.limits_times());
     let first = sqlx::query_scalar!(
         r#"select sent_at as "at!" from email where kind = $1 and sent_at > $2
-           order by sent_at desc offset $3 limit 1"#,
-        kind,
+             and data->>'purpose' is not distinct from $3 and (state = 'did_not_arrive' or not $4)
+           order by sent_at desc offset $5 limit 1"#,
+        due.kind,
         (now - A_DAY).to_sqlx(),
+        due.data["purpose"].as_str(),
+        lost,
         share - 1,
     )
     .fetch_optional(&app.db)
